@@ -3,8 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Express, Request, Response, NextFunction } from 'express';
-
-type Role = 'solo_male' | 'solo_female' | 'couple';
+import { BONDS, INTERESTS, LIMITS, PRACTICES, ROOM, readAffinity, readSelf, type Role, type Taste } from '../sway/affinity';
 
 interface ProfileRow {
   id: number;
@@ -21,6 +20,10 @@ interface ProfileRow {
   photo: string;
   affinity: number;
   axes: string;
+  bond: string;
+  limits: string;
+  interests: string;
+  taste_version: number;
   verified_app: number;
   verified_users: number;
   active: number;
@@ -66,6 +69,10 @@ function db() {
       photo TEXT NOT NULL,
       affinity INTEGER NOT NULL,
       axes TEXT NOT NULL,
+      bond TEXT NOT NULL DEFAULT 'social',
+      limits TEXT NOT NULL DEFAULT '[]',
+      interests TEXT NOT NULL DEFAULT '[]',
+      taste_version INTEGER NOT NULL DEFAULT 0,
       verified_app INTEGER NOT NULL DEFAULT 0,
       verified_users INTEGER NOT NULL DEFAULT 0,
       active INTEGER NOT NULL DEFAULT 1
@@ -121,9 +128,29 @@ function db() {
       audience TEXT NOT NULL,
       spots INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS verifications (
+      id INTEGER PRIMARY KEY,
+      subject_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      author_id INTEGER REFERENCES profiles(id) ON DELETE SET NULL,
+      kind TEXT NOT NULL CHECK (kind IN ('app','user')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS verifications_subject_idx ON verifications (subject_id, kind);
   `);
+  migrate();
   seed();
   return database;
+}
+
+function migrate() {
+  const names = new Set((db().prepare('PRAGMA table_info(profiles)').all() as { name: string }[]).map((column) => column.name));
+  const add = (name: string, ddl: string) => {
+    if (!names.has(name)) db().exec(`ALTER TABLE profiles ADD COLUMN ${ddl}`);
+  };
+  add('bond', "bond TEXT NOT NULL DEFAULT 'social'");
+  add('limits', "limits TEXT NOT NULL DEFAULT '[]'");
+  add('interests', "interests TEXT NOT NULL DEFAULT '[]'");
+  add('taste_version', 'taste_version INTEGER NOT NULL DEFAULT 0');
 }
 
 function hashPassword(password: string) {
@@ -165,84 +192,157 @@ function insertUser(email: string, passwordHash: string, isSuper: number, profil
   const user = handle.prepare('INSERT INTO users (email, password_hash, is_super) VALUES (?, ?, ?)').run(email, passwordHash, isSuper);
   const id = Number(user.lastInsertRowid);
   handle.prepare(`INSERT INTO profiles
-    (id, alias, role, city, age_min, age_max, seeks, styles, bio, photo, affinity, axes, verified_app, verified_users, active)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    (id, alias, role, city, age_min, age_max, seeks, styles, bio, photo, affinity, axes, bond, limits, interests, taste_version, verified_app, verified_users, active)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
     id, profile.alias, profile.role, profile.city, profile.age_min, profile.age_max,
     profile.seeks, profile.styles, profile.bio, profile.photo, profile.affinity, profile.axes,
+    profile.bond, profile.limits, profile.interests, profile.taste_version,
     profile.verified_app, profile.verified_users, profile.active
   );
   return id;
 }
 
+const CANON: Record<string, { alias: string; city: string; ageMin: number; ageMax: number; bio: string; photo: string; app: number; users: number }> = {
+  [TEST_EMAIL]: { alias: 'Javier', city: 'Bogotá', ageMin: 43, ageMax: 43, bio: 'En Bogotá. Busco una pareja con calma y acuerdo claro.', photo: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=800&q=80', app: 1, users: 1 },
+  'felipe@sway.local': { alias: 'Felipe & Juliana', city: 'Bogotá', ageMin: 32, ageMax: 35, bio: 'Felipe (35) y Juliana (32). Cenas, vino y encuentros privados. La conversación va primero.', photo: 'https://images.unsplash.com/photo-1522529599102-193c0d76b5b6?auto=format&fit=crop&w=800&q=80', app: 1, users: 1 },
+  'valentina@sway.local': { alias: 'Valentina', city: 'Bogotá', ageMin: 29, ageMax: 29, bio: 'Diseñadora. Me gusta la conversación larga y el acuerdo escrito antes de vernos.', photo: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=800&q=80', app: 1, users: 1 },
+  'camila@sway.local': { alias: 'Camila', city: 'Bogotá', ageMin: 31, ageMax: 31, bio: 'Organizo tardes pequeñas en La Candelaria. Poca gente, luz baja, sin apuro.', photo: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=800&q=80', app: 1, users: 0 },
+  'laura@sway.local': { alias: 'Laura & Andrés', city: 'Bogotá', ageMin: 34, ageMax: 38, bio: 'Casa en Chapinero. Cena de ocho, copa de vino, y cada quien decide hasta dónde.', photo: 'https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=800&q=80', app: 1, users: 1 },
+  'andres@sway.local': { alias: 'Andrés', city: 'Bogotá', ageMin: 36, ageMax: 36, bio: 'Perfil todavía sin la verificación de la app. Puede mirar. Escribir espera esa marca.', photo: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=800&q=80', app: 0, users: 1 }
+};
+
+function tasteByAlias(alias: string) {
+  return ROOM.find((item) => item.alias === alias)?.taste;
+}
+
 function seed() {
   const count = db().prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number };
-  if (count.n > 0) return;
-  const people: Array<{ email: string; hash: string; super: number; profile: Omit<ProfileRow, 'id' | 'email' | 'is_super'> }> = [
-    {
-      email: TEST_EMAIL,
-      hash: TEST_HASH,
-      super: 1,
-      profile: person('Javier', 'solo_male', 'Bogotá', 43, 43, ['Pareja', 'Mujer'], ['Soft Swap', 'Cena'], 'En Bogotá. Busco una pareja con calma y acuerdo claro.', 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=800&q=80', 96, [70, 40, 65, 55, 80], 1, 1, 1)
-    },
-    {
-      email: 'felipe@sway.local',
-      hash: hashPassword(randomBytes(12).toString('hex')),
-      super: 0,
-      profile: person('Felipe & Juliana', 'couple', 'Bogotá', 32, 35, ['Pareja', 'Mujer'], ['Soft Swap', 'Cena'], 'Felipe (35) y Juliana (32). Cenas, vino y encuentros privados. La conversación va primero.', 'https://images.unsplash.com/photo-1522529599102-193c0d76b5b6?auto=format&fit=crop&w=800&q=80', 94, [70, 20, 65, 40, 80], 1, 1, 1)
-    },
-    {
-      email: 'valentina@sway.local',
-      hash: hashPassword(randomBytes(12).toString('hex')),
-      super: 0,
-      profile: person('Valentina', 'solo_female', 'Bogotá', 29, 29, ['Pareja', 'Hombre'], ['Tríos', 'Soft Swap'], 'Diseñadora. Me gusta la conversación larga y el acuerdo escrito antes de vernos.', 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=800&q=80', 93, [60, 55, 70, 45, 75], 1, 1, 1)
-    },
-    {
-      email: 'camila@sway.local',
-      hash: hashPassword(randomBytes(12).toString('hex')),
-      super: 0,
-      profile: person('Camila', 'solo_female', 'Bogotá', 31, 31, ['Pareja'], ['Voyeur', 'Soft Swap'], 'Organizo tardes pequeñas en La Candelaria. Poca gente, luz baja, sin apuro.', 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=800&q=80', 88, [40, 30, 50, 60, 70], 1, 0, 1)
-    },
-    {
-      email: 'laura@sway.local',
-      hash: hashPassword(randomBytes(12).toString('hex')),
-      super: 0,
-      profile: person('Laura & Andrés', 'couple', 'Bogotá', 34, 38, ['Pareja', 'Mujer'], ['Full Swap', 'Cena'], 'Casa en Chapinero. Cena de ocho, copa de vino, y cada quien decide hasta dónde.', 'https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=800&q=80', 91, [80, 35, 60, 50, 85], 1, 1, 1)
-    },
-    {
-      email: 'andres@sway.local',
-      hash: hashPassword(randomBytes(12).toString('hex')),
-      super: 0,
-      profile: person('Andrés', 'solo_male', 'Bogotá', 36, 36, ['Pareja', 'Mujer'], ['BDSM', 'Soft Swap'], 'Perfil todavía sin la verificación de la app. Puede mirar. Escribir espera esa marca.', 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=800&q=80', 84, [55, 25, 40, 35, 60], 0, 1, 1)
-    }
-  ];
-  const ids = people.map((item) => insertUser(item.email, item.hash, item.super, item.profile));
-  const [javier, felipe, valentina, camila, laura] = ids;
-  const handle = db();
-  const post = handle.prepare('INSERT INTO posts (author_id, body) VALUES (?, ?)');
-  post.run(felipe, 'La ciudad también puede ser un lienzo. Esta noche la casa está en calma.');
-  post.run(valentina, 'Busco una cena corta en Chapinero. Sin prisa y con el acuerdo encima de la mesa.');
-  post.run(camila, 'El domingo hay tarde en La Candelaria. Quedan pocos lugares.');
-  post.run(javier, 'Llegué a la sala. Prefiero escribir poco y claro.');
-  handle.prepare('INSERT INTO follows (follower_id, followed_id) VALUES (?, ?)').run(javier, valentina);
-  handle.prepare('INSERT INTO follows (follower_id, followed_id) VALUES (?, ?)').run(valentina, javier);
-  handle.prepare('INSERT INTO follows (follower_id, followed_id) VALUES (?, ?)').run(javier, felipe);
-  handle.prepare('INSERT INTO gallery (owner_id, url) VALUES (?, ?)').run(valentina, 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=800&q=80');
-  handle.prepare('INSERT INTO gallery (owner_id, url) VALUES (?, ?)').run(felipe, 'https://images.unsplash.com/photo-1522529599102-193c0d76b5b6?auto=format&fit=crop&w=800&q=80');
-  handle.prepare('INSERT INTO events (host_id, title, day, city, audience, spots) VALUES (?, ?, ?, ?, ?, ?)').run(laura, 'Cena en casa', 'Sábado, 8 pm', 'Bogotá', 'Parejas y mujeres', 8);
-  handle.prepare('INSERT INTO events (host_id, title, day, city, audience, spots) VALUES (?, ?, ?, ?, ?, ?)').run(camila, 'Tarde en La Candelaria', 'Domingo, 4 pm', 'Bogotá', 'Todos', 12);
-  handle.prepare('INSERT INTO messages (sender_id, recipient_id, body) VALUES (?, ?, ?)').run(valentina, javier, 'Vi tu perfil. Si quieres, empezamos por una cena.');
+  if (count.n === 0) {
+    const people = Object.entries(CANON).map(([email, card]) => ({
+      email,
+      hash: email === TEST_EMAIL ? TEST_HASH : hashPassword(randomBytes(12).toString('hex')),
+      super: email === TEST_EMAIL ? 1 : 0,
+      profile: person(card.alias, card.city, card.ageMin, card.ageMax, card.bio, card.photo, tasteByAlias(card.alias)!, card.app, card.users, 1)
+    }));
+    const ids = Object.fromEntries(people.map((item) => [item.profile.alias, insertUser(item.email, item.hash, item.super, item.profile)]));
+    const handle = db();
+    const post = handle.prepare('INSERT INTO posts (author_id, body) VALUES (?, ?)');
+    post.run(ids['Felipe & Juliana'], 'La ciudad también puede ser un lienzo. Esta noche la casa está en calma.');
+    post.run(ids.Valentina, 'Busco una cena corta en Chapinero. Sin prisa y con el acuerdo encima de la mesa.');
+    post.run(ids.Camila, 'El domingo hay tarde en La Candelaria. Quedan pocos lugares.');
+    post.run(ids.Javier, 'Llegué a la sala. Prefiero escribir poco y claro.');
+    handle.prepare('INSERT INTO follows (follower_id, followed_id) VALUES (?, ?)').run(ids.Javier, ids.Valentina);
+    handle.prepare('INSERT INTO follows (follower_id, followed_id) VALUES (?, ?)').run(ids.Valentina, ids.Javier);
+    handle.prepare('INSERT INTO follows (follower_id, followed_id) VALUES (?, ?)').run(ids.Javier, ids['Felipe & Juliana']);
+    handle.prepare('INSERT INTO events (host_id, title, day, city, audience, spots) VALUES (?, ?, ?, ?, ?, ?)').run(ids['Laura & Andrés'], 'Cena en casa', 'Sábado, 8 pm', 'Bogotá', 'Parejas y mujeres', 8);
+    handle.prepare('INSERT INTO events (host_id, title, day, city, audience, spots) VALUES (?, ?, ?, ?, ?, ?)').run(ids.Camila, 'Tarde en La Candelaria', 'Domingo, 4 pm', 'Bogotá', 'Todos', 12);
+    handle.prepare('INSERT INTO messages (sender_id, recipient_id, body) VALUES (?, ?, ?)').run(ids.Valentina, ids.Javier, 'Vi tu perfil. Si quieres, empezamos por una cena.');
+  }
+  paintRoom();
+  furnish();
+}
+
+function paintRoom() {
+  const update = db().prepare('UPDATE profiles SET seeks = ?, styles = ?, bond = ?, limits = ?, interests = ?, taste_version = 1 WHERE id = ? AND taste_version < 1');
+  for (const [email, card] of Object.entries(CANON)) {
+    const taste = tasteByAlias(card.alias);
+    const row = db().prepare('SELECT id FROM users WHERE email = ?').get(email) as { id: number } | undefined;
+    if (!row || !taste) continue;
+    update.run(JSON.stringify(taste.seeks), JSON.stringify(taste.styles), taste.bond, JSON.stringify(taste.limits), JSON.stringify(taste.interests), row.id);
+  }
+}
+
+function furnish() {
+  const idOf = (email: string) => (db().prepare('SELECT id FROM users WHERE email = ?').get(email) as { id: number } | undefined)?.id;
+  const javier = idOf(TEST_EMAIL);
+  const felipe = idOf('felipe@sway.local');
+  const valentina = idOf('valentina@sway.local');
+  const camila = idOf('camila@sway.local');
+  const laura = idOf('laura@sway.local');
+  if (!javier || !felipe || !valentina || !camila || !laura) return;
+  const photo = db().prepare('INSERT INTO gallery (owner_id, url) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM gallery WHERE owner_id = ? AND url = ?)');
+  const valentinaFace = 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=800&q=80';
+  const valentinaRoom = 'https://images.unsplash.com/photo-1519710164239-da123dc03ef4?auto=format&fit=crop&w=800&q=80';
+  const felipeFace = 'https://images.unsplash.com/photo-1522529599102-193c0d76b5b6?auto=format&fit=crop&w=800&q=80';
+  const felipeTable = 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=800&q=80';
+  photo.run(valentina, valentinaFace, valentina, valentinaFace);
+  photo.run(valentina, valentinaRoom, valentina, valentinaRoom);
+  photo.run(felipe, felipeFace, felipe, felipeFace);
+  photo.run(felipe, felipeTable, felipe, felipeTable);
+  const like = (userId: number, fragment: string) => {
+    const post = db().prepare('SELECT id FROM posts WHERE body LIKE ?').get(`${fragment}%`) as { id: number } | undefined;
+    if (!post) return;
+    db().prepare('INSERT INTO reactions (post_id, user_id, kind) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM reactions WHERE post_id = ? AND user_id = ?)').run(post.id, userId, 'like', post.id, userId);
+  };
+  like(valentina, 'La ciudad también');
+  like(javier, 'Busco una cena');
+  const marks = db().prepare('SELECT COUNT(*) AS n FROM verifications').get() as { n: number };
+  if (marks.n > 0) return;
+  const mark = db().prepare('INSERT INTO verifications (subject_id, author_id, kind) VALUES (?, ?, ?)');
+  for (const subject of [javier, felipe, valentina, camila, laura]) mark.run(subject, null, 'app');
+  mark.run(javier, valentina, 'user');
+  mark.run(javier, camila, 'user');
+  mark.run(valentina, felipe, 'user');
+  mark.run(valentina, laura, 'user');
+  mark.run(felipe, valentina, 'user');
+  mark.run(laura, javier, 'user');
+  const andres = idOf('andres@sway.local');
+  if (andres) mark.run(andres, felipe, 'user');
 }
 
 function person(
-  alias: string, role: Role, city: string, ageMin: number, ageMax: number,
-  seeks: string[], styles: string[], bio: string, photo: string, affinity: number,
-  axes: number[], app: number, users: number, active: number
+  alias: string, city: string, ageMin: number, ageMax: number, bio: string, photo: string,
+  taste: Taste, app: number, users: number, active: number
 ): Omit<ProfileRow, 'id' | 'email' | 'is_super'> {
   return {
-    alias, role, city, age_min: ageMin, age_max: ageMax,
-    seeks: JSON.stringify(seeks), styles: JSON.stringify(styles), bio, photo, affinity,
-    axes: JSON.stringify(axes), verified_app: app, verified_users: users, active
+    alias, role: taste.role, city, age_min: ageMin, age_max: ageMax,
+    seeks: JSON.stringify(taste.seeks), styles: JSON.stringify(taste.styles), bio, photo,
+    affinity: 0, axes: '[]', bond: taste.bond, limits: JSON.stringify(taste.limits),
+    interests: JSON.stringify(taste.interests), taste_version: 1,
+    verified_app: app, verified_users: users, active
   };
+}
+
+function parseList(value: string) {
+  try {
+    const list = JSON.parse(value);
+    return Array.isArray(list) ? list.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+function tasteOf(row: ProfileRow): Taste {
+  return {
+    role: row.role,
+    seeks: parseList(row.seeks),
+    styles: parseList(row.styles),
+    bond: row.bond || 'social',
+    limits: parseList(row.limits || '[]'),
+    interests: parseList(row.interests || '[]')
+  };
+}
+
+function pick(list: unknown, allowed: readonly string[]) {
+  if (!Array.isArray(list)) return [];
+  return allowed.filter((item) => list.includes(item));
+}
+
+function readAge(value: unknown) {
+  const text = String(value ?? '').trim();
+  if (!text) return { error: 'Escribe la edad.' };
+  if (!/^\d+$/.test(text)) return { error: 'La edad va en números, por ejemplo 34.' };
+  const years = Number(text);
+  if (years < 18) return { error: 'En SWAY se entra desde los 18.' };
+  if (years > 80) return { error: 'Escribe una edad entre 18 y 80.' };
+  return { years };
+}
+
+function readEmail(value: unknown) {
+  const email = String(value ?? '').trim().toLowerCase();
+  if (!email) return { error: 'Escribe el correo.' };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { error: 'Revisa el correo. Tiene que verse como nombre@correo.com.' };
+  return { email };
 }
 
 function rowById(id: number) {
@@ -250,10 +350,21 @@ function rowById(id: number) {
 }
 
 function publicProfile(row: ProfileRow, viewerId?: number) {
+  const taste = tasteOf(row);
+  const mine = viewerId === row.id;
+  const viewer = viewerId && !mine ? rowById(viewerId) : undefined;
+  const reading = viewer ? readAffinity(tasteOf(viewer), taste) : readSelf();
   const mutual = viewerId ? isMutual(viewerId, row.id) : false;
-  const gallery = mutual || viewerId === row.id
+  const open = mutual || mine;
+  const galleryCount = (db().prepare('SELECT COUNT(*) AS n FROM gallery WHERE owner_id = ?').get(row.id) as { n: number }).n;
+  const gallery = open
     ? (db().prepare('SELECT id, url FROM gallery WHERE owner_id = ?').all(row.id) as { id: number; url: string }[])
     : [];
+  const voices = db().prepare(`SELECT p.alias FROM verifications v JOIN profiles p ON p.id = v.author_id WHERE v.subject_id = ? AND v.kind = 'user' ORDER BY v.id`).all(row.id) as { alias: string }[];
+  const note = [
+    row.verified_app ? 'Azul: la app revisó la cuenta.' : '',
+    voices.length === 1 ? `Naranja: ${voices[0].alias} confirmó el trato.` : voices.length > 1 ? `Naranja: ${voices.map((voice) => voice.alias).join(', ')} confirmaron el trato.` : row.verified_users ? 'Naranja: otras personas de la sala confirmaron el trato.' : ''
+  ].filter(Boolean).join(' ');
   return {
     id: row.id,
     alias: row.alias,
@@ -261,18 +372,26 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     city: row.city,
     ageMin: row.age_min,
     ageMax: row.age_max,
-    seeks: JSON.parse(row.seeks) as string[],
-    styles: JSON.parse(row.styles) as string[],
+    seeks: taste.seeks,
+    styles: taste.styles,
+    bond: taste.bond,
+    limits: taste.limits,
+    interests: taste.interests,
     bio: row.bio,
     photo: row.photo,
-    affinity: row.affinity,
-    axes: JSON.parse(row.axes) as number[],
+    affinity: reading.score,
+    bars: reading.bars,
+    reason: reading.reason,
+    because: reading.because,
+    self: reading.self,
     verifiedApp: Boolean(row.verified_app),
     verifiedUsers: Boolean(row.verified_users),
+    verificationNote: note,
     active: Boolean(row.active),
     following: viewerId ? Boolean(db().prepare('SELECT 1 AS ok FROM follows WHERE follower_id = ? AND followed_id = ?').get(viewerId, row.id)) : false,
     followsYou: viewerId ? Boolean(db().prepare('SELECT 1 AS ok FROM follows WHERE follower_id = ? AND followed_id = ?').get(row.id, viewerId)) : false,
-    galleryOpen: mutual || viewerId === row.id,
+    galleryOpen: open,
+    galleryCount,
     gallery
   };
 }
@@ -313,23 +432,46 @@ export function mountSway(app: Express) {
   app.get('/api/sway/health', (_req, res) => res.json({ ok: true }));
 
   app.post('/api/sway/signup', (req, res) => {
-    const { email, password, alias, role, city, age, seeks, styles } = req.body || {};
-    const years = Number(age);
-    if (!email || !String(email).includes('@')) return res.status(400).json({ error: 'Escribe un correo.' });
-    if (!password || String(password).length < 8) return res.status(400).json({ error: 'La contraseña necesita 8 caracteres.' });
-    if (!alias || String(alias).trim().length < 2) return res.status(400).json({ error: 'Escribe el nombre.' });
-    if (!['solo_male', 'solo_female', 'couple'].includes(role)) return res.status(400).json({ error: 'Elige quién entra.' });
-    if (!Number.isFinite(years) || years < 18) return res.status(400).json({ error: 'La edad empieza en 18.' });
+    const body = req.body || {};
+    const email = readEmail(body.email);
+    if (email.error) return res.status(400).json({ error: email.error, field: 'email' });
+    const password = String(body.password || '');
+    if (!password) return res.status(400).json({ error: 'Escribe una contraseña.', field: 'password' });
+    if (password.length < 8) return res.status(400).json({ error: 'La contraseña necesita 8 caracteres.', field: 'password' });
+    const alias = String(body.alias || '').trim();
+    if (alias.length < 2) return res.status(400).json({ error: 'Escribe cómo quieres que te vean.', field: 'alias' });
+    if (!['solo_male', 'solo_female', 'couple'].includes(body.role)) return res.status(400).json({ error: 'Elige quién entra.', field: 'role' });
+    const first = readAge(body.age);
+    if (first.error) return res.status(400).json({ error: first.error, field: 'age' });
+    let ageMin = first.years!;
+    let ageMax = first.years!;
+    if (body.role === 'couple') {
+      const second = readAge(body.ageMax);
+      if (second.error) {
+        const error = second.error === 'Escribe la edad.' ? 'En una pareja escribe las dos edades.' : second.error;
+        return res.status(400).json({ error, field: 'ageMax' });
+      }
+      ageMin = Math.min(first.years!, second.years!);
+      ageMax = Math.max(first.years!, second.years!);
+    }
+    const styles = pick(body.styles, PRACTICES);
+    const seeks = pick(body.seeks, ['Pareja', 'Hombre', 'Mujer']);
+    const limits = pick(body.limits, LIMITS);
+    const interests = pick(body.interests, INTERESTS);
+    if (styles.length === 0) return res.status(400).json({ error: 'Elige al menos una práctica. Así la afinidad tiene de dónde salir.', field: 'styles' });
+    if (seeks.length === 0) return res.status(400).json({ error: 'Elige a quién buscas.', field: 'seeks' });
+    const bond = BONDS.some((item) => item.id === body.bond)
+      ? String(body.bond)
+      : body.role === 'couple' ? 'pareja_que_juega' : 'solo_selectivo';
     try {
-      const id = insertUser(String(email).trim().toLowerCase(), hashPassword(String(password)), 0, person(
-        String(alias).trim(), role, city || 'Bogotá', years, years,
-        Array.isArray(seeks) ? seeks : [], Array.isArray(styles) ? styles : [],
-        'Cuenta nueva en Bogotá.', '', 70, [50, 50, 50, 50, 50], 0, 0, 1
+      const id = insertUser(email.email!, hashPassword(password), 0, person(
+        alias, 'Bogotá', ageMin, ageMax, 'Cuenta nueva en Bogotá.', '',
+        { role: body.role, seeks, styles, bond, limits, interests }, 0, 0, 1
       ));
       const row = rowById(id)!;
       res.json({ token: sign(id), profile: publicProfile(row, id), canSuper: false });
     } catch {
-      res.status(400).json({ error: 'Ese correo ya está en la sala.' });
+      res.status(400).json({ error: 'Ese correo ya está en la sala.', field: 'email' });
     }
   });
 
@@ -352,10 +494,12 @@ export function mountSway(app: Express) {
     const city = String(req.query.city || '');
     const role = String(req.query.role || '');
     const verified = req.query.verified === '1';
+    const seeAll = Boolean(me.is_super) && req.header('x-sway-mode') === 'super';
     const rows = db().prepare(`SELECT u.email, u.is_super, p.* FROM profiles p JOIN users u ON u.id = p.id
-      WHERE p.id != ? AND (? = '' OR p.city = ?) AND (? = '' OR p.role = ?) AND (? = 0 OR p.verified_app = 1)
-      ORDER BY p.affinity DESC`).all(me.id, city, city, role, role, verified ? 1 : 0) as ProfileRow[];
-    res.json({ people: rows.map((row) => publicProfile(row, me.id)) });
+      WHERE p.id != ? AND (? = '' OR p.city = ?) AND (? = '' OR p.role = ?) AND (? = 0 OR p.verified_app = 1) AND (? = 1 OR p.active = 1)`
+    ).all(me.id, city, city, role, role, verified ? 1 : 0, seeAll ? 1 : 0) as ProfileRow[];
+    const people = rows.map((row) => publicProfile(row, me.id)).sort((a, b) => b.affinity - a.affinity);
+    res.json({ people });
   });
 
   app.get('/api/sway/profiles/:id', auth, (req, res) => {
@@ -363,26 +507,41 @@ export function mountSway(app: Express) {
     if (!row) return res.status(404).json({ error: 'No está en la sala.' });
     const me = viewer(req);
     const posts = postsOf(row.id, me.id);
-    res.json({ profile: publicProfile(row, me.id), posts, chatOpen: canWrite(me, row) || canWrite(row, me) });
+    res.json({ profile: publicProfile(row, me.id), posts, liked: likedBy(row.id, me.id), chatOpen: row.id === me.id || canWrite(me, row) });
   });
 
   app.patch('/api/sway/profiles/:id', auth, superMode, (req, res) => {
     const row = rowById(Number(req.params.id));
     if (!row) return res.status(404).json({ error: 'No está en la sala.' });
     const body = req.body || {};
-    db().prepare(`UPDATE profiles SET alias = ?, bio = ?, city = ?, affinity = ?, axes = ?, verified_app = ?, verified_users = ?, active = ?, styles = ?, seeks = ? WHERE id = ?`).run(
+    const styles = Array.isArray(body.styles) ? pick(body.styles, PRACTICES) : parseList(row.styles);
+    const seeks = Array.isArray(body.seeks) ? pick(body.seeks, ['Pareja', 'Hombre', 'Mujer']) : parseList(row.seeks);
+    const limits = Array.isArray(body.limits) ? pick(body.limits, LIMITS) : parseList(row.limits || '[]');
+    const interests = Array.isArray(body.interests) ? pick(body.interests, INTERESTS) : parseList(row.interests || '[]');
+    const bond = BONDS.some((item) => item.id === body.bond) ? String(body.bond) : row.bond || 'social';
+    const verifiedApp = body.verifiedApp === undefined ? Boolean(row.verified_app) : Boolean(body.verifiedApp);
+    const verifiedUsers = body.verifiedUsers === undefined ? Boolean(row.verified_users) : Boolean(body.verifiedUsers);
+    db().prepare(`UPDATE profiles SET alias = ?, bio = ?, city = ?, bond = ?, limits = ?, interests = ?, styles = ?, seeks = ?, active = ?, taste_version = 1 WHERE id = ?`).run(
       body.alias ?? row.alias,
       body.bio ?? row.bio,
       body.city ?? row.city,
-      Number.isFinite(Number(body.affinity)) ? Number(body.affinity) : row.affinity,
-      Array.isArray(body.axes) ? JSON.stringify(body.axes) : row.axes,
-      body.verifiedApp === undefined ? row.verified_app : body.verifiedApp ? 1 : 0,
-      body.verifiedUsers === undefined ? row.verified_users : body.verifiedUsers ? 1 : 0,
+      bond,
+      JSON.stringify(limits),
+      JSON.stringify(interests),
+      JSON.stringify(styles),
+      JSON.stringify(seeks),
       body.active === undefined ? row.active : body.active ? 1 : 0,
-      Array.isArray(body.styles) ? JSON.stringify(body.styles) : row.styles,
-      Array.isArray(body.seeks) ? JSON.stringify(body.seeks) : row.seeks,
       row.id
     );
+    if (verifiedApp) db().prepare(`INSERT INTO verifications (subject_id, author_id, kind) SELECT ?, NULL, 'app' WHERE NOT EXISTS (SELECT 1 FROM verifications WHERE subject_id = ? AND kind = 'app')`).run(row.id, row.id);
+    else db().prepare(`DELETE FROM verifications WHERE subject_id = ? AND kind = 'app'`).run(row.id);
+    if (!verifiedUsers) db().prepare(`DELETE FROM verifications WHERE subject_id = ? AND kind = 'user'`).run(row.id);
+    else if (!(db().prepare(`SELECT 1 AS ok FROM verifications WHERE subject_id = ? AND kind = 'user'`).get(row.id))) {
+      db().prepare(`INSERT INTO verifications (subject_id, author_id, kind) VALUES (?, ?, 'user')`).run(row.id, viewer(req).id);
+    }
+    const appLeft = db().prepare(`SELECT COUNT(*) AS n FROM verifications WHERE subject_id = ? AND kind = 'app'`).get(row.id) as { n: number };
+    const userLeft = db().prepare(`SELECT COUNT(*) AS n FROM verifications WHERE subject_id = ? AND kind = 'user'`).get(row.id) as { n: number };
+    db().prepare('UPDATE profiles SET verified_app = ?, verified_users = ? WHERE id = ?').run(appLeft.n > 0 ? 1 : 0, userLeft.n > 0 ? 1 : 0, row.id);
     res.json({ profile: publicProfile(rowById(row.id)!, viewer(req).id) });
   });
 
@@ -451,7 +610,7 @@ export function mountSway(app: Express) {
     if (other.id !== me.id && !canWrite(me, other)) return res.status(403).json({ error: 'El chat se abre si los dos están activos y alguno tiene la verificación de la app.' });
     const messages = db().prepare(`SELECT id, sender_id AS senderId, body, created_at AS at FROM messages
       WHERE (sender_id = ? AND recipient_id = ?) OR (sender_id = ? AND recipient_id = ?) ORDER BY id`).all(me.id, other.id, other.id, me.id);
-    res.json({ messages, chatOpen: true });
+    res.json({ messages, chatOpen: true, alias: other.alias, photo: other.photo });
   });
 
   app.post('/api/sway/messages/:id', auth, (req, res) => {
@@ -481,13 +640,19 @@ export function mountSway(app: Express) {
 
   app.get('/api/sway/strip', auth, (req, res) => {
     const me = viewer(req);
-    const rows = db().prepare(`SELECT u.email, u.is_super, p.* FROM profiles p JOIN users u ON u.id = p.id WHERE p.id != ? ORDER BY p.affinity DESC LIMIT 4`).all(me.id) as ProfileRow[];
-    res.json({ people: rows.map((row) => publicProfile(row, me.id)) });
+    const rows = db().prepare(`SELECT u.email, u.is_super, p.* FROM profiles p JOIN users u ON u.id = p.id WHERE p.id != ? AND p.active = 1`).all(me.id) as ProfileRow[];
+    const people = rows.map((row) => publicProfile(row, me.id)).sort((a, b) => b.affinity - a.affinity).slice(0, 4);
+    res.json({ people });
   });
 }
 
 function postsOf(authorId: number, viewerId: number) {
   const rows = db().prepare('SELECT * FROM posts WHERE author_id = ? ORDER BY created_at DESC').all(authorId) as { id: number; author_id: number; body: string; created_at: string }[];
+  return rows.map((post) => postCard(post, viewerId));
+}
+
+function likedBy(authorId: number, viewerId: number) {
+  const rows = db().prepare(`SELECT p.* FROM posts p JOIN reactions r ON r.post_id = p.id AND r.user_id = ? AND r.kind = 'like' ORDER BY p.created_at DESC`).all(authorId) as { id: number; author_id: number; body: string; created_at: string }[];
   return rows.map((post) => postCard(post, viewerId));
 }
 
@@ -501,7 +666,12 @@ function postCard(post: { id: number; author_id: number; body: string; created_a
     id: post.id,
     body: post.body,
     at: post.created_at,
-    author: { id: author.id, alias: author.alias, photo: author.photo, affinity: author.affinity },
+    author: {
+      id: author.id,
+      alias: author.alias,
+      photo: author.photo,
+      affinity: author.id === viewerId ? null : readAffinity(tasteOf(rowById(viewerId)!), tasteOf(author)).score
+    },
     likes: likes.n,
     dislikes: dislikes.n,
     mine: mine?.kind || null,

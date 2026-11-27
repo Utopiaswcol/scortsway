@@ -41,7 +41,16 @@
     font-size: 0.68rem;
     letter-spacing: 0.22em;
     text-transform: uppercase;
-    color: #c4a574;
+    color: #e7b5a4;
+  }
+
+  .sway-outline {
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: rgba(0, 0, 0, 0.28);
+  }
+
+  .sway-bad {
+    border-color: #d06a45;
   }
 
   .sway-ring {

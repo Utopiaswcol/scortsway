@@ -70,7 +70,15 @@ export function SwayMural({ className = 'h-[68%] w-full' }: { className?: string
       aria-hidden="true"
     >
       <rect width="390" height="640" fill="#070605" />
-      <g stroke="#d7b07a" strokeWidth="1.1" fill="none" opacity="0.9">
+      <g opacity="0.55">
+        <path d="M28 150 C70 40, 150 70, 168 168 C186 266, 120 250, 96 188 C72 126, 70 210, 28 150 Z" fill="#8d3e28" />
+        <path d="M118 168 C150 120, 196 150, 188 214 C180 278, 112 250, 118 168 Z" fill="#1c3a52" />
+        <path d="M210 90 C270 20, 360 80, 348 190 C336 300, 250 250, 230 170 C210 90, 190 130, 210 90 Z" fill="#a34b32" />
+        <path d="M248 176 C290 130, 350 170, 336 230 C322 290, 250 270, 248 176 Z" fill="#c9843a" opacity="0.85" />
+        <path d="M40 420 L120 360 L150 470 L60 520 Z" fill="#14283a" />
+        <path d="M230 430 L320 390 L340 500 L240 530 Z" fill="#6e3424" />
+      </g>
+      <g stroke="#f2efe6" strokeWidth="1.15" fill="none" opacity="0.8">
         <path d="M40 80 C90 40, 150 70, 170 140 C190 210, 150 280, 120 340 C90 400, 70 470, 80 540" />
         <path d="M70 120 C110 90, 160 110, 175 170" />
         <path d="M118 168 C140 150, 168 160, 176 196 C184 232, 160 250, 132 246 C104 242, 96 210, 118 168 Z" />

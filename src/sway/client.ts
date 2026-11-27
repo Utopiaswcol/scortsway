@@ -7,16 +7,24 @@ export interface SwayPerson {
   ageMax: number;
   seeks: string[];
   styles: string[];
+  bond: string;
+  limits: string[];
+  interests: string[];
   bio: string;
   photo: string;
   affinity: number;
-  axes: number[];
+  bars: { label: string; value: number }[];
+  reason: string;
+  because: string;
+  self: boolean;
   verifiedApp: boolean;
   verifiedUsers: boolean;
+  verificationNote: string;
   active: boolean;
   following: boolean;
   followsYou: boolean;
   galleryOpen: boolean;
+  galleryCount: number;
   gallery: { id: number; url: string }[];
 }
 
@@ -24,7 +32,7 @@ export interface SwayPost {
   id: number;
   body: string;
   at: string;
-  author: { id: number; alias: string; photo: string; affinity: number };
+  author: { id: number; alias: string; photo: string; affinity: number | null };
   likes: number;
   dislikes: number;
   mine: 'like' | 'dislike' | null;
@@ -56,7 +64,11 @@ async function call<T>(path: string, options: RequestInit = {}, mode?: 'user' | 
   if (mode === 'super') headers.set('X-Sway-Mode', 'super');
   const response = await fetch(path, { ...options, headers });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || 'No se pudo completar.');
+  if (!response.ok) {
+    const error = new Error(data.error || 'No se pudo completar.') as Error & { field?: string };
+    error.field = data.field;
+    throw error;
+  }
   return data as T;
 }
 
@@ -66,14 +78,14 @@ export const swayApi = {
   signup: (body: Record<string, unknown>) =>
     call<SwaySession>('/api/sway/signup', { method: 'POST', body: JSON.stringify(body) }),
   me: () => call<{ profile: SwayPerson; canSuper: boolean }>('/api/sway/me'),
-  people: (query: { city?: string; role?: string; verified?: boolean }) => {
+  people: (query: { city?: string; role?: string; verified?: boolean }, mode?: 'user' | 'super') => {
     const params = new URLSearchParams();
     if (query.city) params.set('city', query.city);
     if (query.role) params.set('role', query.role);
     if (query.verified) params.set('verified', '1');
-    return call<{ people: SwayPerson[] }>(`/api/sway/people?${params}`);
+    return call<{ people: SwayPerson[] }>(`/api/sway/people?${params}`, {}, mode);
   },
-  profile: (id: number) => call<{ profile: SwayPerson; posts: SwayPost[]; chatOpen: boolean }>(`/api/sway/profiles/${id}`),
+  profile: (id: number) => call<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; chatOpen: boolean }>(`/api/sway/profiles/${id}`),
   saveProfile: (id: number, body: Record<string, unknown>) =>
     call<{ profile: SwayPerson }>(`/api/sway/profiles/${id}`, { method: 'PATCH', body: JSON.stringify(body) }, 'super'),
   follow: (id: number) => call<{ profile: SwayPerson }>(`/api/sway/follow/${id}`, { method: 'POST' }),
@@ -84,7 +96,7 @@ export const swayApi = {
     call<{ post: SwayPost }>(`/api/sway/posts/${id}/react`, { method: 'POST', body: JSON.stringify({ kind }) }),
   comment: (id: number, body: string) =>
     call<{ post: SwayPost }>(`/api/sway/posts/${id}/comments`, { method: 'POST', body: JSON.stringify({ body }) }),
-  messages: (id: number) => call<{ messages: { id: number; senderId: number; body: string; at: string }[] }>(`/api/sway/messages/${id}`),
+  messages: (id: number) => call<{ messages: { id: number; senderId: number; body: string; at: string }[]; alias: string; photo: string }>(`/api/sway/messages/${id}`),
   send: (id: number, body: string) => call(`/api/sway/messages/${id}`, { method: 'POST', body: JSON.stringify({ body }) }),
   notices: () => call<{ notices: { id: string; alias: string; photo: string; text: string; at: string }[] }>('/api/sway/notices'),
   strip: () => call<{ people: SwayPerson[] }>('/api/sway/strip')
