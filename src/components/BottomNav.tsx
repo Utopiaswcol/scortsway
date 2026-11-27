@@ -57,7 +57,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
       <button type="button" onClick={() => go(tab)} className="flex flex-1 flex-col items-center gap-1 py-1">
         <Icon className={`h-5 w-5 ${on ? 'text-[#d06a45]' : 'text-white/55'}`} strokeWidth={1.6} />
         <span className={`text-[10px] ${on ? 'text-[#d06a45]' : 'text-white/45'}`}>{label}</span>
-        <span className={`h-1 w-1 rounded-full ${on ? 'bg-[#c4a574]' : 'bg-transparent'}`} />
+        <span className={`h-1 w-1 rounded-full ${on ? 'bg-[#d06a45]' : 'bg-transparent'}`} />
       </button>
     );
   };
@@ -68,12 +68,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({
         <button type="button" onClick={() => (onInicio ? onInicio() : home())} className="flex flex-1 flex-col items-center gap-1 py-1">
           <Home className={`h-5 w-5 ${!doorActive && activeTab === 'feed' ? 'text-[#d06a45]' : 'text-white/55'}`} strokeWidth={1.6} />
           <span className={`text-[10px] ${!doorActive && activeTab === 'feed' ? 'text-[#d06a45]' : 'text-white/45'}`}>Inicio</span>
-          <span className={`h-1 w-1 rounded-full ${!doorActive && activeTab === 'feed' ? 'bg-[#c4a574]' : 'bg-transparent'}`} />
+          <span className={`h-1 w-1 rounded-full ${!doorActive && activeTab === 'feed' ? 'bg-[#d06a45]' : 'bg-transparent'}`} />
         </button>
         <button type="button" onClick={home} className="flex flex-1 flex-col items-center gap-1 py-1">
           <Search className={`h-5 w-5 ${!doorActive && activeTab === 'explore' ? 'text-[#d06a45]' : 'text-white/55'}`} strokeWidth={1.6} />
           <span className={`text-[10px] ${!doorActive && activeTab === 'explore' ? 'text-[#d06a45]' : 'text-white/45'}`}>Explorar</span>
-          <span className={`h-1 w-1 rounded-full ${!doorActive && activeTab === 'explore' ? 'bg-[#c4a574]' : 'bg-transparent'}`} />
+          <span className={`h-1 w-1 rounded-full ${!doorActive && activeTab === 'explore' ? 'bg-[#d06a45]' : 'bg-transparent'}`} />
         </button>
         <button
           type="button"

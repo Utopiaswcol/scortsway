@@ -13,13 +13,14 @@ export interface SwayPerson {
   bio: string;
   photo: string;
   affinity: number;
-  bars: { label: string; value: number }[];
+  bars: { label: string; value: number; detail: string }[];
   reason: string;
   because: string;
   self: boolean;
   verifiedApp: boolean;
   verifiedUsers: boolean;
   verificationNote: string;
+  vouched: boolean;
   active: boolean;
   following: boolean;
   followsYou: boolean;
@@ -37,6 +38,20 @@ export interface SwayPost {
   dislikes: number;
   mine: 'like' | 'dislike' | null;
   comments: { id: number; body: string; alias: string }[];
+}
+
+export interface SwayEvent {
+  id: number;
+  title: string;
+  day: string;
+  city: string;
+  audience: string;
+  spots: number;
+  host: string;
+  hostRole: string;
+  asks: number;
+  asked: boolean;
+  mine: boolean;
 }
 
 export interface SwaySession {
@@ -78,10 +93,12 @@ export const swayApi = {
   signup: (body: Record<string, unknown>) =>
     call<SwaySession>('/api/sway/signup', { method: 'POST', body: JSON.stringify(body) }),
   me: () => call<{ profile: SwayPerson; canSuper: boolean }>('/api/sway/me'),
-  people: (query: { city?: string; role?: string; verified?: boolean }, mode?: 'user' | 'super') => {
+  people: (query: { city?: string; role?: string; verified?: boolean; style?: string; band?: string }, mode?: 'user' | 'super') => {
     const params = new URLSearchParams();
     if (query.city) params.set('city', query.city);
     if (query.role) params.set('role', query.role);
+    if (query.style) params.set('style', query.style);
+    if (query.band) params.set('band', query.band);
     if (query.verified) params.set('verified', '1');
     return call<{ people: SwayPerson[] }>(`/api/sway/people?${params}`, {}, mode);
   },
@@ -89,8 +106,12 @@ export const swayApi = {
   saveProfile: (id: number, body: Record<string, unknown>) =>
     call<{ profile: SwayPerson }>(`/api/sway/profiles/${id}`, { method: 'PATCH', body: JSON.stringify(body) }, 'super'),
   follow: (id: number) => call<{ profile: SwayPerson }>(`/api/sway/follow/${id}`, { method: 'POST' }),
+  vouch: (id: number) => call<{ profile: SwayPerson }>(`/api/sway/vouch/${id}`, { method: 'POST' }),
   unfollow: (id: number) => call<{ profile: SwayPerson }>(`/api/sway/follow/${id}`, { method: 'DELETE' }),
-  feed: (tab: string) => call<{ posts?: SwayPost[]; events?: { id: number; title: string; day: string; city: string; audience: string; spots: number; host: string }[] }>(`/api/sway/feed?tab=${tab}`),
+  feed: (tab: string, mode?: 'user' | 'super') => call<{ posts?: SwayPost[]; events?: SwayEvent[]; canHost?: boolean }>(`/api/sway/feed?tab=${tab}`, {}, mode),
+  createEvent: (body: { title: string; day: string; audience: string; spots: number }, mode?: 'user' | 'super') =>
+    call('/api/sway/events', { method: 'POST', body: JSON.stringify(body) }, mode),
+  askEvent: (id: number) => call(`/api/sway/events/${id}/ask`, { method: 'POST' }),
   post: (body: string) => call<{ post: SwayPost }>('/api/sway/posts', { method: 'POST', body: JSON.stringify({ body }) }),
   react: (id: number, kind: 'like' | 'dislike') =>
     call<{ post: SwayPost }>(`/api/sway/posts/${id}/react`, { method: 'POST', body: JSON.stringify({ kind }) }),

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Express, Request, Response, NextFunction } from 'express';
-import { BONDS, INTERESTS, LIMITS, PRACTICES, ROOM, readAffinity, readSelf, type Role, type Taste } from '../sway/affinity';
+import { BONDS, INTERESTS, LIMITS, PRACTICES, ROOM, parseAge, parseEmail, readAffinity, readSelf, type Role, type Taste } from '../sway/affinity';
 
 interface ProfileRow {
   id: number;
@@ -136,6 +136,11 @@ function db() {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE INDEX IF NOT EXISTS verifications_subject_idx ON verifications (subject_id, kind);
+    CREATE TABLE IF NOT EXISTS event_requests (
+      event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      PRIMARY KEY (event_id, user_id)
+    );
   `);
   migrate();
   seed();
@@ -329,20 +334,11 @@ function pick(list: unknown, allowed: readonly string[]) {
 }
 
 function readAge(value: unknown) {
-  const text = String(value ?? '').trim();
-  if (!text) return { error: 'Escribe la edad.' };
-  if (!/^\d+$/.test(text)) return { error: 'La edad va en números, por ejemplo 34.' };
-  const years = Number(text);
-  if (years < 18) return { error: 'En SWAY se entra desde los 18.' };
-  if (years > 80) return { error: 'Escribe una edad entre 18 y 80.' };
-  return { years };
+  return parseAge(value);
 }
 
 function readEmail(value: unknown) {
-  const email = String(value ?? '').trim().toLowerCase();
-  if (!email) return { error: 'Escribe el correo.' };
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { error: 'Revisa el correo. Tiene que verse como nombre@correo.com.' };
-  return { email };
+  return parseEmail(value);
 }
 
 function rowById(id: number) {
@@ -361,6 +357,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     ? (db().prepare('SELECT id, url FROM gallery WHERE owner_id = ?').all(row.id) as { id: number; url: string }[])
     : [];
   const voices = db().prepare(`SELECT p.alias FROM verifications v JOIN profiles p ON p.id = v.author_id WHERE v.subject_id = ? AND v.kind = 'user' ORDER BY v.id`).all(row.id) as { alias: string }[];
+  const vouched = Boolean(viewerId && db().prepare(`SELECT 1 AS ok FROM verifications WHERE subject_id = ? AND author_id = ? AND kind = 'user'`).get(row.id, viewerId));
   const note = [
     row.verified_app ? 'Azul: la app revisó la cuenta.' : '',
     voices.length === 1 ? `Naranja: ${voices[0].alias} confirmó el trato.` : voices.length > 1 ? `Naranja: ${voices.map((voice) => voice.alias).join(', ')} confirmaron el trato.` : row.verified_users ? 'Naranja: otras personas de la sala confirmaron el trato.' : ''
@@ -387,6 +384,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     verifiedApp: Boolean(row.verified_app),
     verifiedUsers: Boolean(row.verified_users),
     verificationNote: note,
+    vouched,
     active: Boolean(row.active),
     following: viewerId ? Boolean(db().prepare('SELECT 1 AS ok FROM follows WHERE follower_id = ? AND followed_id = ?').get(viewerId, row.id)) : false,
     followsYou: viewerId ? Boolean(db().prepare('SELECT 1 AS ok FROM follows WHERE follower_id = ? AND followed_id = ?').get(row.id, viewerId)) : false,
@@ -493,12 +491,17 @@ export function mountSway(app: Express) {
     const me = viewer(req);
     const city = String(req.query.city || '');
     const role = String(req.query.role || '');
+    const style = String(req.query.style || '');
+    const band = String(req.query.band || '');
     const verified = req.query.verified === '1';
     const seeAll = Boolean(me.is_super) && req.header('x-sway-mode') === 'super';
     const rows = db().prepare(`SELECT u.email, u.is_super, p.* FROM profiles p JOIN users u ON u.id = p.id
       WHERE p.id != ? AND (? = '' OR p.city = ?) AND (? = '' OR p.role = ?) AND (? = 0 OR p.verified_app = 1) AND (? = 1 OR p.active = 1)`
     ).all(me.id, city, city, role, role, verified ? 1 : 0, seeAll ? 1 : 0) as ProfileRow[];
-    const people = rows.map((row) => publicProfile(row, me.id)).sort((a, b) => b.affinity - a.affinity);
+    const [from, to] = band === '18-30' ? [18, 30] : band === '31-40' ? [31, 40] : band === '41' ? [41, 80] : [0, 200];
+    const people = rows.map((row) => publicProfile(row, me.id))
+      .filter((person) => (!style || person.styles.includes(style)) && person.ageMax >= from && person.ageMin <= to)
+      .sort((a, b) => b.affinity - a.affinity || Number(b.verifiedApp) - Number(a.verifiedApp));
     res.json({ people });
   });
 
@@ -553,6 +556,19 @@ export function mountSway(app: Express) {
     res.json({ profile: publicProfile(rowById(id)!, me.id) });
   });
 
+  app.post('/api/sway/vouch/:id', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    const other = rowById(id);
+    if (!other || id === me.id) return res.status(400).json({ error: 'No puedes confirmarte a ti.' });
+    if (!me.verified_app) return res.status(403).json({ error: 'El chulo naranja lo dan las cuentas que la app ya revisó.' });
+    const follows = db().prepare('SELECT 1 AS ok FROM follows WHERE follower_id = ? AND followed_id = ?').get(me.id, id);
+    if (!follows) return res.status(403).json({ error: 'Primero sigue el perfil. Así la confirmación tiene peso.' });
+    db().prepare(`INSERT INTO verifications (subject_id, author_id, kind) SELECT ?, ?, 'user' WHERE NOT EXISTS (SELECT 1 FROM verifications WHERE subject_id = ? AND author_id = ? AND kind = 'user')`).run(id, me.id, id, me.id);
+    db().prepare('UPDATE profiles SET verified_users = 1 WHERE id = ?').run(id);
+    res.json({ profile: publicProfile(rowById(id)!, me.id) });
+  });
+
   app.delete('/api/sway/follow/:id', auth, (req, res) => {
     const me = viewer(req);
     const id = Number(req.params.id);
@@ -562,21 +578,57 @@ export function mountSway(app: Express) {
 
   app.get('/api/sway/feed', auth, (req, res) => {
     const me = viewer(req);
-    const tab = String(req.query.tab || 'general');
+    const tab = String(req.query.tab || 'para-ti');
+    const actingSuper = Boolean(me.is_super) && req.header('x-sway-mode') === 'super';
+    const canHost = me.role !== 'solo_male' || actingSuper;
     if (tab === 'eventos') {
-      const events = db().prepare(`SELECT e.id, e.title, e.day, e.city, e.audience, e.spots, p.alias AS host
-        FROM events e JOIN profiles p ON p.id = e.host_id ORDER BY e.id DESC`).all();
-      return res.json({ events });
+      const events = db().prepare(`SELECT e.id, e.title, e.day, e.city, e.audience, e.spots, e.host_id AS hostId, p.alias AS host, p.role AS hostRole
+        FROM events e JOIN profiles p ON p.id = e.host_id ORDER BY e.id DESC`).all() as { id: number; title: string; day: string; city: string; audience: string; spots: number; hostId: number; host: string; hostRole: string }[];
+      const listed = events.map((event) => {
+        const asks = (db().prepare('SELECT COUNT(*) AS n FROM event_requests WHERE event_id = ?').get(event.id) as { n: number }).n;
+        const asked = Boolean(db().prepare('SELECT 1 AS ok FROM event_requests WHERE event_id = ? AND user_id = ?').get(event.id, me.id));
+        return { ...event, asks, asked, mine: event.hostId === me.id };
+      });
+      return res.json({ events: listed, canHost });
     }
-    const rows = tab === 'seguidos'
-      ? db().prepare(`SELECT * FROM posts WHERE author_id IN (SELECT followed_id FROM follows WHERE follower_id = ?) ORDER BY created_at DESC`).all(me.id)
-      : db().prepare('SELECT * FROM posts ORDER BY created_at DESC').all();
-    res.json({ posts: (rows as { id: number; author_id: number; body: string; created_at: string }[]).map((post) => postCard(post, me.id)) });
+    const rows = db().prepare('SELECT * FROM posts ORDER BY created_at DESC').all() as { id: number; author_id: number; body: string; created_at: string }[];
+    const followed = new Set((db().prepare('SELECT followed_id FROM follows WHERE follower_id = ?').all(me.id) as { followed_id: number }[]).map((item) => item.followed_id));
+    const visible = rows.filter((post) => {
+      if (post.author_id === me.id) return tab !== 'seguidos' ? true : false;
+      if (tab === 'seguidos') return followed.has(post.author_id);
+      const author = rowById(post.author_id);
+      if (!author) return false;
+      return followed.has(post.author_id) || readAffinity(tasteOf(me), tasteOf(author)).score >= 70;
+    });
+    res.json({ posts: visible.map((post) => postCard(post, me.id)), canHost });
+  });
+
+  app.post('/api/sway/events', auth, (req, res) => {
+    const me = viewer(req);
+    const actingSuper = Boolean(me.is_super) && req.header('x-sway-mode') === 'super';
+    if (me.role === 'solo_male' && !actingSuper) return res.status(403).json({ error: 'Un hombre solo no abre la casa. Puede pedir lugar en un evento.' });
+    const title = String(req.body?.title || '').trim();
+    const day = String(req.body?.day || '').trim();
+    const audience = ['Parejas', 'Mujeres', 'Todos'].includes(req.body?.audience) ? req.body.audience : 'Todos';
+    const spots = Math.max(2, Math.min(30, Number(req.body?.spots) || 8));
+    if (title.length < 3 || day.length < 3) return res.status(400).json({ error: 'Escribe el nombre y el día.' });
+    db().prepare('INSERT INTO events (host_id, title, day, city, audience, spots) VALUES (?, ?, ?, ?, ?, ?)').run(me.id, title, day, me.city || 'Bogotá', audience, spots);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/sway/events/:id/ask', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    const event = db().prepare('SELECT host_id FROM events WHERE id = ?').get(id) as { host_id: number } | undefined;
+    if (!event) return res.status(404).json({ error: 'Ese evento ya no está.' });
+    if (event.host_id === me.id) return res.status(400).json({ error: 'Es tu casa.' });
+    db().prepare('INSERT OR IGNORE INTO event_requests (event_id, user_id) VALUES (?, ?)').run(id, me.id);
+    res.json({ ok: true });
   });
 
   app.post('/api/sway/posts', auth, (req, res) => {
     const me = viewer(req);
-    const body = String(req.body?.body || '').trim();
+    const body = String(req.body?.body || '').trim().slice(0, 240);
     if (body.length < 2) return res.status(400).json({ error: 'Escribe el post.' });
     const result = db().prepare('INSERT INTO posts (author_id, body) VALUES (?, ?)').run(me.id, body);
     const post = db().prepare('SELECT * FROM posts WHERE id = ?').get(Number(result.lastInsertRowid)) as { id: number; author_id: number; body: string; created_at: string };
@@ -596,7 +648,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/posts/:id/comments', auth, (req, res) => {
     const me = viewer(req);
-    const body = String(req.body?.body || '').trim();
+    const body = String(req.body?.body || '').trim().slice(0, 180);
     if (body.length < 1) return res.status(400).json({ error: 'Escribe el comentario.' });
     db().prepare('INSERT INTO comments (post_id, author_id, body) VALUES (?, ?, ?)').run(Number(req.params.id), me.id, body);
     const post = db().prepare('SELECT * FROM posts WHERE id = ?').get(Number(req.params.id)) as { id: number; author_id: number; body: string; created_at: string };
@@ -618,7 +670,7 @@ export function mountSway(app: Express) {
     const other = rowById(Number(req.params.id));
     if (!other) return res.status(404).json({ error: 'No está en la sala.' });
     if (!canWrite(me, other)) return res.status(403).json({ error: 'El chat se abre si los dos están activos y alguno tiene la verificación de la app.' });
-    const body = String(req.body?.body || '').trim();
+    const body = String(req.body?.body || '').trim().slice(0, 280);
     if (!body) return res.status(400).json({ error: 'Escribe el mensaje.' });
     db().prepare('INSERT INTO messages (sender_id, recipient_id, body) VALUES (?, ?, ?)').run(me.id, other.id, body);
     res.json({ ok: true });
@@ -630,9 +682,12 @@ export function mountSway(app: Express) {
       FROM messages m JOIN profiles p ON p.id = m.sender_id WHERE m.recipient_id = ? ORDER BY m.id DESC LIMIT 8`).all(me.id) as { id: number; alias: string; photo: string; body: string; at: string }[];
     const follows = db().prepare(`SELECT f.follower_id AS id, p.alias, p.photo, f.created_at AS at
       FROM follows f JOIN profiles p ON p.id = f.follower_id WHERE f.followed_id = ? ORDER BY f.created_at DESC LIMIT 8`).all(me.id) as { id: number; alias: string; photo: string; at: string }[];
+    const vouches = db().prepare(`SELECT v.id, p.alias, p.photo, v.created_at AS at
+      FROM verifications v JOIN profiles p ON p.id = v.author_id WHERE v.subject_id = ? AND v.kind = 'user' ORDER BY v.id DESC LIMIT 8`).all(me.id) as { id: number; alias: string; photo: string; at: string }[];
     res.json({
       notices: [
         ...messages.map((item) => ({ id: `m${item.id}`, alias: item.alias, photo: item.photo, text: item.body, at: item.at })),
+        ...vouches.map((item) => ({ id: `v${item.id}`, alias: item.alias, photo: item.photo, text: 'Confirmó el trato.', at: item.at })),
         ...follows.map((item) => ({ id: `f${item.id}`, alias: item.alias, photo: item.photo, text: 'Empezó a seguirte.', at: item.at }))
       ]
     });

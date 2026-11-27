@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { BadgeCheck, Heart, MapPin, Mars, MessageCircle, Pencil, ThumbsDown, ThumbsUp, Venus, X } from 'lucide-react';
 import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
-import { loadToken, saveToken, swayApi, type SwayPerson, type SwayPost } from '../sway/client';
-import { BONDS, INTERESTS, LIMITS, PRACTICES, bondLabel, readAffinity, type Taste } from '../sway/affinity';
+import { loadToken, saveToken, swayApi, type SwayEvent, type SwayPerson, type SwayPost } from '../sway/client';
+import { BONDS, INTERESTS, LIMITS, PRACTICES, bondLabel, parseAge, parseEmail, readAffinity, type Taste } from '../sway/affinity';
 
 type Gate = 'cover' | 'login' | 'join' | 'choose' | 'app';
 type Mode = 'user' | 'super';
@@ -21,6 +21,7 @@ export const SwayProduct: React.FC = () => {
   const [openId, setOpenId] = useState<number | null>(null);
   const [chatId, setChatId] = useState<number | null>(null);
   const [notices, setNotices] = useState(false);
+  const [sheet, setSheet] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -72,7 +73,7 @@ export const SwayProduct: React.FC = () => {
             viewer={me} onChat={() => setChatId(openId)}
           />
         )}
-        {chatId === null && openId === null && tab === 'feed' && <Feed onOpen={setOpenId} />}
+        {chatId === null && openId === null && tab === 'feed' && <Feed mode={mode} onOpen={setOpenId} />}
         {chatId === null && openId === null && tab === 'explore' && <Explore mode={mode} onOpen={setOpenId} />}
         {chatId === null && openId === null && tab === 'dual_profile' && me && (
           <ProfileView id={me.id} mode={mode} mine viewer={me} onSelf={setMe} onChat={() => undefined} />
@@ -85,10 +86,11 @@ export const SwayProduct: React.FC = () => {
           onInicio={() => { setOpenId(null); setTab('feed'); }}
           onHome={() => { setOpenId(null); setTab('explore'); }}
           onNotify={() => setNotices(true)}
-          onPropose={() => { setOpenId(null); setChatId(null); setTab('feed'); }}
+          onPropose={() => { setOpenId(null); setChatId(null); setSheet(true); }}
         />
       )}
       {notices && <Notices onClose={() => setNotices(false)} />}
+      {sheet && me && <Compose mode={mode} person={me} onClose={() => setSheet(false)} onPosted={() => { setSheet(false); setTab('feed'); }} />}
       {error && <p className="sr-only">{error}</p>}
     </div>
   );
@@ -121,14 +123,9 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
   );
 }
 
-function ageError(value: string, missing: string) {
-  const text = value.trim();
-  if (!text) return missing;
-  if (!/^\d+$/.test(text)) return 'La edad va en números, por ejemplo 34.';
-  const years = Number(text);
-  if (years < 18) return 'En SWAY se entra desde los 18.';
-  if (years > 80) return 'Escribe una edad entre 18 y 80.';
-  return '';
+function ageMessage(value: string, missing: string) {
+  if (!value.trim()) return missing;
+  return parseAge(value).error || '';
 }
 
 function Join({ onBack, onDone }: { onBack: () => void; onDone: (session: { token: string; profile: SwayPerson; canSuper: boolean }) => void }) {
@@ -150,14 +147,14 @@ function Join({ onBack, onDone }: { onBack: () => void; onDone: (session: { toke
   const fail = (next: string, name: string) => { setError(next); setField(name); };
   const continueStep = () => {
     if (alias.trim().length < 2) return fail('Escribe cómo quieres que te vean.', 'alias');
-    const first = ageError(age, 'Escribe la edad.');
+    const first = ageMessage(age, 'Escribe la edad.');
     if (first) return fail(first, 'age');
     if (role === 'couple') {
-      const second = ageError(ageMax, 'En una pareja escribe las dos edades.');
+      const second = ageMessage(ageMax, 'En una pareja escribe las dos edades.');
       if (second) return fail(second, 'ageMax');
     }
-    const clean = email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean)) return fail('Revisa el correo. Tiene que verse como nombre@correo.com.', 'email');
+    const mail = parseEmail(email);
+    if (mail.error) return fail(mail.error, 'email');
     if (password.length < 8) return fail(password ? 'La contraseña necesita 8 caracteres.' : 'Escribe una contraseña.', 'password');
     setError('');
     setField('');
@@ -168,7 +165,7 @@ function Join({ onBack, onDone }: { onBack: () => void; onDone: (session: { toke
     if (styles.length === 0) return fail('Elige al menos una práctica. Así la afinidad tiene de dónde salir.', 'styles');
     if (seeks.length === 0) return fail('Elige a quién buscas.', 'seeks');
     try {
-      onDone(await swayApi.signup({ email: email.trim().toLowerCase(), password, alias: alias.trim(), role, age: age.trim(), ageMax: ageMax.trim(), seeks, styles, bond, limits, interests }));
+      onDone(await swayApi.signup({ email: parseEmail(email).email, password, alias: alias.trim(), role, age: String(parseAge(age).years), ageMax: String(parseAge(ageMax).years || ''), seeks, styles, bond, limits, interests }));
     } catch (err) {
       const problem = err as Error & { field?: string };
       setError(problem.message || 'No se pudo crear.');
@@ -189,11 +186,11 @@ function Join({ onBack, onDone }: { onBack: () => void; onDone: (session: { toke
               <button key={id} type="button" onClick={() => setRole(id)} className={`h-11 flex-1 rounded-full border text-sm ${role === id ? 'border-[#d06a45] bg-[#d06a45]/18 text-white' : 'border-white/15 text-white/70'}`}>{label}</button>
             ))}
           </div>
-          <Field label="Nombre" value={alias} onChange={setAlias} bad={field === 'alias'} autoComplete="nickname" />
-          <Field label={role === 'couple' ? 'Tu edad' : 'Edad'} value={age} onChange={setAge} bad={field === 'age'} inputMode="numeric" />
-          {role === 'couple' && <Field label="Edad de la otra persona" value={ageMax} onChange={setAgeMax} bad={field === 'ageMax'} inputMode="numeric" />}
-          <Field label="Correo" value={email} onChange={setEmail} bad={field === 'email'} type="email" autoComplete="email" />
-          <Field label="Contraseña" value={password} onChange={setPassword} bad={field === 'password'} type="password" autoComplete="new-password" />
+          <Field label="Nombre" value={alias} onChange={setAlias} bad={field === 'alias'} error={field === 'alias' ? error : ''} autoComplete="nickname" />
+          <Field label={role === 'couple' ? 'Tu edad' : 'Edad'} value={age} onChange={setAge} bad={field === 'age'} error={field === 'age' ? error : ''} inputMode="numeric" />
+          {role === 'couple' && <Field label="Edad de la otra persona" value={ageMax} onChange={setAgeMax} bad={field === 'ageMax'} error={field === 'ageMax' ? error : ''} inputMode="numeric" />}
+          <Field label="Correo" value={email} onChange={setEmail} bad={field === 'email'} error={field === 'email' ? error : ''} type="email" autoComplete="email" />
+          <Field label="Contraseña" value={password} onChange={setPassword} bad={field === 'password'} error={field === 'password' ? error : ''} type="password" autoComplete="new-password" />
         </div>
       )}
       {step === 2 && (
@@ -205,17 +202,18 @@ function Join({ onBack, onDone }: { onBack: () => void; onDone: (session: { toke
           <Choice title="Intereses" options={[...INTERESTS]} selected={interests} onToggle={(value) => toggle(interests, value, setInterests)} />
         </div>
       )}
-      {error && <p className="relative mt-4 text-sm text-[#d06a45]">{error}</p>}
+      {error && !['alias', 'age', 'ageMax', 'email', 'password'].includes(field) && <p className="relative mt-4 text-sm text-[#d06a45]">{error}</p>}
       <button type="button" className="sway-clay relative mt-6 h-14 w-full rounded-2xl" onClick={step === 1 ? continueStep : submit}>{step === 1 ? 'Continuar' : 'Crear cuenta'}</button>
     </div>
   );
 }
 
-function Field({ label, value, onChange, bad, type = 'text', inputMode, autoComplete }: { label: string; value: string; onChange: (value: string) => void; bad?: boolean; type?: string; inputMode?: 'numeric' | 'email' | 'text'; autoComplete?: string }) {
+function Field({ label, value, onChange, bad, error, type = 'text', inputMode, autoComplete }: { label: string; value: string; onChange: (value: string) => void; bad?: boolean; error?: string; type?: string; inputMode?: 'numeric' | 'email' | 'text'; autoComplete?: string }) {
   return (
     <label className="block text-sm text-white/60">
       {label}
       <input className={`sway-field mt-1 ${bad ? 'sway-bad' : ''}`} type={type} inputMode={inputMode} autoComplete={autoComplete} value={value} onChange={(event) => onChange(event.target.value)} />
+      {error && <span className="mt-1 block text-sm text-[#d06a45]">{error}</span>}
     </label>
   );
 }
@@ -247,10 +245,12 @@ function Explore({ mode, onOpen }: { mode: Mode; onOpen: (id: number) => void })
   const [cityOnly, setCityOnly] = useState(true);
   const [role, setRole] = useState('');
   const [verified, setVerified] = useState(false);
+  const [band, setBand] = useState('');
+  const [style, setStyle] = useState('');
   const [people, setPeople] = useState<SwayPerson[]>([]);
   useEffect(() => {
-    swayApi.people({ city: cityOnly ? 'Bogotá' : '', role, verified }, mode).then((data) => setPeople(data.people)).catch(() => setPeople([]));
-  }, [cityOnly, role, verified, mode]);
+    swayApi.people({ city: cityOnly ? 'Bogotá' : '', role, verified, band, style }, mode).then((data) => setPeople(data.people)).catch(() => setPeople([]));
+  }, [cityOnly, role, verified, band, style, mode]);
   return (
     <div className="relative min-h-full pb-28">
       <div className="relative px-4 pt-5">
@@ -263,6 +263,12 @@ function Explore({ mode, onOpen }: { mode: Mode; onOpen: (id: number) => void })
           <Pill on={role === 'solo_male'} onClick={() => setRole((value) => value === 'solo_male' ? '' : 'solo_male')}>Hombre</Pill>
           <Pill on={role === 'solo_female'} onClick={() => setRole((value) => value === 'solo_female' ? '' : 'solo_female')}>Mujer</Pill>
           <Pill on={verified} onClick={() => setVerified((value) => !value)}>Verificados</Pill>
+          {([['', 'Todas'], ['18-30', '18–30'], ['31-40', '31–40'], ['41', '41+']] as const).map(([id, label]) => (
+            <Pill key={label} on={band === id} onClick={() => setBand(id)}>{label}</Pill>
+          ))}
+        </div>
+        <div className="scrollbar-none mt-2 flex gap-2 overflow-x-auto pb-1">
+          {PRACTICES.map((item) => <Pill key={item} on={style === item} onClick={() => setStyle((value) => value === item ? '' : item)}>{item}</Pill>)}
         </div>
         <div className="mt-4 space-y-3">
           {people.map((person) => <Card key={person.id} person={person} onOpen={() => onOpen(person.id)} />)}
@@ -347,25 +353,34 @@ function ProfileView({ id, mode, mine, viewer, onBack, onChat, onSelf }: { id: n
             <p className="sway-kicker">Afinidad de estilo</p>
             <p className="mt-2 font-sway text-7xl leading-none text-[#d06a45]">{person.affinity}%</p>
             <p className="mt-3 text-sm leading-relaxed text-white/70">{person.reason}</p>
-            <div className="mt-4 space-y-2">
+            <div className="mt-4 space-y-3">
               {person.bars.map((bar) => (
-                <div key={bar.label} className="flex items-center gap-3 text-sm text-white/70">
-                  <span className="w-24">{bar.label}</span>
-                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10"><span className="sway-bar block h-full" style={{ width: `${bar.value}%` }} /></span>
-                  <span className="w-9 text-right">{bar.value}%</span>
+                <div key={bar.label}>
+                  <div className="flex items-center gap-3 text-sm text-white/80">
+                    <span className="w-28">{bar.label}</span>
+                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10"><span className="sway-bar block h-full" style={{ width: `${bar.value}%` }} /></span>
+                    <span className="w-9 text-right">{bar.value}%</span>
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-white/50">{bar.detail}</p>
                 </div>
               ))}
             </div>
           </>
         )}
       </section>
-      {person.verificationNote && <p className="relative mt-3 text-xs leading-relaxed text-white/55">{person.verificationNote}</p>}
       {!mine && (
         <div className="relative mt-4 grid grid-cols-2 gap-2">
           <button type="button" disabled={!data.chatOpen} onClick={onChat} className="sway-outline flex h-12 items-center justify-center gap-2 rounded-2xl disabled:opacity-40"><Pencil className="h-4 w-4" />Mensaje</button>
-          <button type="button" onClick={() => (person.following ? swayApi.unfollow(person.id) : swayApi.follow(person.id)).then((next) => setData({ ...data, profile: next.profile }))} className={`h-12 rounded-2xl ${person.following ? 'bg-white text-black' : 'sway-outline'}`}>{person.following ? 'Siguiendo' : 'Seguir'}</button>
+          <button type="button" onClick={() => (person.following ? swayApi.unfollow(person.id) : swayApi.follow(person.id)).then((next) => setData({ ...data, profile: next.profile }))} className={`h-12 rounded-2xl border ${person.following ? 'border-[#d06a45] text-[#e7b5a4]' : 'sway-outline'}`}>{person.following ? 'Siguiendo' : 'Seguir'}</button>
         </div>
       )}
+      <section className="relative mt-4 rounded-3xl border border-white/10 bg-black/35 p-4 text-sm leading-relaxed text-white/70">
+        <p className="sway-kicker">Verificación</p>
+        <p className="mt-3"><span className="text-[#7eb6ff]">Azul, la app.</span> {person.verifiedApp ? 'SWAY revisó que la cuenta es real.' : 'Esta cuenta todavía espera la revisión de la app.'}</p>
+        <p className="mt-2"><span className="text-[#e08a62]">Naranja, la sala.</span> {person.verificationNote.includes('Naranja: ') ? person.verificationNote.split('Naranja: ')[1] : 'Aparece cuando alguien con el chulo azul sigue este perfil y confirma el trato.'}</p>
+        {!mine && person.following && viewer?.verifiedApp && !person.vouched && <button type="button" className="sway-outline mt-3 h-10 rounded-2xl px-4 text-sm" onClick={() => swayApi.vouch(person.id).then((next) => setData({ ...data, profile: next.profile }))}>Confirmar el trato</button>}
+        {!mine && person.vouched && <p className="mt-3 text-[#e7b5a4]">Ya confirmaste el trato.</p>}
+      </section>
       {!mine && !data.chatOpen && <p className="relative mt-2 text-xs text-white/45">El chat espera que los dos estén activos y que alguno tenga la verificación azul.</p>}
       {mode === 'super' && <button type="button" className="relative mt-3 text-sm text-[#d06a45]" onClick={() => setEditing((value) => !value)}>Editar este perfil</button>}
       {editing && viewer && <Editor person={person} viewer={viewer} onSaved={(next) => { setData({ ...data, profile: next }); if (mine) onSelf?.(next); setEditing(false); }} />}
@@ -396,17 +411,21 @@ function ProfileView({ id, mode, mine, viewer, onBack, onChat, onSelf }: { id: n
 
 function Declared({ person }: { person: SwayPerson }) {
   const groups = [
-    ['Prácticas', person.styles],
-    ['Relación', [bondLabel(person.bond), ...person.seeks.map((item) => `busca ${item}`)]],
-    ['Acuerdos', person.limits],
-    ['Intereses', person.interests]
+    ['Qué haces', person.styles],
+    ['A quién buscas', person.seeks],
+    ['Qué acuerdas', person.limits],
+    ['Qué te gusta', person.interests]
   ] as const;
   return (
     <div className="mt-4 space-y-3">
+      <p className="text-sm text-white/60">{bondLabel(person.bond)}. La sala lee esto. El porcentaje aparece en el perfil de otra persona.</p>
       {groups.map(([label, items]) => (
         <div key={label}>
           <p className="text-xs text-white/45">{label}</p>
-          <p className="mt-1 text-sm text-white/80">{items.length ? items.join(' · ') : 'Sin declarar'}</p>
+          <div className="mt-1 flex flex-wrap gap-1.5">
+            {items.length === 0 && <span className="text-sm text-white/40">Sin declarar</span>}
+            {items.map((item) => <span key={item} className="rounded-full border border-white/15 px-2.5 py-1 text-xs text-white/80">{item}</span>)}
+          </div>
         </div>
       ))}
     </div>
@@ -449,26 +468,27 @@ function Editor({ person, viewer, onSaved }: { person: SwayPerson; viewer: SwayP
   );
 }
 
-function Feed({ onOpen }: { onOpen: (id: number) => void }) {
-  const [tab, setTab] = useState<'general' | 'seguidos' | 'eventos'>('general');
+function Feed({ mode, onOpen }: { mode: Mode; onOpen: (id: number) => void }) {
+  const [tab, setTab] = useState<'para-ti' | 'seguidos' | 'eventos'>('para-ti');
   const [posts, setPosts] = useState<SwayPost[]>([]);
-  const [events, setEvents] = useState<{ id: number; title: string; day: string; city: string; audience: string; spots: number; host: string }[]>([]);
+  const [events, setEvents] = useState<SwayEvent[]>([]);
   const [strip, setStrip] = useState<SwayPerson[]>([]);
   const [draft, setDraft] = useState('');
-  const load = () => swayApi.feed(tab).then((data) => { setPosts(data.posts || []); setEvents(data.events || []); });
-  useEffect(() => { load().catch(() => undefined); }, [tab]);
+  const load = () => swayApi.feed(tab, mode).then((data) => { setPosts(data.posts || []); setEvents(data.events || []); });
+  useEffect(() => { load().catch(() => undefined); }, [tab, mode]);
   useEffect(() => { swayApi.strip().then((data) => setStrip(data.people)).catch(() => undefined); }, []);
   const publish = async () => {
     if (draft.trim().length < 2) return;
-    await swayApi.post(draft.trim());
+    await swayApi.post(draft.trim().slice(0, 240));
     setDraft('');
-    setTab('general');
-    load();
+    if (tab !== 'para-ti') setTab('para-ti');
+    else load();
   };
   return (
-    <div className="px-4 pb-28 pt-5">
+    <div className="px-5 pb-28 pt-6">
       <p className="sway-kicker">Cerca de tu estilo</p>
       <h1 className="mt-2 font-sway text-4xl text-[#d06a45]">Inicio</h1>
+      <p className="mt-2 text-sm text-white/55">Para ti junta a quien sigues y a quien pasa de 70%. El resto está en Explorar.</p>
       <div className="scrollbar-none mt-4 flex gap-3 overflow-x-auto pb-1">
         {strip.map((person) => (
           <button key={person.id} type="button" onClick={() => onOpen(person.id)} className="w-[4.6rem] shrink-0 rounded-3xl border border-white/10 bg-black/40 px-2 py-3 text-center">
@@ -479,13 +499,13 @@ function Feed({ onOpen }: { onOpen: (id: number) => void }) {
         ))}
       </div>
       <div className="mt-4 flex gap-2">
-        {([['general', 'General'], ['seguidos', 'Seguidos'], ['eventos', 'Eventos']] as const).map(([id, label]) => (
+        {([['para-ti', 'Para ti'], ['seguidos', 'Seguidos'], ['eventos', 'Eventos']] as const).map(([id, label]) => (
           <Pill key={id} on={tab === id} onClick={() => setTab(id)}>{label}</Pill>
         ))}
       </div>
       {tab !== 'eventos' && (
         <div className="mt-4 flex gap-2">
-          <input className="sway-field" placeholder="Un post" value={draft} onChange={(event) => setDraft(event.target.value)} />
+          <input className="sway-field" maxLength={240} placeholder="Un post, 240 caracteres" value={draft} onChange={(event) => setDraft(event.target.value)} />
           <button type="button" className="sway-clay rounded-xl px-4 text-sm" onClick={publish}>Publicar</button>
         </div>
       )}
@@ -493,12 +513,18 @@ function Feed({ onOpen }: { onOpen: (id: number) => void }) {
         {tab === 'eventos' && events.map((event) => (
           <article key={event.id} className="rounded-3xl border border-white/10 bg-black/40 p-4">
             <p className="font-sway text-3xl">{event.title}</p>
-            <p className="mt-1 text-sm text-[#c4a574]">{event.host}</p>
+            <p className="mt-1 text-sm text-[#e7b5a4]">{event.host}</p>
             <p className="mt-2 text-sm text-white/70">{event.day} · {event.city}</p>
             <p className="mt-1 text-sm text-white/55">{event.audience} · {event.spots} lugares</p>
+            <p className="mt-2 text-xs text-white/45">La dirección no se publica. La decide quien abre la casa.</p>
+            {event.mine ? <p className="mt-2 text-sm text-white/70">{event.asks} {event.asks === 1 ? 'persona pidió' : 'personas pidieron'} lugar.</p> : (
+              <button type="button" className="sway-outline mt-3 h-10 rounded-2xl px-4 text-sm" onClick={() => swayApi.askEvent(event.id).then(() => load())}>{event.asked ? 'Lugar pedido' : 'Pedir lugar'}</button>
+            )}
           </article>
         ))}
+        {tab === 'eventos' && events.length === 0 && <p className="text-sm text-white/50">Todavía no hay casa abierta. Una pareja o una mujer puede crear el evento desde el botón naranja.</p>}
         {tab !== 'eventos' && posts.map((post) => <PostCard key={post.id} post={post} onChange={(next) => setPosts((list) => list.map((item) => item.id === next.id ? next : item))} onOpen={() => onOpen(post.author.id)} />)}
+        {tab !== 'eventos' && posts.length === 0 && <p className="text-sm text-white/50">{tab === 'seguidos' ? 'Cuando sigas a alguien, sus posts llegan aquí.' : 'Nadie cerca de tu estilo ha escrito todavía.'}</p>}
       </div>
     </div>
   );
@@ -543,34 +569,91 @@ function PostCard({ post, onChange, onOpen }: { post: SwayPost; onChange: (post:
 }
 
 function Chat({ personId, mine, onBack }: { personId: number; mine: number; onBack: () => void }) {
-  const [lines, setLines] = useState<{ id: number; senderId: number; body: string }[]>([]);
+  const [lines, setLines] = useState<{ id: number; senderId: number; body: string; at?: string }[]>([]);
   const [alias, setAlias] = useState('');
+  const [photo, setPhoto] = useState('');
   const [text, setText] = useState('');
   const [error, setError] = useState('');
-  const load = () => swayApi.messages(personId).then((data) => { setLines(data.messages); setAlias(data.alias); }).catch((err) => setError(err instanceof Error ? err.message : 'Cerrado.'));
+  const load = () => swayApi.messages(personId).then((data) => { setLines(data.messages); setAlias(data.alias); setPhoto(data.photo); }).catch((err) => setError(err instanceof Error ? err.message : 'Cerrado.'));
   useEffect(() => { load(); }, [personId]);
   const send = async () => {
-    if (!text.trim()) return;
-    await swayApi.send(personId, text.trim());
+    const body = text.trim().slice(0, 280);
+    if (!body) return;
+    await swayApi.send(personId, body);
     setText('');
     load();
   };
   return (
-    <div className="flex h-full flex-col bg-black/35">
-      <div className="flex items-center gap-4 px-4 py-3">
+    <div className="flex h-full flex-col bg-black/45">
+      <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
         <button type="button" onClick={onBack} className="text-sm text-[#e7b5a4]">Volver</button>
-        <p className="font-sway text-2xl">{alias}</p>
+        <Face person={{ alias, photo }} size="h-10 w-10" />
+        <div>
+          <p className="font-sway text-2xl leading-none">{alias}</p>
+          <p className="mt-1 text-[11px] text-white/45">Conversación de a uno · 280 caracteres</p>
+        </div>
       </div>
-      <div className="flex-1 space-y-2 overflow-y-auto px-4">
+      <div className="flex-1 space-y-2 overflow-y-auto px-4 py-4">
         {error && <p className="text-sm text-[#d06a45]">{error}</p>}
-        {lines.map((line) => <p key={line.id} className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${line.senderId === mine ? 'sway-clay ml-auto' : 'border border-white/15'}`}>{line.body}</p>)}
+        {!error && lines.length === 0 && <p className="text-sm text-white/50">Escribe poco y claro.</p>}
+        {lines.map((line) => (
+          <p key={line.id} className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm leading-relaxed ${line.senderId === mine ? 'sway-clay ml-auto' : 'border border-white/15 bg-black/40'}`}>{line.body}</p>
+        ))}
       </div>
       {!error && (
-        <form className="flex gap-2 border-t border-white/10 p-3" onSubmit={(event) => { event.preventDefault(); send(); }}>
-          <input className="sway-field" value={text} onChange={(event) => setText(event.target.value)} placeholder="Mensaje" />
-          <button className="sway-clay rounded-xl px-4">Enviar</button>
+        <form className="border-t border-white/10 p-3" onSubmit={(event) => { event.preventDefault(); send(); }}>
+          <div className="flex gap-2">
+            <input className="sway-field" maxLength={280} value={text} onChange={(event) => setText(event.target.value)} placeholder="Mensaje" />
+            <button className="sway-clay rounded-xl px-4">Enviar</button>
+          </div>
+          <p className="mt-1 text-right text-[11px] text-white/40">{text.length}/280</p>
         </form>
       )}
+    </div>
+  );
+}
+
+function Compose({ person, mode, onClose, onPosted }: { person: SwayPerson; mode: Mode; onClose: () => void; onPosted: () => void }) {
+  const canHost = person.role !== 'solo_male' || mode === 'super';
+  const [event, setEvent] = useState(false);
+  const [title, setTitle] = useState('');
+  const [day, setDay] = useState('');
+  const [audience, setAudience] = useState('Todos');
+  const [spots, setSpots] = useState('8');
+  const [note, setNote] = useState('');
+  const create = async () => {
+    try {
+      await swayApi.createEvent({ title, day, audience, spots: Number(spots) || 8 }, mode);
+      onPosted();
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo crear.');
+    }
+  };
+  return (
+    <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col justify-end bg-black/70">
+      <div className="rounded-t-3xl border border-white/10 bg-[#100d0c] px-5 pb-8 pt-5">
+        <div className="flex items-center justify-between">
+          <h2 className="font-sway text-4xl text-[#d06a45]">{event ? 'La casa' : 'Publicar'}</h2>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-white/15 p-2"><X className="h-4 w-4" /></button>
+        </div>
+        {!event && (
+          <div className="mt-4 space-y-3">
+            <button type="button" className="sway-clay h-12 w-full rounded-2xl" onClick={onPosted}>Escribir en Inicio</button>
+            {canHost ? <button type="button" className="sway-outline h-12 w-full rounded-2xl" onClick={() => setEvent(true)}>Crear un evento</button> : <p className="text-sm text-white/55">Un hombre solo no abre la casa. Puede pedir lugar en un evento.</p>}
+          </div>
+        )}
+        {event && (
+          <div className="mt-4 space-y-3">
+            <Field label="Nombre" value={title} onChange={setTitle} />
+            <Field label="Día y hora" value={day} onChange={setDay} />
+            <Choice title="Quién puede llegar" options={['Parejas', 'Mujeres', 'Todos']} selected={[audience]} onToggle={setAudience} />
+            <Field label="Lugares" value={spots} onChange={setSpots} inputMode="numeric" />
+            <p className="text-xs text-white/45">La dirección no se publica. Quien pide lugar espera tu respuesta.</p>
+            {note && <p className="text-sm text-[#d06a45]">{note}</p>}
+            <button type="button" className="sway-clay h-12 w-full rounded-2xl" onClick={create}>Abrir la casa</button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

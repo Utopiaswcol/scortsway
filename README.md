@@ -25,7 +25,7 @@ Después de entrar, la app pregunta cómo quieres pasar:
 
 La sesión vive en la pestaña. Al cerrarla, hay que entrar de nuevo.
 
-La afinidad no es un número guardado. Se calcula entre quien mira y quien es mirado, con cuatro barras: prácticas, relación, acuerdos e intereses. Por eso el mismo perfil no marca lo mismo para todo el mundo.
+La afinidad se calcula entre quien mira y quien es mirado. Cada barra dice qué coincide: qué hacen, a quién buscan, qué acuerdan y qué les gusta. Inicio muestra a quien sigues y a quien pasa de 70%. Explorar es el directorio completo.
 
 ## Qué hay
 

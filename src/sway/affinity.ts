@@ -50,6 +50,7 @@ export interface Taste {
 export interface AffinityBar {
   label: string;
   value: number;
+  detail: string;
 }
 
 export interface AffinityReading {
@@ -116,6 +117,27 @@ function joinList(items: string[]) {
   return `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`;
 }
 
+function aside(items: string[]) {
+  return items.length ? ` Del otro lado: ${joinList(items)}.` : '';
+}
+
+export function parseAge(value: unknown) {
+  const raw = String(value ?? '').trim().toLowerCase().replace(/años?/g, '').replace(/[^\d]/g, '');
+  if (!String(value ?? '').trim()) return { error: 'Escribe la edad.' };
+  if (!raw || !/^\d{1,2}$/.test(raw)) return { error: 'La edad va en números, por ejemplo 34.' };
+  const years = Number(raw);
+  if (years < 18) return { error: 'En SWAY se entra desde los 18.' };
+  if (years > 80) return { error: 'Escribe una edad entre 18 y 80.' };
+  return { years };
+}
+
+export function parseEmail(value: unknown) {
+  const email = String(value ?? '').trim().toLowerCase().replace(/\s+/g, '');
+  if (!email) return { error: 'Escribe el correo.' };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { error: 'Revisa el correo. Tiene que verse como nombre@correo.com.' };
+  return { email };
+}
+
 export function readAffinity(viewer: Taste, other: Taste): AffinityReading {
   const practicas = closeness(viewer.styles, other.styles, PRACTICE_NEAR);
   const relacionScore = relacion(viewer, other);
@@ -125,29 +147,30 @@ export function readAffinity(viewer: Taste, other: Taste): AffinityReading {
   const sharedStyles = viewer.styles.filter((item) => other.styles.includes(item));
   const sharedLimits = viewer.limits.filter((item) => other.limits.includes(item));
   const sharedInterests = viewer.interests.filter((item) => other.interests.includes(item));
-  const search = wants(viewer.seeks, other.role) && wants(other.seeks, viewer.role)
-    ? 'La búsqueda es de ida y vuelta.'
-    : wants(viewer.seeks, other.role)
-      ? 'Encaja en lo que buscas.'
-      : wants(other.seeks, viewer.role)
-        ? 'Tú encajas en lo que busca.'
-        : 'La búsqueda no se cruza.';
-  const practiceLine = sharedStyles.length
-    ? `Comparten ${joinList(sharedStyles)}.`
-    : 'Las prácticas se tocan solo de lado.';
-  const limitLine = sharedLimits.length
-    ? `Acuerdan ${joinList(sharedLimits).toLowerCase()}.`
-    : 'Los acuerdos todavía no coinciden.';
-  const interestLine = sharedInterests.length ? `Les gusta ${joinList(sharedInterests).toLowerCase()}.` : '';
+  const otherStyles = other.styles.filter((item) => !sharedStyles.includes(item));
+  const otherLimits = other.limits.filter((item) => !sharedLimits.includes(item));
+  const otherInterests = other.interests.filter((item) => !sharedInterests.includes(item));
+  const forward = wants(viewer.seeks, other.role);
+  const back = wants(other.seeks, viewer.role);
+  const clash = CONFLICTS.some(([a, b]) => (viewer.limits.includes(a) && other.limits.includes(b)) || (viewer.limits.includes(b) && other.limits.includes(a)));
+  const search = forward && back
+    ? `la búsqueda cierra: tú buscas ${kindOf(other.role).toLowerCase()} y del otro lado buscan ${kindOf(viewer.role).toLowerCase()}`
+    : forward
+      ? `encaja en lo que buscas (${kindOf(other.role).toLowerCase()}), del otro lado buscan ${joinList(other.seeks).toLowerCase()}`
+      : back
+        ? `del otro lado te buscan, tú buscas ${joinList(viewer.seeks).toLowerCase()}`
+        : 'la búsqueda no se cruza';
+  const practice = sharedStyles.length ? `Comparten ${joinList(sharedStyles)}` : 'No comparten una práctica';
+  const limit = sharedLimits.length ? `En los acuerdos coinciden ${joinList(sharedLimits).toLowerCase()}.` : '';
   return {
     score,
     bars: [
-      { label: 'Prácticas', value: practicas },
-      { label: 'Relación', value: relacionScore },
-      { label: 'Acuerdos', value: acuerdosScore },
-      { label: 'Intereses', value: intereses }
+      { label: 'Qué hacen', value: practicas, detail: `${sharedStyles.length ? `En común: ${joinList(sharedStyles)}.` : 'Ninguna práctica igual.'}${aside(otherStyles)}` },
+      { label: 'A quién buscan', value: relacionScore, detail: `Tú buscas ${joinList(viewer.seeks).toLowerCase() || 'sin definir'}. Del otro lado buscan ${joinList(other.seeks).toLowerCase() || 'sin definir'}.` },
+      { label: 'Qué acuerdan', value: acuerdosScore, detail: `${sharedLimits.length ? `En común: ${joinList(sharedLimits)}.` : 'Ningún acuerdo igual.'}${aside(otherLimits)}${clash ? ' Chocan misma habitación y habitaciones separadas.' : ''}` },
+      { label: 'Qué les gusta', value: intereses, detail: `${sharedInterests.length ? `En común: ${joinList(sharedInterests)}.` : 'Ningún interés igual.'}${aside(otherInterests)}` }
     ],
-    reason: [practiceLine, limitLine, interestLine, search].filter(Boolean).join(' '),
+    reason: `${practice}, y ${search}. ${limit}`.trim(),
     because: sharedStyles.length ? sharedStyles.slice(0, 2).join(' · ') : 'Prácticas distintas',
     self: false
   };
