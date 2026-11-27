@@ -1,0 +1,91 @@
+export interface SwayPerson {
+  id: number;
+  alias: string;
+  role: 'solo_male' | 'solo_female' | 'couple';
+  city: string;
+  ageMin: number;
+  ageMax: number;
+  seeks: string[];
+  styles: string[];
+  bio: string;
+  photo: string;
+  affinity: number;
+  axes: number[];
+  verifiedApp: boolean;
+  verifiedUsers: boolean;
+  active: boolean;
+  following: boolean;
+  followsYou: boolean;
+  galleryOpen: boolean;
+  gallery: { id: number; url: string }[];
+}
+
+export interface SwayPost {
+  id: number;
+  body: string;
+  at: string;
+  author: { id: number; alias: string; photo: string; affinity: number };
+  likes: number;
+  dislikes: number;
+  mine: 'like' | 'dislike' | null;
+  comments: { id: number; body: string; alias: string }[];
+}
+
+export interface SwaySession {
+  token: string;
+  profile: SwayPerson;
+  canSuper: boolean;
+}
+
+const KEY = 'sway_token';
+
+export function loadToken() {
+  return sessionStorage.getItem(KEY) || '';
+}
+
+export function saveToken(token: string) {
+  if (token) sessionStorage.setItem(KEY, token);
+  else sessionStorage.removeItem(KEY);
+}
+
+async function call<T>(path: string, options: RequestInit = {}, mode?: 'user' | 'super'): Promise<T> {
+  const headers = new Headers(options.headers);
+  const token = loadToken();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (options.body) headers.set('Content-Type', 'application/json');
+  if (mode === 'super') headers.set('X-Sway-Mode', 'super');
+  const response = await fetch(path, { ...options, headers });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || 'No se pudo completar.');
+  return data as T;
+}
+
+export const swayApi = {
+  login: (email: string, password: string) =>
+    call<SwaySession>('/api/sway/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  signup: (body: Record<string, unknown>) =>
+    call<SwaySession>('/api/sway/signup', { method: 'POST', body: JSON.stringify(body) }),
+  me: () => call<{ profile: SwayPerson; canSuper: boolean }>('/api/sway/me'),
+  people: (query: { city?: string; role?: string; verified?: boolean }) => {
+    const params = new URLSearchParams();
+    if (query.city) params.set('city', query.city);
+    if (query.role) params.set('role', query.role);
+    if (query.verified) params.set('verified', '1');
+    return call<{ people: SwayPerson[] }>(`/api/sway/people?${params}`);
+  },
+  profile: (id: number) => call<{ profile: SwayPerson; posts: SwayPost[]; chatOpen: boolean }>(`/api/sway/profiles/${id}`),
+  saveProfile: (id: number, body: Record<string, unknown>) =>
+    call<{ profile: SwayPerson }>(`/api/sway/profiles/${id}`, { method: 'PATCH', body: JSON.stringify(body) }, 'super'),
+  follow: (id: number) => call<{ profile: SwayPerson }>(`/api/sway/follow/${id}`, { method: 'POST' }),
+  unfollow: (id: number) => call<{ profile: SwayPerson }>(`/api/sway/follow/${id}`, { method: 'DELETE' }),
+  feed: (tab: string) => call<{ posts?: SwayPost[]; events?: { id: number; title: string; day: string; city: string; audience: string; spots: number; host: string }[] }>(`/api/sway/feed?tab=${tab}`),
+  post: (body: string) => call<{ post: SwayPost }>('/api/sway/posts', { method: 'POST', body: JSON.stringify({ body }) }),
+  react: (id: number, kind: 'like' | 'dislike') =>
+    call<{ post: SwayPost }>(`/api/sway/posts/${id}/react`, { method: 'POST', body: JSON.stringify({ kind }) }),
+  comment: (id: number, body: string) =>
+    call<{ post: SwayPost }>(`/api/sway/posts/${id}/comments`, { method: 'POST', body: JSON.stringify({ body }) }),
+  messages: (id: number) => call<{ messages: { id: number; senderId: number; body: string; at: string }[] }>(`/api/sway/messages/${id}`),
+  send: (id: number, body: string) => call(`/api/sway/messages/${id}`, { method: 'POST', body: JSON.stringify({ body }) }),
+  notices: () => call<{ notices: { id: string; alias: string; photo: string; text: string; at: string }[] }>('/api/sway/notices'),
+  strip: () => call<{ people: SwayPerson[] }>('/api/sway/strip')
+};

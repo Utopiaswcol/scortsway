@@ -13,7 +13,8 @@ export type MainAppTab =
   | 'terminal'
   | 'code'
   | 'sql'
-  | 'docs';
+  | 'docs'
+  | 'feed';
 
 interface BottomNavProps {
   activeTab: MainAppTab;
@@ -21,6 +22,8 @@ interface BottomNavProps {
   onNotify?: () => void;
   onPropose?: () => void;
   onLeave?: () => void;
+  onHome?: () => void;
+  onInicio?: () => void;
   doorActive?: boolean;
 }
 
@@ -30,12 +33,21 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   onNotify,
   onPropose,
   onLeave,
+  onHome,
+  onInicio,
   doorActive = false
 }) => {
   const go = (tab: MainAppTab) => {
     haptics.selection();
     onLeave?.();
     setActiveTab(tab);
+  };
+
+  const home = () => {
+    haptics.selection();
+    onLeave?.();
+    onHome?.();
+    setActiveTab('explore');
   };
 
   const item = (tab: MainAppTab, label: string, icon: typeof Home) => {
@@ -53,12 +65,16 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#c4a574]/25 bg-gradient-to-t from-black via-black to-black/80 pb-safe pt-2 backdrop-blur-xl">
       <div className="mx-auto flex max-w-md items-end px-2">
-        <button type="button" onClick={() => go('explore')} className="flex flex-1 flex-col items-center gap-1 py-1">
-          <Home className="h-5 w-5 text-white/55" strokeWidth={1.6} />
-          <span className="text-[10px] text-white/45">Inicio</span>
-          <span className="h-1 w-1 rounded-full bg-transparent" />
+        <button type="button" onClick={() => (onInicio ? onInicio() : home())} className="flex flex-1 flex-col items-center gap-1 py-1">
+          <Home className={`h-5 w-5 ${!doorActive && activeTab === 'feed' ? 'text-[#d06a45]' : 'text-white/55'}`} strokeWidth={1.6} />
+          <span className={`text-[10px] ${!doorActive && activeTab === 'feed' ? 'text-[#d06a45]' : 'text-white/45'}`}>Inicio</span>
+          <span className={`h-1 w-1 rounded-full ${!doorActive && activeTab === 'feed' ? 'bg-[#c4a574]' : 'bg-transparent'}`} />
         </button>
-        {item('explore', 'Explorar', Search)}
+        <button type="button" onClick={home} className="flex flex-1 flex-col items-center gap-1 py-1">
+          <Search className={`h-5 w-5 ${!doorActive && activeTab === 'explore' ? 'text-[#d06a45]' : 'text-white/55'}`} strokeWidth={1.6} />
+          <span className={`text-[10px] ${!doorActive && activeTab === 'explore' ? 'text-[#d06a45]' : 'text-white/45'}`}>Explorar</span>
+          <span className={`h-1 w-1 rounded-full ${!doorActive && activeTab === 'explore' ? 'bg-[#c4a574]' : 'bg-transparent'}`} />
+        </button>
         <button
           type="button"
           onClick={() => {
@@ -72,7 +88,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
         </button>
         <button type="button" onClick={() => { haptics.selection(); onNotify?.(); }} className="flex flex-1 flex-col items-center gap-1 py-1">
           <Bell className="h-5 w-5 text-white/55" strokeWidth={1.6} />
-          <span className="text-[10px] text-white/45">Avisos</span>
+          <span className="text-[9px] leading-none text-white/45">Notificaciones</span>
           <span className="h-1 w-1 rounded-full bg-transparent" />
         </button>
         {item('dual_profile', 'Perfil', User)}

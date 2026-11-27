@@ -65,6 +65,9 @@ export const SwayProfile: React.FC<SwayProfileProps> = ({ person, mine, mineNote
                 </span>
               )}
             </div>
+            <p className={`mt-1 text-sm ${person.role === 'couple' ? 'text-[#c4a574]' : 'text-white/80'}`}>
+              {person.role === 'couple' ? 'Pareja' : person.role === 'solo_female' ? 'Mujer' : 'Hombre'}
+            </p>
             <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-white/75">
               <span className="inline-flex items-center gap-1">
                 <MapPin className="h-3.5 w-3.5 text-white/70" />
@@ -73,6 +76,15 @@ export const SwayProfile: React.FC<SwayProfileProps> = ({ person, mine, mineNote
               {ages && <span className="text-white/55">{ages}</span>}
             </p>
             {seek.label && <p className="mt-1.5 text-sm text-white/80">{seek.label}</p>}
+            {mine && person.tagline && person.tagline !== cityOf(person.location) && (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {person.tagline.split('·').map((taste) => taste.trim()).filter(Boolean).map((taste) => (
+                  <span key={taste} className="rounded-full border border-[#c4a574]/35 px-2.5 py-1 text-[11px] text-white/80">
+                    {taste}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -116,7 +128,7 @@ export const SwayProfile: React.FC<SwayProfileProps> = ({ person, mine, mineNote
         )}
 
         {mine && (
-          <p className="mt-6 text-sm leading-relaxed text-white/55">
+          <p className="mt-6 rounded-3xl border border-[#c4a574]/30 px-4 py-4 text-sm leading-relaxed text-white/70">
             {mineNote || 'Puedes recibir y contestar sin el plan. Escribir primero, a quien aún no te escribió, es el plan.'}
           </p>
         )}
@@ -161,6 +173,11 @@ export const SwayProfile: React.FC<SwayProfileProps> = ({ person, mine, mineNote
             <p className="sway-kicker">{mine ? 'Tu álbum' : 'Álbum'}</p>
             <p className="text-xs text-white/40">{album.count === 0 ? 'Vacío' : `${album.count} ${album.count === 1 ? 'foto' : 'fotos'}`}</p>
           </div>
+          {album.count === 0 && (
+            <div className="mt-3 flex h-24 items-center justify-center rounded-2xl border border-dashed border-[#c4a574]/40 text-sm text-white/45">
+              Sin fotos todavía
+            </div>
+          )}
           {album.count > 0 && (
             <div className="mt-3 grid grid-cols-3 gap-2">
               {(album.open ? [0] : Array.from({ length: Math.min(album.count, 3) }, (_, index) => index)).map((index) => (

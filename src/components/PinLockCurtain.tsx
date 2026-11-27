@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { ShieldCheck, Delete, AlertCircle, Eye, EyeOff } from 'lucide-react';
-import { CipherLockIcon } from './ui/AethelIcons';
+import { Delete, Eye, EyeOff, Lock } from 'lucide-react';
 import { haptics } from '../services/hapticsService';
 
 interface PinLockCurtainProps {
@@ -100,7 +99,7 @@ export const PinLockCurtain: React.FC<PinLockCurtainProps> = ({
         resetInactivityTimer();
       } else {
         haptics.warning();
-        setErrorMsg('PIN incorrecto. Usa 1234 (Pareja), 1235 (Mujer Sola) o 1236 (Hombre Solo)');
+        setErrorMsg('Ese PIN no abre.');
         setTimeout(() => {
           setEnteredPin('');
         }, 500);
@@ -129,86 +128,70 @@ export const PinLockCurtain: React.FC<PinLockCurtainProps> = ({
 
       {/* Cortina de Seguridad Anti-Snoop Lock */}
       {isLocked && (
-        <div className="fixed inset-0 z-[9999] bg-[#070709]/95 backdrop-blur-2xl flex flex-col items-center justify-center p-6 text-white select-none animate-fadeIn">
-          <div className="w-full max-w-xs flex flex-col items-center space-y-6">
-            {/* Logo e Icono de Bloqueo Sobrio */}
-            <div className="relative">
-              <CipherLockIcon size="xl" glow={true} />
-              <span className="absolute -bottom-1 -right-1 p-1 bg-emerald-950 border border-emerald-500/50 rounded-full text-emerald-400">
-                <ShieldCheck className="w-3.5 h-3.5" />
-              </span>
-            </div>
+        <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-black/95 p-6 text-white select-none backdrop-blur-2xl">
+          <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-56" />
+          <div className="relative flex w-full max-w-xs flex-col items-center">
+            <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#c4a574]/70">
+              <Lock className="h-6 w-6 text-[#c4a574]" strokeWidth={1.6} />
+            </span>
+            <h2 className="mt-5 font-sway text-5xl tracking-[0.08em]">SWAY</h2>
+            <span className="mt-3 h-px w-16 bg-gradient-to-r from-transparent via-[#c4a574] to-transparent" />
+            <p className="mt-3 text-sm text-white/60">Cuatro dígitos.</p>
 
-            <div className="text-center space-y-1">
-              <h2 className="text-xl font-black tracking-tight text-white">Bóveda Protegida</h2>
-              <p className="text-xs text-slate-400">
-                Ingresa tu PIN de 4 dígitos (1234 Pareja • 1235 Mujer • 1236 Hombre)
-              </p>
-            </div>
-
-            {/* Indicador de Dígitos */}
-            <div className="flex items-center space-x-4 my-2">
+            <div className="mt-6 flex items-center gap-3">
               {[0, 1, 2, 3].map((index) => {
                 const filled = enteredPin.length > index;
                 return (
                   <div
                     key={index}
-                    className={`w-4 h-4 rounded-full border-2 transition-all duration-200 ${
-                      filled
-                        ? 'bg-amber-400 border-amber-300 scale-110 shadow-[0_0_12px_rgba(245,158,11,0.5)]'
-                        : 'border-slate-700 bg-slate-900/80'
+                    className={`flex h-8 w-8 items-center justify-center rounded-full border font-sway text-lg transition-all ${
+                      filled ? 'border-[#d06a45] bg-[#d06a45]/25 text-white' : 'border-[#c4a574]/40 bg-transparent'
                     }`}
-                  />
+                  >
+                    {showPin && filled ? enteredPin[index] : filled ? <span className="h-2 w-2 rounded-full bg-[#d06a45]" /> : null}
+                  </div>
                 );
               })}
             </div>
 
-            {errorMsg && (
-              <div className="flex items-center space-x-1.5 text-xs text-rose-400 bg-rose-950/60 border border-rose-800/80 px-3 py-1.5 rounded-xl font-medium animate-bounce">
-                <AlertCircle className="w-3.5 h-3.5" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
+            {errorMsg && <p className="mt-4 text-sm text-[#d06a45]">{errorMsg}</p>}
 
-            {/* Teclado Numérico Oscuro Minimalista */}
-            <div className="grid grid-cols-3 gap-4 w-full max-w-[240px]">
+            <div className="mt-6 grid w-full max-w-[240px] grid-cols-3 gap-3">
               {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((num) => (
                 <button
                   key={num}
+                  type="button"
                   onClick={() => handleKeyPress(num)}
-                  className="w-16 h-16 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] active:bg-amber-500/20 border border-white/[0.08] text-xl font-bold text-white transition-all shadow-md active:scale-95 flex items-center justify-center mx-auto"
+                  className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.03] font-sway text-3xl active:border-[#c4a574]"
                 >
                   {num}
                 </button>
               ))}
-
               <button
+                type="button"
                 onClick={() => setShowPin(!showPin)}
-                className="w-16 h-16 rounded-2xl bg-transparent text-slate-500 hover:text-slate-300 transition-all flex items-center justify-center mx-auto text-xs"
-                title="Mostrar/Ocultar dígitos"
+                className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl text-[#c4a574]"
+                aria-label="Mostrar/Ocultar dígitos"
               >
-                {showPin ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                {showPin ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
               </button>
-
               <button
+                type="button"
                 onClick={() => handleKeyPress('0')}
-                className="w-16 h-16 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] active:bg-amber-500/20 border border-white/[0.08] text-xl font-bold text-white transition-all shadow-md active:scale-95 flex items-center justify-center mx-auto"
+                className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.03] font-sway text-3xl active:border-[#c4a574]"
               >
                 0
               </button>
-
               <button
+                type="button"
                 onClick={handleDelete}
-                className="w-16 h-16 rounded-2xl bg-white/[0.04] hover:bg-rose-950/40 border border-white/[0.08] text-slate-400 hover:text-rose-300 transition-all active:scale-95 flex items-center justify-center mx-auto"
-                title="Borrar dígito"
+                className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl text-[#c4a574]"
+                aria-label="Borrar dígito"
               >
-                <Delete className="w-5 h-5" />
+                <Delete className="h-5 w-5" />
               </button>
             </div>
-
-            <div className="pt-2 text-[10px] text-slate-500 text-center font-mono">
-              Aethel Anti-Snoop Lock • Inactividad 60s
-            </div>
+            <p className="mt-6 text-center text-xs text-white/40">Se cierra si dejas el teléfono quieto.</p>
           </div>
         </div>
       )}

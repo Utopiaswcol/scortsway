@@ -28,6 +28,7 @@ import { SwayCover } from './components/SwayCover';
 import { SwayJoin } from './components/SwayJoin';
 import { SwayChat } from './components/SwayChat';
 import { SwayDoor } from './components/SwayDoor';
+import { SwayProduct } from './components/SwayProduct';
 import {
   allowance,
   loadAccount,
@@ -44,6 +45,13 @@ import type { SystemCandidate } from './data/profilesData';
 import { Sparkles, ShieldAlert, CheckCircle2, Users, User, RefreshCw, Zap, ArrowRight, Layers } from 'lucide-react';
 
 export default function App() {
+  if (typeof window === 'undefined' || !new URLSearchParams(window.location.search).has('lab')) {
+    return <SwayProduct />;
+  }
+  return <LegacyApp />;
+}
+
+function LegacyApp() {
   const [activeTab, setActiveTab] = useState<MainAppTab>('explore');
   const [doorOpen, setDoorOpen] = useState<boolean>(() => sessionStorage.getItem('sway_door') === 'open');
   const openDoor = () => {
@@ -62,6 +70,7 @@ export default function App() {
   const [account, setAccount] = useState<SwayAccount | null>(() => loadAccount());
   const [plan, setPlan] = useState<SwayPlan | null>(() => loadPlan());
   const [showPropose, setShowPropose] = useState(false);
+  const [exploreList, setExploreList] = useState(0);
   const [doorMode, setDoorMode] = useState<'list' | 'detail' | 'form'>('list');
   const reportDoor = useCallback((mode: 'list' | 'detail' | 'form') => setDoorMode(mode), []);
   const onSwayTab = activeTab === 'explore' || activeTab === 'dual_profile';
@@ -463,7 +472,7 @@ export default function App() {
 
               {/* Primary View 1: Explorar & Match Feed */}
               {activeTab === 'explore' && (
-                <SwayExplore showBars={plan !== null} onMessage={openChat} />
+                <SwayExplore showBars={plan !== null} onMessage={openChat} listRequest={exploreList} />
               )}
 
               {/* Primary View 2: Agenda & Private Circles SW */}
@@ -503,6 +512,7 @@ export default function App() {
                 setActiveTab={setActiveTab}
                 doorActive={showPropose}
                 onLeave={() => setShowPropose(false)}
+                onHome={() => setExploreList((n) => n + 1)}
                 onNotify={() => setIsNotificationDrawerOpen(true)}
                 onPropose={() => setShowPropose(true)}
               />

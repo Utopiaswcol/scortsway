@@ -1,20 +1,38 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# SWAY
 
-# Run and deploy your AI Studio app
+Privado. Claro. Deseado. La sala de Bogotá.
 
-This contains everything you need to run your app locally.
+## Correrla en este computador
 
-View your app in AI Studio: https://ai.studio/apps/90f5f6ad-7874-4e0d-98e5-dbe0ca339bc0
+Hace falta Node.js 22.5 o más reciente.
 
-## Run Locally
+```
+npm install
+npm run dev
+```
 
-**Prerequisites:**  Node.js
+Abre http://127.0.0.1:3000 . El servidor trae la interfaz y la base. La base se crea sola en `data/sway.sqlite` la primera vez y se llena con la sala de Bogotá. Esa carpeta no se sube.
 
+## Usuario de prueba
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+Correo: `japyvivi@gmail.com`
+Contraseña: `12Javier82#`
+
+Después de entrar, la app pregunta cómo quieres pasar:
+
+- **Entrar como usuario.** Ves y escribes como cualquier perfil.
+- **Entrar como super usuario.** Puedes abrir “Editar este perfil” en cualquiera: nombre, bio, afinidad, los dos chulos y si el perfil está activo.
+
+La sesión vive en la pestaña. Al cerrarla, hay que entrar de nuevo.
+
+## Qué hay
+
+- Explorar, ordenado por afinidad. Filtros de ciudad, pareja, hombre, mujer y verificados.
+- Perfil con los dos chulos (azul de la app, naranja de otros usuarios), afinidad y galería. La galería se abre cuando los dos se siguen.
+- Inicio con General, Seguidos y Eventos. En un post solo hay me gusta, no me gusta y comentario.
+- Chat de a uno. Se abre si los dos perfiles están activos y al menos uno tiene el chulo azul.
+- El laboratorio viejo sigue en `http://127.0.0.1:3000/?lab=1`.
+
+## Publicar
+
+`npm run build` y luego `npm start`. El puerto lo toma de la variable `PORT`.

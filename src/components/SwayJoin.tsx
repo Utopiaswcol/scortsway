@@ -71,11 +71,18 @@ export const SwayJoin: React.FC<SwayJoinProps> = ({ onDone, onBack }) => {
   };
 
   return (
-    <div className="flex h-dvh flex-col bg-black px-5 py-6 text-white">
-      <button type="button" onClick={step === 1 ? onBack : () => setStep((step - 1) as 1 | 2)} className="mb-6 flex items-center gap-1 text-sm text-[#c4a574]">
+    <div className="relative flex h-dvh flex-col overflow-y-auto bg-black px-5 py-6 text-white">
+      <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-56" />
+      <button type="button" onClick={step === 1 ? onBack : () => setStep((step - 1) as 1 | 2)} className="relative mb-5 flex items-center gap-1 text-sm text-[#c4a574]">
         <ChevronLeft className="h-4 w-4" />
         Volver
       </button>
+      <div className="relative mb-6 flex gap-2">
+        {[1, 2, 3].map((n) => (
+          <span key={n} className={`h-1 flex-1 rounded-full ${step >= n ? 'bg-[#d06a45]' : 'bg-white/15'}`} />
+        ))}
+      </div>
+      <div className="relative">
       {step === 1 && (
         <>
           <h1 className="font-sway text-5xl">¿Quién entra?</h1>
@@ -90,7 +97,7 @@ export const SwayJoin: React.FC<SwayJoinProps> = ({ onDone, onBack }) => {
                 key={id}
                 type="button"
                 onClick={() => { setRole(id); setStep(2); }}
-                className="h-14 w-full rounded-2xl border border-[#c4a574]/50 text-lg"
+                className={`h-14 w-full rounded-2xl border text-lg ${id === 'couple' ? 'border-[#c4a574] text-[#c4a574]' : 'border-white/20'}`}
               >
                 {label}
               </button>
@@ -138,13 +145,16 @@ export const SwayJoin: React.FC<SwayJoinProps> = ({ onDone, onBack }) => {
               <button key={item} type="button" onClick={() => toggle(tastes, item, setTastes)} className={`rounded-full border px-3 py-1.5 text-sm ${tastes.includes(item) ? 'border-[#d06a45] bg-[#d06a45]/18 text-white' : 'border-white/15 text-white/70'}`}>{item}</button>
             ))}
           </div>
-          <label className="mt-6 block text-sm text-white/60">Foto</label>
-          <input type="file" accept="image/*" className="mt-2 text-sm" onChange={(e) => { const file = e.target.files?.[0]; if (file) readPhoto(file); }} />
+          <label className="mt-6 flex h-12 cursor-pointer items-center justify-center rounded-2xl border border-[#c4a574]/70 text-sm text-[#c4a574]">
+            {photo ? 'Cambiar la foto' : 'Elegir una foto'}
+            <input type="file" accept="image/*" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) readPhoto(file); }} />
+          </label>
           {photo && <img src={photo} alt="" className="mt-3 h-20 w-20 rounded-full object-cover" />}
           <button type="button" onClick={finish} className="sway-clay mt-8 h-12 w-full rounded-2xl">Entrar a SWAY</button>
           {error && <p className="mt-3 text-sm text-[#d06a45]">{error}</p>}
         </>
       )}
+      </div>
     </div>
   );
 };

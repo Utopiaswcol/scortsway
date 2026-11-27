@@ -55,6 +55,7 @@ import {
   getKeyPackageFromServer,
   runZeroKnowledgeTestSuite
 } from "./src/services/zeroKnowledgeVaultService.js";
+import { mountSway } from "./src/server/swayDb";
 import {
   getDensityRadarMetrics,
   hasActiveAccessPass,
@@ -64,7 +65,7 @@ import {
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT) || 3000;
 
   // Middleware de Hardening y Cabeceras HTTP Estrictas de Seguridad AppSec
   app.use((req, res, next) => {
@@ -82,6 +83,7 @@ async function startServer() {
   });
 
   app.use(express.json({ limit: "20mb" }));
+  mountSway(app);
 
   // API Route: Upload and Sanitize Media (EXIF Purge + WebP + SHA-256)
   app.post("/api/media/upload", async (req, res) => {

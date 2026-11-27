@@ -90,9 +90,9 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: {
           id: '/',
-          name: 'Aethel Vault',
-          short_name: 'Vault',
-          description: 'Plataforma privada de compatibilidad relacional, bóveda cifrada y comunicación segura.',
+          name: 'SWAY',
+          short_name: 'SWAY',
+          description: 'Privado. Claro. Deseado.',
           theme_color: '#070709',
           background_color: '#070709',
           display: 'standalone',

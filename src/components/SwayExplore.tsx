@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Heart, MapPin, Mars, ShieldCheck, SlidersHorizontal, Venus } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Heart, MapPin, Mars, ShieldCheck, Venus } from 'lucide-react';
 import { SYSTEM_10_ADDITIONAL_CANDIDATES, type SystemCandidate } from '../data/profilesData';
 import { SwayProfile } from './SwayProfile';
 import { SwayMural } from './SwayCover';
@@ -16,13 +16,18 @@ const FILTERS: { id: RoleFilter; label: string }[] = [
 interface SwayExploreProps {
   onMessage: (person: SystemCandidate) => void;
   showBars?: boolean;
+  listRequest?: number;
 }
 
-export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = false }) => {
+export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = false, listRequest = 0 }) => {
   const [role, setRole] = useState<RoleFilter>(null);
   const [onlyCity, setOnlyCity] = useState(true);
   const [onlyVerified, setOnlyVerified] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setOpenId(null);
+  }, [listRequest]);
 
   const people = useMemo(() => {
     return SYSTEM_10_ADDITIONAL_CANDIDATES.filter((c) => {
@@ -59,18 +64,9 @@ export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = 
         <header className="flex items-start justify-between">
           <div>
             <p className="font-sway text-5xl leading-none tracking-[0.04em]">SWAY</p>
-            <span className="mt-2 block h-px w-16 bg-gradient-to-r from-[#c4a574] to-transparent" />
+            <span className="mt-3 block h-px w-24 bg-gradient-to-r from-[#c4a574] via-[#c4a574] to-transparent" />
             <p className="mt-2 text-[11px] tracking-[0.42em] text-white/75">ENM</p>
           </div>
-          <button
-            type="button"
-            onClick={() => setOnlyVerified((v) => !v)}
-            className="relative rounded-full border border-white/25 p-2.5 text-white/80"
-            aria-label="Solo verificados"
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-            <span className={`absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full ${onlyVerified ? 'bg-[#7eb6ff]' : 'bg-[#d06a45]'}`} />
-          </button>
         </header>
 
         <h1 className="mt-6 font-sway text-4xl text-[#d06a45]">Explorar</h1>
