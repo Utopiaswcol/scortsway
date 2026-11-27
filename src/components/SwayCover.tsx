@@ -22,6 +22,7 @@ export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate }) => {
         <p className="mt-5 text-[1.05rem] tracking-[0.01em] text-white/95">
           Privado. Claro. Deseado.
         </p>
+        <p className="mt-2 text-xs tracking-[0.22em] text-white/45">vr 101</p>
 
         <button
           type="button"
