@@ -8,59 +8,56 @@ interface SwayCoverProps {
 
 export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate }) => {
   return (
-    <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-black text-white">
-      <div className="pointer-events-none absolute inset-0">
-        <SwayMural />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/25 to-black" />
+    <div className="relative mx-auto flex h-dvh w-full max-w-md flex-col overflow-hidden bg-[#0c0809]">
+      <div className="relative h-[49%] w-full shrink-0">
+        <img
+          src="/sway-login-art.jpg"
+          alt=""
+          className="h-full w-full object-cover object-center"
+          draggable={false}
+        />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-gradient-to-b from-transparent from-10% via-[#0c0809]/75 to-[#0c0809]" />
       </div>
 
-      <div className="relative z-10 mt-auto flex flex-col items-center px-8 pb-10 pt-6">
-        <h1 className="font-sway text-[4.6rem] leading-none tracking-[0.08em] text-white sm:text-7xl">
+      <div className="relative z-10 -mt-6 flex flex-1 flex-col items-center px-[2.35rem] pb-7">
+        <h1
+          className="font-sway text-[4.35rem] leading-none tracking-[0.14em] text-[#f7e9cf]"
+          style={{ textShadow: '0 0 24px rgba(247, 233, 207, 0.42), 0 0 52px rgba(247, 233, 207, 0.18)' }}
+        >
           SWAY
         </h1>
-        <span className="mt-3 h-px w-28 bg-gradient-to-r from-transparent via-[#c4a574] to-transparent" />
-        <p className="mt-5 text-[1.05rem] tracking-[0.01em] text-white/95">
+
+        <p className="mt-[1.15rem] font-sway text-[1.08rem] leading-none tracking-[0.02em] text-[#e9dcd6]">
           Privado. Claro. Deseado.
         </p>
-        <p className="mt-2 text-xs tracking-[0.22em] text-white/45">vr 101</p>
 
         <button
           type="button"
           onClick={onCreate}
-          className="sway-clay mt-9 h-14 w-full max-w-sm rounded-2xl text-[1.05rem] font-medium text-[#f7f1ea]"
+          className="mt-[2.1rem] flex h-[3.4rem] w-full items-center justify-center rounded-2xl border border-[#724339] bg-[#581715] font-sway text-[1.2rem] tracking-[0.01em] text-[#ffe8d6]"
         >
           Crear cuenta
         </button>
         <button
           type="button"
           onClick={onEnter}
-          className="mt-3 h-14 w-full max-w-sm rounded-2xl border border-[#c4a574]/70 bg-black/40 text-[1.05rem] font-medium text-white"
+          className="mt-[0.7rem] flex h-[3.4rem] w-full items-center justify-center rounded-2xl border border-[#5a4b46] bg-[#1f1514] font-sway text-[1.2rem] tracking-[0.01em] text-[#e9dcd6]"
         >
           Entrar
         </button>
 
-        <p className="mt-8 flex items-center gap-2 text-[0.8rem] text-[#c4a574]">
-          <Lock className="h-3.5 w-3.5" strokeWidth={1.75} />
-          Privacidad y seguridad garantizadas
-        </p>
-        <div className="mt-4 flex w-36 items-center gap-3 text-[#c4a574]">
-          <span className="h-px flex-1 bg-[#c4a574]/50" />
-          <CrownMark />
-          <span className="h-px flex-1 bg-[#c4a574]/50" />
+        <div className="mt-auto flex flex-col items-center pt-8">
+          <p className="flex items-center gap-2 text-[0.78rem] leading-none text-[#cfc8c0]">
+            <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.7} color="#cfc8c0" />
+            Privacidad y seguridad garantizadas
+          </p>
+          <p className="mt-[1.05rem] text-[0.95rem] tracking-[0.2em] text-[#dfd8d2]">+18</p>
+          <span className="mt-[1.15rem] h-px w-[3.6rem] bg-[#9e938f]" />
         </div>
-        <p className="mt-2 text-sm tracking-[0.2em] text-[#c4a574]">+18</p>
       </div>
     </div>
   );
 };
-
-function CrownMark() {
-  return (
-    <svg width="18" height="14" viewBox="0 0 18 14" fill="none" aria-hidden="true">
-      <path d="M1 11.5 L3.2 4.2 L6.4 8.2 L9 2.2 L11.6 8.2 L14.8 4.2 L17 11.5 Z" stroke="#c4a574" strokeWidth="1" fill="none" />
-    </svg>
-  );
-}
 
 export function SwayMural({ className = 'h-[68%] w-full' }: { className?: string }) {
   return (
