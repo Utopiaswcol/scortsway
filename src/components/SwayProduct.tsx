@@ -199,6 +199,7 @@ export const SwayProduct: React.FC = () => {
 function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { token: string; profile: SwayPerson; canSuper: boolean }) => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const submit = async () => {
     try {
@@ -217,7 +218,14 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
       <label className="relative mt-8 text-sm text-white/60">Correo</label>
       <input className="sway-field mt-1" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" />
       <label className="relative mt-4 text-sm text-white/60">Contraseña</label>
-      <input className="sway-field mt-1" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" />
+      <input className="sway-field mt-1" type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" />
+      <button
+        type="button"
+        onClick={() => setShowPassword((on) => !on)}
+        className="relative mt-2 self-start text-[0.78rem] tracking-[0.08em] text-[#c4a574]/75 transition-colors hover:text-[#c4a574]"
+      >
+        {showPassword ? 'Ocultar clave' : 'Ver clave'}
+      </button>
       {error && <p className="relative mt-3 text-sm text-[#d06a45]">{error}</p>}
       <button type="button" className="sway-clay relative mt-8 h-14 rounded-2xl" onClick={submit}>Entrar</button>
     </div>

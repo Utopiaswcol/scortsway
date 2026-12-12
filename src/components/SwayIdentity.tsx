@@ -212,6 +212,7 @@ export function SwayIdentity({
   const [partnerEmail, setPartnerEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [ageBand, setAgeBand] = useState<AgeBandId | ''>('');
   const [partnerAgeBand, setPartnerAgeBand] = useState<AgeBandId | ''>('');
   const [placeQuery, setPlaceQuery] = useState('');
@@ -471,7 +472,7 @@ export function SwayIdentity({
           <input
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            type="password"
+            type={showPassword ? 'text' : 'password'}
             autoComplete="new-password"
             placeholder="Tu clave"
             className={inputClass}
@@ -479,11 +480,18 @@ export function SwayIdentity({
           <input
             value={passwordConfirm}
             onChange={(event) => setPasswordConfirm(event.target.value)}
-            type="password"
+            type={showPassword ? 'text' : 'password'}
             autoComplete="new-password"
             placeholder="Confirma tu clave"
             className={inputClass}
           />
+          <button
+            type="button"
+            onClick={() => setShowPassword((on) => !on)}
+            className="mx-auto block text-center text-[0.78rem] tracking-[0.08em] text-[#d8c4a8]/62 transition-colors hover:text-[#e2c4b0]/88"
+          >
+            {showPassword ? 'Ocultar clave' : 'Ver clave'}
+          </button>
           <p className={`min-h-[1.1rem] text-center text-[0.78rem] tracking-[0.08em] ${strengthTone}`}>
             {strength ? `Fuerza: ${strength}` : '8 caracteres · una mayúscula · un número'}
           </p>
