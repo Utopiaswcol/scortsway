@@ -468,11 +468,16 @@ export function mountSway(app: Express) {
     if (first.error) return res.status(400).json({ error: first.error, field: 'age' });
     const ageMin = first.years!;
     const ageMax = first.years!;
+    const type = String(body.profileType || '').trim().toLowerCase();
+    if (!PROFILE_TYPES.includes(type as (typeof PROFILE_TYPES)[number])) {
+      return res.status(400).json({ error: 'Elige qué eres antes de crear la cuenta.' });
+    }
+    const role = roleFromType(type as (typeof PROFILE_TYPES)[number]);
     try {
       const id = insertUser(email.email!, hashPassword(password), 0, {
         alias,
-        role: 'solo_male',
-        profile_type: '',
+        role,
+        profile_type: type as ProfileType,
         city: 'Bogotá',
         age_min: ageMin,
         age_max: ageMax,
@@ -482,7 +487,7 @@ export function mountSway(app: Express) {
         photo: '',
         affinity: 0,
         axes: '[]',
-        bond: 'social',
+        bond: role === 'couple' ? 'pareja_que_juega' : 'solo_selectivo',
         limits: JSON.stringify(['Preservativo', 'Derecho a parar']),
         interests: '[]',
         taste_version: 0,

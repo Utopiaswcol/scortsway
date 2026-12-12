@@ -2,11 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { BadgeCheck, Heart, MapPin, Mars, MessageCircle, Pencil, ThumbsDown, ThumbsUp, Venus, X } from 'lucide-react';
 import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
-import { loadToken, saveToken, swayApi, type SwayEvent, type SwayPerson, type SwayPost } from '../sway/client';
+import { loadToken, saveToken, swayApi, type SwayEvent, type SwayPerson, type SwayPost, type SwayProfileType } from '../sway/client';
 import { BONDS, INTERESTS, LIMITS, PRACTICES, bondLabel, parseAge, parseEmail, readAffinity, type Taste } from '../sway/affinity';
 
 type Gate = 'cover' | 'login' | 'join' | 'who' | 'taste' | 'choose' | 'app';
 type Mode = 'user' | 'super';
+type ProfilePick = Exclude<SwayProfileType, ''>;
 
 function tasteOf(person: Pick<SwayPerson, 'role' | 'seeks' | 'styles' | 'bond' | 'limits' | 'interests'>): Taste {
   return { role: person.role, seeks: person.seeks, styles: person.styles, bond: person.bond, limits: person.limits, interests: person.interests };
@@ -42,6 +43,7 @@ export const SwayProduct: React.FC = () => {
   const [notices, setNotices] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [error, setError] = useState('');
+  const [draftType, setDraftType] = useState<ProfilePick | ''>('');
 
   useEffect(() => {
     const token = loadToken();
@@ -58,6 +60,7 @@ export const SwayProduct: React.FC = () => {
     setMe(session.profile);
     setCanSuper(session.canSuper);
     setError('');
+    setDraftType('');
     setGate(routeAfterAuth(session.profile, session.canSuper));
   };
 
@@ -66,10 +69,25 @@ export const SwayProduct: React.FC = () => {
     setGate(routeAfterAuth(profile, canSuper));
   };
 
-  if (gate === 'cover') return <SwayCover onCreate={() => setGate('join')} onEnter={() => setGate('login')} />;
+  if (gate === 'cover') return <SwayCover onCreate={() => { setDraftType(''); setGate('who'); }} onEnter={() => setGate('login')} />;
   if (gate === 'login') return <Login onBack={() => setGate('cover')} onDone={enter} />;
-  if (gate === 'join') return <Join onBack={() => setGate('cover')} onDone={enter} />;
-  if (gate === 'who') return <WhoAreYou onDone={continueOnboarding} />;
+  if (gate === 'who' || (gate === 'join' && !draftType)) {
+    return (
+      <WhoAreYou
+        onBack={() => { setDraftType(''); setGate('cover'); }}
+        onPick={async (type) => {
+          if (loadToken()) {
+            const next = await swayApi.setProfileType(type);
+            continueOnboarding(next.profile);
+            return;
+          }
+          setDraftType(type);
+          setGate('join');
+        }}
+      />
+    );
+  }
+  if (gate === 'join' && draftType) return <Join profileType={draftType} onBack={() => setGate('who')} onDone={enter} />;
   if (gate === 'taste' && me) return <TasteSetup person={me} onDone={continueOnboarding} />;
   if (gate === 'choose') {
     return (
@@ -155,7 +173,7 @@ function ageMessage(value: string, missing: string) {
   return parseAge(value).error || '';
 }
 
-function Join({ onBack, onDone }: { onBack: () => void; onDone: (session: { token: string; profile: SwayPerson; canSuper: boolean }) => void }) {
+function Join({ profileType, onBack, onDone }: { profileType: ProfilePick; onBack: () => void; onDone: (session: { token: string; profile: SwayPerson; canSuper: boolean }) => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [alias, setAlias] = useState('');
@@ -171,19 +189,26 @@ function Join({ onBack, onDone }: { onBack: () => void; onDone: (session: { toke
     if (mail.error) return fail(mail.error, 'email');
     if (password.length < 8) return fail(password ? 'La contraseña necesita 8 caracteres.' : 'Escribe una contraseña.', 'password');
     try {
-      onDone(await swayApi.signup({ email: parseEmail(email).email, password, alias: alias.trim(), age: String(parseAge(age).years) }));
+      onDone(await swayApi.signup({
+        email: parseEmail(email).email,
+        password,
+        alias: alias.trim(),
+        age: String(parseAge(age).years),
+        profileType,
+      }));
     } catch (err) {
       const problem = err as Error & { field?: string };
       setError(problem.message || 'No se pudo crear.');
       setField(problem.field || '');
     }
   };
+  const kind = profileType === 'pareja' ? 'Pareja' : profileType === 'mujer' ? 'Mujer' : 'Hombre';
   return (
     <div className="relative h-dvh overflow-y-auto bg-black px-6 py-8 text-white">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-64"><SwayMural className="h-full w-full" /><div className="absolute inset-0 bg-gradient-to-b from-black/20 to-black" /></div>
       <button type="button" onClick={onBack} className="relative text-sm text-[#e7b5a4]">Volver</button>
-      <h1 className="relative mt-8 font-sway text-5xl">Crear cuenta</h1>
-      <p className="relative mt-2 text-sm text-white/60">Bogotá es el primer cuarto. +18.</p>
+      <h1 className="relative mt-8 font-sway text-5xl">Tu cuenta</h1>
+      <p className="relative mt-2 text-sm text-white/60">{kind}. Bogotá. +18.</p>
       <div className="relative mt-6 space-y-3">
         <Field label="Nombre" value={alias} onChange={setAlias} bad={field === 'alias'} error={field === 'alias' ? error : ''} autoComplete="nickname" />
         <Field label="Edad" value={age} onChange={setAge} bad={field === 'age'} error={field === 'age' ? error : ''} inputMode="numeric" />
@@ -196,11 +221,11 @@ function Join({ onBack, onDone }: { onBack: () => void; onDone: (session: { toke
   );
 }
 
-function WhoAreYou({ onDone }: { onDone: (profile: SwayPerson) => void }) {
-  const [picked, setPicked] = useState<'hombre' | 'mujer' | 'pareja' | ''>('');
+function WhoAreYou({ onBack, onPick }: { onBack: () => void; onPick: (type: ProfilePick) => Promise<void> | void }) {
+  const [picked, setPicked] = useState<ProfilePick | ''>('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const choose = async (type: 'hombre' | 'mujer' | 'pareja') => {
+  const choose = async (type: ProfilePick) => {
     if (busy) return;
     softVibrate();
     setPicked(type);
@@ -208,12 +233,11 @@ function WhoAreYou({ onDone }: { onDone: (profile: SwayPerson) => void }) {
     setError('');
     try {
       await new Promise((resolve) => setTimeout(resolve, 160));
-      const next = await swayApi.setProfileType(type);
-      onDone(next.profile);
+      await onPick(type);
     } catch (err) {
       setBusy(false);
       setPicked('');
-      setError(err instanceof Error ? err.message : 'No se pudo guardar.');
+      setError(err instanceof Error ? err.message : 'No se pudo continuar.');
     }
   };
   return (
@@ -231,6 +255,7 @@ function WhoAreYou({ onDone }: { onDone: (profile: SwayPerson) => void }) {
             'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 200 200\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'n\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.85\' numOctaves=\'4\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23n)\' opacity=\'0.55\'/%3E%3C/svg%3E")',
         }}
       />
+      <button type="button" onClick={onBack} className="absolute left-6 top-8 z-10 text-sm text-[#f3e6d4]/70">Volver</button>
       <h1
         className="relative mt-[28vh] font-sway text-[clamp(2.6rem,11vw,3.4rem)] font-medium leading-none tracking-[0.01em] text-[#f3e6d4]"
         style={{ textShadow: '0 0 18px rgba(243,230,212,0.28), 0 0 40px rgba(200,133,78,0.18)' }}
