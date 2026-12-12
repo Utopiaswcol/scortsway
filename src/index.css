@@ -9,7 +9,7 @@
     --sway-cream: #f3e6d4;
     --sway-affinity: #d4b896;
     --sway-border-thin: rgba(203, 183, 164, 0.28);
-    --sway-card-bg: rgba(52, 22, 28, 0.58);
+    --sway-card-bg: rgba(62, 26, 32, 0.72);
     --sway-page-deep: #140406;
     --sway-warm-glow: rgba(200, 133, 78, 0.42);
   }
@@ -220,5 +220,20 @@
 
 .animate-breath-glow {
   animation: breathGlow 2.8s ease-in-out infinite;
+}
+
+@keyframes swayProfileIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sway-profile-enter {
+  animation: swayProfileIn 380ms ease-out both;
 }
 

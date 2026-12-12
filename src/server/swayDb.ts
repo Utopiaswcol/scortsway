@@ -936,7 +936,16 @@ export function mountSway(app: Express) {
         return true;
       })
       .map((row) => publicProfile(row, me.id))
-      .sort((a, b) => b.affinity - a.affinity || Number(b.verifiedApp) - Number(a.verifiedApp));
+      .sort((a, b) => {
+        const aff = b.affinity - a.affinity;
+        // Within similar affinity (±3), prefer same city as the viewer.
+        if (Math.abs(aff) <= 3) {
+          const aCity = a.city === me.city ? 1 : 0;
+          const bCity = b.city === me.city ? 1 : 0;
+          if (aCity !== bCity) return bCity - aCity;
+        }
+        return aff || Number(b.verifiedApp) - Number(a.verifiedApp);
+      });
     res.json({ people });
   });
 

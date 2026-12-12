@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BadgeCheck, Heart, MapPin, Mars, MessageCircle, Pencil, ThumbsDown, ThumbsUp, Venus, X } from 'lucide-react';
+import { MessageCircle, Pencil, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
 import { SwayIdentity } from './SwayIdentity';
@@ -186,17 +186,23 @@ export const SwayProduct: React.FC = () => {
       <main className="relative h-full overflow-y-auto">
         {chatId !== null && <Chat personId={chatId} mine={me!.id} onBack={() => setChatId(null)} />}
         {chatId === null && openId !== null && (
-          <ProfileView
-            id={openId}
-            mode={mode}
-            onBack={() => setOpenId(null)}
-            viewer={me} onChat={() => setChatId(openId)}
-          />
+          <div key={openId} className="sway-profile-enter">
+            <ProfileView
+              id={openId}
+              mode={mode}
+              onBack={() => setOpenId(null)}
+              viewer={me} onChat={() => setChatId(openId)}
+            />
+          </div>
         )}
         {chatId === null && openId === null && tab === 'feed' && <Feed mode={mode} onOpen={setOpenId} />}
-        {chatId === null && openId === null && tab === 'explore' && <Explore mode={mode} onOpen={setOpenId} />}
+        {chatId === null && openId === null && tab === 'explore' && (
+          <Explore mode={mode} city={me?.city || 'Bogotá'} onOpen={setOpenId} />
+        )}
         {chatId === null && openId === null && tab === 'dual_profile' && me && (
-          <ProfileView id={me.id} mode={mode} mine viewer={me} onSelf={setMe} onChat={() => undefined} />
+          <div className="sway-profile-enter">
+            <ProfileView id={me.id} mode={mode} mine viewer={me} onSelf={setMe} onChat={() => undefined} />
+          </div>
         )}
       </main>
       {chatId === null && (
@@ -600,43 +606,49 @@ function kindOf(role: SwayPerson['role']) {
   return role === 'couple' ? 'Pareja' : role === 'solo_female' ? 'Mujer' : 'Hombre';
 }
 
-function Face({ person, size = 'h-16 w-16' }: { person: { alias: string; photo: string }; size?: string }) {
+function typeLabel(person: Pick<SwayPerson, 'role' | 'profileType'>) {
+  if (person.profileType === 'pareja') return 'Pareja';
+  if (person.profileType === 'mujer') return 'Mujer';
+  if (person.profileType === 'hombre') return 'Hombre';
+  return kindOf(person.role);
+}
+
+function Face({ person, size = 'h-[4.75rem] w-[4.75rem]' }: { person: { alias: string; photo: string }; size?: string }) {
   const [ok, setOk] = useState(Boolean(person.photo));
   if (ok && person.photo) return <img src={person.photo} alt="" onError={() => setOk(false)} className={`sway-ring ${size} shrink-0 rounded-full object-cover`} />;
   return <span className={`sway-ring flex ${size} shrink-0 items-center justify-center rounded-full bg-[#3a241c] font-sway text-xl text-[#c4a574]`}>{person.alias.slice(0, 1)}</span>;
 }
 
-function Explore({ mode, onOpen }: { mode: Mode; onOpen: (id: number) => void }) {
+function Explore({ mode, city, onOpen }: { mode: Mode; city: string; onOpen: (id: number) => void }) {
   const [cityOnly, setCityOnly] = useState(true);
   const [role, setRole] = useState('');
-  const [verified, setVerified] = useState(false);
-  const [band, setBand] = useState('');
-  const [style, setStyle] = useState('');
   const [people, setPeople] = useState<SwayPerson[]>([]);
   useEffect(() => {
-    swayApi.people({ city: cityOnly ? 'Bogotá' : '', role, verified, band, style }, mode).then((data) => setPeople(data.people)).catch(() => setPeople([]));
-  }, [cityOnly, role, verified, band, style, mode]);
+    swayApi
+      .people({ city: cityOnly ? city : '', role }, mode)
+      .then((data) => setPeople(data.people))
+      .catch(() => setPeople([]));
+  }, [cityOnly, role, city, mode]);
   return (
     <div className="relative min-h-full pb-28">
-      <div className="relative px-4 pt-5">
-        <p className="font-sway text-5xl">SWAY</p>
-        <span className="mt-3 block h-px w-24 bg-[#b15a3c]" />
-        <h1 className="mt-5 font-sway text-[1.85rem] font-medium tracking-[0.02em] text-[#f3e6d4]/72">Explorar</h1>
-        <div className="scrollbar-none mt-4 flex gap-2 overflow-x-auto">
-          <Pill on={cityOnly} onClick={() => setCityOnly((value) => !value)}>{cityOnly ? 'Bogotá' : 'Colombia'}</Pill>
-          <Pill on={role === 'couple'} onClick={() => setRole((value) => value === 'couple' ? '' : 'couple')}>Pareja</Pill>
-          <Pill on={role === 'solo_male'} onClick={() => setRole((value) => value === 'solo_male' ? '' : 'solo_male')}>Hombre</Pill>
-          <Pill on={role === 'solo_female'} onClick={() => setRole((value) => value === 'solo_female' ? '' : 'solo_female')}>Mujer</Pill>
-          <Pill on={verified} onClick={() => setVerified((value) => !value)}>Verificados</Pill>
-          {([['', 'Todas'], ['18-30', '18–30'], ['31-40', '31–40'], ['41', '41+']] as const).map(([id, label]) => (
-            <Pill key={label} on={band === id} onClick={() => setBand(id)}>{label}</Pill>
+      <div className="relative px-5 pt-6">
+        <p className="font-sway text-[3.15rem] leading-none tracking-[0.03em] text-[#f3e6d4]">SWAY</p>
+        <h1 className="mt-3 font-sway text-[1.55rem] font-medium tracking-[0.04em] text-[#f3e6d4]/58">Explorar</h1>
+        <div className="scrollbar-none mt-6 flex gap-2.5 overflow-x-auto pb-1">
+          <Pill on={cityOnly} onClick={() => setCityOnly((value) => !value)}>{cityOnly ? city : 'Todas'}</Pill>
+          <Pill on={role === 'couple'} onClick={() => setRole((value) => (value === 'couple' ? '' : 'couple'))}>Pareja</Pill>
+          <Pill on={role === 'solo_female'} onClick={() => setRole((value) => (value === 'solo_female' ? '' : 'solo_female'))}>Mujer</Pill>
+          <Pill on={role === 'solo_male'} onClick={() => setRole((value) => (value === 'solo_male' ? '' : 'solo_male'))}>Hombre</Pill>
+        </div>
+        <div className="mt-6 space-y-4">
+          {people.length === 0 && (
+            <p className="sway-card rounded-[1.1rem] px-5 py-10 text-center font-sway text-lg text-[#f3e6d4]/48">
+              Nadie cerca con estos filtros.
+            </p>
+          )}
+          {people.map((person) => (
+            <Card key={person.id} person={person} onOpen={() => onOpen(person.id)} />
           ))}
-        </div>
-        <div className="scrollbar-none mt-2 flex gap-2 overflow-x-auto pb-1">
-          {PRACTICES.map((item) => <Pill key={item} on={style === item} onClick={() => setStyle((value) => value === item ? '' : item)}>{item}</Pill>)}
-        </div>
-        <div className="mt-4 space-y-3">
-          {people.map((person) => <Card key={person.id} person={person} onOpen={() => onOpen(person.id)} />)}
         </div>
       </div>
     </div>
@@ -644,31 +656,34 @@ function Explore({ mode, onOpen }: { mode: Mode; onOpen: (id: number) => void })
 }
 
 function Pill({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
-  return <button type="button" onClick={onClick} className={`sway-select shrink-0 rounded-full px-3 py-1.5 text-sm ${on ? 'sway-select-on' : ''}`}>{children}</button>;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`sway-select shrink-0 px-4 py-2 font-sway text-[1.02rem] tracking-[0.02em] ${on ? 'sway-select-on' : ''}`}
+    >
+      {children}
+    </button>
+  );
 }
 
 function Card({ person, onOpen }: { person: SwayPerson; onOpen: () => void }) {
-  const Kind = person.role === 'couple' ? Heart : person.role === 'solo_female' ? Venus : Mars;
+  const kind = typeLabel(person);
   return (
-    <button type="button" onClick={onOpen} className="sway-card w-full rounded-[1.35rem] p-4 text-left">
-      <div className="flex gap-3.5">
+    <button type="button" onClick={onOpen} className="sway-card w-full rounded-[1.1rem] px-5 py-5 text-left">
+      <div className="flex gap-4">
         <Face person={person} />
         <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <p className="text-xl leading-tight text-[#f3e6d4]">{person.alias}</p>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate font-sway text-[1.55rem] leading-tight tracking-[0.01em] text-[#f3e6d4]">{person.alias}</p>
               <Checks person={person} />
+              <p className={`mt-2 text-[0.92rem] tracking-[0.02em] ${kind === 'Pareja' ? 'text-[#c4a574]/88' : 'text-[#f3e6d4]/62'}`}>{kind}</p>
+              <p className="mt-1 text-[0.82rem] tracking-[0.03em] text-[#f3e6d4]/42">{person.city}</p>
             </div>
-            <p className="sway-affinity text-[2.35rem] leading-none">{person.affinity}%</p>
+            <p className="sway-affinity shrink-0 pt-0.5 text-[2.65rem] leading-none">{person.affinity}%</p>
           </div>
-          <p className={`mt-1 flex items-center gap-1 text-sm ${person.role === 'couple' ? 'text-[#c4a574]' : 'text-[#f3e6d4]/78'}`}><Kind className="h-3.5 w-3.5" />{kindOf(person.role)}</p>
-          <p className="mt-0.5 flex items-center gap-1 text-xs text-[#f3e6d4]/48"><MapPin className="h-3 w-3" />{person.city}</p>
-          <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-[#f3e6d4]/10"><div className="sway-bar h-full" style={{ width: `${person.affinity}%` }} /></div>
-          {person.because && <p className="mt-1.5 text-[11px] text-[#f3e6d4]/42">{person.because}</p>}
         </div>
-      </div>
-      <div className="mt-3.5 flex flex-wrap gap-1.5">
-        {person.styles.slice(0, 2).map((style) => <span key={style} className="rounded-full border border-[#cbb7a4]/28 px-2.5 py-1 text-[11px] text-[#f3e6d4]/72">{style}</span>)}
       </div>
     </button>
   );
@@ -677,9 +692,10 @@ function Card({ person, onOpen }: { person: SwayPerson; onOpen: () => void }) {
 function Checks({ person }: { person: Pick<SwayPerson, 'verifiedApp' | 'verifiedUsers'> }) {
   if (!person.verifiedApp && !person.verifiedUsers) return null;
   return (
-    <span className="mt-1 inline-flex gap-2">
-      {person.verifiedApp && <span className="inline-flex items-center gap-1 text-[11px] text-[#7eb6ff]"><BadgeCheck className="h-4 w-4" />App</span>}
-      {person.verifiedUsers && <span className="inline-flex items-center gap-1 text-[11px] text-[#e08a62]"><BadgeCheck className="h-4 w-4" />Sala</span>}
+    <span className="mt-1.5 inline-flex gap-2.5">
+      {person.verifiedApp && <span className="text-[11px] tracking-[0.04em] text-[#7eb6ff]/90">Verificado</span>}
+      {person.verifiedUsers && !person.verifiedApp && <span className="text-[11px] tracking-[0.04em] text-[#e08a62]/90">Sala</span>}
+      {person.verifiedUsers && person.verifiedApp && <span className="text-[11px] tracking-[0.04em] text-[#e08a62]/90">Sala</span>}
     </span>
   );
 }
