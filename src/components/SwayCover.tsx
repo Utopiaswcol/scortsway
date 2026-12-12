@@ -8,18 +8,22 @@ interface SwayCoverProps {
 
 export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate }) => {
   return (
-    <div className="relative mx-auto flex h-dvh w-full max-w-md flex-col overflow-hidden bg-[#0c0809]">
-      <div className="relative h-[52%] w-full shrink-0">
+    <div className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-hidden bg-[#0c0809]">
+      <div className="relative w-full shrink-0" style={{ height: 'min(52dvh, 28rem)' }}>
         <img
           src="/sway-cover-art.jpg"
           alt=""
-          className="h-full w-full object-cover object-[center_28%]"
+          width={780}
+          height={900}
+          decoding="async"
+          fetchPriority="high"
+          className="absolute inset-0 h-full w-full object-cover object-center"
           draggable={false}
         />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent from-5% via-[#0c0809]/65 to-[#0c0809]" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[42%] bg-gradient-to-b from-transparent via-[#0c0809]/55 to-[#0c0809]" />
       </div>
 
-      <div className="relative z-10 -mt-8 flex flex-1 flex-col items-center px-6 pb-7">
+      <div className="relative z-10 -mt-10 flex min-h-0 flex-1 flex-col items-center px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <h1
           className="font-sway text-[4.1rem] font-medium leading-none tracking-[0.16em] text-[#f7e9cf]"
           style={{
