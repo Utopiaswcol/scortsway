@@ -4,6 +4,7 @@ import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
 import { loadToken, saveToken, swayApi, type SwayEvent, type SwayPerson, type SwayPost, type SwayProfileType } from '../sway/client';
 import { BONDS, INTERESTS, LIMITS, PRACTICES, bondLabel, parseAge, parseEmail, readAffinity, type Taste } from '../sway/affinity';
+import { questionsFor } from '../sway/questions';
 
 type Gate = 'cover' | 'login' | 'join' | 'who' | 'taste' | 'choose' | 'app';
 type Mode = 'user' | 'super';
@@ -44,6 +45,7 @@ export const SwayProduct: React.FC = () => {
   const [sheet, setSheet] = useState(false);
   const [error, setError] = useState('');
   const [draftType, setDraftType] = useState<ProfilePick | ''>('');
+  const [draftAnswers, setDraftAnswers] = useState<number[]>([]);
 
   useEffect(() => {
     const token = loadToken();
@@ -61,6 +63,7 @@ export const SwayProduct: React.FC = () => {
     setCanSuper(session.canSuper);
     setError('');
     setDraftType('');
+    setDraftAnswers([]);
     setGate(routeAfterAuth(session.profile, session.canSuper));
   };
 
@@ -69,26 +72,47 @@ export const SwayProduct: React.FC = () => {
     setGate(routeAfterAuth(profile, canSuper));
   };
 
-  if (gate === 'cover') return <SwayCover onCreate={() => { setDraftType(''); setGate('who'); }} onEnter={() => setGate('login')} />;
+  if (gate === 'cover') return <SwayCover onCreate={() => { setDraftType(''); setDraftAnswers([]); setGate('who'); }} onEnter={() => setGate('login')} />;
   if (gate === 'login') return <Login onBack={() => setGate('cover')} onDone={enter} />;
-  if (gate === 'who' || (gate === 'join' && !draftType)) {
+  if (gate === 'who' || (gate === 'join' && !draftType) || (gate === 'taste' && !me && !draftType)) {
     return (
       <WhoAreYou
-        onBack={() => { setDraftType(''); setGate('cover'); }}
+        onBack={() => { setDraftType(''); setDraftAnswers([]); setGate('cover'); }}
         onPick={async (type) => {
           if (loadToken()) {
-            const next = await swayApi.setProfileType(type);
-            continueOnboarding(next.profile);
+            await swayApi.setProfileType(type);
+            setGate('taste');
             return;
           }
           setDraftType(type);
+          setDraftAnswers([]);
+          setGate('taste');
+        }}
+      />
+    );
+  }
+  if (gate === 'taste' && me) return <AffinityQuiz onDone={continueOnboarding} />;
+  if (gate === 'taste' && draftType) {
+    return (
+      <AffinityQuiz
+        guestType={draftType}
+        onGuestDone={(answers) => {
+          setDraftAnswers(answers);
           setGate('join');
         }}
       />
     );
   }
-  if (gate === 'join' && draftType) return <Join profileType={draftType} onBack={() => setGate('who')} onDone={enter} />;
-  if (gate === 'taste' && me) return <AffinityQuiz onDone={continueOnboarding} />;
+  if (gate === 'join' && draftType) {
+    return (
+      <Join
+        profileType={draftType}
+        answers={draftAnswers}
+        onBack={() => setGate('taste')}
+        onDone={enter}
+      />
+    );
+  }
   if (gate === 'choose') {
     return (
       <div className="relative flex h-dvh flex-col justify-end overflow-hidden bg-black px-6 pb-12 text-white">
@@ -173,7 +197,7 @@ function ageMessage(value: string, missing: string) {
   return parseAge(value).error || '';
 }
 
-function Join({ profileType, onBack, onDone }: { profileType: ProfilePick; onBack: () => void; onDone: (session: { token: string; profile: SwayPerson; canSuper: boolean }) => void }) {
+function Join({ profileType, answers, onBack, onDone }: { profileType: ProfilePick; answers: number[]; onBack: () => void; onDone: (session: { token: string; profile: SwayPerson; canSuper: boolean }) => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [alias, setAlias] = useState('');
@@ -188,6 +212,7 @@ function Join({ profileType, onBack, onDone }: { profileType: ProfilePick; onBac
     const mail = parseEmail(email);
     if (mail.error) return fail(mail.error, 'email');
     if (password.length < 8) return fail(password ? 'La contraseña necesita 8 caracteres.' : 'Escribe una contraseña.', 'password');
+    if (answers.length < 8) return fail('Completa las preguntas de afinidad antes de crear la cuenta.', '');
     try {
       onDone(await swayApi.signup({
         email: parseEmail(email).email,
@@ -195,6 +220,7 @@ function Join({ profileType, onBack, onDone }: { profileType: ProfilePick; onBac
         alias: alias.trim(),
         age: String(parseAge(age).years),
         profileType,
+        answers,
       }));
     } catch (err) {
       const problem = err as Error & { field?: string };
@@ -304,9 +330,18 @@ function WhoAreYou({ onBack: _onBack, onPick }: { onBack: () => void; onPick: (t
   );
 }
 
-function AffinityQuiz({ onDone }: { onDone: (profile: SwayPerson) => void }) {
-  const [loading, setLoading] = useState(true);
-  const [questions, setQuestions] = useState<{ index: number; id: string; prompt: string; options: string[] }[]>([]);
+function AffinityQuiz({ guestType, onDone, onGuestDone }: {
+  guestType?: ProfilePick;
+  onDone?: (profile: SwayPerson) => void;
+  onGuestDone?: (answers: number[]) => void;
+}) {
+  const guest = Boolean(guestType);
+  const [loading, setLoading] = useState(!guest);
+  const [questions, setQuestions] = useState<{ index: number; id: string; prompt: string; options: string[] }[]>(() => {
+    if (!guestType) return [];
+    return questionsFor(guestType).map((item, index) => ({ index, id: item.id, prompt: item.prompt, options: [...item.options] }));
+  });
+  const [answers, setAnswers] = useState<number[]>([]);
   const [step, setStep] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -314,6 +349,10 @@ function AffinityQuiz({ onDone }: { onDone: (profile: SwayPerson) => void }) {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    if (guest) {
+      setLoading(false);
+      return;
+    }
     let live = true;
     swayApi.quiz().then(async (data) => {
       if (!live) return;
@@ -324,7 +363,7 @@ function AffinityQuiz({ onDone }: { onDone: (profile: SwayPerson) => void }) {
       if (data.done) {
         setPhase('done');
         const me = await swayApi.me();
-        if (live) onDone(me.profile);
+        if (live) onDone?.(me.profile);
         return;
       }
       setLoading(false);
@@ -334,7 +373,7 @@ function AffinityQuiz({ onDone }: { onDone: (profile: SwayPerson) => void }) {
       setLoading(false);
     });
     return () => { live = false; };
-  }, [onDone]);
+  }, [guest, onDone]);
 
   const total = questions.length || 8;
   const current = questions[step];
@@ -348,11 +387,28 @@ function AffinityQuiz({ onDone }: { onDone: (profile: SwayPerson) => void }) {
     setError('');
     try {
       await new Promise((resolve) => setTimeout(resolve, 220));
+      if (guest) {
+        const nextAnswers = [...answers.slice(0, step), optionIndex];
+        setAnswers(nextAnswers);
+        if (nextAnswers.length >= total) {
+          setPhase('done');
+          await new Promise((resolve) => setTimeout(resolve, 900));
+          onGuestDone?.(nextAnswers);
+          return;
+        }
+        setPhase('leaving');
+        await new Promise((resolve) => setTimeout(resolve, 320));
+        setStep((value) => value + 1);
+        setPicked(null);
+        setPhase('ask');
+        setBusy(false);
+        return;
+      }
       const result = await swayApi.answerQuiz(current.index, optionIndex);
       if (result.done) {
         setPhase('done');
         await new Promise((resolve) => setTimeout(resolve, 900));
-        onDone(result.profile);
+        onDone?.(result.profile);
         return;
       }
       setPhase('leaving');

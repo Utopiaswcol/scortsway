@@ -485,27 +485,38 @@ export function mountSway(app: Express) {
       return res.status(400).json({ error: 'Elige qué eres antes de crear la cuenta.' });
     }
     const role = roleFromType(type as (typeof PROFILE_TYPES)[number]);
+    const questions = questionsFor(type as ProfilePick);
+    const rawAnswers = Array.isArray(body.answers) ? body.answers.map((item: unknown) => Number(item)) : [];
+    if (rawAnswers.length !== questions.length || rawAnswers.some((item: number) => !Number.isInteger(item) || item < 0 || item > 3)) {
+      return res.status(400).json({ error: 'Completa las preguntas de afinidad antes de crear la cuenta.' });
+    }
+    const taste = tasteFromAnswers(type as ProfilePick, rawAnswers);
     try {
       const id = insertUser(email.email!, hashPassword(password), 0, {
         alias,
-        role,
+        role: taste.role,
         profile_type: type as ProfileType,
         city: 'Bogotá',
         age_min: ageMin,
         age_max: ageMax,
-        seeks: '[]',
-        styles: '[]',
+        seeks: JSON.stringify(taste.seeks),
+        styles: JSON.stringify(taste.styles),
         bio: 'Cuenta nueva en Bogotá.',
         photo: '',
         affinity: 0,
         axes: '[]',
-        bond: role === 'couple' ? 'pareja_que_juega' : 'solo_selectivo',
-        limits: JSON.stringify(['Preservativo', 'Derecho a parar']),
-        interests: '[]',
-        taste_version: 0,
+        bond: taste.bond,
+        limits: JSON.stringify(taste.limits),
+        interests: JSON.stringify(taste.interests),
+        taste_version: 2,
         verified_app: 0,
         verified_users: 0,
         active: 1
+      });
+      const save = db().prepare(`INSERT INTO affinity_answers (user_id, block, q_index, question_id, option_index, option_label)
+        VALUES (?, ?, ?, ?, ?, ?)`);
+      questions.forEach((question, index) => {
+        save.run(id, QUIZ_BLOCK, index, question.id, rawAnswers[index], question.options[rawAnswers[index]]);
       });
       const row = rowById(id)!;
       res.json({ token: sign(id), profile: publicProfile(row, id), canSuper: false });
