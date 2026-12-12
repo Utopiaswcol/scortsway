@@ -19,7 +19,7 @@ function hasTaste(profile: SwayPerson) {
 
 function routeAfterAuth(profile: SwayPerson, canSuper: boolean): Gate {
   if (!profile.profileType) return 'who';
-  if (!hasTaste(profile)) return 'taste';
+  if (!profile.quizDone && !hasTaste(profile)) return 'taste';
   if (canSuper) return 'choose';
   return 'app';
 }
@@ -88,7 +88,7 @@ export const SwayProduct: React.FC = () => {
     );
   }
   if (gate === 'join' && draftType) return <Join profileType={draftType} onBack={() => setGate('who')} onDone={enter} />;
-  if (gate === 'taste' && me) return <TasteSetup person={me} onDone={continueOnboarding} />;
+  if (gate === 'taste' && me) return <AffinityQuiz onDone={continueOnboarding} />;
   if (gate === 'choose') {
     return (
       <div className="relative flex h-dvh flex-col justify-end overflow-hidden bg-black px-6 pb-12 text-white">
@@ -225,18 +225,20 @@ function WhoAreYou({ onBack: _onBack, onPick }: { onBack: () => void; onPick: (t
   const [picked, setPicked] = useState<ProfilePick | ''>('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const choose = async (type: ProfilePick) => {
+  const choose = (type: ProfilePick) => {
     if (busy) return;
     softVibrate();
     setPicked(type);
-    setBusy(true);
     setError('');
+  };
+  const confirm = async () => {
+    if (!picked || busy) return;
+    softVibrate();
+    setBusy(true);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 160));
-      await onPick(type);
+      await onPick(picked);
     } catch (err) {
       setBusy(false);
-      setPicked('');
       setError(err instanceof Error ? err.message : 'No se pudo continuar.');
     }
   };
@@ -274,7 +276,7 @@ function WhoAreYou({ onBack: _onBack, onPick }: { onBack: () => void; onPick: (t
             aria-label={hit.label}
             disabled={busy}
             onClick={() => choose(hit.id)}
-            className={`absolute left-[25.5%] h-[6.8%] w-[49%] rounded-[0.35rem] transition-[box-shadow,border-color,background-color] duration-150 ${
+            className={`absolute left-[25.5%] h-[6.8%] w-[49%] rounded-[0.35rem] transition-[box-shadow,border-color,background-color] duration-200 ${
               on
                 ? 'border border-[#f3e6d4] bg-black/25 shadow-[0_0_0_1px_rgba(243,230,212,0.55)]'
                 : 'border border-[#e8d5c0]/45 bg-black/10 shadow-[inset_0_0_0_1px_rgba(232,213,192,0.12)]'
@@ -283,59 +285,170 @@ function WhoAreYou({ onBack: _onBack, onPick }: { onBack: () => void; onPick: (t
           />
         );
       })}
-      {error && (
-        <p className="absolute inset-x-8 bottom-[14%] z-10 text-center text-sm text-[#e7b5a4]">{error}</p>
+      {picked && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={confirm}
+          className="absolute bottom-[11%] left-1/2 z-10 flex h-12 w-[56%] max-w-[16.5rem] -translate-x-1/2 items-center justify-center rounded-[0.45rem] border border-[#e8d5c0]/70 bg-black/45 font-sway text-[1.05rem] text-[#f3e6d4] transition-all duration-300"
+          style={{ animation: 'swayRise 340ms ease-out' }}
+        >
+          Continuar
+        </button>
       )}
+      {error && (
+        <p className="absolute inset-x-8 bottom-[5%] z-10 text-center text-sm text-[#e7b5a4]">{error}</p>
+      )}
+      <style>{`@keyframes swayRise{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}`}</style>
     </div>
   );
 }
 
-function TasteSetup({ person, onDone }: { person: SwayPerson; onDone: (profile: SwayPerson) => void }) {
-  const couple = person.profileType === 'pareja' || person.role === 'couple';
-  const [styles, setStyles] = useState<string[]>(person.styles);
-  const [seeks, setSeeks] = useState<string[]>(person.seeks);
-  const [limits, setLimits] = useState<string[]>(person.limits.length ? person.limits : ['Preservativo', 'Derecho a parar']);
-  const [interests, setInterests] = useState<string[]>(person.interests);
-  const [bond, setBond] = useState(couple ? 'pareja_que_juega' : person.bond === 'pareja_que_juega' ? 'solo_selectivo' : person.bond || 'solo_selectivo');
-  const [ageMax, setAgeMax] = useState(person.ageMax !== person.ageMin ? String(person.ageMax) : '');
+function AffinityQuiz({ onDone }: { onDone: (profile: SwayPerson) => void }) {
+  const [loading, setLoading] = useState(true);
+  const [questions, setQuestions] = useState<{ index: number; id: string; prompt: string; options: string[] }[]>([]);
+  const [step, setStep] = useState(0);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [phase, setPhase] = useState<'ask' | 'leaving' | 'done'>('ask');
   const [error, setError] = useState('');
-  const [field, setField] = useState('');
-  const toggle = (list: string[], value: string, setList: (next: string[]) => void) => setList(list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
-  const bonds = couple ? BONDS.filter((item) => item.id === 'pareja_que_juega' || item.id === 'social') : BONDS.filter((item) => item.id !== 'pareja_que_juega');
-  const submit = async () => {
-    if (styles.length === 0) return (setError('Elige al menos una práctica. Así la afinidad tiene de dónde salir.'), setField('styles'));
-    if (seeks.length === 0) return (setError('Elige a quién buscas.'), setField('seeks'));
-    if (couple) {
-      const second = ageMessage(ageMax, 'En una pareja escribe las dos edades.');
-      if (second) return (setError(second), setField('ageMax'));
-    }
+
+  useEffect(() => {
+    let live = true;
+    swayApi.quiz().then(async (data) => {
+      if (!live) return;
+      setQuestions(data.questions);
+      const answered = Object.keys(data.answers).map(Number).sort((a, b) => a - b);
+      const next = Math.min(answered.length, Math.max(data.questions.length - 1, 0));
+      setStep(data.done ? data.questions.length - 1 : next);
+      if (data.done) {
+        setPhase('done');
+        const me = await swayApi.me();
+        if (live) onDone(me.profile);
+        return;
+      }
+      setLoading(false);
+    }).catch((err) => {
+      if (!live) return;
+      setError(err instanceof Error ? err.message : 'No se pudo cargar el test.');
+      setLoading(false);
+    });
+    return () => { live = false; };
+  }, [onDone]);
+
+  const total = questions.length || 8;
+  const current = questions[step];
+  const progress = total > 1 ? step / (total - 1) : 0;
+
+  const select = async (optionIndex: number) => {
+    if (busy || !current || phase !== 'ask') return;
+    softVibrate();
+    setPicked(optionIndex);
+    setBusy(true);
+    setError('');
     try {
-      const next = await swayApi.saveTaste({ seeks, styles, bond, limits, interests, ageMax: couple ? ageMax : undefined });
-      onDone(next.profile);
+      await new Promise((resolve) => setTimeout(resolve, 220));
+      const result = await swayApi.answerQuiz(current.index, optionIndex);
+      if (result.done) {
+        setPhase('done');
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        onDone(result.profile);
+        return;
+      }
+      setPhase('leaving');
+      await new Promise((resolve) => setTimeout(resolve, 320));
+      setStep((value) => value + 1);
+      setPicked(null);
+      setPhase('ask');
+      setBusy(false);
     } catch (err) {
-      const problem = err as Error & { field?: string };
-      setError(problem.message || 'No se pudo guardar.');
-      setField(problem.field || '');
+      setBusy(false);
+      setPicked(null);
+      setError(err instanceof Error ? err.message : 'No se pudo guardar.');
     }
   };
-  return (
-    <div className="relative h-dvh overflow-y-auto bg-black px-6 py-8 text-white">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-64"><SwayMural className="h-full w-full" /><div className="absolute inset-0 bg-gradient-to-b from-black/20 to-black" /></div>
-      <p className="relative text-xs tracking-[0.18em] text-white/45">AFINIDAD</p>
-      <h1 className="relative mt-2 font-sway text-5xl">Tu estilo</h1>
-      <p className="relative mt-2 text-sm text-white/60">
-        {couple ? 'Como pareja, esto define con quién hay afinidad.' : person.profileType === 'mujer' ? 'Como mujer, esto define con quién hay afinidad.' : 'Como hombre, esto define con quién hay afinidad.'}
-      </p>
-      <div className="relative mt-6 space-y-5">
-        {couple && <Field label="Edad de la otra persona" value={ageMax} onChange={setAgeMax} bad={field === 'ageMax'} error={field === 'ageMax' ? error : ''} inputMode="numeric" />}
-        <Choice title="Buscan" options={['Pareja', 'Hombre', 'Mujer']} selected={seeks} onToggle={(value) => toggle(seeks, value, setSeeks)} />
-        <Choice title="Prácticas" options={[...PRACTICES]} selected={styles} onToggle={(value) => toggle(styles, value, setStyles)} />
-        <Choice title="Cómo se relacionan" options={bonds.map((item) => item.label)} selected={[bondLabel(bond)]} onToggle={(label) => setBond(bonds.find((item) => item.label === label)?.id || bond)} />
-        <Choice title="Acuerdos" options={[...LIMITS]} selected={limits} onToggle={(value) => toggle(limits, value, setLimits)} />
-        <Choice title="Intereses" options={[...INTERESTS]} selected={interests} onToggle={(value) => toggle(interests, value, setInterests)} />
+
+  if (loading) {
+    return (
+      <div className="flex h-dvh items-center justify-center bg-[#200308] font-sway text-[#f3e6d4]/70">
+        Cargando…
       </div>
-      {error && !['ageMax'].includes(field) && <p className="relative mt-4 text-sm text-[#d06a45]">{error}</p>}
-      <button type="button" className="sway-clay relative mt-6 h-14 w-full rounded-2xl" onClick={submit}>Entrar a la sala</button>
+    );
+  }
+
+  if (phase === 'done') {
+    return (
+      <div
+        className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col items-center justify-center overflow-hidden px-8"
+        style={{
+          background:
+            'radial-gradient(ellipse 120% 90% at 6% -8%, rgba(200,133,78,0.42) 0%, rgba(122,42,40,0.22) 28%, transparent 58%), linear-gradient(180deg, #5a1a1c 0%, #3a0d12 28%, #23090a 62%, #140406 100%)',
+        }}
+      >
+        <p className="font-sway text-3xl text-[#f3e6d4]" style={{ animation: 'swayFade 700ms ease' }}>Bloque completado</p>
+        <style>{`@keyframes swayFade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}`}</style>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-hidden px-7"
+      style={{
+        background:
+          'radial-gradient(ellipse 120% 90% at 6% -8%, rgba(200,133,78,0.48) 0%, rgba(122,42,40,0.24) 28%, transparent 58%), linear-gradient(180deg, #5a1a1c 0%, #3a0d12 28%, #23090a 62%, #140406 100%)',
+      }}
+    >
+      <div
+        className="pointer-events-none absolute inset-0 opacity-[0.2] mix-blend-overlay"
+        style={{
+          backgroundImage:
+            "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.7'/%3E%3C/svg%3E\")",
+        }}
+      />
+      <div className="relative pt-10 text-center">
+        <p className="text-[0.72rem] tracking-[0.22em] text-[#d8c4a8]/85">PREGUNTA {step + 1} DE {total}</p>
+        <div className="mx-auto mt-3 h-px w-[88%] overflow-hidden bg-[#cbb7a4]/25">
+          <div className="h-full bg-[#e8d5c0]/70 transition-[width] duration-500 ease-out" style={{ width: `${Math.max(8, progress * 100)}%` }} />
+        </div>
+      </div>
+
+      <div
+        key={current?.id || step}
+        className={`relative mt-[11%] flex flex-1 flex-col items-center ${phase === 'leaving' ? 'opacity-0 translate-y-[-6px]' : 'opacity-100 translate-y-0'} transition-all duration-[340ms] ease-out`}
+      >
+        <h1
+          className="max-w-[20rem] text-center font-sway text-[clamp(1.55rem,6.4vw,1.9rem)] font-medium leading-[1.25] tracking-[0.01em] text-[#f3e6d4]"
+          style={{ textShadow: '0 0 18px rgba(243,230,212,0.18)' }}
+        >
+          {current?.prompt}
+        </h1>
+        <div className="mt-10 flex w-full flex-col items-center gap-3.5">
+          {(current?.options || []).map((label, index) => {
+            const on = picked === index;
+            return (
+              <button
+                key={`${current?.id}-${label}`}
+                type="button"
+                disabled={busy}
+                onClick={() => select(index)}
+                className={`flex min-h-[3.2rem] w-[88%] max-w-[22rem] items-center justify-center rounded-[0.45rem] border px-4 py-3 text-center font-sway text-[0.98rem] leading-snug text-[#f3e6d4] transition-all duration-200 ${
+                  on
+                    ? 'border-[#f3e6d4]/95 bg-black/45 opacity-100 shadow-[0_0_0_1px_rgba(243,230,212,0.35)]'
+                    : 'border-[#cbb7a4]/45 bg-black/30 opacity-90'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        {error && <p className="mt-5 text-sm text-[#e7b5a4]">{error}</p>}
+      </div>
+
+      <p className="relative mb-8 mt-auto text-center text-[0.78rem] tracking-[0.08em] text-[#d8c4a8]/75">
+        Bloque 1 • Afinidad de estilo
+      </p>
     </div>
   );
 }

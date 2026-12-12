@@ -4,6 +4,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Express, Request, Response, NextFunction } from 'express';
 import { BONDS, INTERESTS, LIMITS, PRACTICES, ROOM, parseAge, parseEmail, readAffinity, readSelf, type Role, type Taste } from '../sway/affinity';
+import { QUIZ_BLOCK, questionsFor, tasteFromAnswers, type ProfilePick } from '../sway/questions';
 
 type ProfileType = 'hombre' | 'mujer' | 'pareja' | '';
 
@@ -158,6 +159,16 @@ function db() {
       event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
       user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
       PRIMARY KEY (event_id, user_id)
+    );
+    CREATE TABLE IF NOT EXISTS affinity_answers (
+      user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      block INTEGER NOT NULL,
+      q_index INTEGER NOT NULL,
+      question_id TEXT NOT NULL,
+      option_index INTEGER NOT NULL,
+      option_label TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (user_id, block, q_index)
     );
   `);
   migrate();
@@ -392,6 +403,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     alias: row.alias,
     role: row.role,
     profileType: (row.profile_type || '') as ProfileType,
+    quizDone: row.taste_version >= 2 || (db().prepare('SELECT COUNT(*) AS n FROM affinity_answers WHERE user_id = ? AND block = ?').get(row.id, QUIZ_BLOCK) as { n: number }).n >= 8,
     city: row.city,
     ageMin: row.age_min,
     ageMax: row.age_max,
@@ -548,6 +560,56 @@ export function mountSway(app: Express) {
       JSON.stringify(seeks), JSON.stringify(styles), bond, JSON.stringify(limits), JSON.stringify(interests), ageMin, ageMax, me.id
     );
     res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
+  });
+
+  app.get('/api/sway/quiz', auth, (req, res) => {
+    const me = viewer(req);
+    const type = (me.profile_type || '') as ProfilePick | '';
+    if (!type) return res.status(400).json({ error: 'Primero elige qué eres.' });
+    const questions = questionsFor(type);
+    const saved = db().prepare('SELECT q_index, option_index, option_label FROM affinity_answers WHERE user_id = ? AND block = ? ORDER BY q_index').all(me.id, QUIZ_BLOCK) as { q_index: number; option_index: number; option_label: string }[];
+    res.json({
+      block: QUIZ_BLOCK,
+      blockLabel: 'Afinidad de estilo',
+      profileType: type,
+      questions: questions.map((item, index) => ({ index, id: item.id, prompt: item.prompt, options: item.options })),
+      answers: Object.fromEntries(saved.map((item) => [item.q_index, { optionIndex: item.option_index, optionLabel: item.option_label }])),
+      done: saved.length >= questions.length,
+    });
+  });
+
+  app.post('/api/sway/quiz/answer', auth, (req, res) => {
+    const me = viewer(req);
+    const type = (me.profile_type || '') as ProfilePick | '';
+    if (!type) return res.status(400).json({ error: 'Primero elige qué eres.' });
+    const questions = questionsFor(type);
+    const qIndex = Number(req.body?.qIndex);
+    const optionIndex = Number(req.body?.optionIndex);
+    if (!Number.isInteger(qIndex) || qIndex < 0 || qIndex >= questions.length) {
+      return res.status(400).json({ error: 'Esa pregunta no existe.' });
+    }
+    if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex > 3) {
+      return res.status(400).json({ error: 'Elige una opción.' });
+    }
+    const question = questions[qIndex];
+    const label = question.options[optionIndex];
+    db().prepare(`INSERT INTO affinity_answers (user_id, block, q_index, question_id, option_index, option_label)
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(user_id, block, q_index) DO UPDATE SET question_id = excluded.question_id, option_index = excluded.option_index, option_label = excluded.option_label, created_at = datetime('now')`).run(
+      me.id, QUIZ_BLOCK, qIndex, question.id, optionIndex, label
+    );
+    const count = (db().prepare('SELECT COUNT(*) AS n FROM affinity_answers WHERE user_id = ? AND block = ?').get(me.id, QUIZ_BLOCK) as { n: number }).n;
+    let profile = publicProfile(rowById(me.id)!, me.id);
+    if (count >= questions.length) {
+      const rows = db().prepare('SELECT q_index, option_index FROM affinity_answers WHERE user_id = ? AND block = ? ORDER BY q_index').all(me.id, QUIZ_BLOCK) as { q_index: number; option_index: number }[];
+      const indexes = rows.map((row) => row.option_index);
+      const taste = tasteFromAnswers(type, indexes);
+      db().prepare(`UPDATE profiles SET seeks = ?, styles = ?, bond = ?, limits = ?, interests = ?, role = ?, taste_version = 2 WHERE id = ?`).run(
+        JSON.stringify(taste.seeks), JSON.stringify(taste.styles), taste.bond, JSON.stringify(taste.limits), JSON.stringify(taste.interests), taste.role, me.id
+      );
+      profile = publicProfile(rowById(me.id)!, me.id);
+    }
+    res.json({ ok: true, saved: count, done: count >= questions.length, profile });
   });
 
   app.post('/api/sway/login', (req, res) => {

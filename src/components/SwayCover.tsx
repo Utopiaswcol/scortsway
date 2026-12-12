@@ -25,10 +25,11 @@ export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate }) => {
 
       <div className="relative z-10 -mt-[5%] flex min-h-0 flex-1 flex-col items-center px-[10.8%] pb-[max(1.4rem,env(safe-area-inset-bottom))]">
         <h1
-          className="font-sway text-[clamp(3.55rem,14.8vw,4.45rem)] font-semibold leading-none tracking-[0.14em] text-[#f3e2c8]"
+          className="font-sway text-[clamp(3.75rem,15.4vw,4.7rem)] font-semibold leading-none tracking-[0.13em] text-[#f3e2c8]"
           style={{
             textShadow:
-              '0 0 10px rgba(243, 226, 200, 0.62), 0 0 28px rgba(218, 193, 162, 0.36), 0 0 54px rgba(218, 193, 162, 0.16)',
+              '0 0 10px rgba(243, 226, 200, 0.68), 0 0 28px rgba(218, 193, 162, 0.4), 0 0 54px rgba(218, 193, 162, 0.18)',
+            WebkitTextStroke: '0.35px rgba(243, 226, 200, 0.35)',
           }}
         >
           SWAY

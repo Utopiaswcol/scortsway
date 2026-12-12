@@ -5,6 +5,7 @@ export interface SwayPerson {
   alias: string;
   role: 'solo_male' | 'solo_female' | 'couple';
   profileType: SwayProfileType;
+  quizDone: boolean;
   city: string;
   ageMin: number;
   ageMax: number;
@@ -99,6 +100,20 @@ export const swayApi = {
     call<{ profile: SwayPerson }>('/api/sway/profile-type', { method: 'POST', body: JSON.stringify({ profileType }) }),
   saveTaste: (body: Record<string, unknown>) =>
     call<{ profile: SwayPerson }>('/api/sway/taste', { method: 'POST', body: JSON.stringify(body) }),
+  quiz: () =>
+    call<{
+      block: number;
+      blockLabel: string;
+      profileType: string;
+      questions: { index: number; id: string; prompt: string; options: string[] }[];
+      answers: Record<string, { optionIndex: number; optionLabel: string }>;
+      done: boolean;
+    }>('/api/sway/quiz'),
+  answerQuiz: (qIndex: number, optionIndex: number) =>
+    call<{ ok: boolean; saved: number; done: boolean; profile: SwayPerson }>('/api/sway/quiz/answer', {
+      method: 'POST',
+      body: JSON.stringify({ qIndex, optionIndex }),
+    }),
   me: () => call<{ profile: SwayPerson; canSuper: boolean }>('/api/sway/me'),
   people: (query: { city?: string; role?: string; verified?: boolean; style?: string; band?: string }, mode?: 'user' | 'super') => {
     const params = new URLSearchParams();
