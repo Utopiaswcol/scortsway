@@ -80,6 +80,7 @@ export const SwayProduct: React.FC = () => {
           setMe(null);
           setDraftType('');
           setDraftAnswers([]);
+          try { sessionStorage.removeItem(HONESTY_KEY); } catch { /* ignore */ }
           setGate('who');
         }}
         onEnter={() => setGate('login')}
@@ -198,7 +199,7 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
       <button type="button" onClick={onBack} className="relative text-sm text-[#c4a574]">Volver</button>
       <h1 className="relative mt-8 font-sway text-5xl">Entrar</h1>
       <p className="relative mt-2 text-sm text-white/60">Privado. Claro. Deseado.</p>
-      <p className="relative mt-1 text-xs tracking-[0.22em] text-white/45">vr 102</p>
+      <p className="relative mt-1 text-xs tracking-[0.22em] text-white/45">vr 103</p>
       <label className="relative mt-8 text-sm text-white/60">Correo</label>
       <input className="sway-field mt-1" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" />
       <label className="relative mt-4 text-sm text-white/60">Contraseña</label>
@@ -347,6 +348,27 @@ function WhoAreYou({ onBack: _onBack, onPick }: { onBack: () => void; onPick: (t
   );
 }
 
+const HONESTY_KEY = 'sway_honesty_seen';
+
+function honestySeen() {
+  try {
+    return sessionStorage.getItem(HONESTY_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markHonestySeen() {
+  try {
+    sessionStorage.setItem(HONESTY_KEY, '1');
+  } catch {
+    /* ignore */
+  }
+}
+
+const quizBackdrop =
+  'radial-gradient(ellipse 120% 90% at 6% -8%, rgba(200,133,78,0.48) 0%, rgba(122,42,40,0.24) 28%, transparent 58%), linear-gradient(180deg, #5a1a1c 0%, #3a0d12 28%, #23090a 62%, #140406 100%)';
+
 function AffinityQuiz({ guestType, onDone, onGuestDone }: {
   guestType?: ProfilePick;
   onDone?: (profile: SwayPerson) => void;
@@ -362,7 +384,7 @@ function AffinityQuiz({ guestType, onDone, onGuestDone }: {
   const [step, setStep] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-  const [phase, setPhase] = useState<'ask' | 'leaving' | 'done'>('ask');
+  const [phase, setPhase] = useState<'honesty' | 'ask' | 'leaving' | 'done'>(() => (guest && !honestySeen() ? 'honesty' : 'ask'));
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -383,6 +405,8 @@ function AffinityQuiz({ guestType, onDone, onGuestDone }: {
         if (live) onDone?.(me.profile);
         return;
       }
+      if (answered.length === 0 && !honestySeen()) setPhase('honesty');
+      else setPhase('ask');
       setLoading(false);
     }).catch((err) => {
       if (!live) return;
@@ -391,6 +415,12 @@ function AffinityQuiz({ guestType, onDone, onGuestDone }: {
     });
     return () => { live = false; };
   }, [guest, onDone]);
+
+  const beginQuiz = () => {
+    softVibrate();
+    markHonestySeen();
+    setPhase('ask');
+  };
 
   const total = questions.length || 8;
   const current = questions[step];
@@ -449,14 +479,50 @@ function AffinityQuiz({ guestType, onDone, onGuestDone }: {
     );
   }
 
+  if (phase === 'honesty') {
+    return (
+      <div
+        className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-hidden px-8"
+        style={{ background: quizBackdrop }}
+      >
+        <div
+          className="pointer-events-none absolute inset-0 opacity-[0.2] mix-blend-overlay"
+          style={{
+            backgroundImage:
+              "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.7'/%3E%3C/svg%3E\")",
+          }}
+        />
+        <div className="relative flex flex-1 flex-col items-center justify-center px-2" style={{ animation: 'swayRise 420ms ease-out' }}>
+          <p
+            className="max-w-[17.5rem] text-center font-sway text-[clamp(1.55rem,6.2vw,1.85rem)] font-medium leading-[1.35] tracking-[0.01em] text-[#f3e6d4]"
+            style={{ textShadow: '0 0 18px rgba(243,230,212,0.18)' }}
+          >
+            Responde con honestidad.
+          </p>
+          <p
+            className="mt-5 max-w-[18.5rem] text-center font-sway text-[clamp(1.05rem,4.2vw,1.2rem)] font-medium leading-[1.45] tracking-[0.01em] text-[#f3e6d4]/88"
+            style={{ textShadow: '0 0 14px rgba(243,230,212,0.12)' }}
+          >
+            Esto nos ayuda a mostrarte personas y parejas más afines a tu estilo.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={beginQuiz}
+          className="relative mb-10 flex h-12 w-full max-w-[16.5rem] items-center justify-center self-center rounded-[0.45rem] border border-[#e8d5c0]/70 bg-black/45 font-sway text-[1.05rem] text-[#f3e6d4] transition-all duration-200"
+        >
+          Comenzar
+        </button>
+        <style>{`@keyframes swayRise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}`}</style>
+      </div>
+    );
+  }
+
   if (phase === 'done') {
     return (
       <div
         className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col items-center justify-center overflow-hidden px-8"
-        style={{
-          background:
-            'radial-gradient(ellipse 120% 90% at 6% -8%, rgba(200,133,78,0.42) 0%, rgba(122,42,40,0.22) 28%, transparent 58%), linear-gradient(180deg, #5a1a1c 0%, #3a0d12 28%, #23090a 62%, #140406 100%)',
-        }}
+        style={{ background: quizBackdrop }}
       >
         <p className="font-sway text-3xl text-[#f3e6d4]" style={{ animation: 'swayFade 700ms ease' }}>Bloque completado</p>
         <style>{`@keyframes swayFade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}`}</style>
@@ -467,10 +533,7 @@ function AffinityQuiz({ guestType, onDone, onGuestDone }: {
   return (
     <div
       className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-hidden px-7"
-      style={{
-        background:
-          'radial-gradient(ellipse 120% 90% at 6% -8%, rgba(200,133,78,0.48) 0%, rgba(122,42,40,0.24) 28%, transparent 58%), linear-gradient(180deg, #5a1a1c 0%, #3a0d12 28%, #23090a 62%, #140406 100%)',
-      }}
+      style={{ background: quizBackdrop }}
     >
       <div
         className="pointer-events-none absolute inset-0 opacity-[0.2] mix-blend-overlay"
