@@ -72,18 +72,34 @@ export const SwayProduct: React.FC = () => {
     setGate(routeAfterAuth(profile, canSuper));
   };
 
-  if (gate === 'cover') return <SwayCover onCreate={() => { setDraftType(''); setDraftAnswers([]); setGate('who'); }} onEnter={() => setGate('login')} />;
+  if (gate === 'cover') {
+    return (
+      <SwayCover
+        onCreate={() => {
+          saveToken('');
+          setMe(null);
+          setDraftType('');
+          setDraftAnswers([]);
+          setGate('who');
+        }}
+        onEnter={() => setGate('login')}
+      />
+    );
+  }
   if (gate === 'login') return <Login onBack={() => setGate('cover')} onDone={enter} />;
   if (gate === 'who' || (gate === 'join' && !draftType) || (gate === 'taste' && !me && !draftType)) {
     return (
       <WhoAreYou
         onBack={() => { setDraftType(''); setDraftAnswers([]); setGate('cover'); }}
         onPick={async (type) => {
-          if (loadToken()) {
+          // New accounts always answer the 8 questions before Tu cuenta.
+          if (loadToken() && me) {
             await swayApi.setProfileType(type);
             setGate('taste');
             return;
           }
+          saveToken('');
+          setMe(null);
           setDraftType(type);
           setDraftAnswers([]);
           setGate('taste');
@@ -92,23 +108,24 @@ export const SwayProduct: React.FC = () => {
     );
   }
   if (gate === 'taste' && me) return <AffinityQuiz onDone={continueOnboarding} />;
-  if (gate === 'taste' && draftType) {
+  if ((gate === 'taste' || (gate === 'join' && draftAnswers.length < 8)) && draftType) {
     return (
       <AffinityQuiz
         guestType={draftType}
         onGuestDone={(answers) => {
+          if (answers.length < 8) return;
           setDraftAnswers(answers);
           setGate('join');
         }}
       />
     );
   }
-  if (gate === 'join' && draftType) {
+  if (gate === 'join' && draftType && draftAnswers.length >= 8) {
     return (
       <Join
         profileType={draftType}
         answers={draftAnswers}
-        onBack={() => setGate('taste')}
+        onBack={() => { setDraftAnswers([]); setGate('taste'); }}
         onDone={enter}
       />
     );
@@ -181,7 +198,7 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
       <button type="button" onClick={onBack} className="relative text-sm text-[#c4a574]">Volver</button>
       <h1 className="relative mt-8 font-sway text-5xl">Entrar</h1>
       <p className="relative mt-2 text-sm text-white/60">Privado. Claro. Deseado.</p>
-      <p className="relative mt-1 text-xs tracking-[0.22em] text-white/45">vr 101</p>
+      <p className="relative mt-1 text-xs tracking-[0.22em] text-white/45">vr 102</p>
       <label className="relative mt-8 text-sm text-white/60">Correo</label>
       <input className="sway-field mt-1" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" />
       <label className="relative mt-4 text-sm text-white/60">Contraseña</label>

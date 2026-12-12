@@ -23,6 +23,28 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      (function () {
+        var BUILD = 'sway-102';
+        try {
+          if (localStorage.getItem('sway_build') === BUILD) return;
+          localStorage.setItem('sway_build', BUILD);
+          var done = function () { location.reload(); };
+          var clear = Promise.resolve();
+          if (window.caches) {
+            clear = caches.keys().then(function (keys) {
+              return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+            });
+          }
+          clear.then(function () {
+            if (!navigator.serviceWorker) return done();
+            return navigator.serviceWorker.getRegistrations().then(function (regs) {
+              return Promise.all(regs.map(function (r) { return r.unregister(); }));
+            }).then(done);
+          }).catch(done);
+        } catch (e) {}
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

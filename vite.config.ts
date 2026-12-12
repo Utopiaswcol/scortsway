@@ -119,6 +119,29 @@ export default defineConfig(() => {
             }
           ]
         },
+        workbox: {
+          navigateFallback: '/index.html',
+          cleanupOutdatedCaches: true,
+          clientsClaim: true,
+          skipWaiting: true,
+          runtimeCaching: [
+            {
+              urlPattern: ({ request }) => request.mode === 'navigate',
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'sway-pages-102',
+                networkTimeoutSeconds: 3,
+              },
+            },
+            {
+              urlPattern: ({ request }) => request.destination === 'script' || request.destination === 'style',
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'sway-assets-102',
+              },
+            },
+          ],
+        },
         devOptions: {
           enabled: true,
           type: 'module'
