@@ -355,7 +355,16 @@ function insertUser(email: string, passwordHash: string, isSuper: number, profil
 }
 
 const CANON: Record<string, { alias: string; city: string; ageMin: number; ageMax: number; bio: string; photo: string; app: number; users: number }> = {
-  [TEST_EMAIL]: { alias: 'Javier', city: 'Bogotá', ageMin: 43, ageMax: 43, bio: 'En Bogotá. Busco una pareja con calma y acuerdo claro.', photo: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=800&q=80', app: 1, users: 1 },
+  [TEST_EMAIL]: {
+    alias: 'Javier',
+    city: 'Bogotá',
+    ageMin: 43,
+    ageMax: 43,
+    bio: 'Hombre en Bogotá. Soft swap y cenas con calma. Busco pareja o mujer con acuerdo claro.',
+    photo: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=800&q=80',
+    app: 1,
+    users: 1
+  },
   'felipe@sway.local': { alias: 'Felipe & Juliana', city: 'Bogotá', ageMin: 32, ageMax: 35, bio: 'Felipe (35) y Juliana (32). Cenas, vino y encuentros privados. La conversación va primero.', photo: 'https://images.unsplash.com/photo-1522529599102-193c0d76b5b6?auto=format&fit=crop&w=800&q=80', app: 1, users: 1 },
   'valentina@sway.local': { alias: 'Valentina', city: 'Bogotá', ageMin: 29, ageMax: 29, bio: 'Diseñadora. Me gusta la conversación larga y el acuerdo escrito antes de vernos.', photo: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=800&q=80', app: 1, users: 1 },
   'camila@sway.local': { alias: 'Camila', city: 'Bogotá', ageMin: 31, ageMax: 31, bio: 'Organizo tardes pequeñas en La Candelaria. Poca gente, luz baja, sin apuro.', photo: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=800&q=80', app: 1, users: 0 },
@@ -418,6 +427,21 @@ function paintRoom() {
 
 function furnish() {
   const idOf = (email: string) => (db().prepare('SELECT id FROM users WHERE email = ?').get(email) as { id: number } | undefined)?.id;
+  // Keep CANON cards coherent on every boot so demo review always matches.
+  const refresh = db().prepare(
+    `UPDATE profiles SET alias = ?, city = ?, age_min = ?, age_max = ?, bio = ?, photo = ?,
+      verified_app = ?, verified_users = ?, role = ?, profile_type = ?, active = 1, prefs_done = 1
+     WHERE id = ?`
+  );
+  for (const [email, card] of Object.entries(CANON)) {
+    const rowId = idOf(email);
+    const taste = tasteByAlias(card.alias);
+    if (!rowId || !taste) continue;
+    refresh.run(
+      card.alias, card.city, card.ageMin, card.ageMax, card.bio, card.photo,
+      card.app, card.users, taste.role, typeFromRole(taste.role), rowId
+    );
+  }
   const javier = idOf(TEST_EMAIL);
   const felipe = idOf('felipe@sway.local');
   const valentina = idOf('valentina@sway.local');
@@ -429,10 +453,33 @@ function furnish() {
   const valentinaRoom = 'https://images.unsplash.com/photo-1519710164239-da123dc03ef4?auto=format&fit=crop&w=800&q=80';
   const felipeFace = 'https://images.unsplash.com/photo-1522529599102-193c0d76b5b6?auto=format&fit=crop&w=800&q=80';
   const felipeTable = 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=800&q=80';
+  const javierFace = 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=800&q=80';
+  const javierCafe = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80';
+  const javierCity = 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=800&q=80';
   photo.run(valentina, valentinaFace, valentina, valentinaFace);
   photo.run(valentina, valentinaRoom, valentina, valentinaRoom);
   photo.run(felipe, felipeFace, felipe, felipeFace);
   photo.run(felipe, felipeTable, felipe, felipeTable);
+  photo.run(javier, javierFace, javier, javierFace);
+  photo.run(javier, javierCafe, javier, javierCafe);
+  photo.run(javier, javierCity, javier, javierCity);
+  const ensurePost = (authorId: number, body: string) => {
+    const exists = db().prepare('SELECT id FROM posts WHERE author_id = ? AND body = ?').get(authorId, body) as { id: number } | undefined;
+    if (exists) return exists.id;
+    return Number(db().prepare('INSERT INTO posts (author_id, body) VALUES (?, ?)').run(authorId, body).lastInsertRowid);
+  };
+  ensurePost(javier, 'Llegué a la sala. Prefiero escribir poco y claro.');
+  ensurePost(javier, 'En Chapinero, una cena corta. Sin prisa.');
+  ensurePost(javier, 'Busco pareja con calma. Soft swap, vino y acuerdo encima de la mesa.');
+  const ensureComment = (postFragment: string, authorId: number, body: string) => {
+    const post = db().prepare('SELECT id FROM posts WHERE body LIKE ?').get(`${postFragment}%`) as { id: number } | undefined;
+    if (!post) return;
+    const exists = db().prepare('SELECT id FROM comments WHERE post_id = ? AND author_id = ? AND body = ?').get(post.id, authorId, body) as { id: number } | undefined;
+    if (exists) return;
+    db().prepare('INSERT INTO comments (post_id, author_id, body) VALUES (?, ?, ?)').run(post.id, authorId, body);
+  };
+  ensureComment('Llegué a la sala', valentina, 'Bienvenido. Si quieres, empezamos por una cena.');
+  ensureComment('En Chapinero', felipe, 'Nosotros también. Escribe cuando quieras.');
   const like = (userId: number, fragment: string) => {
     const post = db().prepare('SELECT id FROM posts WHERE body LIKE ?').get(`${fragment}%`) as { id: number } | undefined;
     if (!post) return;
@@ -440,6 +487,13 @@ function furnish() {
   };
   like(valentina, 'La ciudad también');
   like(javier, 'Busco una cena');
+  like(felipe, 'Llegué a la sala');
+  like(valentina, 'En Chapinero');
+  db().prepare('INSERT INTO follows (follower_id, followed_id) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM follows WHERE follower_id = ? AND followed_id = ?)').run(javier, valentina, javier, valentina);
+  db().prepare('INSERT INTO follows (follower_id, followed_id) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM follows WHERE follower_id = ? AND followed_id = ?)').run(valentina, javier, valentina, javier);
+  db().prepare('INSERT INTO follows (follower_id, followed_id) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM follows WHERE follower_id = ? AND followed_id = ?)').run(javier, felipe, javier, felipe);
+  db().prepare('INSERT INTO follows (follower_id, followed_id) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM follows WHERE follower_id = ? AND followed_id = ?)').run(felipe, javier, felipe, javier);
+  db().prepare('INSERT INTO messages (sender_id, recipient_id, body) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM messages WHERE sender_id = ? AND recipient_id = ? AND body = ?)').run(valentina, javier, 'Vi tu perfil. Si quieres, empezamos por una cena.', valentina, javier, 'Vi tu perfil. Si quieres, empezamos por una cena.');
   const marks = db().prepare('SELECT COUNT(*) AS n FROM verifications').get() as { n: number };
   if (marks.n > 0) return;
   const mark = db().prepare('INSERT INTO verifications (subject_id, author_id, kind) VALUES (?, ?, ?)');
@@ -1082,7 +1136,8 @@ export function mountSway(app: Express) {
   app.post('/api/sway/posts/:id/react', auth, (req, res) => {
     const me = viewer(req);
     const id = Number(req.params.id);
-    const kind = req.body?.kind === 'dislike' ? 'dislike' : 'like';
+    // Like only — dislike removed from product UX.
+    const kind = 'like';
     const current = db().prepare('SELECT kind FROM reactions WHERE post_id = ? AND user_id = ?').get(id, me.id) as { kind: string } | undefined;
     if (current?.kind === kind) db().prepare('DELETE FROM reactions WHERE post_id = ? AND user_id = ?').run(id, me.id);
     else db().prepare('INSERT INTO reactions (post_id, user_id, kind) VALUES (?, ?, ?) ON CONFLICT(post_id, user_id) DO UPDATE SET kind = excluded.kind').run(id, me.id, kind);
@@ -1122,19 +1177,94 @@ export function mountSway(app: Express) {
 
   app.get('/api/sway/notices', auth, (req, res) => {
     const me = viewer(req);
-    const messages = db().prepare(`SELECT m.id, p.alias, p.photo, m.body, m.created_at AS at
-      FROM messages m JOIN profiles p ON p.id = m.sender_id WHERE m.recipient_id = ? ORDER BY m.id DESC LIMIT 8`).all(me.id) as { id: number; alias: string; photo: string; body: string; at: string }[];
+    const myTaste = tasteOf(me);
+    const affinityOf = (alias: string, photo: string, profileId?: number) => {
+      if (!profileId) {
+        const row = db().prepare('SELECT * FROM profiles WHERE alias = ? AND photo = ? LIMIT 1').get(alias, photo) as ProfileRow | undefined;
+        if (!row) return null;
+        return readAffinity(myTaste, tasteOf(row)).score;
+      }
+      const row = rowById(profileId);
+      return row ? readAffinity(myTaste, tasteOf(row)).score : null;
+    };
+    const messages = db().prepare(`SELECT m.id, m.sender_id AS senderId, p.alias, p.photo, m.body, m.created_at AS at
+      FROM messages m JOIN profiles p ON p.id = m.sender_id WHERE m.recipient_id = ? ORDER BY m.id DESC LIMIT 10`).all(me.id) as { id: number; senderId: number; alias: string; photo: string; body: string; at: string }[];
     const follows = db().prepare(`SELECT f.follower_id AS id, p.alias, p.photo, f.created_at AS at
-      FROM follows f JOIN profiles p ON p.id = f.follower_id WHERE f.followed_id = ? ORDER BY f.created_at DESC LIMIT 8`).all(me.id) as { id: number; alias: string; photo: string; at: string }[];
-    const vouches = db().prepare(`SELECT v.id, p.alias, p.photo, v.created_at AS at
-      FROM verifications v JOIN profiles p ON p.id = v.author_id WHERE v.subject_id = ? AND v.kind = 'user' ORDER BY v.id DESC LIMIT 8`).all(me.id) as { id: number; alias: string; photo: string; at: string }[];
-    res.json({
-      notices: [
-        ...messages.map((item) => ({ id: `m${item.id}`, alias: item.alias, photo: item.photo, text: item.body, at: item.at })),
-        ...vouches.map((item) => ({ id: `v${item.id}`, alias: item.alias, photo: item.photo, text: 'Confirmó el trato.', at: item.at })),
-        ...follows.map((item) => ({ id: `f${item.id}`, alias: item.alias, photo: item.photo, text: 'Empezó a seguirte.', at: item.at }))
-      ]
+      FROM follows f JOIN profiles p ON p.id = f.follower_id WHERE f.followed_id = ? ORDER BY f.created_at DESC LIMIT 10`).all(me.id) as { id: number; alias: string; photo: string; at: string }[];
+    const comments = db().prepare(`SELECT c.id, c.author_id AS authorId, p.alias, p.photo, c.body, c.created_at AS at
+      FROM comments c
+      JOIN posts po ON po.id = c.post_id
+      JOIN profiles p ON p.id = c.author_id
+      WHERE po.author_id = ? AND c.author_id != ?
+      ORDER BY c.id DESC LIMIT 10`).all(me.id, me.id) as { id: number; authorId: number; alias: string; photo: string; body: string; at: string }[];
+    const highAffinity = db().prepare(`SELECT u.email, u.is_super, p.* FROM profiles p JOIN users u ON u.id = p.id WHERE p.id != ? AND p.active = 1`).all(me.id) as ProfileRow[];
+    const affinityHits = highAffinity
+      .map((row) => ({ row, score: readAffinity(myTaste, tasteOf(row)).score }))
+      .filter((item) => item.score >= 80)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 4)
+      .map((item) => ({
+        id: `a${item.row.id}`,
+        alias: item.row.alias,
+        photo: item.row.photo,
+        text: `Alta afinidad · ${item.score}%`,
+        at: '',
+        affinity: item.score,
+        kind: 'affinity',
+        rank: 0
+      }));
+    const packed = [
+      ...affinityHits,
+      ...follows.map((item) => {
+        const affinity = affinityOf(item.alias, item.photo, item.id);
+        return {
+          id: `f${item.id}`,
+          alias: item.alias,
+          photo: item.photo,
+          text: affinity !== null && affinity >= 70 ? `Te sigue · ${affinity}% afinidad` : 'Te sigue',
+          at: item.at,
+          affinity,
+          kind: 'follow',
+          rank: 1
+        };
+      }),
+      ...messages.map((item) => {
+        const affinity = affinityOf(item.alias, item.photo, item.senderId);
+        const short = item.body.length > 72 ? `${item.body.slice(0, 70)}…` : item.body;
+        return {
+          id: `m${item.id}`,
+          alias: item.alias,
+          photo: item.photo,
+          text: `Mensaje · ${short}`,
+          at: item.at,
+          affinity,
+          kind: 'message',
+          rank: 2
+        };
+      }),
+      ...comments.map((item) => {
+        const affinity = affinityOf(item.alias, item.photo, item.authorId);
+        const short = item.body.length > 64 ? `${item.body.slice(0, 62)}…` : item.body;
+        return {
+          id: `c${item.id}`,
+          alias: item.alias,
+          photo: item.photo,
+          text: `Comentó · ${short}`,
+          at: item.at,
+          affinity,
+          kind: 'comment',
+          rank: 3
+        };
+      })
+    ];
+    packed.sort((a, b) => {
+      const aHot = (a.affinity ?? 0) >= 70 ? 1 : 0;
+      const bHot = (b.affinity ?? 0) >= 70 ? 1 : 0;
+      if (aHot !== bHot) return bHot - aHot;
+      if (a.rank !== b.rank) return a.rank - b.rank;
+      return String(b.at).localeCompare(String(a.at));
     });
+    res.json({ notices: packed.slice(0, 16).map(({ rank: _rank, ...rest }) => rest) });
   });
 
   app.get('/api/sway/strip', auth, (req, res) => {

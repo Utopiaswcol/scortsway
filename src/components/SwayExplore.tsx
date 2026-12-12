@@ -74,7 +74,7 @@ export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = 
           <button
             type="button"
             onClick={() => setOnlyCity((v) => !v)}
-            className={`sway-select shrink-0 px-4 py-2 font-sway text-[1.02rem] tracking-[0.02em] ${onlyCity ? 'sway-select-on' : ''}`}
+            className={`sway-select shrink-0 px-3.5 py-1.5 font-sway text-[0.95rem] tracking-[0.03em] ${onlyCity ? 'sway-select-on' : ''}`}
           >
             {onlyCity ? 'Bogotá' : 'Todas'}
           </button>
@@ -85,7 +85,7 @@ export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = 
                 key={f.label}
                 type="button"
                 onClick={() => setRole((current) => (current === f.id ? null : f.id))}
-                className={`sway-select shrink-0 px-4 py-2 font-sway text-[1.02rem] tracking-[0.02em] ${on ? 'sway-select-on' : ''}`}
+                className={`sway-select shrink-0 px-3.5 py-1.5 font-sway text-[0.95rem] tracking-[0.03em] ${on ? 'sway-select-on' : ''}`}
               >
                 {f.label}
               </button>
@@ -117,7 +117,7 @@ function Card({ person, onOpen }: { person: SystemCandidate; onOpen: () => void 
     <button
       type="button"
       onClick={onOpen}
-      className="sway-card relative w-full overflow-hidden rounded-[1.1rem] px-5 py-5 text-left"
+      className="sway-card relative w-full overflow-hidden rounded-[1.15rem] px-5 py-6 text-left"
     >
       <div className="flex gap-4">
         {photoOk ? (
@@ -133,18 +133,16 @@ function Card({ person, onOpen }: { person: SystemCandidate; onOpen: () => void 
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="truncate font-sway text-[1.55rem] leading-tight tracking-[0.01em] text-[#f3e6d4]">{person.alias}</p>
-              {verified && (
-                <span className="mt-1.5 block text-[11px] tracking-[0.04em] text-[#7eb6ff]/90">Verificado</span>
-              )}
-              <p className={`mt-2 text-[0.92rem] tracking-[0.02em] ${kind === 'Pareja' ? 'text-[#c4a574]/88' : 'text-[#f3e6d4]/62'}`}>
+          <div className="flex items-start justify-between gap-3.5">
+            <div className="min-w-0 flex-1 pr-1">
+              <p className="sway-name font-sway text-[1.32rem] leading-[1.2] tracking-[0.01em] text-[#f3e6d4]">{person.alias}</p>
+              {verified && <span className="sway-verify mt-2 block">Verificado</span>}
+              <p className={`mt-3 text-[0.88rem] tracking-[0.02em] ${kind === 'Pareja' ? 'text-[#c4a574]/80' : 'text-[#f3e6d4]/55'}`}>
                 {kind}
               </p>
-              <p className="mt-1 text-[0.82rem] tracking-[0.03em] text-[#f3e6d4]/42">{city}</p>
+              <p className="mt-2 text-[0.78rem] tracking-[0.03em] text-[#f3e6d4]/38">{city}</p>
             </div>
-            <p className="sway-affinity shrink-0 pt-0.5 text-[2.65rem] leading-none">{person.affinityPercentage}%</p>
+            <p className="sway-affinity shrink-0 self-start pt-0.5 text-[2.55rem] leading-none">{person.affinityPercentage}%</p>
           </div>
         </div>
       </div>

@@ -8,10 +8,12 @@
     --sar: env(safe-area-inset-right, 0px);
     --sway-cream: #f3e6d4;
     --sway-affinity: #d4b896;
-    --sway-border-thin: rgba(203, 183, 164, 0.28);
-    --sway-card-bg: rgba(62, 26, 32, 0.72);
+    --sway-border-thin: rgba(203, 183, 164, 0.32);
+    --sway-card-bg: rgba(78, 32, 40, 0.78);
     --sway-page-deep: #140406;
     --sway-warm-glow: rgba(200, 133, 78, 0.42);
+    --sway-burgundy: #23090a;
+    --sway-verify: rgba(126, 182, 255, 0.55);
   }
 
   html, body {
@@ -52,8 +54,30 @@
   .sway-card {
     border: 1px solid var(--sway-border-thin);
     background: var(--sway-card-bg);
-    box-shadow: 0 6px 22px rgba(8, 1, 3, 0.16);
+    box-shadow: 0 4px 18px rgba(8, 1, 3, 0.14);
     backdrop-filter: blur(6px);
+  }
+
+  .sway-verify {
+    font-size: 0.62rem;
+    letter-spacing: 0.06em;
+    color: var(--sway-verify);
+  }
+
+  .sway-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    hyphens: none;
+  }
+
+  .sway-notices-backdrop {
+    background:
+      radial-gradient(ellipse 110% 80% at 10% -10%, rgba(200, 133, 78, 0.28) 0%, transparent 50%),
+      linear-gradient(180deg, #3a0d12 0%, #23090a 42%, #1a0709 100%);
   }
 
   .sway-affinity {

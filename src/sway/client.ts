@@ -46,7 +46,7 @@ export interface SwayPost {
   at: string;
   author: { id: number; alias: string; photo: string; affinity: number | null };
   likes: number;
-  dislikes: number;
+  dislikes?: number;
   mine: 'like' | 'dislike' | null;
   comments: { id: number; body: string; alias: string }[];
 }
@@ -154,12 +154,12 @@ export const swayApi = {
     call('/api/sway/events', { method: 'POST', body: JSON.stringify(body) }, mode),
   askEvent: (id: number) => call(`/api/sway/events/${id}/ask`, { method: 'POST' }),
   post: (body: string) => call<{ post: SwayPost }>('/api/sway/posts', { method: 'POST', body: JSON.stringify({ body }) }),
-  react: (id: number, kind: 'like' | 'dislike') =>
+  react: (id: number, kind: 'like' = 'like') =>
     call<{ post: SwayPost }>(`/api/sway/posts/${id}/react`, { method: 'POST', body: JSON.stringify({ kind }) }),
   comment: (id: number, body: string) =>
     call<{ post: SwayPost }>(`/api/sway/posts/${id}/comments`, { method: 'POST', body: JSON.stringify({ body }) }),
   messages: (id: number) => call<{ messages: { id: number; senderId: number; body: string; at: string }[]; alias: string; photo: string }>(`/api/sway/messages/${id}`),
   send: (id: number, body: string) => call(`/api/sway/messages/${id}`, { method: 'POST', body: JSON.stringify({ body }) }),
-  notices: () => call<{ notices: { id: string; alias: string; photo: string; text: string; at: string }[] }>('/api/sway/notices'),
+  notices: () => call<{ notices: { id: string; alias: string; photo: string; text: string; at: string; affinity?: number | null; kind?: string }[] }>('/api/sway/notices'),
   strip: () => call<{ people: SwayPerson[] }>('/api/sway/strip')
 };

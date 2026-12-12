@@ -31,7 +31,7 @@ La afinidad se calcula entre quien mira y quien es mirado. Cada barra dice qué 
 
 - Explorar, ordenado por afinidad. Filtros de ciudad, pareja, hombre, mujer y verificados.
 - Perfil con los dos chulos (azul de la app, naranja de otros usuarios), afinidad y galería. La galería se abre cuando los dos se siguen.
-- Inicio con General, Seguidos y Eventos. En un post solo hay me gusta, no me gusta y comentario.
+- Inicio con Para ti, Seguidos y Eventos. En un post solo hay me gusta y comentario.
 - Chat de a uno. Se abre si los dos perfiles están activos y al menos uno tiene el chulo azul.
 - El laboratorio viejo sigue en `http://127.0.0.1:3000/?lab=1`.
 
