@@ -18,7 +18,10 @@ type AgeBandId = (typeof AGE_BANDS)[number]['id'];
 const quizBackdrop =
   'radial-gradient(ellipse 120% 90% at 6% -8%, rgba(200,133,78,0.48) 0%, rgba(122,42,40,0.24) 28%, transparent 58%), linear-gradient(180deg, #5a1a1c 0%, #3a0d12 28%, #23090a 62%, #140406 100%)';
 
-const softHintClass = 'mt-2 text-center text-[0.82rem] leading-snug tracking-[0.02em] text-[#e2c4b0]/78';
+const softHintClass = 'mt-1.5 text-center text-[0.82rem] leading-snug tracking-[0.02em] text-[#e2c4b0]/78';
+
+const inputClass =
+  'h-12 w-full rounded-[0.45rem] border border-[#cbb7a4]/40 bg-[#120608]/88 px-4 text-center font-sway text-[1.05rem] text-[#f3e6d4] outline-none placeholder:text-[#f3e6d4]/35 focus:border-[#e8d5c0]/75';
 
 function softVibrate() {
   try {
@@ -37,7 +40,7 @@ function looksLikeEmail(value: string) {
 }
 
 function Guide({ show, children }: { show: boolean; children: string }) {
-  if (!show || !children) return <p className="mt-2 min-h-[1.15rem]" />;
+  if (!show || !children) return <p className="mt-1.5 min-h-[1.05rem]" />;
   return <p className={softHintClass}>{children}</p>;
 }
 
@@ -112,20 +115,20 @@ function NickBlock({
 
   return (
     <div className="w-full">
-      <p className="mb-2 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">{label}</p>
+      <p className="mb-1.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">{label}</p>
       <input
         value={value}
         onChange={(event) => onChange(event.target.value.replace(/\s/g, ''))}
         maxLength={18}
         autoComplete="nickname"
         spellCheck={false}
-        className="h-12 w-full rounded-[0.45rem] border border-[#cbb7a4]/45 bg-black/30 px-4 text-center font-sway text-[1.05rem] text-[#f3e6d4] outline-none placeholder:text-[#f3e6d4]/35 focus:border-[#e8d5c0]/75"
+        className={inputClass}
         placeholder="Tu nick"
       />
-      <p className="mt-1.5 text-center text-[0.7rem] tracking-[0.04em] text-[#d8c4a8]/55">
+      <p className="mt-1 text-center text-[0.7rem] tracking-[0.04em] text-[#d8c4a8]/55">
         3–18 · empieza con letra · sin espacios
       </p>
-      <p className={`mt-1.5 min-h-[1.25rem] text-center text-sm ${
+      <p className={`mt-1 min-h-[1.15rem] text-center text-sm ${
         status === 'free' ? 'text-[#9fbf9a]' : status === 'blocked' ? 'text-[#d4a090]' : 'text-[#d8c4a8]/50'
       }`}>
         {hint || '·'}
@@ -137,7 +140,7 @@ function NickBlock({
           softVibrate();
           onConfirm(trimmed);
         }}
-        className="mx-auto mt-1 flex h-11 w-full max-w-[14rem] items-center justify-center rounded-[0.45rem] border border-[#e8d5c0]/70 bg-black/45 font-sway text-[0.98rem] text-[#f3e6d4] transition-opacity disabled:opacity-35"
+        className="mx-auto mt-0.5 flex h-10 w-full max-w-[14rem] items-center justify-center rounded-[0.45rem] border border-[#e8d5c0]/70 bg-[#120608]/88 font-sway text-[0.98rem] text-[#f3e6d4] transition-opacity disabled:opacity-35"
       >
         {isConfirmed ? 'Nick confirmado' : 'Confirmar Nick'}
       </button>
@@ -159,8 +162,8 @@ function AgePicker({
 }) {
   return (
     <div className="w-full">
-      <p className="mb-3 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">{label}</p>
-      <div className="flex flex-wrap justify-center gap-2.5">
+      <p className="mb-2.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">{label}</p>
+      <div className="flex flex-wrap justify-center gap-2">
         {AGE_BANDS.map((band) => {
           const on = value === band.id;
           return (
@@ -171,10 +174,10 @@ function AgePicker({
                 softVibrate();
                 onChange(band.id);
               }}
-              className={`min-h-[2.75rem] min-w-[4.8rem] rounded-[0.45rem] border px-3 py-2 font-sway text-[0.95rem] text-[#f3e6d4] transition-all ${
+              className={`min-h-[2.6rem] min-w-[4.6rem] rounded-[0.45rem] border px-3 py-2 font-sway text-[0.95rem] text-[#f3e6d4] transition-all ${
                 on
-                  ? 'border-[#f3e6d4]/95 bg-black/45 shadow-[0_0_0_1px_rgba(243,230,212,0.35)]'
-                  : 'border-[#cbb7a4]/45 bg-black/30'
+                  ? 'border-[#f3e6d4]/95 bg-[#120608]/95 shadow-[0_0_0_1px_rgba(243,230,212,0.35)]'
+                  : 'border-[#cbb7a4]/40 bg-[#120608]/88'
               }`}
             >
               {band.label}
@@ -185,10 +188,6 @@ function AgePicker({
       <Guide show={Boolean(invite)}>{invite || ''}</Guide>
     </div>
   );
-}
-
-function fieldClass() {
-  return 'h-12 w-full rounded-[0.45rem] border border-[#cbb7a4]/45 bg-black/30 px-4 text-center font-sway text-[1.05rem] text-[#f3e6d4] outline-none placeholder:text-[#f3e6d4]/35 focus:border-[#e8d5c0]/75';
 }
 
 export function SwayIdentity({
@@ -207,6 +206,8 @@ export function SwayIdentity({
   const [confirmedPartner, setConfirmedPartner] = useState('');
   const [email, setEmail] = useState('');
   const [emailConfirm, setEmailConfirm] = useState('');
+  const [emailTaken, setEmailTaken] = useState(false);
+  const [emailChecking, setEmailChecking] = useState(false);
   const [showPartnerEmail, setShowPartnerEmail] = useState(false);
   const [partnerEmail, setPartnerEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -232,7 +233,32 @@ export function SwayIdentity({
   const partnerEmailOk = !couple || !showPartnerEmail || !partnerEmailTrim || (
     looksLikeEmail(partnerEmailTrim) && partnerEmailTrim !== emailTrim
   );
-  const emailReady = emailsMatch && partnerEmailOk;
+  const emailReady = emailsMatch && !emailTaken && !emailChecking && partnerEmailOk;
+
+  useEffect(() => {
+    if (!emailValid) {
+      setEmailTaken(false);
+      setEmailChecking(false);
+      return;
+    }
+    let live = true;
+    setEmailChecking(true);
+    const timer = window.setTimeout(() => {
+      swayApi.checkEmail(emailTrim).then((data) => {
+        if (!live) return;
+        setEmailTaken(!data.available && data.reason === 'taken');
+        setEmailChecking(false);
+      }).catch(() => {
+        if (!live) return;
+        setEmailTaken(false);
+        setEmailChecking(false);
+      });
+    }, 360);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [emailTrim, emailValid]);
 
   const passwordCheck = validatePassword(password);
   const passwordsMatch = password === passwordConfirm && passwordConfirm.length > 0;
@@ -246,30 +272,30 @@ export function SwayIdentity({
   const ageLabel = (id: AgeBandId | '') => AGE_BANDS.find((item) => item.id === id)?.label || '';
 
   const soft = {
-    nick: !nickReady ? 'Confirma tu Nick para que los demás te encuentren' : '',
+    nick: !nickReady ? 'Confirma tu Nick para continuar' : '',
     partnerNick: couple && !partnerReady ? 'Confirma el Nick de tu pareja para continuar' : '',
     email: !emailTrim
       ? 'Escribe tu correo para continuar'
       : !emailValid
         ? 'Revisa que el correo se vea completo'
-        : !emailsMatch
-          ? 'Los correos no coinciden'
-          : '',
+        : emailTaken
+          ? 'Este correo ya está en uso'
+          : !emailsMatch
+            ? (emailConfirmTrim ? 'Los correos no coinciden' : 'Los correos deben coincidir')
+            : '',
     partnerEmail: couple && showPartnerEmail && partnerEmailTrim && !looksLikeEmail(partnerEmailTrim)
       ? 'Revisa el correo de tu pareja'
       : couple && showPartnerEmail && partnerEmailTrim && partnerEmailTrim === emailTrim
         ? 'Usa un correo distinto para tu pareja'
         : '',
-    password: !password
-      ? 'Elige una clave para continuar'
-      : !passwordCheck.ok
-        ? passwordCheck.message
-        : !passwordsMatch
-          ? 'Las claves deben coincidir'
-          : '',
-    age: !ageBand ? 'Elige tu rango de edad para continuar' : '',
+    password: !password || !passwordCheck.ok
+      ? 'Tu clave debe tener al menos 8 caracteres, una mayúscula y un número'
+      : !passwordsMatch
+        ? 'Las claves deben coincidir'
+        : '',
+    age: !ageBand ? 'Elige tu rango de edad' : '',
     partnerAge: couple && !partnerAgeBand ? 'Elige el rango de edad de tu pareja' : '',
-    place: !place ? 'Cuéntanos dónde estás para continuar' : '',
+    place: !place ? 'Selecciona tu ciudad o municipio' : '',
   };
 
   const invite = (message: string) => (attempted && message ? message : '');
@@ -308,9 +334,14 @@ export function SwayIdentity({
     } catch (err) {
       setBusy(false);
       const message = err instanceof Error ? err.message : 'No se pudo entrar.';
-      setSubmitHint(message.includes('correo') || message.includes('nick') || message.includes('clave') || message.includes('contraseña')
-        ? message
-        : 'Algo se interpuso. Inténtalo de nuevo con calma.');
+      if (message.includes('correo ya está') || message.includes('Este correo')) {
+        setEmailTaken(true);
+        setSubmitHint('Este correo ya está en uso');
+      } else {
+        setSubmitHint(message.includes('correo') || message.includes('nick') || message.includes('clave') || message.includes('contraseña')
+          ? message
+          : 'Algo se interpuso. Inténtalo de nuevo con calma.');
+      }
     }
   };
 
@@ -330,17 +361,17 @@ export function SwayIdentity({
         }}
       />
 
-      <div className="relative pt-12 text-center" style={{ animation: 'swayRise 420ms ease-out' }}>
+      <div className="relative pt-10 text-center" style={{ animation: 'swayRise 420ms ease-out' }}>
         <h1
           className="mx-auto max-w-[18rem] font-sway text-[clamp(1.7rem,6.8vw,2.05rem)] font-medium leading-[1.2] tracking-[0.01em]"
           style={{ textShadow: '0 0 18px rgba(243,230,212,0.18)' }}
         >
           ¿Cómo quieres que te conozcan?
         </h1>
-        <p className="mt-3 text-[0.95rem] text-[#f3e6d4]/72">Esto es lo que verán los demás.</p>
+        <p className="mt-2.5 text-[0.95rem] text-[#f3e6d4]/72">Esto es lo que verán los demás.</p>
       </div>
 
-      <div className="relative mt-12 space-y-12">
+      <div className="relative mt-8 space-y-7">
         <NickBlock
           label={couple ? 'TU NICK' : 'NICK'}
           value={nick}
@@ -369,28 +400,33 @@ export function SwayIdentity({
           />
         )}
 
-        <div className="w-full space-y-3">
-          <p className="mb-2 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">CORREO</p>
+        <div className="w-full space-y-2.5">
+          <p className="mb-1 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">CORREO</p>
           <input
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              setEmailTaken(false);
+            }}
             type="email"
             autoComplete="email"
-            placeholder="Tu correo"
-            className={fieldClass()}
+            placeholder="Correo para recuperar tu cuenta"
+            className={inputClass}
           />
           <input
             value={emailConfirm}
             onChange={(event) => setEmailConfirm(event.target.value)}
             type="email"
             autoComplete="email"
-            placeholder="Confirma tu correo"
-            className={fieldClass()}
+            placeholder="Confirma tu correo para recuperar tu cuenta"
+            className={inputClass}
           />
-          <Guide show={Boolean(invite(soft.email))}>{invite(soft.email)}</Guide>
+          <Guide show={Boolean(invite(soft.email)) || (emailTaken && emailValid)}>
+            {emailTaken && emailValid ? 'Este correo ya está en uso' : invite(soft.email)}
+          </Guide>
 
           {couple && (
-            <div className="pt-2">
+            <div className="pt-1">
               {!showPartnerEmail ? (
                 <button
                   type="button"
@@ -403,15 +439,15 @@ export function SwayIdentity({
                   Añadir correo de pareja (opcional)
                 </button>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   <p className="text-center text-[0.72rem] tracking-[0.12em] text-[#d8c4a8]/65">CORREO DE PAREJA</p>
                   <input
                     value={partnerEmail}
                     onChange={(event) => setPartnerEmail(event.target.value)}
                     type="email"
                     autoComplete="email"
-                    placeholder="Correo de tu pareja"
-                    className={fieldClass()}
+                    placeholder="Correo para recuperar tu cuenta"
+                    className={inputClass}
                   />
                   <button
                     type="button"
@@ -430,15 +466,15 @@ export function SwayIdentity({
           )}
         </div>
 
-        <div className="w-full space-y-3">
-          <p className="mb-2 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">CLAVE</p>
+        <div className="w-full space-y-2.5">
+          <p className="mb-1 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">CLAVE</p>
           <input
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             type="password"
             autoComplete="new-password"
             placeholder="Tu clave"
-            className={fieldClass()}
+            className={inputClass}
           />
           <input
             value={passwordConfirm}
@@ -446,9 +482,9 @@ export function SwayIdentity({
             type="password"
             autoComplete="new-password"
             placeholder="Confirma tu clave"
-            className={fieldClass()}
+            className={inputClass}
           />
-          <p className={`min-h-[1.2rem] text-center text-[0.78rem] tracking-[0.08em] ${strengthTone}`}>
+          <p className={`min-h-[1.1rem] text-center text-[0.78rem] tracking-[0.08em] ${strengthTone}`}>
             {strength ? `Fuerza: ${strength}` : '8 caracteres · una mayúscula · un número'}
           </p>
           <Guide show={Boolean(invite(soft.password))}>{invite(soft.password)}</Guide>
@@ -471,7 +507,7 @@ export function SwayIdentity({
         )}
 
         <div className="w-full">
-          <p className="mb-2 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">¿DÓNDE ESTÁS?</p>
+          <p className="mb-1.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">¿DÓNDE ESTÁS?</p>
           {place ? (
             <button
               type="button"
@@ -479,7 +515,7 @@ export function SwayIdentity({
                 setPlace(null);
                 setPlaceQuery('');
               }}
-              className="flex h-12 w-full items-center justify-center rounded-[0.45rem] border border-[#f3e6d4]/95 bg-black/45 px-4 text-center font-sway text-[1rem] text-[#f3e6d4]"
+              className="flex h-12 w-full items-center justify-center rounded-[0.45rem] border border-[#f3e6d4]/95 bg-[#120608]/95 px-4 text-center font-sway text-[1rem] text-[#f3e6d4]"
             >
               {formatPlace(place)}
             </button>
@@ -488,12 +524,12 @@ export function SwayIdentity({
               <input
                 value={placeQuery}
                 onChange={(event) => setPlaceQuery(event.target.value)}
-                className={fieldClass()}
+                className={inputClass}
                 placeholder="Ciudad o municipio"
                 autoComplete="off"
               />
               {suggestions.length > 0 && (
-                <div className="mt-2 overflow-hidden rounded-[0.45rem] border border-[#cbb7a4]/35 bg-black/55">
+                <div className="mt-2 overflow-hidden rounded-[0.45rem] border border-[#cbb7a4]/35 bg-[#120608]/95">
                   {suggestions.map((item) => (
                     <button
                       key={`${item.m}-${item.d}-${item.hint || ''}`}
@@ -518,9 +554,9 @@ export function SwayIdentity({
           <Guide show={Boolean(invite(soft.place))}>{invite(soft.place)}</Guide>
         </div>
 
-        <div className="space-y-5 border-t border-[#cbb7a4]/20 pt-10">
+        <div className="space-y-4 border-t border-[#cbb7a4]/20 pt-6">
           <p className="text-center text-[0.78rem] tracking-[0.16em] text-[#d8c4a8]/75">CONFIRMACIÓN</p>
-          <div className="space-y-2 text-center font-sway text-[1.05rem] leading-relaxed text-[#f3e6d4]/92">
+          <div className="space-y-1.5 text-center font-sway text-[1.05rem] leading-relaxed text-[#f3e6d4]/92">
             <p>
               {nickReady
                 ? (couple && partnerReady ? `${confirmedNick} & ${confirmedPartner}` : confirmedNick)
@@ -541,17 +577,28 @@ export function SwayIdentity({
           <button
             type="button"
             disabled={busy}
+            aria-disabled={!ready || busy}
             onClick={tryContinue}
-            className={`mx-auto flex min-h-[3.4rem] w-full max-w-[18rem] items-center justify-center rounded-[0.45rem] font-sway text-[1.15rem] tracking-[0.02em] transition-all ${
+            className={`mx-auto flex min-h-[3.5rem] w-full max-w-[18rem] items-center justify-center rounded-[0.45rem] font-sway text-[1.2rem] tracking-[0.03em] transition-all duration-300 ${
               ready && !busy
-                ? 'border border-[#f0b0a0]/95 bg-[#8a2f36] text-[#fff4ea] shadow-[0_0_32px_rgba(160,45,55,0.55),0_0_0_1px_rgba(240,160,140,0.35)]'
-                : 'border border-[#c4786a]/35 bg-[#4a1c22]/55 text-[#f3e6d4]/55'
+                ? 'border border-[#f5c4b4] bg-[#9a323a] text-[#fff8f0] shadow-[0_0_40px_rgba(180,50,60,0.7),0_0_0_1px_rgba(245,180,160,0.45),inset_0_1px_0_rgba(255,230,210,0.25)] scale-[1.02]'
+                : 'border border-[#c4786a]/30 bg-[#3a161c]/55 text-[#f3e6d4]/45'
             }`}
           >
             {busy ? 'Entrando…' : 'Entrar a Sway'}
           </button>
           {attempted && !ready && (
-            <p className={softHintClass}>Completa lo que falta arriba — con calma.</p>
+            <p className={softHintClass}>
+              {soft.nick
+                || soft.partnerNick
+                || soft.email
+                || soft.partnerEmail
+                || soft.password
+                || soft.age
+                || soft.partnerAge
+                || soft.place
+                || 'Completa lo que falta arriba — con calma.'}
+            </p>
           )}
         </div>
       </div>

@@ -96,6 +96,8 @@ export const swayApi = {
     call<SwaySession>('/api/sway/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
   checkNick: (nick: string) =>
     call<{ available: boolean; reason?: string; message?: string }>(`/api/sway/nick?q=${encodeURIComponent(nick)}`),
+  checkEmail: (email: string) =>
+    call<{ available: boolean; reason?: string; message?: string }>(`/api/sway/email?q=${encodeURIComponent(email)}`),
   signup: (body: Record<string, unknown>) =>
     call<SwaySession>('/api/sway/signup', { method: 'POST', body: JSON.stringify(body) }),
   setProfileType: (profileType: Exclude<SwayProfileType, ''>) =>

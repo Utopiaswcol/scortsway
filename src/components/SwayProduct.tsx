@@ -58,13 +58,17 @@ export const SwayProduct: React.FC = () => {
     }).catch(() => saveToken(''));
   }, []);
 
-  const enter = (session: { token: string; profile: SwayPerson; canSuper: boolean }) => {
+  const enter = (
+    session: { token: string; profile: SwayPerson; canSuper: boolean },
+    opts?: { tab?: MainAppTab }
+  ) => {
     saveToken(session.token);
     setMe(session.profile);
     setCanSuper(session.canSuper);
     setError('');
     setDraftType('');
     setDraftAnswers([]);
+    if (opts?.tab) setTab(opts.tab);
     setGate(routeAfterAuth(session.profile, session.canSuper));
   };
 
@@ -123,8 +127,8 @@ export const SwayProduct: React.FC = () => {
         profileType={draftType}
         answers={draftAnswers}
         onDone={(session) => {
-          enter(session);
-          setTab('explore');
+          // New accounts land on explorador de perfiles, not feed.
+          enter(session, { tab: 'explore' });
         }}
       />
     );

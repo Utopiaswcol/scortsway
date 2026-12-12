@@ -61,13 +61,14 @@ export interface AffinityReading {
   self: boolean;
 }
 
+/** Seeded room tastes — pairwise affinity should feel plausible (similar Soft/Cena ~70–90; Voyeur/BDSM/Full Swap diverge lower). */
 export const ROOM: { alias: string; taste: Taste }[] = [
   { alias: 'Javier', taste: { role: 'solo_male', seeks: ['Pareja', 'Mujer'], styles: ['Soft Swap', 'Cena'], bond: 'solo_selectivo', limits: ['Preservativo', 'Derecho a parar', 'Sin fotos'], interests: ['Cena', 'Vino', 'Conversación', 'Casa'] } },
   { alias: 'Felipe & Juliana', taste: { role: 'couple', seeks: ['Hombre', 'Pareja'], styles: ['Soft Swap', 'Cena'], bond: 'pareja_que_juega', limits: ['Preservativo', 'Derecho a parar', 'Misma habitación'], interests: ['Cena', 'Vino', 'Casa', 'Conversación'] } },
-  { alias: 'Valentina', taste: { role: 'solo_female', seeks: ['Pareja', 'Hombre'], styles: ['Soft Swap', 'Tríos', 'Cena'], bond: 'unicornio', limits: ['Preservativo', 'Derecho a parar', 'Acuerdo escrito'], interests: ['Conversación', 'Arte', 'Cena'] } },
+  { alias: 'Valentina', taste: { role: 'solo_female', seeks: ['Pareja', 'Hombre'], styles: ['Soft Swap', 'Tríos', 'Cena'], bond: 'unicornio', limits: ['Preservativo', 'Derecho a parar', 'Acuerdo escrito'], interests: ['Conversación', 'Arte', 'Cena', 'Vino'] } },
   { alias: 'Laura & Andrés', taste: { role: 'couple', seeks: ['Mujer', 'Pareja'], styles: ['Full Swap', 'Cena'], bond: 'pareja_que_juega', limits: ['Preservativo', 'Habitaciones separadas'], interests: ['Cena', 'Vino', 'Hotel'] } },
-  { alias: 'Camila', taste: { role: 'solo_female', seeks: ['Pareja'], styles: ['Voyeur'], bond: 'social', limits: ['Preservativo', 'Derecho a parar'], interests: ['Arte', 'Música', 'Casa'] } },
-  { alias: 'Andrés', taste: { role: 'solo_male', seeks: ['Pareja', 'Mujer'], styles: ['BDSM', 'Soft Swap'], bond: 'solo_selectivo', limits: ['Acuerdo escrito', 'Derecho a parar'], interests: ['Música', 'Conversación'] } }
+  { alias: 'Camila', taste: { role: 'solo_female', seeks: ['Pareja'], styles: ['Voyeur', 'Cena'], bond: 'social', limits: ['Preservativo', 'Derecho a parar', 'Sin fotos'], interests: ['Arte', 'Música', 'Casa'] } },
+  { alias: 'Andrés', taste: { role: 'solo_male', seeks: ['Pareja', 'Mujer'], styles: ['BDSM', 'Soft Swap'], bond: 'solo_selectivo', limits: ['Acuerdo escrito', 'Derecho a parar', 'Preservativo'], interests: ['Música', 'Conversación', 'Hotel'] } }
 ];
 
 export function kindOf(role: Role) {

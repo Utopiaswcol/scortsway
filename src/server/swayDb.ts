@@ -210,6 +210,20 @@ function nickTaken(alias: string, exceptId?: number) {
   return exceptId ? row.id !== exceptId : true;
 }
 
+function emailTaken(email: string, exceptId?: number) {
+  const needle = email.trim().toLowerCase();
+  if (!needle) return false;
+  const row = db().prepare('SELECT id FROM users WHERE lower(email) = ? LIMIT 1').get(needle) as { id: number } | undefined;
+  if (!row) {
+    const partner = db().prepare(
+      `SELECT id FROM profiles WHERE lower(partner_email) = ? LIMIT 1`
+    ).get(needle) as { id: number } | undefined;
+    if (!partner) return false;
+    return exceptId ? partner.id !== exceptId : true;
+  }
+  return exceptId ? row.id !== exceptId : true;
+}
+
 function hashPassword(password: string) {
   const salt = randomBytes(16).toString('hex');
   const hash = scryptSync(password, salt, 32).toString('hex');
@@ -300,12 +314,24 @@ function seed() {
 }
 
 function paintRoom() {
-  const update = db().prepare('UPDATE profiles SET seeks = ?, styles = ?, bond = ?, limits = ?, interests = ?, taste_version = 1 WHERE id = ? AND taste_version < 1');
+  // Keep seeded CANON tastes aligned with ROOM so affinity % stays coherent for demos.
+  const update = db().prepare(
+    `UPDATE profiles SET seeks = ?, styles = ?, bond = ?, limits = ?, interests = ?,
+      taste_version = CASE WHEN taste_version < 1 THEN 1 ELSE taste_version END
+     WHERE id = ?`
+  );
   for (const [email, card] of Object.entries(CANON)) {
     const taste = tasteByAlias(card.alias);
     const row = db().prepare('SELECT id FROM users WHERE email = ?').get(email) as { id: number } | undefined;
     if (!row || !taste) continue;
-    update.run(JSON.stringify(taste.seeks), JSON.stringify(taste.styles), taste.bond, JSON.stringify(taste.limits), JSON.stringify(taste.interests), row.id);
+    update.run(
+      JSON.stringify(taste.seeks),
+      JSON.stringify(taste.styles),
+      taste.bond,
+      JSON.stringify(taste.limits),
+      JSON.stringify(taste.interests),
+      row.id
+    );
   }
 }
 
@@ -495,10 +521,25 @@ export function mountSway(app: Express) {
     res.json({ available: true, reason: 'ok', message: 'Disponible' });
   });
 
+  app.get('/api/sway/email', (req, res) => {
+    const raw = String(req.query.q || '').trim().toLowerCase();
+    const parsed = readEmail(raw);
+    if (parsed.error) {
+      return res.json({ available: false, reason: 'format', message: parsed.error });
+    }
+    if (emailTaken(parsed.email!)) {
+      return res.json({ available: false, reason: 'taken', message: 'Este correo ya está en uso' });
+    }
+    res.json({ available: true, reason: 'ok', message: 'Disponible' });
+  });
+
   app.post('/api/sway/signup', (req, res) => {
     const body = req.body || {};
     const email = readEmail(body.email);
     if (email.error) return res.status(400).json({ error: email.error, field: 'email' });
+    if (emailTaken(email.email!)) {
+      return res.status(400).json({ error: 'Este correo ya está en uso', field: 'email' });
+    }
     const password = String(body.password || '');
     const passwordShape = validatePassword(password);
     if (!passwordShape.ok) return res.status(400).json({ error: passwordShape.message, field: 'password' });
@@ -525,6 +566,9 @@ export function mountSway(app: Express) {
       if (partnerMail.error) return res.status(400).json({ error: partnerMail.error, field: 'partnerEmail' });
       if (partnerMail.email === email.email) {
         return res.status(400).json({ error: 'Usa un correo distinto para tu pareja.', field: 'partnerEmail' });
+      }
+      if (emailTaken(partnerMail.email!)) {
+        return res.status(400).json({ error: 'Este correo ya está en uso', field: 'partnerEmail' });
       }
       partnerEmail = partnerMail.email!;
     }
@@ -597,7 +641,7 @@ export function mountSway(app: Express) {
       const row = rowById(id)!;
       res.json({ token: sign(id), profile: publicProfile(row, id), canSuper: false });
     } catch {
-      res.status(400).json({ error: 'Ese correo ya está en la sala.', field: 'email' });
+      res.status(400).json({ error: 'Este correo ya está en uso', field: 'email' });
     }
   });
 
