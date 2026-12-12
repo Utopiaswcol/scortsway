@@ -9,31 +9,32 @@ interface SwayCoverProps {
 export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate }) => {
   return (
     <div className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-hidden bg-[#0c0809]">
-      <div className="relative w-full shrink-0" style={{ aspectRatio: '576 / 528' }}>
+      <div className="relative w-full shrink-0" style={{ aspectRatio: '576 / 520' }}>
         <img
           src="/sway-cover-art.jpg"
           alt=""
           width={576}
-          height={528}
+          height={520}
           decoding="async"
           fetchPriority="high"
-          className="block h-full w-full object-cover object-top"
+          className="block h-full w-full object-cover object-[center_22%]"
           draggable={false}
         />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[28%] bg-gradient-to-b from-transparent via-[#0c0809]/45 to-[#0c0809]" />
       </div>
 
-      <div className="relative z-10 -mt-[4.5%] flex min-h-0 flex-1 flex-col items-center px-[10.8%] pb-[max(1.4rem,env(safe-area-inset-bottom))]">
+      <div className="relative z-10 -mt-[5%] flex min-h-0 flex-1 flex-col items-center px-[10.8%] pb-[max(1.4rem,env(safe-area-inset-bottom))]">
         <h1
-          className="font-sway text-[clamp(3.4rem,14.2vw,4.25rem)] font-medium leading-none tracking-[0.15em] text-[#f0dcc0]"
+          className="font-sway text-[clamp(3.55rem,14.8vw,4.45rem)] font-semibold leading-none tracking-[0.14em] text-[#f3e2c8]"
           style={{
             textShadow:
-              '0 0 12px rgba(240, 220, 192, 0.5), 0 0 32px rgba(218, 193, 162, 0.28), 0 0 56px rgba(218, 193, 162, 0.12)',
+              '0 0 10px rgba(243, 226, 200, 0.62), 0 0 28px rgba(218, 193, 162, 0.36), 0 0 54px rgba(218, 193, 162, 0.16)',
           }}
         >
           SWAY
         </h1>
 
-        <p className="mt-[7.2%] font-sway text-[clamp(0.95rem,4.1vw,1.08rem)] font-medium leading-none tracking-[0.02em] text-[#e5d6c8]">
+        <p className="mt-[7%] font-sway text-[clamp(0.95rem,4.1vw,1.08rem)] font-medium leading-none tracking-[0.02em] text-[#e5d6c8]">
           Privado. Claro. Deseado.
         </p>
 

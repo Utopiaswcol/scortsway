@@ -257,6 +257,14 @@ function WhoAreYou({ onBack: _onBack, onPick }: { onBack: () => void; onPick: (t
         draggable={false}
         className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
       />
+      <div
+        className="pointer-events-none absolute inset-0 opacity-[0.22] mix-blend-overlay"
+        style={{
+          backgroundImage:
+            "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.7'/%3E%3C/svg%3E\")",
+        }}
+      />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_85%_70%_at_8%_-4%,rgba(199,129,77,0.22)_0%,transparent_52%),radial-gradient(ellipse_90%_80%_at_50%_100%,rgba(0,0,0,0.35)_0%,transparent_55%)]" />
       {hits.map((hit) => {
         const on = picked === hit.id;
         return (
@@ -268,8 +276,8 @@ function WhoAreYou({ onBack: _onBack, onPick }: { onBack: () => void; onPick: (t
             onClick={() => choose(hit.id)}
             className={`absolute left-[25.5%] h-[6.8%] w-[49%] rounded-[0.35rem] transition-[box-shadow,border-color,background-color] duration-150 ${
               on
-                ? 'border border-[#f3e6d4]/90 bg-black/20 shadow-[0_0_0_1px_rgba(243,230,212,0.45)]'
-                : 'border border-transparent bg-transparent'
+                ? 'border border-[#f3e6d4] bg-black/25 shadow-[0_0_0_1px_rgba(243,230,212,0.55)]'
+                : 'border border-[#e8d5c0]/45 bg-black/10 shadow-[inset_0_0_0_1px_rgba(232,213,192,0.12)]'
             }`}
             style={{ top: hit.top }}
           />
