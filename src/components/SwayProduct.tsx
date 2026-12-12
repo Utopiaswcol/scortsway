@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { BadgeCheck, Heart, MapPin, Mars, MessageCircle, Pencil, ThumbsDown, ThumbsUp, Venus, X } from 'lucide-react';
 import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
+import { SwayIdentity } from './SwayIdentity';
 import { loadToken, saveToken, swayApi, type SwayEvent, type SwayPerson, type SwayPost, type SwayProfileType } from '../sway/client';
-import { BONDS, INTERESTS, LIMITS, PRACTICES, bondLabel, parseAge, parseEmail, readAffinity, type Taste } from '../sway/affinity';
+import { BONDS, INTERESTS, LIMITS, PRACTICES, bondLabel, readAffinity, type Taste } from '../sway/affinity';
 import { questionsFor } from '../sway/questions';
 
 type Gate = 'cover' | 'login' | 'join' | 'who' | 'taste' | 'choose' | 'app';
@@ -123,11 +124,13 @@ export const SwayProduct: React.FC = () => {
   }
   if (gate === 'join' && draftType && draftAnswers.length >= 8) {
     return (
-      <Join
+      <SwayIdentity
         profileType={draftType}
         answers={draftAnswers}
-        onBack={() => { setDraftAnswers([]); setGate('taste'); }}
-        onDone={enter}
+        onDone={(session) => {
+          enter(session);
+          setTab('explore');
+        }}
       />
     );
   }
@@ -199,68 +202,13 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
       <button type="button" onClick={onBack} className="relative text-sm text-[#c4a574]">Volver</button>
       <h1 className="relative mt-8 font-sway text-5xl">Entrar</h1>
       <p className="relative mt-2 text-sm text-white/60">Privado. Claro. Deseado.</p>
-      <p className="relative mt-1 text-xs tracking-[0.22em] text-white/45">vr 103</p>
+      <p className="relative mt-1 text-xs tracking-[0.22em] text-white/45">vr 104</p>
       <label className="relative mt-8 text-sm text-white/60">Correo</label>
       <input className="sway-field mt-1" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" />
       <label className="relative mt-4 text-sm text-white/60">Contraseña</label>
       <input className="sway-field mt-1" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" />
       {error && <p className="relative mt-3 text-sm text-[#d06a45]">{error}</p>}
       <button type="button" className="sway-clay relative mt-8 h-14 rounded-2xl" onClick={submit}>Entrar</button>
-    </div>
-  );
-}
-
-function ageMessage(value: string, missing: string) {
-  if (!value.trim()) return missing;
-  return parseAge(value).error || '';
-}
-
-function Join({ profileType, answers, onBack, onDone }: { profileType: ProfilePick; answers: number[]; onBack: () => void; onDone: (session: { token: string; profile: SwayPerson; canSuper: boolean }) => void }) {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [alias, setAlias] = useState('');
-  const [age, setAge] = useState('');
-  const [error, setError] = useState('');
-  const [field, setField] = useState('');
-  const fail = (next: string, name: string) => { setError(next); setField(name); };
-  const submit = async () => {
-    if (alias.trim().length < 2) return fail('Escribe cómo quieres que te vean.', 'alias');
-    const first = ageMessage(age, 'Escribe la edad.');
-    if (first) return fail(first, 'age');
-    const mail = parseEmail(email);
-    if (mail.error) return fail(mail.error, 'email');
-    if (password.length < 8) return fail(password ? 'La contraseña necesita 8 caracteres.' : 'Escribe una contraseña.', 'password');
-    if (answers.length < 8) return fail('Completa las preguntas de afinidad antes de crear la cuenta.', '');
-    try {
-      onDone(await swayApi.signup({
-        email: parseEmail(email).email,
-        password,
-        alias: alias.trim(),
-        age: String(parseAge(age).years),
-        profileType,
-        answers,
-      }));
-    } catch (err) {
-      const problem = err as Error & { field?: string };
-      setError(problem.message || 'No se pudo crear.');
-      setField(problem.field || '');
-    }
-  };
-  const kind = profileType === 'pareja' ? 'Pareja' : profileType === 'mujer' ? 'Mujer' : 'Hombre';
-  return (
-    <div className="relative h-dvh overflow-y-auto bg-black px-6 py-8 text-white">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-64"><SwayMural className="h-full w-full" /><div className="absolute inset-0 bg-gradient-to-b from-black/20 to-black" /></div>
-      <button type="button" onClick={onBack} className="relative text-sm text-[#e7b5a4]">Volver</button>
-      <h1 className="relative mt-8 font-sway text-5xl">Tu cuenta</h1>
-      <p className="relative mt-2 text-sm text-white/60">{kind}. Bogotá. +18.</p>
-      <div className="relative mt-6 space-y-3">
-        <Field label="Nombre" value={alias} onChange={setAlias} bad={field === 'alias'} error={field === 'alias' ? error : ''} autoComplete="nickname" />
-        <Field label="Edad" value={age} onChange={setAge} bad={field === 'age'} error={field === 'age' ? error : ''} inputMode="numeric" />
-        <Field label="Correo" value={email} onChange={setEmail} bad={field === 'email'} error={field === 'email' ? error : ''} type="email" autoComplete="email" />
-        <Field label="Contraseña" value={password} onChange={setPassword} bad={field === 'password'} error={field === 'password' ? error : ''} type="password" autoComplete="new-password" />
-      </div>
-      {error && !['alias', 'age', 'email', 'password'].includes(field) && <p className="relative mt-4 text-sm text-[#d06a45]">{error}</p>}
-      <button type="button" className="sway-clay relative mt-6 h-14 w-full rounded-2xl" onClick={submit}>Continuar</button>
     </div>
   );
 }

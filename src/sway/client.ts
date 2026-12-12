@@ -94,6 +94,8 @@ async function call<T>(path: string, options: RequestInit = {}, mode?: 'user' | 
 export const swayApi = {
   login: (email: string, password: string) =>
     call<SwaySession>('/api/sway/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  checkNick: (nick: string) =>
+    call<{ available: boolean; reason?: string }>(`/api/sway/nick?q=${encodeURIComponent(nick)}`),
   signup: (body: Record<string, unknown>) =>
     call<SwaySession>('/api/sway/signup', { method: 'POST', body: JSON.stringify(body) }),
   setProfileType: (profileType: Exclude<SwayProfileType, ''>) =>

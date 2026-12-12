@@ -186,12 +186,25 @@ function migrate() {
   add('interests', "interests TEXT NOT NULL DEFAULT '[]'");
   add('taste_version', 'taste_version INTEGER NOT NULL DEFAULT 0');
   add('profile_type', "profile_type TEXT NOT NULL DEFAULT ''");
+  add('partner_alias', "partner_alias TEXT NOT NULL DEFAULT ''");
+  add('age_band', "age_band TEXT NOT NULL DEFAULT ''");
+  add('department', "department TEXT NOT NULL DEFAULT ''");
   db().prepare(`UPDATE profiles SET profile_type = CASE role
     WHEN 'solo_male' THEN 'hombre'
     WHEN 'solo_female' THEN 'mujer'
     WHEN 'couple' THEN 'pareja'
     ELSE profile_type END
     WHERE profile_type = '' OR profile_type IS NULL`).run();
+}
+
+function nickTaken(alias: string, exceptId?: number) {
+  const needle = alias.trim().toLowerCase();
+  if (!needle) return false;
+  const row = db().prepare(
+    `SELECT id FROM profiles WHERE lower(alias) = ? OR lower(partner_alias) = ? LIMIT 1`
+  ).get(needle, needle) as { id: number } | undefined;
+  if (!row) return false;
+  return exceptId ? row.id !== exceptId : true;
 }
 
 function hashPassword(password: string) {
@@ -467,6 +480,14 @@ export function mountSway(app: Express) {
   db();
   app.get('/api/sway/health', (_req, res) => res.json({ ok: true }));
 
+  app.get('/api/sway/nick', (req, res) => {
+    const nick = String(req.query.q || '').trim();
+    if (nick.length < 2) return res.json({ available: false, reason: 'short' });
+    if (nick.length > 24) return res.json({ available: false, reason: 'long' });
+    if (!/^[\p{L}\p{N}._\- ]+$/u.test(nick)) return res.json({ available: false, reason: 'chars' });
+    res.json({ available: !nickTaken(nick) });
+  });
+
   app.post('/api/sway/signup', (req, res) => {
     const body = req.body || {};
     const email = readEmail(body.email);
@@ -474,34 +495,63 @@ export function mountSway(app: Express) {
     const password = String(body.password || '');
     if (!password) return res.status(400).json({ error: 'Escribe una contraseña.', field: 'password' });
     if (password.length < 8) return res.status(400).json({ error: 'La contraseña necesita 8 caracteres.', field: 'password' });
-    const alias = String(body.alias || '').trim();
-    if (alias.length < 2) return res.status(400).json({ error: 'Escribe cómo quieres que te vean.', field: 'alias' });
-    const first = readAge(body.age);
-    if (first.error) return res.status(400).json({ error: first.error, field: 'age' });
-    const ageMin = first.years!;
-    const ageMax = first.years!;
+    const nick = String(body.nick || body.alias || '').trim();
+    if (nick.length < 2) return res.status(400).json({ error: 'Confirma tu nick.', field: 'nick' });
+    if (nickTaken(nick)) return res.status(400).json({ error: 'Ya está en uso', field: 'nick' });
+    const partnerNick = String(body.partnerNick || '').trim();
     const type = String(body.profileType || '').trim().toLowerCase();
     if (!PROFILE_TYPES.includes(type as (typeof PROFILE_TYPES)[number])) {
       return res.status(400).json({ error: 'Elige qué eres antes de crear la cuenta.' });
     }
-    const role = roleFromType(type as (typeof PROFILE_TYPES)[number]);
+    if (type === 'pareja') {
+      if (partnerNick.length < 2) return res.status(400).json({ error: 'Confirma el nick de pareja.', field: 'partnerNick' });
+      if (nickTaken(partnerNick) || partnerNick.toLowerCase() === nick.toLowerCase()) {
+        return res.status(400).json({ error: 'Ya está en uso', field: 'partnerNick' });
+      }
+    }
+    const ageBand = String(body.ageBand || '').trim();
+    const partnerAgeBand = String(body.partnerAgeBand || '').trim();
+    const bandMap: Record<string, { min: number; max: number }> = {
+      '18-24': { min: 18, max: 24 },
+      '25-34': { min: 25, max: 34 },
+      '35-44': { min: 35, max: 44 },
+      '45-54': { min: 45, max: 54 },
+      '55+': { min: 55, max: 70 },
+    };
+    const band = bandMap[ageBand];
+    if (!band) return res.status(400).json({ error: 'Elige un rango de edad.', field: 'ageBand' });
+    let ageMin = band.min;
+    let ageMax = band.max;
+    let ageBandLabel = ageBand;
+    if (type === 'pareja') {
+      const partnerBand = bandMap[partnerAgeBand];
+      if (!partnerBand) return res.status(400).json({ error: 'Elige el rango de edad de tu pareja.', field: 'partnerAgeBand' });
+      ageMin = Math.min(band.min, partnerBand.min);
+      ageMax = Math.max(band.max, partnerBand.max);
+      ageBandLabel = `${ageBand}|${partnerAgeBand}`;
+    }
+    const city = String(body.city || '').trim();
+    const department = String(body.department || '').trim();
+    if (!city || !department) return res.status(400).json({ error: 'Elige dónde estás.', field: 'place' });
     const questions = questionsFor(type as ProfilePick);
     const rawAnswers = Array.isArray(body.answers) ? body.answers.map((item: unknown) => Number(item)) : [];
     if (rawAnswers.length !== questions.length || rawAnswers.some((item: number) => !Number.isInteger(item) || item < 0 || item > 3)) {
       return res.status(400).json({ error: 'Completa las preguntas de afinidad antes de crear la cuenta.' });
     }
     const taste = tasteFromAnswers(type as ProfilePick, rawAnswers);
+    const alias = type === 'pareja' ? `${nick} & ${partnerNick}` : nick;
+    const placeLabel = `${city} – ${department}`;
     try {
       const id = insertUser(email.email!, hashPassword(password), 0, {
         alias,
         role: taste.role,
         profile_type: type as ProfileType,
-        city: 'Bogotá',
+        city: placeLabel,
         age_min: ageMin,
         age_max: ageMax,
         seeks: JSON.stringify(taste.seeks),
         styles: JSON.stringify(taste.styles),
-        bio: 'Cuenta nueva en Bogotá.',
+        bio: type === 'pareja' ? `${nick} y ${partnerNick}. En ${placeLabel}.` : `En ${placeLabel}.`,
         photo: '',
         affinity: 0,
         axes: '[]',
@@ -513,6 +563,12 @@ export function mountSway(app: Express) {
         verified_users: 0,
         active: 1
       });
+      db().prepare(`UPDATE profiles SET partner_alias = ?, age_band = ?, department = ? WHERE id = ?`).run(
+        type === 'pareja' ? partnerNick : '',
+        ageBandLabel,
+        department,
+        id
+      );
       const save = db().prepare(`INSERT INTO affinity_answers (user_id, block, q_index, question_id, option_index, option_label)
         VALUES (?, ?, ?, ?, ?, ?)`);
       questions.forEach((question, index) => {
