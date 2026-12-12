@@ -225,6 +225,7 @@ export function SwayIdentity({
           ¿Cómo quieres que te conozcan?
         </h1>
         <p className="mt-3 text-[0.95rem] text-[#f3e6d4]/72">Esto es lo que verán los demás.</p>
+        <p className="mt-2 text-[0.65rem] tracking-[0.2em] text-[#d8c4a8]/45">vr 105</p>
       </div>
 
       <div className="relative mt-12 space-y-12">

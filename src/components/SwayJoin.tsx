@@ -107,7 +107,7 @@ export const SwayJoin: React.FC<SwayJoinProps> = ({ onDone, onBack }) => {
       )}
       {step === 2 && role && (
         <>
-          <h1 className="font-sway text-5xl">{role === 'couple' ? 'La pareja' : 'Tu cuenta'}</h1>
+          <h1 className="font-sway text-5xl">{role === 'couple' ? 'La pareja' : 'Tu perfil'}</h1>
           <label className="mt-6 block text-sm text-white/60">{role === 'couple' ? 'Un nombre' : 'Nombre'}</label>
           <input value={name} onChange={(e) => setName(e.target.value)} className="sway-field mt-1" />
           <label className="mt-4 block text-sm text-white/60">Edad</label>

@@ -25,11 +25,15 @@
     <div id="root"></div>
     <script>
       (function () {
-        var BUILD = 'sway-104';
+        var BUILD = 'sway-105';
         try {
           if (localStorage.getItem('sway_build') === BUILD) return;
           localStorage.setItem('sway_build', BUILD);
-          var done = function () { location.reload(); };
+          var done = function () {
+            var url = new URL(location.href);
+            url.searchParams.set('v', BUILD);
+            location.replace(url.toString());
+          };
           var clear = Promise.resolve();
           if (window.caches) {
             clear = caches.keys().then(function (keys) {

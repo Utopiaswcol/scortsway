@@ -7,7 +7,7 @@ import { loadToken, saveToken, swayApi, type SwayEvent, type SwayPerson, type Sw
 import { BONDS, INTERESTS, LIMITS, PRACTICES, bondLabel, readAffinity, type Taste } from '../sway/affinity';
 import { questionsFor } from '../sway/questions';
 
-type Gate = 'cover' | 'login' | 'join' | 'who' | 'taste' | 'choose' | 'app';
+type Gate = 'cover' | 'login' | 'identity' | 'who' | 'taste' | 'choose' | 'app';
 type Mode = 'user' | 'super';
 type ProfilePick = Exclude<SwayProfileType, ''>;
 
@@ -89,17 +89,12 @@ export const SwayProduct: React.FC = () => {
     );
   }
   if (gate === 'login') return <Login onBack={() => setGate('cover')} onDone={enter} />;
-  if (gate === 'who' || (gate === 'join' && !draftType) || (gate === 'taste' && !me && !draftType)) {
+  if (gate === 'who' || (gate === 'identity' && !draftType) || (gate === 'taste' && !me && !draftType)) {
     return (
       <WhoAreYou
         onBack={() => { setDraftType(''); setDraftAnswers([]); setGate('cover'); }}
         onPick={async (type) => {
-          // New accounts always answer the 8 questions before Tu cuenta.
-          if (loadToken() && me) {
-            await swayApi.setProfileType(type);
-            setGate('taste');
-            return;
-          }
+          // New accounts always answer the 8 questions before identity.
           saveToken('');
           setMe(null);
           setDraftType(type);
@@ -110,19 +105,19 @@ export const SwayProduct: React.FC = () => {
     );
   }
   if (gate === 'taste' && me) return <AffinityQuiz onDone={continueOnboarding} />;
-  if ((gate === 'taste' || (gate === 'join' && draftAnswers.length < 8)) && draftType) {
+  if (gate === 'taste' && draftType) {
     return (
       <AffinityQuiz
         guestType={draftType}
         onGuestDone={(answers) => {
           if (answers.length < 8) return;
           setDraftAnswers(answers);
-          setGate('join');
+          setGate('identity');
         }}
       />
     );
   }
-  if (gate === 'join' && draftType && draftAnswers.length >= 8) {
+  if (gate === 'identity' && draftType && draftAnswers.length >= 8) {
     return (
       <SwayIdentity
         profileType={draftType}
@@ -130,6 +125,18 @@ export const SwayProduct: React.FC = () => {
         onDone={(session) => {
           enter(session);
           setTab('explore');
+        }}
+      />
+    );
+  }
+  if (gate === 'identity' && draftType) {
+    return (
+      <AffinityQuiz
+        guestType={draftType}
+        onGuestDone={(answers) => {
+          if (answers.length < 8) return;
+          setDraftAnswers(answers);
+          setGate('identity');
         }}
       />
     );
@@ -202,7 +209,7 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
       <button type="button" onClick={onBack} className="relative text-sm text-[#c4a574]">Volver</button>
       <h1 className="relative mt-8 font-sway text-5xl">Entrar</h1>
       <p className="relative mt-2 text-sm text-white/60">Privado. Claro. Deseado.</p>
-      <p className="relative mt-1 text-xs tracking-[0.22em] text-white/45">vr 104</p>
+      <p className="relative mt-1 text-xs tracking-[0.22em] text-white/45">vr 105</p>
       <label className="relative mt-8 text-sm text-white/60">Correo</label>
       <input className="sway-field mt-1" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" />
       <label className="relative mt-4 text-sm text-white/60">Contraseña</label>
