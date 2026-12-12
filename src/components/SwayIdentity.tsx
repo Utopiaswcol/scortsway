@@ -203,7 +203,7 @@ export function SwayIdentity({
   const [partnerNick, setPartnerNick] = useState('');
   const [confirmedPartner, setConfirmedPartner] = useState('');
   const [email, setEmail] = useState('');
-  const [emailConfirm, setEmailConfirm] = useState('');
+  const [showEmail, setShowEmail] = useState(false);
   const [emailTaken, setEmailTaken] = useState(false);
   const [emailChecking, setEmailChecking] = useState(false);
   const [showPartnerEmail, setShowPartnerEmail] = useState(false);
@@ -225,14 +225,12 @@ export function SwayIdentity({
   const partnerReady = !couple || (confirmedPartner !== '' && fold(confirmedPartner) === fold(partnerNick.trim()));
 
   const emailTrim = email.trim().toLowerCase();
-  const emailConfirmTrim = emailConfirm.trim().toLowerCase();
   const emailValid = looksLikeEmail(emailTrim);
-  const emailsMatch = emailValid && emailTrim === emailConfirmTrim;
   const partnerEmailTrim = partnerEmail.trim().toLowerCase();
   const partnerEmailOk = !couple || !showPartnerEmail || !partnerEmailTrim || (
     looksLikeEmail(partnerEmailTrim) && partnerEmailTrim !== emailTrim
   );
-  const emailReady = emailsMatch && !emailTaken && !emailChecking && partnerEmailOk;
+  const emailReady = emailValid && !emailTaken && !emailChecking && partnerEmailOk;
 
   useEffect(() => {
     if (!emailValid) {
@@ -279,9 +277,7 @@ export function SwayIdentity({
         ? 'Revisa que el correo se vea completo'
         : emailTaken
           ? 'Este correo ya está en uso'
-          : !emailsMatch
-            ? (emailConfirmTrim ? 'Los correos no coinciden' : 'Los correos deben coincidir')
-            : '',
+          : '',
     partnerEmail: couple && showPartnerEmail && partnerEmailTrim && !looksLikeEmail(partnerEmailTrim)
       ? 'Revisa el correo de tu pareja'
       : couple && showPartnerEmail && partnerEmailTrim && partnerEmailTrim === emailTrim
@@ -401,25 +397,41 @@ export function SwayIdentity({
 
         <div className="w-full space-y-2.5">
           <p className="mb-1 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">CORREO</p>
-          <input
-            value={email}
-            onChange={(event) => {
-              setEmail(event.target.value);
-              setEmailTaken(false);
-            }}
-            type="email"
-            autoComplete="email"
-            placeholder="Correo para recuperar tu cuenta"
-            className={inputClass}
-          />
-          <input
-            value={emailConfirm}
-            onChange={(event) => setEmailConfirm(event.target.value)}
-            type="email"
-            autoComplete="email"
-            placeholder="Confirma tu correo para recuperar tu cuenta"
-            className={inputClass}
-          />
+          <div className="relative">
+            <input
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                setEmailTaken(false);
+              }}
+              type={showEmail ? 'text' : 'password'}
+              autoComplete="email"
+              inputMode="email"
+              placeholder="Correo para recuperar tu cuenta"
+              aria-label="Correo para recuperar tu cuenta"
+              className={`${inputClass} pr-12`}
+            />
+            <button
+              type="button"
+              onClick={() => setShowEmail((on) => !on)}
+              aria-label={showEmail ? 'Ocultar correo' : 'Mostrar correo'}
+              className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center text-[#d8c4a8]/70 transition-colors hover:text-[#f3e6d4]"
+            >
+              {showEmail ? (
+                <svg viewBox="0 0 24 24" className="h-[1.15rem] w-[1.15rem]" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>
+                  <path d="M3 3l18 18" strokeLinecap="round" />
+                  <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" strokeLinecap="round" />
+                  <path d="M9.9 5.1A10.5 10.5 0 0 1 12 5c5 0 9.3 3.1 11 7.5a11.7 11.7 0 0 1-4.1 4.9" strokeLinecap="round" />
+                  <path d="M6.1 6.1A11.7 11.7 0 0 0 1 12.5C2.7 16.9 7 20 12 20c1.4 0 2.7-.2 3.9-.7" strokeLinecap="round" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" className="h-[1.15rem] w-[1.15rem]" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>
+                  <path d="M1 12.5C2.7 8.1 7 5 12 5s9.3 3.1 11 7.5C21.3 16.9 17 20 12 20S2.7 16.9 1 12.5z" />
+                  <circle cx="12" cy="12.5" r="3" />
+                </svg>
+              )}
+            </button>
+          </div>
           <Guide show={Boolean(invite(soft.email)) || (emailTaken && emailValid)}>
             {emailTaken && emailValid ? 'Este correo ya está en uso' : invite(soft.email)}
           </Guide>

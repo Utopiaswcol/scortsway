@@ -14,6 +14,7 @@ export interface SwayPerson {
   ageMax: number;
   seeks: string[];
   seekGenders: SwaySeekGender[];
+  visibleTo: SwaySeekGender[];
   seekAgeMin: number;
   seekAgeMax: number;
   styles: string[];
@@ -125,7 +126,12 @@ export const swayApi = {
       body: JSON.stringify({ qIndex, optionIndex }),
     }),
   me: () => call<{ profile: SwayPerson; canSuper: boolean }>('/api/sway/me'),
-  savePrefs: (body: { seekGenders: SwaySeekGender[]; seekAgeMin: number; seekAgeMax: number }) =>
+  savePrefs: (body: {
+    seekGenders: SwaySeekGender[];
+    visibleTo?: SwaySeekGender[];
+    seekAgeMin: number;
+    seekAgeMax: number;
+  }) =>
     call<{ profile: SwayPerson }>('/api/sway/prefs', { method: 'POST', body: JSON.stringify(body) }),
   people: (query: { city?: string; role?: string; verified?: boolean; style?: string; band?: string; usePrefs?: boolean }, mode?: 'user' | 'super') => {
     const params = new URLSearchParams();

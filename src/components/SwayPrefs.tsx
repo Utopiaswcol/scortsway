@@ -5,7 +5,7 @@ import { swayApi, type SwayPerson, type SwayProfileType } from '../sway/client';
 export type SeekGender = 'hombres' | 'mujeres' | 'parejas';
 
 /**
- * Default seek targets by the user's own profile role (conscious baseline):
+ * Typical seek targets by the user's own profile role (conscious baseline):
  * - hombre  → mujeres + parejas
  * - mujer   → hombres + parejas
  * - pareja  → hombres + mujeres + parejas
@@ -20,6 +20,29 @@ export function seekGenderLabel(id: SeekGender): string {
   if (id === 'hombres') return 'hombres';
   if (id === 'mujeres') return 'mujeres';
   return 'parejas';
+}
+
+function formatSeekList(ids: SeekGender[]): string {
+  const labels = ids.map(seekGenderLabel);
+  if (labels.length === 1) return labels[0];
+  if (labels.length === 2) return `${labels[0]} y ${labels[1]}`;
+  return `${labels[0]}, ${labels[1]} y ${labels[2]}`;
+}
+
+function sameSet(a: SeekGender[], b: SeekGender[]) {
+  if (a.length !== b.length) return false;
+  const set = new Set(b);
+  return a.every((item) => set.has(item));
+}
+
+/** Uncommon for role: not “all”, not the defaults, and not a subset of the defaults. */
+export function isUncommonSeek(profileType: SwayProfileType, selected: SeekGender[]): boolean {
+  if (selected.length === 0) return false;
+  if (selected.length === OPTIONS.length) return false;
+  const defaults = defaultSeekGenders(profileType);
+  if (sameSet(selected, defaults)) return false;
+  const allowed = new Set(defaults);
+  return selected.some((item) => !allowed.has(item));
 }
 
 const OPTIONS: { id: SeekGender; label: string }[] = [
@@ -132,13 +155,14 @@ export function SwayPrefs({
   onDone: (next: SwayPerson) => void;
 }) {
   const defaults = useMemo(() => defaultSeekGenders(profile.profileType), [profile.profileType]);
-  const [selected, setSelected] = useState<SeekGender[]>(() => (
-    profile.seekGenders.length > 0 ? profile.seekGenders : [...defaults]
-  ));
+  const [selected, setSelected] = useState<SeekGender[]>(() => {
+    if (profile.seekGenders.length > 0) return profile.seekGenders;
+    if (profile.visibleTo?.length) return profile.visibleTo;
+    return [...defaults];
+  });
   const [ageLo, setAgeLo] = useState(() => profile.seekAgeMin || DEFAULT_AGE_LO);
   const [ageHi, setAgeHi] = useState(() => profile.seekAgeMax || DEFAULT_AGE_HI);
-  const [pending, setPending] = useState<SeekGender | null>(null);
-  const [confirmAll, setConfirmAll] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -147,60 +171,37 @@ export function SwayPrefs({
   const toggle = (id: SeekGender) => {
     softVibrate();
     setError('');
-    setConfirmAll(false);
+    setConfirmOpen(false);
     const on = selected.includes(id);
     if (on) {
       if (selected.length <= 1) return;
-      setPending(null);
       setSelected(selected.filter((item) => item !== id));
       return;
     }
-    if (!defaults.includes(id)) {
-      setPending(id);
-      return;
-    }
-    setPending(null);
     setSelected([...selected, id]);
-  };
-
-  const acceptOutside = () => {
-    if (!pending) return;
-    softVibrate();
-    setSelected((prev) => (prev.includes(pending) ? prev : [...prev, pending]));
-    setPending(null);
   };
 
   const onSelectAll = () => {
     softVibrate();
     setError('');
-    setPending(null);
+    setConfirmOpen(false);
     if (allOn) {
       setSelected([...defaults]);
-      setConfirmAll(false);
-      return;
-    }
-    const wouldAddOutside = OPTIONS.some((item) => !defaults.includes(item.id) && !selected.includes(item.id));
-    if (wouldAddOutside) {
-      setConfirmAll(true);
       return;
     }
     setSelected(OPTIONS.map((item) => item.id));
   };
 
-  const acceptAll = () => {
-    softVibrate();
-    setSelected(OPTIONS.map((item) => item.id));
-    setConfirmAll(false);
-  };
-
-  const submit = async () => {
+  const persist = async () => {
     if (selected.length === 0 || busy) return;
     softVibrate();
     setBusy(true);
     setError('');
+    setConfirmOpen(false);
     try {
       const result = await swayApi.savePrefs({
         seekGenders: selected,
+        visibleTo: selected,
         seekAgeMin: ageLo,
         seekAgeMax: ageHi,
       });
@@ -211,12 +212,18 @@ export function SwayPrefs({
     }
   };
 
-  const outsideLabel = pending ? seekGenderLabel(pending) : '';
-  const confirmCopy = confirmAll
-    ? 'Vas a ver perfiles de hombres, mujeres y parejas. ¿Aceptas?'
-    : pending
-      ? `Vas a ver perfiles de ${outsideLabel}. ¿Aceptas?`
-      : '';
+  const submit = () => {
+    if (selected.length === 0 || busy) return;
+    softVibrate();
+    setError('');
+    if (isUncommonSeek(profile.profileType, selected)) {
+      setConfirmOpen(true);
+      return;
+    }
+    void persist();
+  };
+
+  const confirmCopy = `Vas a ver y ser visible para ${formatSeekList(selected)}. ¿Continuar?`;
 
   return (
     <div
@@ -233,15 +240,14 @@ export function SwayPrefs({
 
       <div className="relative pt-12 text-center" style={{ animation: 'swayRise 420ms ease-out' }}>
         <h1
-          className="font-sway text-[clamp(1.85rem,7vw,2.25rem)] font-medium tracking-[0.01em]"
+          className="font-sway text-[clamp(1.7rem,6.5vw,2.15rem)] font-medium leading-[1.2] tracking-[0.01em]"
           style={{ textShadow: '0 0 18px rgba(243,230,212,0.18)' }}
         >
-          ¿Qué quieres ver?
+          Busco y soy visible para
         </h1>
-        <p className="mt-2.5 text-[0.95rem] text-[#f3e6d4]/70">Esto define los perfiles que aparecerán.</p>
       </div>
 
-      <div className="relative mt-10 flex flex-col items-center gap-3.5">
+      <div className="relative mt-8 flex flex-col items-center gap-3">
         {OPTIONS.map((item) => {
           const on = selected.includes(item.id);
           return (
@@ -260,13 +266,13 @@ export function SwayPrefs({
         <button
           type="button"
           onClick={onSelectAll}
-          className="mt-1 text-center text-[0.9rem] tracking-[0.04em] text-[#d4af37]/90 transition-colors hover:text-[#e8d5a0]"
+          className="mt-0.5 text-center text-[0.9rem] tracking-[0.04em] text-[#d4af37]/90 transition-colors hover:text-[#e8d5a0]"
         >
           Seleccionar todos
         </button>
       </div>
 
-      <div className="relative mx-auto mt-10 w-full max-w-[18.5rem]">
+      <div className="relative mx-auto mt-8 w-full max-w-[18.5rem]">
         <p className="text-left text-[0.95rem] text-[#f3e6d4]/78">Rango de edad</p>
         <DualAgeSlider
           lo={ageLo}
@@ -278,8 +284,8 @@ export function SwayPrefs({
         />
       </div>
 
-      {(pending || confirmAll) && (
-        <div className="relative mx-auto mt-8 w-full max-w-[18.5rem] rounded-[0.45rem] border border-[#d4af37]/45 bg-[#120608]/92 px-4 py-4 text-center shadow-[0_0_24px_rgba(212,175,55,0.18)]">
+      {confirmOpen && (
+        <div className="relative mx-auto mt-6 w-full max-w-[18.5rem] rounded-[0.45rem] border border-[#d4af37]/45 bg-[#120608]/92 px-4 py-4 text-center shadow-[0_0_24px_rgba(212,175,55,0.18)]">
           <p className="font-sway text-[1.05rem] leading-snug text-[#f3e6d4]/92">{confirmCopy}</p>
           <div className="mt-4 flex gap-2">
             <button
@@ -287,8 +293,7 @@ export function SwayPrefs({
               className="sway-select flex h-11 flex-1 items-center justify-center font-sway text-[0.95rem]"
               onClick={() => {
                 softVibrate();
-                setPending(null);
-                setConfirmAll(false);
+                setConfirmOpen(false);
               }}
             >
               No
@@ -296,9 +301,9 @@ export function SwayPrefs({
             <button
               type="button"
               className="sway-select sway-select-on flex h-11 flex-1 items-center justify-center font-sway text-[0.95rem]"
-              onClick={() => (confirmAll ? acceptAll() : acceptOutside())}
+              onClick={() => void persist()}
             >
-              Acepto
+              Continuar
             </button>
           </div>
         </div>
@@ -306,7 +311,7 @@ export function SwayPrefs({
 
       {error && <p className="relative mt-4 text-center text-sm text-[#e7b5a4]">{error}</p>}
 
-      <div className="relative mt-auto flex flex-col items-center pt-10">
+      <div className="relative mt-auto flex flex-col items-center pt-8">
         <button
           type="button"
           disabled={busy || selected.length === 0}

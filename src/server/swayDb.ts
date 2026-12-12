@@ -24,6 +24,7 @@ interface ProfileRow {
   age_max: number;
   seeks: string;
   seek_genders: string;
+  visible_to: string;
   seek_age_min: number;
   seek_age_max: number;
   prefs_done: number;
@@ -67,6 +68,13 @@ function roleFromSeekGender(gender: SeekGender): Role {
   if (gender === 'mujeres') return 'solo_female';
   if (gender === 'parejas') return 'couple';
   return 'solo_male';
+}
+
+function seekGenderFromRole(role: Role): SeekGender | null {
+  if (role === 'solo_female') return 'mujeres';
+  if (role === 'couple') return 'parejas';
+  if (role === 'solo_male') return 'hombres';
+  return null;
 }
 
 function parseSeekGenders(value: string | undefined | null): SeekGender[] {
@@ -232,6 +240,7 @@ function migrate() {
   add('age_band', "age_band TEXT NOT NULL DEFAULT ''");
   add('department', "department TEXT NOT NULL DEFAULT ''");
   add('seek_genders', "seek_genders TEXT NOT NULL DEFAULT '[]'");
+  add('visible_to', "visible_to TEXT NOT NULL DEFAULT '[]'");
   add('seek_age_min', 'seek_age_min INTEGER NOT NULL DEFAULT 0');
   add('seek_age_max', 'seek_age_max INTEGER NOT NULL DEFAULT 0');
   add('prefs_done', 'prefs_done INTEGER NOT NULL DEFAULT 0');
@@ -242,21 +251,31 @@ function migrate() {
     ELSE profile_type END
     WHERE profile_type = '' OR profile_type IS NULL`).run();
   // Backfill explorer prefs for existing accounts so they are not blocked at the prefs gate.
-  const legacy = db().prepare(`SELECT id, profile_type, seeks, seek_genders, prefs_done FROM profiles`).all() as {
+  const legacy = db().prepare(`SELECT id, profile_type, seeks, seek_genders, visible_to, prefs_done FROM profiles`).all() as {
     id: number;
     profile_type: ProfileType;
     seeks: string;
     seek_genders: string;
+    visible_to: string;
     prefs_done: number;
   }[];
   const fill = db().prepare(
-    `UPDATE profiles SET seek_genders = ?, seek_age_min = ?, seek_age_max = ?, prefs_done = 1 WHERE id = ?`
+    `UPDATE profiles SET seek_genders = ?, visible_to = ?, seek_age_min = ?, seek_age_max = ?, prefs_done = 1 WHERE id = ?`
   );
+  const fillVisible = db().prepare(`UPDATE profiles SET visible_to = ? WHERE id = ?`);
   for (const row of legacy) {
-    if (row.prefs_done) continue;
+    if (row.prefs_done) {
+      const visible = parseSeekGenders(row.visible_to);
+      if (visible.length === 0) {
+        const seek = parseSeekGenders(row.seek_genders);
+        const genders = seek.length > 0 ? seek : defaultSeekGenders(row.profile_type || '');
+        fillVisible.run(JSON.stringify(genders), row.id);
+      }
+      continue;
+    }
     const fromSeeks = gendersFromSeeks(parseList(row.seeks));
     const genders = fromSeeks.length > 0 ? fromSeeks : defaultSeekGenders(row.profile_type || '');
-    fill.run(JSON.stringify(genders), 25, 45, row.id);
+    fill.run(JSON.stringify(genders), JSON.stringify(genders), 25, 45, row.id);
   }
 }
 
@@ -323,10 +342,11 @@ function insertUser(email: string, passwordHash: string, isSuper: number, profil
   const user = handle.prepare('INSERT INTO users (email, password_hash, is_super) VALUES (?, ?, ?)').run(email, passwordHash, isSuper);
   const id = Number(user.lastInsertRowid);
   handle.prepare(`INSERT INTO profiles
-    (id, alias, role, profile_type, city, age_min, age_max, seeks, seek_genders, seek_age_min, seek_age_max, prefs_done, styles, bio, photo, affinity, axes, bond, limits, interests, taste_version, verified_app, verified_users, active)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    (id, alias, role, profile_type, city, age_min, age_max, seeks, seek_genders, visible_to, seek_age_min, seek_age_max, prefs_done, styles, bio, photo, affinity, axes, bond, limits, interests, taste_version, verified_app, verified_users, active)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
     id, profile.alias, profile.role, profile.profile_type, profile.city, profile.age_min, profile.age_max,
-    profile.seeks, profile.seek_genders || '[]', profile.seek_age_min || 0, profile.seek_age_max || 0, profile.prefs_done || 0,
+    profile.seeks, profile.seek_genders || '[]', profile.visible_to || profile.seek_genders || '[]',
+    profile.seek_age_min || 0, profile.seek_age_max || 0, profile.prefs_done || 0,
     profile.styles, profile.bio, profile.photo, profile.affinity, profile.axes,
     profile.bond, profile.limits, profile.interests, profile.taste_version,
     profile.verified_app, profile.verified_users, profile.active
@@ -441,10 +461,12 @@ function person(
   const type = profileType ?? typeFromRole(taste.role);
   const genders = gendersFromSeeks(taste.seeks);
   const seekGenders = genders.length > 0 ? genders : defaultSeekGenders(type);
+  const gendersJson = JSON.stringify(seekGenders);
   return {
     alias, role: taste.role, profile_type: type, city, age_min: ageMin, age_max: ageMax,
     seeks: JSON.stringify(taste.seeks),
-    seek_genders: JSON.stringify(seekGenders),
+    seek_genders: gendersJson,
+    visible_to: gendersJson,
     seek_age_min: 25,
     seek_age_max: 45,
     prefs_done: 1,
@@ -510,6 +532,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     voices.length === 1 ? `Naranja: ${voices[0].alias} confirmó el trato.` : voices.length > 1 ? `Naranja: ${voices.map((voice) => voice.alias).join(', ')} confirmaron el trato.` : row.verified_users ? 'Naranja: otras personas de la sala confirmaron el trato.' : ''
   ].filter(Boolean).join(' ');
   const seekGenders = parseSeekGenders(row.seek_genders);
+  const visibleTo = parseSeekGenders(row.visible_to);
   return {
     id: row.id,
     alias: row.alias,
@@ -522,6 +545,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     ageMax: row.age_max,
     seeks: taste.seeks,
     seekGenders,
+    visibleTo: visibleTo.length > 0 ? visibleTo : seekGenders,
     seekAgeMin: row.seek_age_min || 0,
     seekAgeMax: row.seek_age_max || 0,
     styles: taste.styles,
@@ -688,6 +712,7 @@ export function mountSway(app: Express) {
         age_max: ageMax,
         seeks: JSON.stringify(taste.seeks),
         seek_genders: '[]',
+        visible_to: '[]',
         seek_age_min: 0,
         seek_age_max: 0,
         prefs_done: 0,
@@ -829,6 +854,9 @@ export function mountSway(app: Express) {
     if (seekGenders.length === 0) {
       return res.status(400).json({ error: 'Elige al menos un tipo de perfil.', field: 'seekGenders' });
     }
+    const rawVisible = Array.isArray(body.visibleTo) ? body.visibleTo.map(String) : raw;
+    const visibleTo = SEEK_GENDERS.filter((item) => rawVisible.includes(item));
+    const visibleGenders = visibleTo.length > 0 ? visibleTo : seekGenders;
     let seekAgeMin = Number(body.seekAgeMin);
     let seekAgeMax = Number(body.seekAgeMax);
     if (!Number.isFinite(seekAgeMin)) seekAgeMin = 18;
@@ -842,8 +870,15 @@ export function mountSway(app: Express) {
     }
     const seeks = seeksFromGenders(seekGenders);
     db().prepare(
-      `UPDATE profiles SET seek_genders = ?, seek_age_min = ?, seek_age_max = ?, seeks = ?, prefs_done = 1 WHERE id = ?`
-    ).run(JSON.stringify(seekGenders), seekAgeMin, seekAgeMax, JSON.stringify(seeks), me.id);
+      `UPDATE profiles SET seek_genders = ?, visible_to = ?, seek_age_min = ?, seek_age_max = ?, seeks = ?, prefs_done = 1 WHERE id = ?`
+    ).run(
+      JSON.stringify(seekGenders),
+      JSON.stringify(visibleGenders),
+      seekAgeMin,
+      seekAgeMax,
+      JSON.stringify(seeks),
+      me.id
+    );
     res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
   });
 
@@ -880,17 +915,27 @@ export function mountSway(app: Express) {
         ? myGenders.map(roleFromSeekGender)
         : (['solo_male', 'solo_female', 'couple'] as Role[])
     );
+    const myAudience = seekGenderFromRole(me.role);
     const seekAgeMin = usePrefs && me.seek_age_min > 0 ? me.seek_age_min : 18;
     const seekAgeMax = usePrefs && me.seek_age_max > 0 ? me.seek_age_max : 70;
-    const people = rows.map((row) => publicProfile(row, me.id))
-      .filter((person) => {
-        if (style && !person.styles.includes(style)) return false;
-        if (!(person.ageMax >= from && person.ageMin <= to)) return false;
-        if (!allowedRoles.has(person.role)) return false;
-        // Age overlap with desired seek range.
-        if (!(person.ageMax >= seekAgeMin && person.ageMin <= seekAgeMax)) return false;
+    const people = rows
+      .filter((row) => {
+        if (style) {
+          const styles = parseList(row.styles);
+          if (!styles.includes(style)) return false;
+        }
+        if (!(row.age_max >= from && row.age_min <= to)) return false;
+        if (!allowedRoles.has(row.role)) return false;
+        if (!(row.age_max >= seekAgeMin && row.age_min <= seekAgeMax)) return false;
+        if (usePrefs && myAudience) {
+          const visible = parseSeekGenders(row.visible_to);
+          const audience = visible.length > 0 ? visible : parseSeekGenders(row.seek_genders);
+          // Empty audience = legacy open; otherwise target must opt into viewer's role.
+          if (audience.length > 0 && !audience.includes(myAudience)) return false;
+        }
         return true;
       })
+      .map((row) => publicProfile(row, me.id))
       .sort((a, b) => b.affinity - a.affinity || Number(b.verifiedApp) - Number(a.verifiedApp));
     res.json({ people });
   });
