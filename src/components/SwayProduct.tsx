@@ -221,7 +221,7 @@ function Join({ profileType, onBack, onDone }: { profileType: ProfilePick; onBac
   );
 }
 
-function WhoAreYou({ onBack, onPick }: { onBack: () => void; onPick: (type: ProfilePick) => Promise<void> | void }) {
+function WhoAreYou({ onBack: _onBack, onPick }: { onBack: () => void; onPick: (type: ProfilePick) => Promise<void> | void }) {
   const [picked, setPicked] = useState<ProfilePick | ''>('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -240,56 +240,44 @@ function WhoAreYou({ onBack, onPick }: { onBack: () => void; onPick: (type: Prof
       setError(err instanceof Error ? err.message : 'No se pudo continuar.');
     }
   };
+  const hits: { id: ProfilePick; top: string; label: string }[] = [
+    { id: 'hombre', top: '47.4%', label: 'Hombre' },
+    { id: 'mujer', top: '56.5%', label: 'Mujer' },
+    { id: 'pareja', top: '65.6%', label: 'Pareja' },
+  ];
   return (
-    <div
-      className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col items-center overflow-hidden px-8"
-      style={{
-        background:
-          'radial-gradient(ellipse 120% 90% at 6% -8%, rgba(200,133,78,0.55) 0%, rgba(122,42,40,0.28) 28%, transparent 58%), linear-gradient(180deg, #5a1a1c 0%, #3a0d12 28%, #23090a 62%, #140406 100%)',
-      }}
-    >
-      <div
-        className="pointer-events-none absolute inset-0 opacity-[0.18]"
-        style={{
-          backgroundImage:
-            'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 200 200\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'n\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.85\' numOctaves=\'4\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23n)\' opacity=\'0.55\'/%3E%3C/svg%3E")',
-        }}
+    <div className="relative mx-auto h-dvh min-h-[100svh] w-full max-w-md overflow-hidden bg-[#200308]">
+      <img
+        src="/sway-who-ref.jpg"
+        alt=""
+        width={576}
+        height={1024}
+        decoding="async"
+        fetchPriority="high"
+        draggable={false}
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
       />
-      <button type="button" onClick={onBack} className="absolute left-6 top-8 z-10 text-sm text-[#f3e6d4]/70">Volver</button>
-      <h1
-        className="relative mt-[28vh] font-sway text-[clamp(2.6rem,11vw,3.4rem)] font-medium leading-none tracking-[0.01em] text-[#f3e6d4]"
-        style={{ textShadow: '0 0 18px rgba(243,230,212,0.28), 0 0 40px rgba(200,133,78,0.18)' }}
-      >
-        ¿Qué eres?
-      </h1>
-      <div className="relative mt-[12vh] flex w-full flex-col items-center gap-5">
-        {([
-          ['hombre', 'Hombre'],
-          ['mujer', 'Mujer'],
-          ['pareja', 'Pareja'],
-        ] as const).map(([id, label]) => {
-          const on = picked === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              disabled={busy}
-              onClick={() => choose(id)}
-              className={`flex h-[3.35rem] w-[56%] max-w-[16.5rem] items-center justify-center rounded-[0.4rem] border font-sway text-[1.2rem] font-medium tracking-[0.02em] text-[#f3e6d4] transition-[border-color,box-shadow,background-color] duration-150 ${
-                on
-                  ? 'border-[#f3e6d4] bg-black/55 shadow-[0_0_0_1px_rgba(243,230,212,0.35)]'
-                  : 'border-[#cbb7a4]/55 bg-black/40'
-              }`}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
-      {error && <p className="relative mt-6 text-sm text-[#e7b5a4]">{error}</p>}
-      <p className="relative mt-auto mb-8 font-sway text-[0.95rem] tracking-[0.14em] text-[#f3e6d4]/90">
-        Esto define tu experiencia
-      </p>
+      {hits.map((hit) => {
+        const on = picked === hit.id;
+        return (
+          <button
+            key={hit.id}
+            type="button"
+            aria-label={hit.label}
+            disabled={busy}
+            onClick={() => choose(hit.id)}
+            className={`absolute left-[25.5%] h-[6.8%] w-[49%] rounded-[0.35rem] transition-[box-shadow,border-color,background-color] duration-150 ${
+              on
+                ? 'border border-[#f3e6d4]/90 bg-black/20 shadow-[0_0_0_1px_rgba(243,230,212,0.45)]'
+                : 'border border-transparent bg-transparent'
+            }`}
+            style={{ top: hit.top }}
+          />
+        );
+      })}
+      {error && (
+        <p className="absolute inset-x-8 bottom-[14%] z-10 text-center text-sm text-[#e7b5a4]">{error}</p>
+      )}
     </div>
   );
 }
