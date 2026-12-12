@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { swayApi, type SwaySession } from '../sway/client';
 import { formatPlace, searchColombiaPlaces } from '../sway/colombiaPlaces';
+import { validateNick } from '../sway/nickRules';
 import type { ProfilePick } from '../sway/questions';
 
 const AGE_BANDS = [
@@ -43,59 +44,81 @@ function NickBlock({
   onConfirm: (value: string) => void;
   exclude?: string;
 }) {
-  const [status, setStatus] = useState<'idle' | 'checking' | 'free' | 'taken' | 'invalid'>('idle');
+  const [status, setStatus] = useState<'idle' | 'checking' | 'free' | 'blocked'>('idle');
+  const [hint, setHint] = useState('');
   const trimmed = value.trim();
   const isConfirmed = confirmed !== '' && fold(confirmed) === fold(trimmed);
+  const local = validateNick(trimmed);
 
   useEffect(() => {
     if (isConfirmed) {
       setStatus('free');
+      setHint('Disponible');
       return;
     }
-    if (trimmed.length < 2) {
-      setStatus(trimmed ? 'invalid' : 'idle');
+    if (!trimmed) {
+      setStatus('idle');
+      setHint('');
+      return;
+    }
+    if (!local.ok) {
+      setStatus('blocked');
+      setHint(local.message);
       return;
     }
     if (exclude && fold(trimmed) === fold(exclude)) {
-      setStatus('taken');
+      setStatus('blocked');
+      setHint('Ya está en uso');
       return;
     }
     let live = true;
     setStatus('checking');
+    setHint('…');
     const timer = window.setTimeout(() => {
       swayApi.checkNick(trimmed).then((data) => {
         if (!live) return;
-        setStatus(data.available ? 'free' : 'taken');
+        if (data.available) {
+          setStatus('free');
+          setHint(data.message || 'Disponible');
+        } else {
+          setStatus('blocked');
+          setHint(data.message || 'Ya está en uso');
+        }
       }).catch(() => {
-        if (live) setStatus('invalid');
+        if (!live) return;
+        setStatus('blocked');
+        setHint('No se pudo verificar');
       });
     }, 320);
     return () => {
       live = false;
       window.clearTimeout(timer);
     };
-  }, [trimmed, isConfirmed, exclude]);
+  }, [trimmed, isConfirmed, exclude, local.ok, local.message]);
 
   return (
     <div className="w-full">
       <p className="mb-2 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">{label}</p>
       <input
         value={value}
-        onChange={(event) => onChange(event.target.value)}
-        maxLength={24}
+        onChange={(event) => onChange(event.target.value.replace(/\s/g, ''))}
+        maxLength={18}
         autoComplete="nickname"
         spellCheck={false}
         className="h-12 w-full rounded-[0.45rem] border border-[#cbb7a4]/45 bg-black/30 px-4 text-center font-sway text-[1.05rem] text-[#f3e6d4] outline-none placeholder:text-[#f3e6d4]/35 focus:border-[#e8d5c0]/75"
         placeholder="Tu nick"
       />
-      <p className={`mt-2 min-h-[1.25rem] text-center text-sm ${
-        status === 'free' ? 'text-[#9fbf9a]' : status === 'taken' || status === 'invalid' ? 'text-[#d4a090]' : 'text-transparent'
+      <p className="mt-1.5 text-center text-[0.7rem] tracking-[0.04em] text-[#d8c4a8]/55">
+        3–18 · empieza con letra · sin espacios
+      </p>
+      <p className={`mt-1.5 min-h-[1.25rem] text-center text-sm ${
+        status === 'free' ? 'text-[#9fbf9a]' : status === 'blocked' ? 'text-[#d4a090]' : 'text-[#d8c4a8]/50'
       }`}>
-        {status === 'free' ? 'Disponible' : status === 'taken' ? 'Ya está en uso' : status === 'checking' ? '…' : status === 'invalid' && trimmed ? 'Elige otro nick' : '·'}
+        {hint || '·'}
       </p>
       <button
         type="button"
-        disabled={!trimmed || status !== 'free' || isConfirmed}
+        disabled={!local.ok || status !== 'free' || isConfirmed}
         onClick={() => {
           softVibrate();
           onConfirm(trimmed);
@@ -225,7 +248,7 @@ export function SwayIdentity({
           ¿Cómo quieres que te conozcan?
         </h1>
         <p className="mt-3 text-[0.95rem] text-[#f3e6d4]/72">Esto es lo que verán los demás.</p>
-        <p className="mt-2 text-[0.65rem] tracking-[0.2em] text-[#d8c4a8]/45">vr 105</p>
+        <p className="mt-2 text-[0.65rem] tracking-[0.2em] text-[#d8c4a8]/45">vr 106</p>
       </div>
 
       <div className="relative mt-12 space-y-12">

@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { Express, Request, Response, NextFunction } from 'express';
 import { BONDS, INTERESTS, LIMITS, PRACTICES, ROOM, parseAge, parseEmail, readAffinity, readSelf, type Role, type Taste } from '../sway/affinity';
 import { QUIZ_BLOCK, questionsFor, tasteFromAnswers, type ProfilePick } from '../sway/questions';
+import { validateNick } from '../sway/nickRules';
 
 type ProfileType = 'hombre' | 'mujer' | 'pareja' | '';
 
@@ -482,10 +483,14 @@ export function mountSway(app: Express) {
 
   app.get('/api/sway/nick', (req, res) => {
     const nick = String(req.query.q || '').trim();
-    if (nick.length < 2) return res.json({ available: false, reason: 'short' });
-    if (nick.length > 24) return res.json({ available: false, reason: 'long' });
-    if (!/^[\p{L}\p{N}._\- ]+$/u.test(nick)) return res.json({ available: false, reason: 'chars' });
-    res.json({ available: !nickTaken(nick) });
+    const shape = validateNick(nick);
+    if (!shape.ok) {
+      return res.json({ available: false, reason: shape.reason, message: shape.message });
+    }
+    if (nickTaken(nick)) {
+      return res.json({ available: false, reason: 'taken', message: 'Ya está en uso' });
+    }
+    res.json({ available: true, reason: 'ok', message: 'Disponible' });
   });
 
   app.post('/api/sway/signup', (req, res) => {
@@ -496,7 +501,8 @@ export function mountSway(app: Express) {
     if (!password) return res.status(400).json({ error: 'Escribe una contraseña.', field: 'password' });
     if (password.length < 8) return res.status(400).json({ error: 'La contraseña necesita 8 caracteres.', field: 'password' });
     const nick = String(body.nick || body.alias || '').trim();
-    if (nick.length < 2) return res.status(400).json({ error: 'Confirma tu nick.', field: 'nick' });
+    const nickShape = validateNick(nick);
+    if (!nickShape.ok) return res.status(400).json({ error: nickShape.message || 'Confirma tu nick.', field: 'nick' });
     if (nickTaken(nick)) return res.status(400).json({ error: 'Ya está en uso', field: 'nick' });
     const partnerNick = String(body.partnerNick || '').trim();
     const type = String(body.profileType || '').trim().toLowerCase();
@@ -504,7 +510,8 @@ export function mountSway(app: Express) {
       return res.status(400).json({ error: 'Elige qué eres antes de crear la cuenta.' });
     }
     if (type === 'pareja') {
-      if (partnerNick.length < 2) return res.status(400).json({ error: 'Confirma el nick de pareja.', field: 'partnerNick' });
+      const partnerShape = validateNick(partnerNick);
+      if (!partnerShape.ok) return res.status(400).json({ error: partnerShape.message || 'Confirma el nick de pareja.', field: 'partnerNick' });
       if (nickTaken(partnerNick) || partnerNick.toLowerCase() === nick.toLowerCase()) {
         return res.status(400).json({ error: 'Ya está en uso', field: 'partnerNick' });
       }

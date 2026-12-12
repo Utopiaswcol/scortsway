@@ -209,7 +209,7 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
       <button type="button" onClick={onBack} className="relative text-sm text-[#c4a574]">Volver</button>
       <h1 className="relative mt-8 font-sway text-5xl">Entrar</h1>
       <p className="relative mt-2 text-sm text-white/60">Privado. Claro. Deseado.</p>
-      <p className="relative mt-1 text-xs tracking-[0.22em] text-white/45">vr 105</p>
+      <p className="relative mt-1 text-xs tracking-[0.22em] text-white/45">vr 106</p>
       <label className="relative mt-8 text-sm text-white/60">Correo</label>
       <input className="sway-field mt-1" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" />
       <label className="relative mt-4 text-sm text-white/60">Contraseña</label>
