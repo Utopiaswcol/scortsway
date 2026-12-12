@@ -9,50 +9,53 @@ interface SwayCoverProps {
 export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate }) => {
   return (
     <div className="relative mx-auto flex h-dvh w-full max-w-md flex-col overflow-hidden bg-[#0c0809]">
-      <div className="relative h-[49%] w-full shrink-0">
+      <div className="relative h-[52%] w-full shrink-0">
         <img
-          src="/sway-login-art.jpg"
+          src="/sway-cover-art.jpg"
           alt=""
-          className="h-full w-full object-cover object-center"
+          className="h-full w-full object-cover object-[center_28%]"
           draggable={false}
         />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-gradient-to-b from-transparent from-10% via-[#0c0809]/75 to-[#0c0809]" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent from-5% via-[#0c0809]/65 to-[#0c0809]" />
       </div>
 
-      <div className="relative z-10 -mt-6 flex flex-1 flex-col items-center px-[2.35rem] pb-7">
+      <div className="relative z-10 -mt-8 flex flex-1 flex-col items-center px-6 pb-7">
         <h1
-          className="font-sway text-[4.35rem] leading-none tracking-[0.14em] text-[#f7e9cf]"
-          style={{ textShadow: '0 0 24px rgba(247, 233, 207, 0.42), 0 0 52px rgba(247, 233, 207, 0.18)' }}
+          className="font-sway text-[4.1rem] font-medium leading-none tracking-[0.16em] text-[#f7e9cf]"
+          style={{
+            textShadow:
+              '0 0 14px rgba(247, 233, 207, 0.55), 0 0 36px rgba(247, 233, 207, 0.28), 0 0 64px rgba(247, 233, 207, 0.12)',
+          }}
         >
           SWAY
         </h1>
 
-        <p className="mt-[1.15rem] font-sway text-[1.08rem] leading-none tracking-[0.02em] text-[#e9dcd6]">
+        <p className="mt-[2.55rem] font-sway text-[1.05rem] font-medium leading-none tracking-[0.03em] text-[#e9dcd6]">
           Privado. Claro. Deseado.
         </p>
 
         <button
           type="button"
           onClick={onCreate}
-          className="mt-[2.1rem] flex h-[3.4rem] w-full items-center justify-center rounded-2xl border border-[#724339] bg-[#581715] font-sway text-[1.2rem] tracking-[0.01em] text-[#ffe8d6]"
+          className="mt-[2.45rem] flex h-[3.9rem] w-[56.5%] max-w-[20.3rem] items-center justify-center rounded-[1.05rem] border border-[#724339]/90 bg-[#561614] font-sway text-[1.12rem] font-medium tracking-[0.02em] text-[#ffe8d6] shadow-[inset_0_1px_0_rgba(255,220,190,0.08)]"
         >
           Crear cuenta
         </button>
         <button
           type="button"
           onClick={onEnter}
-          className="mt-[0.7rem] flex h-[3.4rem] w-full items-center justify-center rounded-2xl border border-[#5a4b46] bg-[#1f1514] font-sway text-[1.2rem] tracking-[0.01em] text-[#e9dcd6]"
+          className="mt-[0.8rem] flex h-[3.55rem] w-[56.5%] max-w-[20.3rem] items-center justify-center rounded-[1.05rem] border border-[#5a4b46] bg-[#1f1514] font-sway text-[1.12rem] font-medium tracking-[0.02em] text-[#e9dcd6]"
         >
           Entrar
         </button>
 
-        <div className="mt-auto flex flex-col items-center pt-8">
-          <p className="flex items-center gap-2 text-[0.78rem] leading-none text-[#cfc8c0]">
+        <div className="mt-auto flex flex-col items-center pt-6">
+          <p className="flex items-center gap-2 text-[0.76rem] leading-none text-[#cfc8c0]">
             <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.7} color="#cfc8c0" />
             Privacidad y seguridad garantizadas
           </p>
-          <p className="mt-[1.05rem] text-[0.95rem] tracking-[0.2em] text-[#dfd8d2]">+18</p>
-          <span className="mt-[1.15rem] h-px w-[3.6rem] bg-[#9e938f]" />
+          <p className="mt-[0.95rem] text-[0.92rem] tracking-[0.2em] text-[#e9e2da]">+18</p>
+          <span className="mt-[1.1rem] h-px w-[3.5rem] bg-[#9e938f]/85" />
         </div>
       </div>
     </div>
