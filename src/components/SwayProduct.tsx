@@ -5,11 +5,30 @@ import { SwayCover, SwayMural } from './SwayCover';
 import { loadToken, saveToken, swayApi, type SwayEvent, type SwayPerson, type SwayPost } from '../sway/client';
 import { BONDS, INTERESTS, LIMITS, PRACTICES, bondLabel, parseAge, parseEmail, readAffinity, type Taste } from '../sway/affinity';
 
-type Gate = 'cover' | 'login' | 'join' | 'choose' | 'app';
+type Gate = 'cover' | 'login' | 'join' | 'who' | 'taste' | 'choose' | 'app';
 type Mode = 'user' | 'super';
 
 function tasteOf(person: Pick<SwayPerson, 'role' | 'seeks' | 'styles' | 'bond' | 'limits' | 'interests'>): Taste {
   return { role: person.role, seeks: person.seeks, styles: person.styles, bond: person.bond, limits: person.limits, interests: person.interests };
+}
+
+function hasTaste(profile: SwayPerson) {
+  return profile.styles.length > 0 && profile.seeks.length > 0;
+}
+
+function routeAfterAuth(profile: SwayPerson, canSuper: boolean): Gate {
+  if (!profile.profileType) return 'who';
+  if (!hasTaste(profile)) return 'taste';
+  if (canSuper) return 'choose';
+  return 'app';
+}
+
+function softVibrate() {
+  try {
+    navigator.vibrate?.(120);
+  } catch {
+    /* ignore */
+  }
 }
 
 export const SwayProduct: React.FC = () => {
@@ -30,7 +49,7 @@ export const SwayProduct: React.FC = () => {
     swayApi.me().then((data) => {
       setMe(data.profile);
       setCanSuper(data.canSuper);
-      setGate(data.canSuper ? 'choose' : 'app');
+      setGate(routeAfterAuth(data.profile, data.canSuper));
     }).catch(() => saveToken(''));
   }, []);
 
@@ -39,12 +58,19 @@ export const SwayProduct: React.FC = () => {
     setMe(session.profile);
     setCanSuper(session.canSuper);
     setError('');
-    setGate(session.canSuper ? 'choose' : 'app');
+    setGate(routeAfterAuth(session.profile, session.canSuper));
+  };
+
+  const continueOnboarding = (profile: SwayPerson) => {
+    setMe(profile);
+    setGate(routeAfterAuth(profile, canSuper));
   };
 
   if (gate === 'cover') return <SwayCover onCreate={() => setGate('join')} onEnter={() => setGate('login')} />;
   if (gate === 'login') return <Login onBack={() => setGate('cover')} onDone={enter} />;
   if (gate === 'join') return <Join onBack={() => setGate('cover')} onDone={enter} />;
+  if (gate === 'who') return <WhoAreYou onDone={continueOnboarding} />;
+  if (gate === 'taste' && me) return <TasteSetup person={me} onDone={continueOnboarding} />;
   if (gate === 'choose') {
     return (
       <div className="relative flex h-dvh flex-col justify-end overflow-hidden bg-black px-6 pb-12 text-white">
@@ -130,43 +156,22 @@ function ageMessage(value: string, missing: string) {
 }
 
 function Join({ onBack, onDone }: { onBack: () => void; onDone: (session: { token: string; profile: SwayPerson; canSuper: boolean }) => void }) {
-  const [step, setStep] = useState<1 | 2>(1);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [alias, setAlias] = useState('');
-  const [role, setRole] = useState<'solo_male' | 'solo_female' | 'couple'>('solo_male');
   const [age, setAge] = useState('');
-  const [ageMax, setAgeMax] = useState('');
-  const [styles, setStyles] = useState<string[]>([]);
-  const [seeks, setSeeks] = useState<string[]>([]);
-  const [limits, setLimits] = useState<string[]>(['Preservativo', 'Derecho a parar']);
-  const [interests, setInterests] = useState<string[]>([]);
-  const [bond, setBond] = useState('solo_selectivo');
   const [error, setError] = useState('');
   const [field, setField] = useState('');
-  const toggle = (list: string[], value: string, setList: (next: string[]) => void) => setList(list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
   const fail = (next: string, name: string) => { setError(next); setField(name); };
-  const continueStep = () => {
+  const submit = async () => {
     if (alias.trim().length < 2) return fail('Escribe cómo quieres que te vean.', 'alias');
     const first = ageMessage(age, 'Escribe la edad.');
     if (first) return fail(first, 'age');
-    if (role === 'couple') {
-      const second = ageMessage(ageMax, 'En una pareja escribe las dos edades.');
-      if (second) return fail(second, 'ageMax');
-    }
     const mail = parseEmail(email);
     if (mail.error) return fail(mail.error, 'email');
     if (password.length < 8) return fail(password ? 'La contraseña necesita 8 caracteres.' : 'Escribe una contraseña.', 'password');
-    setError('');
-    setField('');
-    setBond(role === 'couple' ? 'pareja_que_juega' : bond === 'pareja_que_juega' ? 'solo_selectivo' : bond);
-    setStep(2);
-  };
-  const submit = async () => {
-    if (styles.length === 0) return fail('Elige al menos una práctica. Así la afinidad tiene de dónde salir.', 'styles');
-    if (seeks.length === 0) return fail('Elige a quién buscas.', 'seeks');
     try {
-      onDone(await swayApi.signup({ email: parseEmail(email).email, password, alias: alias.trim(), role, age: String(parseAge(age).years), ageMax: String(parseAge(ageMax).years || ''), seeks, styles, bond, limits, interests }));
+      onDone(await swayApi.signup({ email: parseEmail(email).email, password, alias: alias.trim(), age: String(parseAge(age).years) }));
     } catch (err) {
       const problem = err as Error & { field?: string };
       setError(problem.message || 'No se pudo crear.');
@@ -176,35 +181,140 @@ function Join({ onBack, onDone }: { onBack: () => void; onDone: (session: { toke
   return (
     <div className="relative h-dvh overflow-y-auto bg-black px-6 py-8 text-white">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-64"><SwayMural className="h-full w-full" /><div className="absolute inset-0 bg-gradient-to-b from-black/20 to-black" /></div>
-      <button type="button" onClick={step === 2 ? () => setStep(1) : onBack} className="relative text-sm text-[#e7b5a4]">Volver</button>
-      <p className="relative mt-6 text-xs tracking-[0.18em] text-white/45">PASO {step} DE 2</p>
-      <h1 className="relative mt-2 font-sway text-5xl">{step === 1 ? 'Crear cuenta' : 'Tu estilo'}</h1>
-      <p className="relative mt-2 text-sm text-white/60">{step === 1 ? 'Bogotá es el primer cuarto. +18.' : 'Con esto se calcula la afinidad. No es un número al azar.'}</p>
-      {step === 1 && (
-        <div className="relative mt-6 space-y-3">
-          <div className="flex gap-2">
-            {([['solo_male', 'Hombre'], ['solo_female', 'Mujer'], ['couple', 'Pareja']] as const).map(([id, label]) => (
-              <button key={id} type="button" onClick={() => setRole(id)} className={`h-11 flex-1 rounded-full border text-sm ${role === id ? 'border-[#d06a45] bg-[#d06a45]/18 text-white' : 'border-white/15 text-white/70'}`}>{label}</button>
-            ))}
-          </div>
-          <Field label="Nombre" value={alias} onChange={setAlias} bad={field === 'alias'} error={field === 'alias' ? error : ''} autoComplete="nickname" />
-          <Field label={role === 'couple' ? 'Tu edad' : 'Edad'} value={age} onChange={setAge} bad={field === 'age'} error={field === 'age' ? error : ''} inputMode="numeric" />
-          {role === 'couple' && <Field label="Edad de la otra persona" value={ageMax} onChange={setAgeMax} bad={field === 'ageMax'} error={field === 'ageMax' ? error : ''} inputMode="numeric" />}
-          <Field label="Correo" value={email} onChange={setEmail} bad={field === 'email'} error={field === 'email' ? error : ''} type="email" autoComplete="email" />
-          <Field label="Contraseña" value={password} onChange={setPassword} bad={field === 'password'} error={field === 'password' ? error : ''} type="password" autoComplete="new-password" />
-        </div>
-      )}
-      {step === 2 && (
-        <div className="relative mt-6 space-y-5">
-          <Choice title="Buscan" options={['Pareja', 'Hombre', 'Mujer']} selected={seeks} onToggle={(value) => toggle(seeks, value, setSeeks)} />
-          <Choice title="Prácticas" options={[...PRACTICES]} selected={styles} onToggle={(value) => toggle(styles, value, setStyles)} />
-          <Choice title="Cómo se relacionan" options={BONDS.map((item) => item.label)} selected={[bondLabel(bond)]} onToggle={(label) => setBond(BONDS.find((item) => item.label === label)?.id || bond)} />
-          <Choice title="Acuerdos" options={[...LIMITS]} selected={limits} onToggle={(value) => toggle(limits, value, setLimits)} />
-          <Choice title="Intereses" options={[...INTERESTS]} selected={interests} onToggle={(value) => toggle(interests, value, setInterests)} />
-        </div>
-      )}
-      {error && !['alias', 'age', 'ageMax', 'email', 'password'].includes(field) && <p className="relative mt-4 text-sm text-[#d06a45]">{error}</p>}
-      <button type="button" className="sway-clay relative mt-6 h-14 w-full rounded-2xl" onClick={step === 1 ? continueStep : submit}>{step === 1 ? 'Continuar' : 'Crear cuenta'}</button>
+      <button type="button" onClick={onBack} className="relative text-sm text-[#e7b5a4]">Volver</button>
+      <h1 className="relative mt-8 font-sway text-5xl">Crear cuenta</h1>
+      <p className="relative mt-2 text-sm text-white/60">Bogotá es el primer cuarto. +18.</p>
+      <div className="relative mt-6 space-y-3">
+        <Field label="Nombre" value={alias} onChange={setAlias} bad={field === 'alias'} error={field === 'alias' ? error : ''} autoComplete="nickname" />
+        <Field label="Edad" value={age} onChange={setAge} bad={field === 'age'} error={field === 'age' ? error : ''} inputMode="numeric" />
+        <Field label="Correo" value={email} onChange={setEmail} bad={field === 'email'} error={field === 'email' ? error : ''} type="email" autoComplete="email" />
+        <Field label="Contraseña" value={password} onChange={setPassword} bad={field === 'password'} error={field === 'password' ? error : ''} type="password" autoComplete="new-password" />
+      </div>
+      {error && !['alias', 'age', 'email', 'password'].includes(field) && <p className="relative mt-4 text-sm text-[#d06a45]">{error}</p>}
+      <button type="button" className="sway-clay relative mt-6 h-14 w-full rounded-2xl" onClick={submit}>Continuar</button>
+    </div>
+  );
+}
+
+function WhoAreYou({ onDone }: { onDone: (profile: SwayPerson) => void }) {
+  const [picked, setPicked] = useState<'hombre' | 'mujer' | 'pareja' | ''>('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const choose = async (type: 'hombre' | 'mujer' | 'pareja') => {
+    if (busy) return;
+    softVibrate();
+    setPicked(type);
+    setBusy(true);
+    setError('');
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 160));
+      const next = await swayApi.setProfileType(type);
+      onDone(next.profile);
+    } catch (err) {
+      setBusy(false);
+      setPicked('');
+      setError(err instanceof Error ? err.message : 'No se pudo guardar.');
+    }
+  };
+  return (
+    <div
+      className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col items-center overflow-hidden px-8"
+      style={{
+        background:
+          'radial-gradient(ellipse 120% 90% at 6% -8%, rgba(200,133,78,0.55) 0%, rgba(122,42,40,0.28) 28%, transparent 58%), linear-gradient(180deg, #5a1a1c 0%, #3a0d12 28%, #23090a 62%, #140406 100%)',
+      }}
+    >
+      <div
+        className="pointer-events-none absolute inset-0 opacity-[0.18]"
+        style={{
+          backgroundImage:
+            'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 200 200\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'n\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.85\' numOctaves=\'4\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23n)\' opacity=\'0.55\'/%3E%3C/svg%3E")',
+        }}
+      />
+      <h1
+        className="relative mt-[28vh] font-sway text-[clamp(2.6rem,11vw,3.4rem)] font-medium leading-none tracking-[0.01em] text-[#f3e6d4]"
+        style={{ textShadow: '0 0 18px rgba(243,230,212,0.28), 0 0 40px rgba(200,133,78,0.18)' }}
+      >
+        ¿Qué eres?
+      </h1>
+      <div className="relative mt-[12vh] flex w-full flex-col items-center gap-5">
+        {([
+          ['hombre', 'Hombre'],
+          ['mujer', 'Mujer'],
+          ['pareja', 'Pareja'],
+        ] as const).map(([id, label]) => {
+          const on = picked === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              disabled={busy}
+              onClick={() => choose(id)}
+              className={`flex h-[3.35rem] w-[56%] max-w-[16.5rem] items-center justify-center rounded-[0.4rem] border font-sway text-[1.2rem] font-medium tracking-[0.02em] text-[#f3e6d4] transition-[border-color,box-shadow,background-color] duration-150 ${
+                on
+                  ? 'border-[#f3e6d4] bg-black/55 shadow-[0_0_0_1px_rgba(243,230,212,0.35)]'
+                  : 'border-[#cbb7a4]/55 bg-black/40'
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+      {error && <p className="relative mt-6 text-sm text-[#e7b5a4]">{error}</p>}
+      <p className="relative mt-auto mb-8 font-sway text-[0.95rem] tracking-[0.14em] text-[#f3e6d4]/90">
+        Esto define tu experiencia
+      </p>
+    </div>
+  );
+}
+
+function TasteSetup({ person, onDone }: { person: SwayPerson; onDone: (profile: SwayPerson) => void }) {
+  const couple = person.profileType === 'pareja' || person.role === 'couple';
+  const [styles, setStyles] = useState<string[]>(person.styles);
+  const [seeks, setSeeks] = useState<string[]>(person.seeks);
+  const [limits, setLimits] = useState<string[]>(person.limits.length ? person.limits : ['Preservativo', 'Derecho a parar']);
+  const [interests, setInterests] = useState<string[]>(person.interests);
+  const [bond, setBond] = useState(couple ? 'pareja_que_juega' : person.bond === 'pareja_que_juega' ? 'solo_selectivo' : person.bond || 'solo_selectivo');
+  const [ageMax, setAgeMax] = useState(person.ageMax !== person.ageMin ? String(person.ageMax) : '');
+  const [error, setError] = useState('');
+  const [field, setField] = useState('');
+  const toggle = (list: string[], value: string, setList: (next: string[]) => void) => setList(list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
+  const bonds = couple ? BONDS.filter((item) => item.id === 'pareja_que_juega' || item.id === 'social') : BONDS.filter((item) => item.id !== 'pareja_que_juega');
+  const submit = async () => {
+    if (styles.length === 0) return (setError('Elige al menos una práctica. Así la afinidad tiene de dónde salir.'), setField('styles'));
+    if (seeks.length === 0) return (setError('Elige a quién buscas.'), setField('seeks'));
+    if (couple) {
+      const second = ageMessage(ageMax, 'En una pareja escribe las dos edades.');
+      if (second) return (setError(second), setField('ageMax'));
+    }
+    try {
+      const next = await swayApi.saveTaste({ seeks, styles, bond, limits, interests, ageMax: couple ? ageMax : undefined });
+      onDone(next.profile);
+    } catch (err) {
+      const problem = err as Error & { field?: string };
+      setError(problem.message || 'No se pudo guardar.');
+      setField(problem.field || '');
+    }
+  };
+  return (
+    <div className="relative h-dvh overflow-y-auto bg-black px-6 py-8 text-white">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-64"><SwayMural className="h-full w-full" /><div className="absolute inset-0 bg-gradient-to-b from-black/20 to-black" /></div>
+      <p className="relative text-xs tracking-[0.18em] text-white/45">AFINIDAD</p>
+      <h1 className="relative mt-2 font-sway text-5xl">Tu estilo</h1>
+      <p className="relative mt-2 text-sm text-white/60">
+        {couple ? 'Como pareja, esto define con quién hay afinidad.' : person.profileType === 'mujer' ? 'Como mujer, esto define con quién hay afinidad.' : 'Como hombre, esto define con quién hay afinidad.'}
+      </p>
+      <div className="relative mt-6 space-y-5">
+        {couple && <Field label="Edad de la otra persona" value={ageMax} onChange={setAgeMax} bad={field === 'ageMax'} error={field === 'ageMax' ? error : ''} inputMode="numeric" />}
+        <Choice title="Buscan" options={['Pareja', 'Hombre', 'Mujer']} selected={seeks} onToggle={(value) => toggle(seeks, value, setSeeks)} />
+        <Choice title="Prácticas" options={[...PRACTICES]} selected={styles} onToggle={(value) => toggle(styles, value, setStyles)} />
+        <Choice title="Cómo se relacionan" options={bonds.map((item) => item.label)} selected={[bondLabel(bond)]} onToggle={(label) => setBond(bonds.find((item) => item.label === label)?.id || bond)} />
+        <Choice title="Acuerdos" options={[...LIMITS]} selected={limits} onToggle={(value) => toggle(limits, value, setLimits)} />
+        <Choice title="Intereses" options={[...INTERESTS]} selected={interests} onToggle={(value) => toggle(interests, value, setInterests)} />
+      </div>
+      {error && !['ageMax'].includes(field) && <p className="relative mt-4 text-sm text-[#d06a45]">{error}</p>}
+      <button type="button" className="sway-clay relative mt-6 h-14 w-full rounded-2xl" onClick={submit}>Entrar a la sala</button>
     </div>
   );
 }

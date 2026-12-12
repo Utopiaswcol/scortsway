@@ -5,12 +5,15 @@ import { DatabaseSync } from 'node:sqlite';
 import type { Express, Request, Response, NextFunction } from 'express';
 import { BONDS, INTERESTS, LIMITS, PRACTICES, ROOM, parseAge, parseEmail, readAffinity, readSelf, type Role, type Taste } from '../sway/affinity';
 
+type ProfileType = 'hombre' | 'mujer' | 'pareja' | '';
+
 interface ProfileRow {
   id: number;
   email: string;
   is_super: number;
   alias: string;
   role: Role;
+  profile_type: ProfileType;
   city: string;
   age_min: number;
   age_max: number;
@@ -27,6 +30,21 @@ interface ProfileRow {
   verified_app: number;
   verified_users: number;
   active: number;
+}
+
+const PROFILE_TYPES = ['hombre', 'mujer', 'pareja'] as const;
+
+function roleFromType(type: (typeof PROFILE_TYPES)[number]): Role {
+  if (type === 'mujer') return 'solo_female';
+  if (type === 'pareja') return 'couple';
+  return 'solo_male';
+}
+
+function typeFromRole(role: Role): ProfileType {
+  if (role === 'solo_female') return 'mujer';
+  if (role === 'couple') return 'pareja';
+  if (role === 'solo_male') return 'hombre';
+  return '';
 }
 
 const dataDir = path.join(process.cwd(), 'data');
@@ -156,6 +174,13 @@ function migrate() {
   add('limits', "limits TEXT NOT NULL DEFAULT '[]'");
   add('interests', "interests TEXT NOT NULL DEFAULT '[]'");
   add('taste_version', 'taste_version INTEGER NOT NULL DEFAULT 0');
+  add('profile_type', "profile_type TEXT NOT NULL DEFAULT ''");
+  db().prepare(`UPDATE profiles SET profile_type = CASE role
+    WHEN 'solo_male' THEN 'hombre'
+    WHEN 'solo_female' THEN 'mujer'
+    WHEN 'couple' THEN 'pareja'
+    ELSE profile_type END
+    WHERE profile_type = '' OR profile_type IS NULL`).run();
 }
 
 function hashPassword(password: string) {
@@ -197,9 +222,9 @@ function insertUser(email: string, passwordHash: string, isSuper: number, profil
   const user = handle.prepare('INSERT INTO users (email, password_hash, is_super) VALUES (?, ?, ?)').run(email, passwordHash, isSuper);
   const id = Number(user.lastInsertRowid);
   handle.prepare(`INSERT INTO profiles
-    (id, alias, role, city, age_min, age_max, seeks, styles, bio, photo, affinity, axes, bond, limits, interests, taste_version, verified_app, verified_users, active)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-    id, profile.alias, profile.role, profile.city, profile.age_min, profile.age_max,
+    (id, alias, role, profile_type, city, age_min, age_max, seeks, styles, bio, photo, affinity, axes, bond, limits, interests, taste_version, verified_app, verified_users, active)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    id, profile.alias, profile.role, profile.profile_type, profile.city, profile.age_min, profile.age_max,
     profile.seeks, profile.styles, profile.bio, profile.photo, profile.affinity, profile.axes,
     profile.bond, profile.limits, profile.interests, profile.taste_version,
     profile.verified_app, profile.verified_users, profile.active
@@ -297,10 +322,10 @@ function furnish() {
 
 function person(
   alias: string, city: string, ageMin: number, ageMax: number, bio: string, photo: string,
-  taste: Taste, app: number, users: number, active: number
+  taste: Taste, app: number, users: number, active: number, profileType?: ProfileType
 ): Omit<ProfileRow, 'id' | 'email' | 'is_super'> {
   return {
-    alias, role: taste.role, city, age_min: ageMin, age_max: ageMax,
+    alias, role: taste.role, profile_type: profileType ?? typeFromRole(taste.role), city, age_min: ageMin, age_max: ageMax,
     seeks: JSON.stringify(taste.seeks), styles: JSON.stringify(taste.styles), bio, photo,
     affinity: 0, axes: '[]', bond: taste.bond, limits: JSON.stringify(taste.limits),
     interests: JSON.stringify(taste.interests), taste_version: 1,
@@ -366,6 +391,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     id: row.id,
     alias: row.alias,
     role: row.role,
+    profileType: (row.profile_type || '') as ProfileType,
     city: row.city,
     ageMin: row.age_min,
     ageMax: row.age_max,
@@ -438,20 +464,57 @@ export function mountSway(app: Express) {
     if (password.length < 8) return res.status(400).json({ error: 'La contraseña necesita 8 caracteres.', field: 'password' });
     const alias = String(body.alias || '').trim();
     if (alias.length < 2) return res.status(400).json({ error: 'Escribe cómo quieres que te vean.', field: 'alias' });
-    if (!['solo_male', 'solo_female', 'couple'].includes(body.role)) return res.status(400).json({ error: 'Elige quién entra.', field: 'role' });
     const first = readAge(body.age);
     if (first.error) return res.status(400).json({ error: first.error, field: 'age' });
-    let ageMin = first.years!;
-    let ageMax = first.years!;
-    if (body.role === 'couple') {
-      const second = readAge(body.ageMax);
-      if (second.error) {
-        const error = second.error === 'Escribe la edad.' ? 'En una pareja escribe las dos edades.' : second.error;
-        return res.status(400).json({ error, field: 'ageMax' });
-      }
-      ageMin = Math.min(first.years!, second.years!);
-      ageMax = Math.max(first.years!, second.years!);
+    const ageMin = first.years!;
+    const ageMax = first.years!;
+    try {
+      const id = insertUser(email.email!, hashPassword(password), 0, {
+        alias,
+        role: 'solo_male',
+        profile_type: '',
+        city: 'Bogotá',
+        age_min: ageMin,
+        age_max: ageMax,
+        seeks: '[]',
+        styles: '[]',
+        bio: 'Cuenta nueva en Bogotá.',
+        photo: '',
+        affinity: 0,
+        axes: '[]',
+        bond: 'social',
+        limits: JSON.stringify(['Preservativo', 'Derecho a parar']),
+        interests: '[]',
+        taste_version: 0,
+        verified_app: 0,
+        verified_users: 0,
+        active: 1
+      });
+      const row = rowById(id)!;
+      res.json({ token: sign(id), profile: publicProfile(row, id), canSuper: false });
+    } catch {
+      res.status(400).json({ error: 'Ese correo ya está en la sala.', field: 'email' });
     }
+  });
+
+  app.post('/api/sway/profile-type', auth, (req, res) => {
+    const me = viewer(req);
+    const type = String(req.body?.profileType || '').trim().toLowerCase();
+    if (!PROFILE_TYPES.includes(type as (typeof PROFILE_TYPES)[number])) {
+      return res.status(400).json({ error: 'Elige Hombre, Mujer o Pareja.' });
+    }
+    const role = roleFromType(type as (typeof PROFILE_TYPES)[number]);
+    const bond = role === 'couple' ? 'pareja_que_juega' : me.bond === 'pareja_que_juega' ? 'solo_selectivo' : me.bond;
+    db().prepare('UPDATE profiles SET profile_type = ?, role = ?, bond = ? WHERE id = ?').run(type, role, bond, me.id);
+    res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
+  });
+
+  app.post('/api/sway/taste', auth, (req, res) => {
+    const me = viewer(req);
+    if (!me.profile_type) {
+      return res.status(400).json({ error: 'Primero elige qué eres.' });
+    }
+    const body = req.body || {};
     const styles = pick(body.styles, PRACTICES);
     const seeks = pick(body.seeks, ['Pareja', 'Hombre', 'Mujer']);
     const limits = pick(body.limits, LIMITS);
@@ -460,17 +523,26 @@ export function mountSway(app: Express) {
     if (seeks.length === 0) return res.status(400).json({ error: 'Elige a quién buscas.', field: 'seeks' });
     const bond = BONDS.some((item) => item.id === body.bond)
       ? String(body.bond)
-      : body.role === 'couple' ? 'pareja_que_juega' : 'solo_selectivo';
-    try {
-      const id = insertUser(email.email!, hashPassword(password), 0, person(
-        alias, 'Bogotá', ageMin, ageMax, 'Cuenta nueva en Bogotá.', '',
-        { role: body.role, seeks, styles, bond, limits, interests }, 0, 0, 1
-      ));
-      const row = rowById(id)!;
-      res.json({ token: sign(id), profile: publicProfile(row, id), canSuper: false });
-    } catch {
-      res.status(400).json({ error: 'Ese correo ya está en la sala.', field: 'email' });
+      : me.role === 'couple' ? 'pareja_que_juega' : 'solo_selectivo';
+    let ageMin = me.age_min;
+    let ageMax = me.age_max;
+    if (me.role === 'couple' || me.profile_type === 'pareja') {
+      if (body.ageMax !== undefined && body.ageMax !== '') {
+        const second = readAge(body.ageMax);
+        if (second.error) {
+          const error = second.error === 'Escribe la edad.' ? 'En una pareja escribe las dos edades.' : second.error;
+          return res.status(400).json({ error, field: 'ageMax' });
+        }
+        ageMin = Math.min(me.age_min, second.years!);
+        ageMax = Math.max(me.age_min, second.years!);
+      } else if (me.age_min === me.age_max) {
+        return res.status(400).json({ error: 'En una pareja escribe las dos edades.', field: 'ageMax' });
+      }
     }
+    db().prepare(`UPDATE profiles SET seeks = ?, styles = ?, bond = ?, limits = ?, interests = ?, age_min = ?, age_max = ?, taste_version = 1 WHERE id = ?`).run(
+      JSON.stringify(seeks), JSON.stringify(styles), bond, JSON.stringify(limits), JSON.stringify(interests), ageMin, ageMax, me.id
+    );
+    res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
   });
 
   app.post('/api/sway/login', (req, res) => {

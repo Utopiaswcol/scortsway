@@ -1,7 +1,10 @@
+export type SwayProfileType = 'hombre' | 'mujer' | 'pareja' | '';
+
 export interface SwayPerson {
   id: number;
   alias: string;
   role: 'solo_male' | 'solo_female' | 'couple';
+  profileType: SwayProfileType;
   city: string;
   ageMin: number;
   ageMax: number;
@@ -92,6 +95,10 @@ export const swayApi = {
     call<SwaySession>('/api/sway/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
   signup: (body: Record<string, unknown>) =>
     call<SwaySession>('/api/sway/signup', { method: 'POST', body: JSON.stringify(body) }),
+  setProfileType: (profileType: Exclude<SwayProfileType, ''>) =>
+    call<{ profile: SwayPerson }>('/api/sway/profile-type', { method: 'POST', body: JSON.stringify({ profileType }) }),
+  saveTaste: (body: Record<string, unknown>) =>
+    call<{ profile: SwayPerson }>('/api/sway/taste', { method: 'POST', body: JSON.stringify(body) }),
   me: () => call<{ profile: SwayPerson; canSuper: boolean }>('/api/sway/me'),
   people: (query: { city?: string; role?: string; verified?: boolean; style?: string; band?: string }, mode?: 'user' | 'super') => {
     const params = new URLSearchParams();
