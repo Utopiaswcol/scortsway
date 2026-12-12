@@ -93,8 +93,8 @@ export default defineConfig(() => {
           name: 'SWAY',
           short_name: 'SWAY',
           description: 'Privado. Claro. Deseado.',
-          theme_color: '#070709',
-          background_color: '#070709',
+          theme_color: '#140406',
+          background_color: '#140406',
           display: 'standalone',
           start_url: '/',
           scope: '/',
@@ -129,7 +129,7 @@ export default defineConfig(() => {
               urlPattern: ({ request }) => request.mode === 'navigate',
               handler: 'NetworkFirst',
               options: {
-                cacheName: 'sway-pages-111',
+                cacheName: 'sway-pages-112',
                 networkTimeoutSeconds: 3,
               },
             },
@@ -137,7 +137,7 @@ export default defineConfig(() => {
               urlPattern: ({ request }) => request.destination === 'script' || request.destination === 'style',
               handler: 'NetworkFirst',
               options: {
-                cacheName: 'sway-assets-111',
+                cacheName: 'sway-assets-112',
               },
             },
           ],

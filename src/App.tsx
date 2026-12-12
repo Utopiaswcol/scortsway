@@ -242,7 +242,7 @@ function LegacyApp() {
           <SwayJoin onDone={finishJoin} onBack={() => setJoining(false)} />
         )}
         {doorOpen && (
-        <div className="w-full h-dvh bg-[#030305] text-slate-100 font-sans selection:bg-rose-500 selection:text-white flex flex-row overflow-hidden">
+        <div className="w-full h-dvh bg-[#140406] text-[#f3e6d4] font-sans selection:bg-[#8d3e28] selection:text-[#f3e6d4] flex flex-row overflow-hidden">
           {/* PC Left Desktop Sidebar (Visible on md and above) */}
           {isDevMode && <DesktopSidebar
             activeTab={activeTab}
@@ -273,7 +273,7 @@ function LegacyApp() {
             />}
 
             {/* Scrollable Main Content Container */}
-            <main className={`flex-1 overflow-y-auto scroll-touch w-full ${activeTab === 'explore' || activeTab === 'dual_profile' ? 'mx-auto w-full max-w-md self-center bg-black p-0' : 'max-w-7xl mx-auto p-3 sm:p-5 md:p-8 pb-28 md:pb-8'}`}>
+            <main className={`flex-1 overflow-y-auto scroll-touch w-full ${activeTab === 'explore' || activeTab === 'dual_profile' ? 'mx-auto w-full max-w-md self-center bg-transparent p-0' : 'max-w-7xl mx-auto p-3 sm:p-5 md:p-8 pb-28 md:pb-8'}`}>
               {/* Developer Simulator View (Only if isDevMode) */}
               {isDevMode && activeTab === 'simulator' && (
                 <div className="space-y-6">

@@ -180,11 +180,9 @@ export const SwayProduct: React.FC = () => {
   }
 
   return (
-    <div className="relative mx-auto h-dvh max-w-md overflow-hidden bg-black text-white">
-      <div className="pointer-events-none absolute inset-0">
-        <SwayMural className="h-full w-full opacity-80" />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/72 to-black/88" />
-      </div>
+    <div className="relative mx-auto h-dvh max-w-md overflow-hidden text-[#f3e6d4]">
+      <div className="pointer-events-none absolute inset-0 sway-app-backdrop" />
+      <div className="pointer-events-none absolute inset-0 sway-app-texture" />
       <main className="relative h-full overflow-y-auto">
         {chatId !== null && <Chat personId={chatId} mine={me!.id} onBack={() => setChatId(null)} />}
         {chatId === null && openId !== null && (
@@ -623,7 +621,7 @@ function Explore({ mode, onOpen }: { mode: Mode; onOpen: (id: number) => void })
       <div className="relative px-4 pt-5">
         <p className="font-sway text-5xl">SWAY</p>
         <span className="mt-3 block h-px w-24 bg-[#b15a3c]" />
-        <h1 className="mt-5 font-sway text-4xl text-[#d06a45]">Explorar</h1>
+        <h1 className="mt-5 font-sway text-[1.85rem] font-medium tracking-[0.02em] text-[#f3e6d4]/72">Explorar</h1>
         <div className="scrollbar-none mt-4 flex gap-2 overflow-x-auto">
           <Pill on={cityOnly} onClick={() => setCityOnly((value) => !value)}>{cityOnly ? 'Bogotá' : 'Colombia'}</Pill>
           <Pill on={role === 'couple'} onClick={() => setRole((value) => value === 'couple' ? '' : 'couple')}>Pareja</Pill>
@@ -652,25 +650,25 @@ function Pill({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 function Card({ person, onOpen }: { person: SwayPerson; onOpen: () => void }) {
   const Kind = person.role === 'couple' ? Heart : person.role === 'solo_female' ? Venus : Mars;
   return (
-    <button type="button" onClick={onOpen} className="w-full rounded-[28px] border border-white/12 bg-black/55 p-3 text-left">
-      <div className="flex gap-3">
+    <button type="button" onClick={onOpen} className="sway-card w-full rounded-[1.35rem] p-4 text-left">
+      <div className="flex gap-3.5">
         <Face person={person} />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="text-xl leading-tight">{person.alias}</p>
+              <p className="text-xl leading-tight text-[#f3e6d4]">{person.alias}</p>
               <Checks person={person} />
             </div>
-            <p className="font-sway text-5xl leading-none text-[#d06a45]">{person.affinity}%</p>
+            <p className="sway-affinity text-[2.35rem] leading-none">{person.affinity}%</p>
           </div>
-          <p className={`mt-1 flex items-center gap-1 text-sm ${person.role === 'couple' ? 'text-[#c4a574]' : 'text-white/80'}`}><Kind className="h-3.5 w-3.5" />{kindOf(person.role)}</p>
-          <p className="mt-0.5 flex items-center gap-1 text-xs text-white/55"><MapPin className="h-3 w-3" />{person.city}</p>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="sway-bar h-full" style={{ width: `${person.affinity}%` }} /></div>
-          {person.because && <p className="mt-1 text-[11px] text-white/45">{person.because}</p>}
+          <p className={`mt-1 flex items-center gap-1 text-sm ${person.role === 'couple' ? 'text-[#c4a574]' : 'text-[#f3e6d4]/78'}`}><Kind className="h-3.5 w-3.5" />{kindOf(person.role)}</p>
+          <p className="mt-0.5 flex items-center gap-1 text-xs text-[#f3e6d4]/48"><MapPin className="h-3 w-3" />{person.city}</p>
+          <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-[#f3e6d4]/10"><div className="sway-bar h-full" style={{ width: `${person.affinity}%` }} /></div>
+          {person.because && <p className="mt-1.5 text-[11px] text-[#f3e6d4]/42">{person.because}</p>}
         </div>
       </div>
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {person.styles.slice(0, 2).map((style) => <span key={style} className="rounded-full border border-white/20 px-2.5 py-1 text-[11px] text-white/75">{style}</span>)}
+      <div className="mt-3.5 flex flex-wrap gap-1.5">
+        {person.styles.slice(0, 2).map((style) => <span key={style} className="rounded-full border border-[#cbb7a4]/28 px-2.5 py-1 text-[11px] text-[#f3e6d4]/72">{style}</span>)}
       </div>
     </button>
   );
@@ -718,7 +716,7 @@ function ProfileView({ id, mode, mine, viewer, onBack, onChat, onSelf }: { id: n
         ) : (
           <>
             <p className="sway-kicker">Afinidad de estilo</p>
-            <p className="mt-2 font-sway text-7xl leading-none text-[#d06a45]">{person.affinity}%</p>
+            <p className="sway-affinity mt-2 text-7xl leading-none">{person.affinity}%</p>
             <p className="mt-3 text-sm leading-relaxed text-white/70">{person.reason}</p>
             <div className="mt-4 space-y-3">
               {person.bars.map((bar) => (
@@ -853,15 +851,15 @@ function Feed({ mode, onOpen }: { mode: Mode; onOpen: (id: number) => void }) {
   };
   return (
     <div className="px-5 pb-28 pt-6">
-      <p className="sway-kicker">Cerca de tu estilo</p>
-      <h1 className="mt-2 font-sway text-4xl text-[#d06a45]">Inicio</h1>
-      <p className="mt-2 text-sm text-white/55">Para ti junta a quien sigues y a quien pasa de 70%. El resto está en Explorar.</p>
+      <p className="font-sway text-[1.05rem] leading-none tracking-[0.04em] text-[#e7b5a4]/88">Cerca de tu estilo</p>
+      <h1 className="mt-1.5 font-sway text-[1.55rem] font-medium leading-none tracking-[0.02em] text-[#f3e6d4]/62">Inicio</h1>
+      <p className="mt-2.5 text-sm text-[#f3e6d4]/48">Para ti junta a quien sigues y a quien pasa de 70%. El resto está en Explorar.</p>
       <div className="scrollbar-none mt-4 flex gap-3 overflow-x-auto pb-1">
         {strip.map((person) => (
-          <button key={person.id} type="button" onClick={() => onOpen(person.id)} className="w-[4.6rem] shrink-0 rounded-3xl border border-white/10 bg-black/40 px-2 py-3 text-center">
+          <button key={person.id} type="button" onClick={() => onOpen(person.id)} className="sway-card w-[4.75rem] shrink-0 rounded-[1.15rem] px-2 py-3.5 text-center">
             <Face person={person} size="mx-auto h-14 w-14" />
-            <p className="mt-2 truncate text-[11px]">{person.alias.split(' ')[0]}</p>
-            <p className="font-sway text-2xl leading-none text-[#d06a45]">{person.affinity}%</p>
+            <p className="mt-2 truncate text-[11px] text-[#f3e6d4]/75">{person.alias.split(' ')[0]}</p>
+            <p className="sway-affinity mt-0.5 text-[1.35rem] leading-none">{person.affinity}%</p>
           </button>
         ))}
       </div>
@@ -876,22 +874,22 @@ function Feed({ mode, onOpen }: { mode: Mode; onOpen: (id: number) => void }) {
           <button type="button" className="sway-clay rounded-xl px-4 text-sm" onClick={publish}>Publicar</button>
         </div>
       )}
-      <div className="mt-4 space-y-3">
+      <div className="mt-4 space-y-3.5">
         {tab === 'eventos' && events.map((event) => (
-          <article key={event.id} className="rounded-3xl border border-white/10 bg-black/40 p-4">
-            <p className="font-sway text-3xl">{event.title}</p>
+          <article key={event.id} className="sway-card rounded-[1.35rem] p-5">
+            <p className="font-sway text-3xl text-[#f3e6d4]">{event.title}</p>
             <p className="mt-1 text-sm text-[#e7b5a4]">{event.host}</p>
-            <p className="mt-2 text-sm text-white/70">{event.day} · {event.city}</p>
-            <p className="mt-1 text-sm text-white/55">{event.audience} · {event.spots} lugares</p>
-            <p className="mt-2 text-xs text-white/45">La dirección no se publica. La decide quien abre la casa.</p>
-            {event.mine ? <p className="mt-2 text-sm text-white/70">{event.asks} {event.asks === 1 ? 'persona pidió' : 'personas pidieron'} lugar.</p> : (
+            <p className="mt-2 text-sm text-[#f3e6d4]/68">{event.day} · {event.city}</p>
+            <p className="mt-1 text-sm text-[#f3e6d4]/48">{event.audience} · {event.spots} lugares</p>
+            <p className="mt-2 text-xs text-[#f3e6d4]/40">La dirección no se publica. La decide quien abre la casa.</p>
+            {event.mine ? <p className="mt-2 text-sm text-[#f3e6d4]/68">{event.asks} {event.asks === 1 ? 'persona pidió' : 'personas pidieron'} lugar.</p> : (
               <button type="button" className="sway-outline mt-3 h-10 rounded-2xl px-4 text-sm" onClick={() => swayApi.askEvent(event.id).then(() => load())}>{event.asked ? 'Lugar pedido' : 'Pedir lugar'}</button>
             )}
           </article>
         ))}
-        {tab === 'eventos' && events.length === 0 && <p className="text-sm text-white/50">Todavía no hay casa abierta. Una pareja o una mujer puede crear el evento desde el botón naranja.</p>}
+        {tab === 'eventos' && events.length === 0 && <p className="text-sm text-[#f3e6d4]/45">Todavía no hay casa abierta. Una pareja o una mujer puede crear el evento desde el botón naranja.</p>}
         {tab !== 'eventos' && posts.map((post) => <PostCard key={post.id} post={post} onChange={(next) => setPosts((list) => list.map((item) => item.id === next.id ? next : item))} onOpen={() => onOpen(post.author.id)} />)}
-        {tab !== 'eventos' && posts.length === 0 && <p className="text-sm text-white/50">{tab === 'seguidos' ? 'Cuando sigas a alguien, sus posts llegan aquí.' : 'Nadie cerca de tu estilo ha escrito todavía.'}</p>}
+        {tab !== 'eventos' && posts.length === 0 && <p className="text-sm text-[#f3e6d4]/45">{tab === 'seguidos' ? 'Cuando sigas a alguien, sus posts llegan aquí.' : 'Nadie cerca de tu estilo ha escrito todavía.'}</p>}
       </div>
     </div>
   );
@@ -908,26 +906,26 @@ function PostCard({ post, onChange, onOpen }: { post: SwayPost; onChange: (post:
     setText('');
   };
   return (
-    <article className="rounded-3xl border border-white/10 border-l-[#b15a3c] bg-black/45 p-4 border-l-2">
+    <article className="sway-card rounded-[1.35rem] border-l border-l-[#c4a574]/45 p-5">
       <button type="button" onClick={onOpen} className="flex items-center gap-3 text-left">
         <Face person={post.author} size="h-10 w-10" />
         <span>
-          <span className="block">{post.author.alias}</span>
-          {post.author.affinity !== null && <span className="text-xs text-[#d06a45]">afinidad {post.author.affinity}%</span>}
+          <span className="block text-[#f3e6d4]">{post.author.alias}</span>
+          {post.author.affinity !== null && <span className="sway-affinity text-xs tracking-[0.02em]">afinidad {post.author.affinity}%</span>}
         </span>
       </button>
-      <p className="mt-3 text-sm leading-relaxed text-white/80">{post.body}</p>
-      <div className="mt-3 flex gap-4 text-sm text-white/70">
-        <button type="button" onClick={() => react('like')} className={post.mine === 'like' ? 'text-[#d06a45]' : ''}><ThumbsUp className="mr-1 inline h-4 w-4" />{post.likes}</button>
-        <button type="button" onClick={() => react('dislike')} className={post.mine === 'dislike' ? 'text-[#d06a45]' : ''}><ThumbsDown className="mr-1 inline h-4 w-4" />{post.dislikes}</button>
-        <button type="button" onClick={() => setOpen((value) => !value)}><MessageCircle className="mr-1 inline h-4 w-4" />{post.comments.length}</button>
+      <p className="mt-3.5 text-sm leading-relaxed text-[#f3e6d4]/78">{post.body}</p>
+      <div className="mt-3.5 flex gap-4 text-sm text-[#f3e6d4]/58">
+        <button type="button" onClick={() => react('like')} className={post.mine === 'like' ? 'text-[#d4b896]' : ''}><ThumbsUp className="mr-1 inline h-4 w-4" strokeWidth={1.4} />{post.likes}</button>
+        <button type="button" onClick={() => react('dislike')} className={post.mine === 'dislike' ? 'text-[#d4b896]' : ''}><ThumbsDown className="mr-1 inline h-4 w-4" strokeWidth={1.4} />{post.dislikes}</button>
+        <button type="button" onClick={() => setOpen((value) => !value)}><MessageCircle className="mr-1 inline h-4 w-4" strokeWidth={1.4} />{post.comments.length}</button>
       </div>
       {open && (
         <div className="mt-3 space-y-2">
-          {post.comments.map((comment) => <p key={comment.id} className="text-sm text-white/70"><span className="text-white">{comment.alias}. </span>{comment.body}</p>)}
+          {post.comments.map((comment) => <p key={comment.id} className="text-sm text-[#f3e6d4]/65"><span className="text-[#f3e6d4]">{comment.alias}. </span>{comment.body}</p>)}
           <div className="flex gap-2">
             <input className="sway-field" value={text} onChange={(event) => setText(event.target.value)} placeholder="Comentario" />
-            <button type="button" className="text-sm text-[#d06a45]" onClick={send}>Enviar</button>
+            <button type="button" className="text-sm text-[#d4b896]" onClick={send}>Enviar</button>
           </div>
         </div>
       )}
