@@ -21,7 +21,7 @@ const quizBackdrop =
 const softHintClass = 'mt-1.5 text-center text-[0.82rem] leading-snug tracking-[0.02em] text-[#e2c4b0]/78';
 
 const inputClass =
-  'h-12 w-full rounded-[0.45rem] border border-[#cbb7a4]/40 bg-[#120608]/88 px-4 text-center font-sway text-[1.05rem] text-[#f3e6d4] outline-none placeholder:text-[#f3e6d4]/35 focus:border-[#e8d5c0]/75';
+  'sway-field h-12 w-full rounded-[0.45rem] px-4 text-center font-sway text-[1.05rem] outline-none placeholder:text-[#f3e6d4]/35';
 
 function softVibrate() {
   try {
@@ -140,7 +140,7 @@ function NickBlock({
           softVibrate();
           onConfirm(trimmed);
         }}
-        className="mx-auto mt-0.5 flex h-10 w-full max-w-[14rem] items-center justify-center rounded-[0.45rem] border border-[#e8d5c0]/70 bg-[#120608]/88 font-sway text-[0.98rem] text-[#f3e6d4] transition-opacity disabled:opacity-35"
+        className="sway-select mx-auto mt-0.5 flex h-10 w-full max-w-[14rem] items-center justify-center font-sway text-[0.98rem] transition-opacity disabled:opacity-35"
       >
         {isConfirmed ? 'Nick confirmado' : 'Confirmar Nick'}
       </button>
@@ -174,10 +174,8 @@ function AgePicker({
                 softVibrate();
                 onChange(band.id);
               }}
-              className={`min-h-[2.6rem] min-w-[4.6rem] rounded-[0.45rem] border px-3 py-2 font-sway text-[0.95rem] text-[#f3e6d4] transition-all ${
-                on
-                  ? 'border-[#f3e6d4]/95 bg-[#120608]/95 shadow-[0_0_0_1px_rgba(243,230,212,0.35)]'
-                  : 'border-[#cbb7a4]/40 bg-[#120608]/88'
+              className={`sway-select min-h-[2.6rem] min-w-[4.6rem] px-3 py-2 font-sway text-[0.95rem] ${
+                on ? 'sway-select-on' : ''
               }`}
             >
               {band.label}
@@ -372,7 +370,7 @@ export function SwayIdentity({
         <p className="mt-2.5 text-[0.95rem] text-[#f3e6d4]/72">Esto es lo que verán los demás.</p>
       </div>
 
-      <div className="relative mt-8 space-y-7">
+      <div className="relative mt-6 space-y-5">
         <NickBlock
           label={couple ? 'TU NICK' : 'NICK'}
           value={nick}
@@ -523,7 +521,7 @@ export function SwayIdentity({
                 setPlace(null);
                 setPlaceQuery('');
               }}
-              className="flex h-12 w-full items-center justify-center rounded-[0.45rem] border border-[#f3e6d4]/95 bg-[#120608]/95 px-4 text-center font-sway text-[1rem] text-[#f3e6d4]"
+              className="sway-select sway-select-on flex h-12 w-full items-center justify-center px-4 text-center font-sway text-[1rem]"
             >
               {formatPlace(place)}
             </button>
@@ -562,9 +560,9 @@ export function SwayIdentity({
           <Guide show={Boolean(invite(soft.place))}>{invite(soft.place)}</Guide>
         </div>
 
-        <div className="space-y-4 border-t border-[#cbb7a4]/20 pt-6">
+        <div className="space-y-3.5 border-t border-[#cbb7a4]/20 pt-5">
           <p className="text-center text-[0.78rem] tracking-[0.16em] text-[#d8c4a8]/75">CONFIRMACIÓN</p>
-          <div className="space-y-1.5 text-center font-sway text-[1.05rem] leading-relaxed text-[#f3e6d4]/92">
+          <div className="space-y-1 text-center font-sway text-[1.05rem] leading-relaxed text-[#f3e6d4]/92">
             <p>
               {nickReady
                 ? (couple && partnerReady ? `${confirmedNick} & ${confirmedPartner}` : confirmedNick)
@@ -587,10 +585,8 @@ export function SwayIdentity({
             disabled={busy}
             aria-disabled={!ready || busy}
             onClick={tryContinue}
-            className={`mx-auto flex min-h-[3.5rem] w-full max-w-[18rem] items-center justify-center rounded-[0.45rem] font-sway text-[1.2rem] tracking-[0.03em] transition-all duration-300 ${
-              ready && !busy
-                ? 'border border-[#f5c4b4] bg-[#9a323a] text-[#fff8f0] shadow-[0_0_40px_rgba(180,50,60,0.7),0_0_0_1px_rgba(245,180,160,0.45),inset_0_1px_0_rgba(255,230,210,0.25)] scale-[1.02]'
-                : 'border border-[#c4786a]/30 bg-[#3a161c]/55 text-[#f3e6d4]/45'
+            className={`sway-select mx-auto flex min-h-[3.5rem] w-full max-w-[18rem] items-center justify-center font-sway text-[1.2rem] tracking-[0.03em] transition-all duration-300 ${
+              ready && !busy ? 'sway-select-on' : 'opacity-55'
             }`}
           >
             {busy ? 'Entrando…' : 'Entrar a Sway'}

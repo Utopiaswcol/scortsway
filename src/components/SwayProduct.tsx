@@ -3,11 +3,12 @@ import { BadgeCheck, Heart, MapPin, Mars, MessageCircle, Pencil, ThumbsDown, Thu
 import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
 import { SwayIdentity } from './SwayIdentity';
+import { SwayPrefs } from './SwayPrefs';
 import { loadToken, saveToken, swayApi, type SwayEvent, type SwayPerson, type SwayPost, type SwayProfileType } from '../sway/client';
 import { BONDS, INTERESTS, LIMITS, PRACTICES, bondLabel, readAffinity, type Taste } from '../sway/affinity';
 import { questionsFor } from '../sway/questions';
 
-type Gate = 'cover' | 'login' | 'identity' | 'who' | 'taste' | 'choose' | 'app';
+type Gate = 'cover' | 'login' | 'identity' | 'who' | 'taste' | 'prefs' | 'choose' | 'app';
 type Mode = 'user' | 'super';
 type ProfilePick = Exclude<SwayProfileType, ''>;
 
@@ -22,6 +23,7 @@ function hasTaste(profile: SwayPerson) {
 function routeAfterAuth(profile: SwayPerson, canSuper: boolean): Gate {
   if (!profile.profileType) return 'who';
   if (!profile.quizDone && !hasTaste(profile)) return 'taste';
+  if (!profile.prefsDone) return 'prefs';
   if (canSuper) return 'choose';
   return 'app';
 }
@@ -127,8 +129,28 @@ export const SwayProduct: React.FC = () => {
         profileType={draftType}
         answers={draftAnswers}
         onDone={(session) => {
-          // New accounts land on explorador de perfiles, not feed.
-          enter(session, { tab: 'explore' });
+          // After basic profile → preferences, then explorer.
+          saveToken(session.token);
+          setMe(session.profile);
+          setCanSuper(session.canSuper);
+          setError('');
+          setDraftType('');
+          setDraftAnswers([]);
+          setTab('explore');
+          setGate('prefs');
+        }}
+      />
+    );
+  }
+  if (gate === 'prefs' && me) {
+    return (
+      <SwayPrefs
+        profile={me}
+        onDone={(profile) => {
+          setMe(profile);
+          setTab('explore');
+          if (canSuper) setGate('choose');
+          else setGate('app');
         }}
       />
     );
@@ -151,8 +173,8 @@ export const SwayProduct: React.FC = () => {
         <div className="pointer-events-none absolute inset-0"><SwayMural className="h-full w-full" /><div className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/55 to-black" /></div>
         <p className="relative font-sway text-5xl">{me?.alias || 'SWAY'}</p>
         <p className="relative mt-2 text-sm text-white/65">Esta cuenta puede entrar de las dos maneras.</p>
-        <button type="button" className="sway-clay relative mt-8 h-14 rounded-2xl" onClick={() => { setMode('user'); setGate('app'); }}>Entrar como usuario</button>
-        <button type="button" className="sway-outline relative mt-3 h-14 rounded-2xl" onClick={() => { setMode('super'); setGate('app'); }}>Entrar como super usuario</button>
+        <button type="button" className="sway-select relative mt-8 flex h-14 w-full items-center justify-center font-sway text-lg" onClick={() => { setMode('user'); setGate('app'); }}>Entrar como usuario</button>
+        <button type="button" className="sway-select relative mt-3 flex h-14 w-full items-center justify-center font-sway text-lg" onClick={() => { setMode('super'); setGate('app'); }}>Entrar como super usuario</button>
       </div>
     );
   }
@@ -214,7 +236,6 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
       <button type="button" onClick={onBack} className="relative text-sm text-[#c4a574]">Volver</button>
       <h1 className="relative mt-8 font-sway text-5xl">Entrar</h1>
       <p className="relative mt-2 text-sm text-white/60">Privado. Claro. Deseado.</p>
-      <p className="relative mt-1 text-xs tracking-[0.22em] text-white/45">vr 106</p>
       <label className="relative mt-8 text-sm text-white/60">Correo</label>
       <input className="sway-field mt-1" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" />
       <label className="relative mt-4 text-sm text-white/60">Contraseña</label>
@@ -227,7 +248,7 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
         {showPassword ? 'Ocultar clave' : 'Ver clave'}
       </button>
       {error && <p className="relative mt-3 text-sm text-[#d06a45]">{error}</p>}
-      <button type="button" className="sway-clay relative mt-8 h-14 rounded-2xl" onClick={submit}>Entrar</button>
+      <button type="button" className="sway-select relative mt-8 flex h-14 w-full items-center justify-center font-sway text-lg" onClick={submit}>Entrar</button>
     </div>
   );
 }
@@ -289,8 +310,8 @@ function WhoAreYou({ onBack: _onBack, onPick }: { onBack: () => void; onPick: (t
             onClick={() => choose(hit.id)}
             className={`absolute left-[25.5%] h-[6.8%] w-[49%] rounded-[0.35rem] transition-[box-shadow,border-color,background-color] duration-200 ${
               on
-                ? 'border border-[#f3e6d4] bg-black/25 shadow-[0_0_0_1px_rgba(243,230,212,0.55)]'
-                : 'border border-[#e8d5c0]/45 bg-black/10 shadow-[inset_0_0_0_1px_rgba(232,213,192,0.12)]'
+                ? 'border border-[#d4af37]/92 bg-black/20 shadow-[0_0_0_1px_rgba(212,175,55,0.28),0_0_18px_rgba(212,175,55,0.4)]'
+                : 'border border-[#cbb7a4]/40 bg-black/10 shadow-[inset_0_0_0_1px_rgba(203,183,164,0.1)]'
             }`}
             style={{ top: hit.top }}
           />
@@ -301,7 +322,7 @@ function WhoAreYou({ onBack: _onBack, onPick }: { onBack: () => void; onPick: (t
           type="button"
           disabled={busy}
           onClick={confirm}
-          className="absolute bottom-[11%] left-1/2 z-10 flex h-12 w-[56%] max-w-[16.5rem] -translate-x-1/2 items-center justify-center rounded-[0.45rem] border border-[#e8d5c0]/70 bg-black/45 font-sway text-[1.05rem] text-[#f3e6d4] transition-all duration-300"
+          className="sway-select absolute bottom-[11%] left-1/2 z-10 flex h-12 w-[56%] max-w-[16.5rem] -translate-x-1/2 items-center justify-center font-sway text-[1.05rem]"
           style={{ animation: 'swayRise 340ms ease-out' }}
         >
           Continuar
@@ -476,7 +497,7 @@ function AffinityQuiz({ guestType, onDone, onGuestDone }: {
         <button
           type="button"
           onClick={beginQuiz}
-          className="relative mb-10 flex h-12 w-full max-w-[16.5rem] items-center justify-center self-center rounded-[0.45rem] border border-[#e8d5c0]/70 bg-black/45 font-sway text-[1.05rem] text-[#f3e6d4] transition-all duration-200"
+          className="sway-select relative mb-10 flex h-12 w-full max-w-[16.5rem] items-center justify-center self-center font-sway text-[1.05rem]"
         >
           Comenzar
         </button>
@@ -535,10 +556,8 @@ function AffinityQuiz({ guestType, onDone, onGuestDone }: {
                 type="button"
                 disabled={busy}
                 onClick={() => select(index)}
-                className={`flex min-h-[3.2rem] w-[88%] max-w-[22rem] items-center justify-center rounded-[0.45rem] border px-4 py-3 text-center font-sway text-[0.98rem] leading-snug text-[#f3e6d4] transition-all duration-200 ${
-                  on
-                    ? 'border-[#f3e6d4]/95 bg-black/45 opacity-100 shadow-[0_0_0_1px_rgba(243,230,212,0.35)]'
-                    : 'border-[#cbb7a4]/45 bg-black/30 opacity-90'
+                className={`sway-select flex min-h-[3.2rem] w-[88%] max-w-[22rem] items-center justify-center px-4 py-3 text-center font-sway text-[0.98rem] leading-snug ${
+                  on ? 'sway-select-on' : ''
                 }`}
               >
                 {label}
@@ -572,7 +591,7 @@ function Choice({ title, options, selected, onToggle }: { title: string; options
       <p className="text-sm text-white/55">{title}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {options.map((item) => (
-          <button key={item} type="button" onClick={() => onToggle(item)} className={`rounded-full border px-3 py-1.5 text-sm ${selected.includes(item) ? 'border-[#d06a45] bg-[#d06a45]/18 text-white' : 'border-white/15 text-white/70'}`}>{item}</button>
+          <button key={item} type="button" onClick={() => onToggle(item)} className={`sway-select rounded-full px-3 py-1.5 text-sm ${selected.includes(item) ? 'sway-select-on' : ''}`}>{item}</button>
         ))}
       </div>
     </div>
@@ -627,7 +646,7 @@ function Explore({ mode, onOpen }: { mode: Mode; onOpen: (id: number) => void })
 }
 
 function Pill({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
-  return <button type="button" onClick={onClick} className={`shrink-0 rounded-full border px-3 py-1.5 text-sm ${on ? 'border-[#d06a45] bg-[#d06a45]/18 text-white' : 'border-white/15 text-white/70'}`}>{children}</button>;
+  return <button type="button" onClick={onClick} className={`sway-select shrink-0 rounded-full px-3 py-1.5 text-sm ${on ? 'sway-select-on' : ''}`}>{children}</button>;
 }
 
 function Card({ person, onOpen }: { person: SwayPerson; onOpen: () => void }) {

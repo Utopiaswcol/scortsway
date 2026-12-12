@@ -72,16 +72,34 @@
   .sway-field {
     height: 3rem;
     width: 100%;
-    border-radius: 0.75rem;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    background: rgba(255, 255, 255, 0.03);
+    border-radius: 0.45rem;
+    border: 1px solid rgba(203, 183, 164, 0.4);
+    background: rgba(18, 6, 8, 0.88);
     padding: 0 0.75rem;
-    color: #fff;
+    color: #f3e6d4;
   }
 
   .sway-field:focus {
     outline: none;
-    border-color: rgba(196, 165, 116, 0.85);
+    border-color: rgba(232, 213, 192, 0.75);
+  }
+
+  /* Onboarding select: dark + thin gold border; selected = brighter border + soft glow (never light fill). */
+  .sway-select {
+    border-radius: 0.45rem;
+    border: 1px solid rgba(203, 183, 164, 0.42);
+    background: rgba(18, 6, 8, 0.88);
+    color: #f3e6d4;
+    transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+  }
+
+  .sway-select-on {
+    border-color: rgba(212, 175, 55, 0.92);
+    background: rgba(18, 6, 8, 0.92);
+    box-shadow:
+      0 0 0 1px rgba(212, 175, 55, 0.28),
+      0 0 18px rgba(212, 175, 55, 0.35),
+      inset 0 0 12px rgba(212, 175, 55, 0.06);
   }
 
   /* Smooth momentum scrolling for mobile sub-containers */

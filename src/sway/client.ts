@@ -1,15 +1,21 @@
 export type SwayProfileType = 'hombre' | 'mujer' | 'pareja' | '';
 
+export type SwaySeekGender = 'hombres' | 'mujeres' | 'parejas';
+
 export interface SwayPerson {
   id: number;
   alias: string;
   role: 'solo_male' | 'solo_female' | 'couple';
   profileType: SwayProfileType;
   quizDone: boolean;
+  prefsDone: boolean;
   city: string;
   ageMin: number;
   ageMax: number;
   seeks: string[];
+  seekGenders: SwaySeekGender[];
+  seekAgeMin: number;
+  seekAgeMax: number;
   styles: string[];
   bond: string;
   limits: string[];
@@ -119,13 +125,16 @@ export const swayApi = {
       body: JSON.stringify({ qIndex, optionIndex }),
     }),
   me: () => call<{ profile: SwayPerson; canSuper: boolean }>('/api/sway/me'),
-  people: (query: { city?: string; role?: string; verified?: boolean; style?: string; band?: string }, mode?: 'user' | 'super') => {
+  savePrefs: (body: { seekGenders: SwaySeekGender[]; seekAgeMin: number; seekAgeMax: number }) =>
+    call<{ profile: SwayPerson }>('/api/sway/prefs', { method: 'POST', body: JSON.stringify(body) }),
+  people: (query: { city?: string; role?: string; verified?: boolean; style?: string; band?: string; usePrefs?: boolean }, mode?: 'user' | 'super') => {
     const params = new URLSearchParams();
     if (query.city) params.set('city', query.city);
     if (query.role) params.set('role', query.role);
     if (query.style) params.set('style', query.style);
     if (query.band) params.set('band', query.band);
     if (query.verified) params.set('verified', '1');
+    if (query.usePrefs !== false) params.set('prefs', '1');
     return call<{ people: SwayPerson[] }>(`/api/sway/people?${params}`, {}, mode);
   },
   profile: (id: number) => call<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; chatOpen: boolean }>(`/api/sway/profiles/${id}`),

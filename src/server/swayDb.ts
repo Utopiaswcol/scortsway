@@ -10,6 +10,8 @@ import { validatePassword } from '../sway/passwordRules';
 
 type ProfileType = 'hombre' | 'mujer' | 'pareja' | '';
 
+type SeekGender = 'hombres' | 'mujeres' | 'parejas';
+
 interface ProfileRow {
   id: number;
   email: string;
@@ -21,6 +23,10 @@ interface ProfileRow {
   age_min: number;
   age_max: number;
   seeks: string;
+  seek_genders: string;
+  seek_age_min: number;
+  seek_age_max: number;
+  prefs_done: number;
   styles: string;
   bio: string;
   photo: string;
@@ -33,6 +39,39 @@ interface ProfileRow {
   verified_app: number;
   verified_users: number;
   active: number;
+}
+
+const SEEK_GENDERS = ['hombres', 'mujeres', 'parejas'] as const;
+
+/** Default explorer targets by own profile role. */
+function defaultSeekGenders(type: ProfileType): SeekGender[] {
+  if (type === 'hombre') return ['mujeres', 'parejas'];
+  if (type === 'mujer') return ['hombres', 'parejas'];
+  return ['hombres', 'mujeres', 'parejas'];
+}
+
+function seeksFromGenders(genders: SeekGender[]) {
+  const map: Record<SeekGender, string> = { hombres: 'Hombre', mujeres: 'Mujer', parejas: 'Pareja' };
+  return genders.map((item) => map[item]);
+}
+
+function gendersFromSeeks(seeks: string[]): SeekGender[] {
+  const out: SeekGender[] = [];
+  if (seeks.includes('Hombre')) out.push('hombres');
+  if (seeks.includes('Mujer')) out.push('mujeres');
+  if (seeks.includes('Pareja')) out.push('parejas');
+  return out;
+}
+
+function roleFromSeekGender(gender: SeekGender): Role {
+  if (gender === 'mujeres') return 'solo_female';
+  if (gender === 'parejas') return 'couple';
+  return 'solo_male';
+}
+
+function parseSeekGenders(value: string | undefined | null): SeekGender[] {
+  const list = parseList(value || '[]');
+  return SEEK_GENDERS.filter((item) => list.includes(item));
 }
 
 const PROFILE_TYPES = ['hombre', 'mujer', 'pareja'] as const;
@@ -192,12 +231,33 @@ function migrate() {
   add('partner_email', "partner_email TEXT NOT NULL DEFAULT ''");
   add('age_band', "age_band TEXT NOT NULL DEFAULT ''");
   add('department', "department TEXT NOT NULL DEFAULT ''");
+  add('seek_genders', "seek_genders TEXT NOT NULL DEFAULT '[]'");
+  add('seek_age_min', 'seek_age_min INTEGER NOT NULL DEFAULT 0');
+  add('seek_age_max', 'seek_age_max INTEGER NOT NULL DEFAULT 0');
+  add('prefs_done', 'prefs_done INTEGER NOT NULL DEFAULT 0');
   db().prepare(`UPDATE profiles SET profile_type = CASE role
     WHEN 'solo_male' THEN 'hombre'
     WHEN 'solo_female' THEN 'mujer'
     WHEN 'couple' THEN 'pareja'
     ELSE profile_type END
     WHERE profile_type = '' OR profile_type IS NULL`).run();
+  // Backfill explorer prefs for existing accounts so they are not blocked at the prefs gate.
+  const legacy = db().prepare(`SELECT id, profile_type, seeks, seek_genders, prefs_done FROM profiles`).all() as {
+    id: number;
+    profile_type: ProfileType;
+    seeks: string;
+    seek_genders: string;
+    prefs_done: number;
+  }[];
+  const fill = db().prepare(
+    `UPDATE profiles SET seek_genders = ?, seek_age_min = ?, seek_age_max = ?, prefs_done = 1 WHERE id = ?`
+  );
+  for (const row of legacy) {
+    if (row.prefs_done) continue;
+    const fromSeeks = gendersFromSeeks(parseList(row.seeks));
+    const genders = fromSeeks.length > 0 ? fromSeeks : defaultSeekGenders(row.profile_type || '');
+    fill.run(JSON.stringify(genders), 25, 45, row.id);
+  }
 }
 
 function nickTaken(alias: string, exceptId?: number) {
@@ -263,10 +323,11 @@ function insertUser(email: string, passwordHash: string, isSuper: number, profil
   const user = handle.prepare('INSERT INTO users (email, password_hash, is_super) VALUES (?, ?, ?)').run(email, passwordHash, isSuper);
   const id = Number(user.lastInsertRowid);
   handle.prepare(`INSERT INTO profiles
-    (id, alias, role, profile_type, city, age_min, age_max, seeks, styles, bio, photo, affinity, axes, bond, limits, interests, taste_version, verified_app, verified_users, active)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    (id, alias, role, profile_type, city, age_min, age_max, seeks, seek_genders, seek_age_min, seek_age_max, prefs_done, styles, bio, photo, affinity, axes, bond, limits, interests, taste_version, verified_app, verified_users, active)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
     id, profile.alias, profile.role, profile.profile_type, profile.city, profile.age_min, profile.age_max,
-    profile.seeks, profile.styles, profile.bio, profile.photo, profile.affinity, profile.axes,
+    profile.seeks, profile.seek_genders || '[]', profile.seek_age_min || 0, profile.seek_age_max || 0, profile.prefs_done || 0,
+    profile.styles, profile.bio, profile.photo, profile.affinity, profile.axes,
     profile.bond, profile.limits, profile.interests, profile.taste_version,
     profile.verified_app, profile.verified_users, profile.active
   );
@@ -377,9 +438,17 @@ function person(
   alias: string, city: string, ageMin: number, ageMax: number, bio: string, photo: string,
   taste: Taste, app: number, users: number, active: number, profileType?: ProfileType
 ): Omit<ProfileRow, 'id' | 'email' | 'is_super'> {
+  const type = profileType ?? typeFromRole(taste.role);
+  const genders = gendersFromSeeks(taste.seeks);
+  const seekGenders = genders.length > 0 ? genders : defaultSeekGenders(type);
   return {
-    alias, role: taste.role, profile_type: profileType ?? typeFromRole(taste.role), city, age_min: ageMin, age_max: ageMax,
-    seeks: JSON.stringify(taste.seeks), styles: JSON.stringify(taste.styles), bio, photo,
+    alias, role: taste.role, profile_type: type, city, age_min: ageMin, age_max: ageMax,
+    seeks: JSON.stringify(taste.seeks),
+    seek_genders: JSON.stringify(seekGenders),
+    seek_age_min: 25,
+    seek_age_max: 45,
+    prefs_done: 1,
+    styles: JSON.stringify(taste.styles), bio, photo,
     affinity: 0, axes: '[]', bond: taste.bond, limits: JSON.stringify(taste.limits),
     interests: JSON.stringify(taste.interests), taste_version: 1,
     verified_app: app, verified_users: users, active
@@ -440,16 +509,21 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     row.verified_app ? 'Azul: la app revisó la cuenta.' : '',
     voices.length === 1 ? `Naranja: ${voices[0].alias} confirmó el trato.` : voices.length > 1 ? `Naranja: ${voices.map((voice) => voice.alias).join(', ')} confirmaron el trato.` : row.verified_users ? 'Naranja: otras personas de la sala confirmaron el trato.' : ''
   ].filter(Boolean).join(' ');
+  const seekGenders = parseSeekGenders(row.seek_genders);
   return {
     id: row.id,
     alias: row.alias,
     role: row.role,
     profileType: (row.profile_type || '') as ProfileType,
     quizDone: row.taste_version >= 2 || (db().prepare('SELECT COUNT(*) AS n FROM affinity_answers WHERE user_id = ? AND block = ?').get(row.id, QUIZ_BLOCK) as { n: number }).n >= 8,
+    prefsDone: Boolean(row.prefs_done) && seekGenders.length > 0,
     city: row.city,
     ageMin: row.age_min,
     ageMax: row.age_max,
     seeks: taste.seeks,
+    seekGenders,
+    seekAgeMin: row.seek_age_min || 0,
+    seekAgeMax: row.seek_age_max || 0,
     styles: taste.styles,
     bond: taste.bond,
     limits: taste.limits,
@@ -613,6 +687,10 @@ export function mountSway(app: Express) {
         age_min: ageMin,
         age_max: ageMax,
         seeks: JSON.stringify(taste.seeks),
+        seek_genders: '[]',
+        seek_age_min: 0,
+        seek_age_max: 0,
+        prefs_done: 0,
         styles: JSON.stringify(taste.styles),
         bio: type === 'pareja' ? `${nick} y ${partnerNick}. En ${placeLabel}.` : `En ${placeLabel}.`,
         photo: '',
@@ -743,6 +821,32 @@ export function mountSway(app: Express) {
     res.json({ ok: true, saved: count, done: count >= questions.length, profile });
   });
 
+  app.post('/api/sway/prefs', auth, (req, res) => {
+    const me = viewer(req);
+    const body = req.body || {};
+    const raw = Array.isArray(body.seekGenders) ? body.seekGenders.map(String) : [];
+    const seekGenders = SEEK_GENDERS.filter((item) => raw.includes(item));
+    if (seekGenders.length === 0) {
+      return res.status(400).json({ error: 'Elige al menos un tipo de perfil.', field: 'seekGenders' });
+    }
+    let seekAgeMin = Number(body.seekAgeMin);
+    let seekAgeMax = Number(body.seekAgeMax);
+    if (!Number.isFinite(seekAgeMin)) seekAgeMin = 18;
+    if (!Number.isFinite(seekAgeMax)) seekAgeMax = 70;
+    seekAgeMin = Math.max(18, Math.min(70, Math.round(seekAgeMin)));
+    seekAgeMax = Math.max(18, Math.min(70, Math.round(seekAgeMax)));
+    if (seekAgeMax < seekAgeMin) {
+      const swap = seekAgeMin;
+      seekAgeMin = seekAgeMax;
+      seekAgeMax = swap;
+    }
+    const seeks = seeksFromGenders(seekGenders);
+    db().prepare(
+      `UPDATE profiles SET seek_genders = ?, seek_age_min = ?, seek_age_max = ?, seeks = ?, prefs_done = 1 WHERE id = ?`
+    ).run(JSON.stringify(seekGenders), seekAgeMin, seekAgeMax, JSON.stringify(seeks), me.id);
+    res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
+  });
+
   app.post('/api/sway/login', (req, res) => {
     const email = String(req.body?.email || '').trim().toLowerCase();
     const password = String(req.body?.password || '');
@@ -764,13 +868,29 @@ export function mountSway(app: Express) {
     const style = String(req.query.style || '');
     const band = String(req.query.band || '');
     const verified = req.query.verified === '1';
+    const usePrefs = req.query.prefs !== '0';
     const seeAll = Boolean(me.is_super) && req.header('x-sway-mode') === 'super';
     const rows = db().prepare(`SELECT u.email, u.is_super, p.* FROM profiles p JOIN users u ON u.id = p.id
       WHERE p.id != ? AND (? = '' OR p.city = ?) AND (? = '' OR p.role = ?) AND (? = 0 OR p.verified_app = 1) AND (? = 1 OR p.active = 1)`
     ).all(me.id, city, city, role, role, verified ? 1 : 0, seeAll ? 1 : 0) as ProfileRow[];
     const [from, to] = band === '18-30' ? [18, 30] : band === '31-40' ? [31, 40] : band === '41' ? [41, 80] : [0, 200];
+    const myGenders = parseSeekGenders(me.seek_genders);
+    const allowedRoles = new Set(
+      usePrefs && myGenders.length > 0
+        ? myGenders.map(roleFromSeekGender)
+        : (['solo_male', 'solo_female', 'couple'] as Role[])
+    );
+    const seekAgeMin = usePrefs && me.seek_age_min > 0 ? me.seek_age_min : 18;
+    const seekAgeMax = usePrefs && me.seek_age_max > 0 ? me.seek_age_max : 70;
     const people = rows.map((row) => publicProfile(row, me.id))
-      .filter((person) => (!style || person.styles.includes(style)) && person.ageMax >= from && person.ageMin <= to)
+      .filter((person) => {
+        if (style && !person.styles.includes(style)) return false;
+        if (!(person.ageMax >= from && person.ageMin <= to)) return false;
+        if (!allowedRoles.has(person.role)) return false;
+        // Age overlap with desired seek range.
+        if (!(person.ageMax >= seekAgeMin && person.ageMin <= seekAgeMax)) return false;
+        return true;
+      })
       .sort((a, b) => b.affinity - a.affinity || Number(b.verifiedApp) - Number(a.verifiedApp));
     res.json({ people });
   });
