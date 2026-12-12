@@ -6,6 +6,7 @@ import type { Express, Request, Response, NextFunction } from 'express';
 import { BONDS, INTERESTS, LIMITS, PRACTICES, ROOM, parseAge, parseEmail, readAffinity, readSelf, type Role, type Taste } from '../sway/affinity';
 import { QUIZ_BLOCK, questionsFor, tasteFromAnswers, type ProfilePick } from '../sway/questions';
 import { validateNick } from '../sway/nickRules';
+import { validatePassword } from '../sway/passwordRules';
 
 type ProfileType = 'hombre' | 'mujer' | 'pareja' | '';
 
@@ -188,6 +189,7 @@ function migrate() {
   add('taste_version', 'taste_version INTEGER NOT NULL DEFAULT 0');
   add('profile_type', "profile_type TEXT NOT NULL DEFAULT ''");
   add('partner_alias', "partner_alias TEXT NOT NULL DEFAULT ''");
+  add('partner_email', "partner_email TEXT NOT NULL DEFAULT ''");
   add('age_band', "age_band TEXT NOT NULL DEFAULT ''");
   add('department', "department TEXT NOT NULL DEFAULT ''");
   db().prepare(`UPDATE profiles SET profile_type = CASE role
@@ -498,8 +500,8 @@ export function mountSway(app: Express) {
     const email = readEmail(body.email);
     if (email.error) return res.status(400).json({ error: email.error, field: 'email' });
     const password = String(body.password || '');
-    if (!password) return res.status(400).json({ error: 'Escribe una contraseña.', field: 'password' });
-    if (password.length < 8) return res.status(400).json({ error: 'La contraseña necesita 8 caracteres.', field: 'password' });
+    const passwordShape = validatePassword(password);
+    if (!passwordShape.ok) return res.status(400).json({ error: passwordShape.message, field: 'password' });
     const nick = String(body.nick || body.alias || '').trim();
     const nickShape = validateNick(nick);
     if (!nickShape.ok) return res.status(400).json({ error: nickShape.message || 'Confirma tu nick.', field: 'nick' });
@@ -515,6 +517,16 @@ export function mountSway(app: Express) {
       if (nickTaken(partnerNick) || partnerNick.toLowerCase() === nick.toLowerCase()) {
         return res.status(400).json({ error: 'Ya está en uso', field: 'partnerNick' });
       }
+    }
+    const partnerEmailRaw = String(body.partnerEmail || '').trim();
+    let partnerEmail = '';
+    if (type === 'pareja' && partnerEmailRaw) {
+      const partnerMail = readEmail(partnerEmailRaw);
+      if (partnerMail.error) return res.status(400).json({ error: partnerMail.error, field: 'partnerEmail' });
+      if (partnerMail.email === email.email) {
+        return res.status(400).json({ error: 'Usa un correo distinto para tu pareja.', field: 'partnerEmail' });
+      }
+      partnerEmail = partnerMail.email!;
     }
     const ageBand = String(body.ageBand || '').trim();
     const partnerAgeBand = String(body.partnerAgeBand || '').trim();
@@ -570,8 +582,9 @@ export function mountSway(app: Express) {
         verified_users: 0,
         active: 1
       });
-      db().prepare(`UPDATE profiles SET partner_alias = ?, age_band = ?, department = ? WHERE id = ?`).run(
+      db().prepare(`UPDATE profiles SET partner_alias = ?, partner_email = ?, age_band = ?, department = ? WHERE id = ?`).run(
         type === 'pareja' ? partnerNick : '',
+        type === 'pareja' ? partnerEmail : '',
         ageBandLabel,
         department,
         id
