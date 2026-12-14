@@ -606,19 +606,40 @@ function furnish() {
   };
   ensureComment('Llegué a la sala', valentina, 'Bienvenido. Si quieres, empezamos por una cena.');
   ensureComment('En Chapinero', felipe, 'Nosotros también. Escribe cuando quieras.');
-  const like = (userId: number, fragment: string) => {
+  const react = (userId: number, fragment: string, kind: 'like' | 'dislike') => {
     const post = db().prepare('SELECT id FROM posts WHERE body LIKE ?').get(`${fragment}%`) as { id: number } | undefined;
     if (!post) return;
-    db().prepare('INSERT INTO reactions (post_id, user_id, kind) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM reactions WHERE post_id = ? AND user_id = ?)').run(post.id, userId, 'like', post.id, userId);
+    db().prepare(
+      `INSERT INTO reactions (post_id, user_id, kind) SELECT ?, ?, ?
+       WHERE NOT EXISTS (SELECT 1 FROM reactions WHERE post_id = ? AND user_id = ?)`
+    ).run(post.id, userId, kind, post.id, userId);
   };
-  like(valentina, 'La ciudad también');
-  like(javier, 'Busco una cena');
-  like(felipe, 'Llegué a la sala');
-  like(valentina, 'En Chapinero');
-  db().prepare('INSERT INTO follows (follower_id, followed_id) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM follows WHERE follower_id = ? AND followed_id = ?)').run(javier, valentina, javier, valentina);
-  db().prepare('INSERT INTO follows (follower_id, followed_id) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM follows WHERE follower_id = ? AND followed_id = ?)').run(valentina, javier, valentina, javier);
-  db().prepare('INSERT INTO follows (follower_id, followed_id) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM follows WHERE follower_id = ? AND followed_id = ?)').run(javier, felipe, javier, felipe);
-  db().prepare('INSERT INTO follows (follower_id, followed_id) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM follows WHERE follower_id = ? AND followed_id = ?)').run(felipe, javier, felipe, javier);
+  react(valentina, 'La ciudad también', 'like');
+  react(javier, 'Busco una cena', 'like');
+  react(felipe, 'Llegué a la sala', 'like');
+  react(valentina, 'En Chapinero', 'like');
+  react(camila, 'Llegué a la sala', 'like');
+  react(laura, 'Llegué a la sala', 'like');
+  react(camila, 'En Chapinero', 'like');
+  react(felipe, 'En Chapinero', 'dislike');
+  react(laura, 'Busco pareja con calma', 'like');
+  react(valentina, 'Busco pareja con calma', 'like');
+  react(camila, 'Busco pareja con calma', 'dislike');
+  const follow = (a: number, b: number) => {
+    db().prepare(
+      'INSERT INTO follows (follower_id, followed_id) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM follows WHERE follower_id = ? AND followed_id = ?)'
+    ).run(a, b, a, b);
+  };
+  follow(javier, valentina);
+  follow(valentina, javier);
+  follow(javier, felipe);
+  follow(felipe, javier);
+  follow(javier, camila);
+  follow(javier, laura);
+  follow(camila, javier);
+  follow(laura, javier);
+  const sofia = idOf('sofia@sway.local');
+  if (sofia) follow(sofia, javier);
   db().prepare('INSERT INTO messages (sender_id, recipient_id, body) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM messages WHERE sender_id = ? AND recipient_id = ? AND body = ?)').run(valentina, javier, 'Vi tu perfil. Si quieres, empezamos por una cena.', valentina, javier, 'Vi tu perfil. Si quieres, empezamos por una cena.');
   const marks = db().prepare('SELECT COUNT(*) AS n FROM verifications').get() as { n: number };
   if (marks.n > 0) return;
@@ -714,6 +735,15 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
   ].filter(Boolean).join(' ');
   const seekGenders = parseSeekGenders(row.seek_genders);
   const visibleTo = parseSeekGenders(row.visible_to);
+  // Privacy: Siguiendo / Seguidores lists and counts only for the account owner.
+  const followingPeople = mine
+    ? (db().prepare(`SELECT p.id, p.alias, p.photo FROM follows f JOIN profiles p ON p.id = f.followed_id
+        WHERE f.follower_id = ? ORDER BY f.created_at DESC`).all(row.id) as { id: number; alias: string; photo: string }[])
+    : [];
+  const followersPeople = mine
+    ? (db().prepare(`SELECT p.id, p.alias, p.photo FROM follows f JOIN profiles p ON p.id = f.follower_id
+        WHERE f.followed_id = ? ORDER BY f.created_at DESC`).all(row.id) as { id: number; alias: string; photo: string }[])
+    : [];
   return {
     id: row.id,
     alias: row.alias,
@@ -751,6 +781,10 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     active: Boolean(row.active),
     following: viewerId ? Boolean(db().prepare('SELECT 1 AS ok FROM follows WHERE follower_id = ? AND followed_id = ?').get(viewerId, row.id)) : false,
     followsYou: viewerId ? Boolean(db().prepare('SELECT 1 AS ok FROM follows WHERE follower_id = ? AND followed_id = ?').get(row.id, viewerId)) : false,
+    followingPeople,
+    followersPeople,
+    followingCount: mine ? followingPeople.length : null,
+    followersCount: mine ? followersPeople.length : null,
     galleryOpen: open,
     galleryCount,
     gallery
@@ -1492,8 +1526,7 @@ export function mountSway(app: Express) {
   app.post('/api/sway/posts/:id/react', auth, (req, res) => {
     const me = viewer(req);
     const id = Number(req.params.id);
-    // Like only — dislike removed from product UX.
-    const kind = 'like';
+    const kind = req.body?.kind === 'dislike' ? 'dislike' : 'like';
     const post = db().prepare('SELECT * FROM posts WHERE id = ?').get(id) as PostRow | undefined;
     if (!post || !canSeePost(post, me.id)) return res.status(404).json({ error: 'Ese post no está.' });
     const current = db().prepare('SELECT kind FROM reactions WHERE post_id = ? AND user_id = ?').get(id, me.id) as { kind: string } | undefined;
@@ -1747,12 +1780,15 @@ function postsOf(authorId: number, viewerId: number) {
 }
 
 function likedBy(authorId: number, viewerId: number) {
+  // Privacy: what someone liked is only visible on their own profile.
+  if (authorId !== viewerId) return [];
   const rows = db().prepare(`SELECT p.* FROM posts p JOIN reactions r ON r.post_id = p.id AND r.user_id = ? AND r.kind = 'like' ORDER BY p.created_at DESC`).all(authorId) as PostRow[];
   return rows.filter((post) => canSeePost(post, viewerId)).map((post) => postCard(post, viewerId));
 }
 
 function postCard(post: PostRow, viewerId: number) {
   const author = rowById(post.author_id)!;
+  const isAuthor = post.author_id === viewerId;
   const likes = db().prepare("SELECT COUNT(*) AS n FROM reactions WHERE post_id = ? AND kind = 'like'").get(post.id) as { n: number };
   const dislikes = db().prepare("SELECT COUNT(*) AS n FROM reactions WHERE post_id = ? AND kind = 'dislike'").get(post.id) as { n: number };
   const mine = db().prepare('SELECT kind FROM reactions WHERE post_id = ? AND user_id = ?').get(post.id, viewerId) as { kind: string } | undefined;
@@ -1767,9 +1803,10 @@ function postCard(post: PostRow, viewerId: number) {
       photo: author.photo,
       affinity: author.id === viewerId ? null : readAffinity(tasteOf(rowById(viewerId)!), tasteOf(author)).score
     },
-    likes: likes.n,
-    dislikes: dislikes.n,
-    mine: mine?.kind || null,
+    // Privacy: like/dislike counts only for the post author (incl. public photos/videos).
+    likes: isAuthor ? likes.n : null,
+    dislikes: isAuthor ? dislikes.n : null,
+    mine: (mine?.kind === 'like' || mine?.kind === 'dislike') ? mine.kind : null,
     comments,
     mediaUrl: post.media_url || '',
     mediaKind: post.media_kind === 'video' ? 'video' : post.media_kind === 'image' ? 'image' : '',

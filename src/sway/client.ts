@@ -39,6 +39,13 @@ export interface SwayPerson {
   active: boolean;
   following: boolean;
   followsYou: boolean;
+  /** Owner-only: people this account follows. Empty for other viewers. */
+  followingPeople?: { id: number; alias: string; photo: string }[];
+  /** Owner-only: people who follow this account. Empty for other viewers. */
+  followersPeople?: { id: number; alias: string; photo: string }[];
+  /** Owner-only counts; null when viewing someone else. */
+  followingCount?: number | null;
+  followersCount?: number | null;
   galleryOpen: boolean;
   galleryCount: number;
   gallery: { id: number; url: string }[];
@@ -49,8 +56,10 @@ export interface SwayPost {
   body: string;
   at: string;
   author: { id: number; alias: string; photo: string; affinity: number | null };
-  likes: number;
-  dislikes?: number;
+  /** Author-only; null for everyone else. */
+  likes: number | null;
+  /** Author-only; null for everyone else. */
+  dislikes: number | null;
   mine: 'like' | 'dislike' | null;
   comments: { id: number; body: string; alias: string }[];
   mediaUrl?: string;
@@ -188,7 +197,7 @@ export const swayApi = {
   askEvent: (id: number) => call(`/api/sway/events/${id}/ask`, { method: 'POST' }),
   post: (body: { body?: string; mediaUrl?: string; mediaKind?: '' | 'image' | 'video'; visibility?: 'public' | 'private' }) =>
     call<{ post: SwayPost }>('/api/sway/posts', { method: 'POST', body: JSON.stringify(body) }),
-  react: (id: number, kind: 'like' = 'like') =>
+  react: (id: number, kind: 'like' | 'dislike') =>
     call<{ post: SwayPost }>(`/api/sway/posts/${id}/react`, { method: 'POST', body: JSON.stringify({ kind }) }),
   comment: (id: number, body: string) =>
     call<{ post: SwayPost }>(`/api/sway/posts/${id}/comments`, { method: 'POST', body: JSON.stringify({ body }) }),

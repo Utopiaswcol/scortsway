@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, CheckCheck, MessageCircle, Paperclip, Pencil, ThumbsUp, X } from 'lucide-react';
+import { Check, CheckCheck, MessageCircle, Paperclip, Pencil, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
 import { SwayIdentity } from './SwayIdentity';
@@ -253,7 +253,9 @@ export const SwayProduct: React.FC = () => {
               mode={mode}
               onBack={leavePerson}
               onViewer={setMe}
-              viewer={me} onChat={() => setChatId(openId)}
+              viewer={me}
+              onChat={() => setChatId(openId)}
+              onOpen={openPerson}
             />
           </div>
         )}
@@ -263,7 +265,7 @@ export const SwayProduct: React.FC = () => {
         )}
         {chatId === null && openId === null && tab === 'dual_profile' && me && (
           <div className="sway-profile-enter">
-            <ProfileView id={me.id} mode={mode} mine viewer={me} onSelf={setMe} onChat={() => undefined} />
+            <ProfileView id={me.id} mode={mode} mine viewer={me} onSelf={setMe} onChat={() => undefined} onOpen={openPerson} />
           </div>
         )}
       </main>
@@ -829,9 +831,9 @@ function ageRange(person: Pick<SwayPerson, 'ageMin' | 'ageMax'>) {
   return `${person.ageMin}–${person.ageMax} años`;
 }
 
-function ProfileView({ id, mode, mine, viewer, onBack, onChat, onSelf, onViewer }: { id: number; mode: Mode; mine?: boolean; viewer: SwayPerson | null; onBack?: () => void; onChat: () => void; onSelf?: (person: SwayPerson) => void; onViewer?: (person: SwayPerson) => void }) {
+function ProfileView({ id, mode, mine, viewer, onBack, onChat, onSelf, onViewer, onOpen }: { id: number; mode: Mode; mine?: boolean; viewer: SwayPerson | null; onBack?: () => void; onChat: () => void; onSelf?: (person: SwayPerson) => void; onViewer?: (person: SwayPerson) => void; onOpen?: (id: number) => void }) {
   const [data, setData] = useState<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; chatOpen: boolean } | null>(null);
-  const [panel, setPanel] = useState<'posts' | 'galeria' | 'gusta'>('posts');
+  const [panel, setPanel] = useState<'posts' | 'galeria' | 'gusta' | 'siguiendo' | 'seguidores'>('posts');
   const [editing, setEditing] = useState(false);
   const [blocked, setBlocked] = useState('');
   const load = () => swayApi.profile(id).then((next) => {
@@ -840,6 +842,7 @@ function ProfileView({ id, mode, mine, viewer, onBack, onChat, onSelf, onViewer 
   });
   useEffect(() => {
     setBlocked('');
+    setPanel('posts');
     load().catch((err) => {
       setData(null);
       setBlocked(err instanceof Error ? err.message : 'Completa tu perfil para seguir explorando.');
@@ -852,6 +855,11 @@ function ProfileView({ id, mode, mine, viewer, onBack, onChat, onSelf, onViewer 
   const age = ageRange(person);
   const liked = data.liked || [];
   const phrases = person.stylePhrases || [];
+  const followingPeople = mine ? (person.followingPeople || []) : [];
+  const followersPeople = mine ? (person.followersPeople || []) : [];
+  const tabs = mine
+    ? ([['posts', 'Posts'], ['galeria', 'Galería'], ['gusta', 'Me gusta'], ['siguiendo', 'Siguiendo'], ['seguidores', 'Seguidores']] as const)
+    : ([['posts', 'Posts'], ['galeria', 'Galería']] as const);
   return (
     <div className="relative px-5 pb-28 pt-5">
       <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-48" />
@@ -865,6 +873,18 @@ function ProfileView({ id, mode, mine, viewer, onBack, onChat, onSelf, onViewer 
           <Checks person={person} />
         </div>
       </div>
+      {mine && (
+        <div className="relative mt-5 grid grid-cols-2 gap-2.5">
+          <button type="button" onClick={() => setPanel('siguiendo')} className={`sway-card rounded-[1.1rem] px-4 py-3 text-left ${panel === 'siguiendo' ? 'ring-1 ring-[#d4b896]/45' : ''}`}>
+            <p className="sway-kicker">Siguiendo</p>
+            <p className="mt-1 font-sway text-[1.85rem] leading-none text-[#f3e6d4]">{person.followingCount ?? followingPeople.length}</p>
+          </button>
+          <button type="button" onClick={() => setPanel('seguidores')} className={`sway-card rounded-[1.1rem] px-4 py-3 text-left ${panel === 'seguidores' ? 'ring-1 ring-[#d4b896]/45' : ''}`}>
+            <p className="sway-kicker">Seguidores</p>
+            <p className="mt-1 font-sway text-[1.85rem] leading-none text-[#f3e6d4]">{person.followersCount ?? followersPeople.length}</p>
+          </button>
+        </div>
+      )}
       {!person.self && (
         <section className="sway-card relative mt-6 rounded-[1.2rem] px-5 py-5">
           <p className="sway-kicker">Afinidad</p>
@@ -904,9 +924,9 @@ function ProfileView({ id, mode, mine, viewer, onBack, onChat, onSelf, onViewer 
           ))}
         </div>
       )}
-      <div className="relative mt-7 flex gap-6 border-b border-[#cbb7a4]/18 text-sm">
-        {([['posts', 'Posts'], ['galeria', 'Galería'], ['gusta', 'Me gusta']] as const).map(([tabId, label]) => (
-          <button key={tabId} type="button" onClick={() => setPanel(tabId)} className={`pb-2.5 tracking-[0.03em] ${panel === tabId ? 'border-b border-[#d4b896] text-[#f3e6d4]' : 'text-[#f3e6d4]/40'}`}>{label}</button>
+      <div className="relative mt-7 flex gap-5 overflow-x-auto border-b border-[#cbb7a4]/18 text-sm scrollbar-none">
+        {tabs.map(([tabId, label]) => (
+          <button key={tabId} type="button" onClick={() => setPanel(tabId)} className={`shrink-0 pb-2.5 tracking-[0.03em] ${panel === tabId ? 'border-b border-[#d4b896] text-[#f3e6d4]' : 'text-[#f3e6d4]/40'}`}>{label}</button>
         ))}
       </div>
       {panel === 'posts' && <div className="relative mt-5 space-y-4">{data.posts.map((post) => <PostCard key={post.id} post={post} onChange={(next) => setData({ ...data, posts: data.posts.map((item) => item.id === next.id ? next : item) })} />)}{data.posts.length === 0 && <p className="text-sm text-[#f3e6d4]/42">Todavía no hay posts.</p>}</div>}
@@ -923,7 +943,32 @@ function ProfileView({ id, mode, mine, viewer, onBack, onChat, onSelf, onViewer 
           )}
         </div>
       )}
-      {panel === 'gusta' && <div className="relative mt-5 space-y-3">{liked.map((post) => <p key={post.id} className="text-sm leading-relaxed text-[#f3e6d4]/68">{post.body}</p>)}{liked.length === 0 && <p className="text-sm text-[#f3e6d4]/42">Todavía no marcó me gusta.</p>}</div>}
+      {panel === 'gusta' && mine && (
+        <div className="relative mt-5 space-y-3">
+          {liked.map((post) => <p key={post.id} className="text-sm leading-relaxed text-[#f3e6d4]/68">{post.body || 'Foto o video'}</p>)}
+          {liked.length === 0 && <p className="text-sm text-[#f3e6d4]/42">Todavía no marcaste me gusta.</p>}
+        </div>
+      )}
+      {panel === 'siguiendo' && mine && (
+        <FollowList empty="Todavía no sigues a nadie." people={followingPeople} onOpen={(personId) => onOpen?.(personId)} />
+      )}
+      {panel === 'seguidores' && mine && (
+        <FollowList empty="Todavía no tienes seguidores." people={followersPeople} onOpen={(personId) => onOpen?.(personId)} />
+      )}
+    </div>
+  );
+}
+
+function FollowList({ people, empty, onOpen }: { people: { id: number; alias: string; photo: string }[]; empty: string; onOpen: (id: number) => void }) {
+  if (people.length === 0) return <p className="relative mt-5 text-sm text-[#f3e6d4]/42">{empty}</p>;
+  return (
+    <div className="relative mt-5 space-y-2.5">
+      {people.map((person) => (
+        <button key={person.id} type="button" onClick={() => onOpen(person.id)} className="sway-card flex w-full items-center gap-3 rounded-[1.1rem] px-4 py-3 text-left">
+          <Face person={person} size="h-11 w-11" />
+          <span className="font-sway text-[1.15rem] text-[#f3e6d4]">{person.alias}</span>
+        </button>
+      ))}
     </div>
   );
 }
@@ -1027,7 +1072,7 @@ function Feed({ mode, onOpen }: { mode: Mode; onOpen: (id: number) => void }) {
 function PostCard({ post, onChange, onOpen }: { post: SwayPost; onChange: (post: SwayPost) => void; onOpen?: () => void }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
-  const react = () => swayApi.react(post.id, 'like').then((data) => onChange(data.post));
+  const react = (kind: 'like' | 'dislike') => swayApi.react(post.id, kind).then((data) => onChange(data.post));
   const send = async () => {
     if (!text.trim()) return;
     const data = await swayApi.comment(post.id, text.trim());
@@ -1051,9 +1096,19 @@ function PostCard({ post, onChange, onOpen }: { post: SwayPost; onChange: (post:
       )}
       {post.body && <p className="mt-4 text-sm leading-relaxed text-[#f3e6d4]/74">{post.body}</p>}
       {post.visibility === 'private' && <p className="mt-3 text-[0.72rem] tracking-[0.14em] text-[#d4b896]/80">PRIVADO</p>}
-      <div className="mt-4 flex gap-5 text-sm text-[#f3e6d4]/52">
-        <button type="button" onClick={react} className={post.mine === 'like' ? 'text-[#d4b896]' : ''}><ThumbsUp className="mr-1 inline h-4 w-4" strokeWidth={1.4} />{post.likes}</button>
-        <button type="button" onClick={() => setOpen((value) => !value)}><MessageCircle className="mr-1 inline h-4 w-4" strokeWidth={1.4} />{post.comments.length}</button>
+      <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-[#f3e6d4]/52">
+        <button type="button" onClick={() => react('like')} className={post.mine === 'like' ? 'text-[#d4b896]' : ''}>
+          <ThumbsUp className="mr-1 inline h-4 w-4" strokeWidth={1.4} />
+          Me gusta{typeof post.likes === 'number' ? ` · ${post.likes}` : ''}
+        </button>
+        <button type="button" onClick={() => react('dislike')} className={post.mine === 'dislike' ? 'text-[#e7b5a4]' : ''}>
+          <ThumbsDown className="mr-1 inline h-4 w-4" strokeWidth={1.4} />
+          No me gusta{typeof post.dislikes === 'number' ? ` · ${post.dislikes}` : ''}
+        </button>
+        <button type="button" onClick={() => setOpen((value) => !value)}>
+          <MessageCircle className="mr-1 inline h-4 w-4" strokeWidth={1.4} />
+          {post.comments.length}
+        </button>
       </div>
       {open && (
         <div className="mt-3.5 space-y-2.5">
