@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { SYSTEM_10_ADDITIONAL_CANDIDATES, type SystemCandidate } from '../data/profilesData';
+import { cityName } from '../sway/cityName';
 import { SwayProfile } from './SwayProfile';
 
 type RoleFilter = 'pareja' | 'hombre' | 'mujer' | null;
@@ -27,7 +28,7 @@ export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = 
 
   const people = useMemo(() => {
     const filtered = SYSTEM_10_ADDITIONAL_CANDIDATES.filter((c) => {
-      if (onlyCity && !/bogot/i.test(c.location)) return false;
+      if (onlyCity && cityName(c.location) !== 'Bogotá') return false;
       if (role === 'pareja' && c.role !== 'couple') return false;
       if (role === 'hombre' && c.role !== 'solo_male') return false;
       if (role === 'mujer' && c.role !== 'solo_female') return false;
@@ -36,8 +37,8 @@ export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = 
     return [...filtered].sort((a, b) => {
       const aff = b.affinityPercentage - a.affinityPercentage;
       if (Math.abs(aff) <= 3) {
-        const aCity = /bogot/i.test(a.location) ? 1 : 0;
-        const bCity = /bogot/i.test(b.location) ? 1 : 0;
+        const aCity = cityName(a.location) === 'Bogotá' ? 1 : 0;
+        const bCity = cityName(b.location) === 'Bogotá' ? 1 : 0;
         if (aCity !== bCity) return bCity - aCity;
       }
       return aff;
@@ -96,7 +97,7 @@ export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = 
         <div className="mt-6 space-y-4">
           {people.length === 0 && (
             <p className="sway-card rounded-[1.1rem] px-5 py-10 text-center font-sway text-lg text-[#f3e6d4]/48">
-              Nadie cerca con estos filtros.
+              {onlyCity ? 'Nadie en Bogotá con estos filtros.' : 'Nadie con estos filtros.'}
             </p>
           )}
           {people.map((person) => (
@@ -112,7 +113,7 @@ function Card({ person, onOpen }: { person: SystemCandidate; onOpen: () => void 
   const kind = person.role === 'couple' ? 'Pareja' : person.role === 'solo_female' ? 'Mujer' : 'Hombre';
   const [photoOk, setPhotoOk] = React.useState(true);
   const verified = person.verifiedBadges.length > 0;
-  const city = person.location.replace('D.C.', '').split('/')[0].trim();
+  const city = cityName(person.location) || person.location.split('/')[0].trim();
   return (
     <button
       type="button"

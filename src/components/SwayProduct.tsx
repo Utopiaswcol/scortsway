@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { MessageCircle, Pencil, ThumbsUp, X } from 'lucide-react';
 import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
@@ -7,6 +7,9 @@ import { SwayPrefs } from './SwayPrefs';
 import { loadToken, saveToken, swayApi, type SwayEvent, type SwayPerson, type SwayPost, type SwayProfileType } from '../sway/client';
 import { BONDS, INTERESTS, LIMITS, PRACTICES, bondLabel, readAffinity, type Taste } from '../sway/affinity';
 import { questionsFor } from '../sway/questions';
+import { questionsForAdaptive } from '../sway/adaptive';
+import { cityName } from '../sway/cityName';
+import { searchColombiaPlaces } from '../sway/colombiaPlaces';
 
 type Gate = 'cover' | 'login' | 'identity' | 'who' | 'taste' | 'prefs' | 'choose' | 'app';
 type Mode = 'user' | 'super';
@@ -49,6 +52,7 @@ export const SwayProduct: React.FC = () => {
   const [error, setError] = useState('');
   const [draftType, setDraftType] = useState<ProfilePick | ''>('');
   const [draftAnswers, setDraftAnswers] = useState<number[]>([]);
+  const [adaptiveOn, setAdaptiveOn] = useState(false);
 
   useEffect(() => {
     const token = loadToken();
@@ -57,8 +61,41 @@ export const SwayProduct: React.FC = () => {
       setMe(data.profile);
       setCanSuper(data.canSuper);
       setGate(routeAfterAuth(data.profile, data.canSuper));
+      const open = sessionStorage.getItem('sway_preview_open');
+      if (
+        data.profile.previewUsed &&
+        !data.profile.adaptiveDone &&
+        open &&
+        Number(open) === data.profile.previewProfileId
+      ) {
+        setOpenId(data.profile.previewProfileId);
+        setTab('explore');
+      }
     }).catch(() => saveToken(''));
   }, []);
+
+  const clearPreview = () => {
+    try { sessionStorage.removeItem('sway_preview_open'); } catch { /* ignore */ }
+  };
+
+  const openPerson = (id: number) => {
+    if (me && !me.adaptiveDone && me.previewUsed && me.previewProfileId !== id) {
+      clearPreview();
+      setOpenId(null);
+      setTab('explore');
+      return;
+    }
+    if (me && !me.adaptiveDone) {
+      try { sessionStorage.setItem('sway_preview_open', String(id)); } catch { /* ignore */ }
+    }
+    setOpenId(id);
+  };
+
+  const leavePerson = () => {
+    clearPreview();
+    setOpenId(null);
+    setTab('explore');
+  };
 
   const enter = (
     session: { token: string; profile: SwayPerson; canSuper: boolean },
@@ -167,6 +204,22 @@ export const SwayProduct: React.FC = () => {
       />
     );
   }
+  if (adaptiveOn && me) {
+    const type: ProfilePick = me.profileType === 'mujer' || me.profileType === 'pareja' ? me.profileType : 'hombre';
+    return (
+      <AdaptiveFlow
+        type={type}
+        onDone={(profile) => {
+          setMe(profile);
+          setAdaptiveOn(false);
+          clearPreview();
+          setOpenId(null);
+          setTab('dual_profile');
+        }}
+      />
+    );
+  }
+
   if (gate === 'choose') {
     return (
       <div className="relative flex h-dvh flex-col justify-end overflow-hidden bg-black px-6 pb-12 text-white">
@@ -179,25 +232,34 @@ export const SwayProduct: React.FC = () => {
     );
   }
 
+  const locked = Boolean(me && me.previewUsed && !me.adaptiveDone && openId === null && chatId === null);
+  const goTab = (next: MainAppTab) => {
+    if (openId !== null && me && !me.adaptiveDone) clearPreview();
+    setOpenId(null);
+    setChatId(null);
+    setTab(next);
+  };
+
   return (
     <div className="relative mx-auto h-dvh max-w-md overflow-hidden text-[#f3e6d4]">
       <div className="pointer-events-none absolute inset-0 sway-app-backdrop" />
       <div className="pointer-events-none absolute inset-0 sway-app-texture" />
-      <main className="relative h-full overflow-y-auto">
+      <main className={`relative h-full overflow-y-auto ${locked ? 'pointer-events-none select-none blur-md' : ''}`}>
         {chatId !== null && <Chat personId={chatId} mine={me!.id} onBack={() => setChatId(null)} />}
         {chatId === null && openId !== null && (
           <div key={openId} className="sway-profile-enter">
             <ProfileView
               id={openId}
               mode={mode}
-              onBack={() => setOpenId(null)}
+              onBack={leavePerson}
+              onViewer={setMe}
               viewer={me} onChat={() => setChatId(openId)}
             />
           </div>
         )}
-        {chatId === null && openId === null && tab === 'feed' && <Feed mode={mode} onOpen={setOpenId} />}
+        {chatId === null && openId === null && tab === 'feed' && <Feed mode={mode} onOpen={openPerson} />}
         {chatId === null && openId === null && tab === 'explore' && (
-          <Explore mode={mode} city={me?.city || 'Bogotá'} onOpen={setOpenId} />
+          <Explore mode={mode} city={cityName(me?.city || 'Bogotá')} onOpen={openPerson} />
         )}
         {chatId === null && openId === null && tab === 'dual_profile' && me && (
           <div className="sway-profile-enter">
@@ -205,18 +267,31 @@ export const SwayProduct: React.FC = () => {
           </div>
         )}
       </main>
-      {chatId === null && (
+      {chatId === null && !locked && (
         <BottomNav
           activeTab={tab}
-          setActiveTab={(next) => { setOpenId(null); setTab(next); }}
-          onInicio={() => { setOpenId(null); setTab('feed'); }}
-          onHome={() => { setOpenId(null); setTab('explore'); }}
+          setActiveTab={goTab}
+          onInicio={() => goTab('feed')}
+          onHome={() => goTab('explore')}
           onNotify={() => setNotices(true)}
-          onPropose={() => { setOpenId(null); setChatId(null); setSheet(true); }}
+          onPropose={() => { if (me && !me.adaptiveDone && openId !== null) clearPreview(); setOpenId(null); setChatId(null); setSheet(true); }}
         />
       )}
+      {locked && (
+        <div className="absolute inset-0 z-50 flex items-end justify-center bg-[#140406]/55 px-5 pb-10 backdrop-blur-md">
+          <div className="sway-card w-full rounded-[1.2rem] px-6 py-7 text-center">
+            <p className="font-sway text-[1.85rem] leading-snug text-[#f3e6d4]">Completa tu perfil</p>
+            <p className="mt-3 text-sm leading-relaxed text-[#f3e6d4]/65">
+              Ya viste un perfil. Para seguir en Explorar, responde unas preguntas breves. Con eso armamos el tuyo.
+            </p>
+            <button type="button" className="sway-select sway-select-on mt-6 flex h-12 w-full items-center justify-center font-sway text-[1.05rem]" onClick={() => setAdaptiveOn(true)}>
+              Continuar
+            </button>
+          </div>
+        </div>
+      )}
       {notices && <Notices onClose={() => setNotices(false)} />}
-      {sheet && me && <Compose mode={mode} person={me} onClose={() => setSheet(false)} onPosted={() => { setSheet(false); setTab('feed'); }} />}
+      {sheet && me && !locked && <Compose mode={mode} person={me} onClose={() => setSheet(false)} onPosted={() => { setSheet(false); setTab('feed'); }} />}
       {error && <p className="sr-only">{error}</p>}
     </div>
   );
@@ -620,30 +695,80 @@ function Face({ person, size = 'h-[4.75rem] w-[4.75rem]' }: { person: { alias: s
 }
 
 function Explore({ mode, city, onOpen }: { mode: Mode; city: string; onOpen: (id: number) => void }) {
-  const [cityOnly, setCityOnly] = useState(true);
+  const mine = cityName(city) || 'Bogotá';
+  const [picked, setPicked] = useState(mine);
+  const [query, setQuery] = useState('');
+  const [suggesting, setSuggesting] = useState(false);
   const [role, setRole] = useState('');
   const [people, setPeople] = useState<SwayPerson[]>([]);
+  const suggestions = useMemo(() => {
+    const seen = new Set<string>();
+    const names: string[] = [];
+    for (const place of searchColombiaPlaces(query, 10)) {
+      const name = cityName(place.m);
+      const key = name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+      if (!name || seen.has(key)) continue;
+      seen.add(key);
+      names.push(name);
+    }
+    return names.slice(0, 6);
+  }, [query]);
   useEffect(() => {
     swayApi
-      .people({ city: cityOnly ? city : '', role }, mode)
+      .people({ city: picked, role }, mode)
       .then((data) => setPeople(data.people))
       .catch(() => setPeople([]));
-  }, [cityOnly, role, city, mode]);
+  }, [picked, role, mode]);
+  const chooseCity = (name: string) => {
+    setPicked(cityName(name) || name);
+    setQuery('');
+    setSuggesting(false);
+  };
   return (
     <div className="relative min-h-full pb-28">
       <div className="relative px-5 pt-6">
         <p className="font-sway text-[3.15rem] leading-none tracking-[0.03em] text-[#f3e6d4]">SWAY</p>
         <h1 className="mt-3 font-sway text-[1.55rem] font-medium tracking-[0.04em] text-[#f3e6d4]/58">Explorar</h1>
-        <div className="scrollbar-none mt-6 flex gap-2.5 overflow-x-auto pb-1">
-          <Pill on={cityOnly} onClick={() => setCityOnly((value) => !value)}>{cityOnly ? city : 'Todas'}</Pill>
+        <label className="mt-6 block">
+          <span className="text-[0.72rem] tracking-[0.18em] text-[#d8c4a8]/75">CIUDAD</span>
+          <input
+            className="sway-field mt-2"
+            placeholder="Bogotá"
+            value={query}
+            autoComplete="off"
+            onChange={(event) => { setQuery(event.target.value); setSuggesting(true); }}
+            onFocus={() => setSuggesting(true)}
+          />
+        </label>
+        {suggesting && suggestions.length > 0 && (
+          <div className="sway-card mt-2 overflow-hidden rounded-[1rem]">
+            {suggestions.map((name) => (
+              <button
+                key={name}
+                type="button"
+                onClick={() => chooseCity(name)}
+                className="block w-full border-b border-[#cbb7a4]/10 px-4 py-3 text-left font-sway text-[1.08rem] text-[#f3e6d4] last:border-0"
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="scrollbar-none mt-4 flex gap-2.5 overflow-x-auto pb-1">
+          <Pill on={picked === mine} onClick={() => chooseCity(mine)}>{mine}</Pill>
+          <Pill on={picked === ''} onClick={() => chooseCity('')}>Todas</Pill>
+          {picked !== '' && picked !== mine && <Pill on onClick={() => chooseCity(picked)}>{picked}</Pill>}
           <Pill on={role === 'couple'} onClick={() => setRole((value) => (value === 'couple' ? '' : 'couple'))}>Pareja</Pill>
           <Pill on={role === 'solo_female'} onClick={() => setRole((value) => (value === 'solo_female' ? '' : 'solo_female'))}>Mujer</Pill>
           <Pill on={role === 'solo_male'} onClick={() => setRole((value) => (value === 'solo_male' ? '' : 'solo_male'))}>Hombre</Pill>
         </div>
-        <div className="mt-6 space-y-4">
+        <p className="mt-3 text-[0.78rem] tracking-[0.04em] text-[#f3e6d4]/42">
+          {picked ? `Ciudad: ${picked}` : 'Todas las ciudades'}
+        </p>
+        <div className="mt-5 space-y-4">
           {people.length === 0 && (
             <p className="sway-card rounded-[1.1rem] px-5 py-10 text-center font-sway text-lg text-[#f3e6d4]/48">
-              Nadie cerca con estos filtros.
+              {picked ? `Nadie en ${picked} con estos filtros.` : 'Nadie con estos filtros.'}
             </p>
           )}
           {people.map((person) => (
@@ -699,18 +824,34 @@ function Checks({ person }: { person: Pick<SwayPerson, 'verifiedApp' | 'verified
   );
 }
 
-function ProfileView({ id, mode, mine, viewer, onBack, onChat, onSelf }: { id: number; mode: Mode; mine?: boolean; viewer: SwayPerson | null; onBack?: () => void; onChat: () => void; onSelf?: (person: SwayPerson) => void }) {
+function ageRange(person: Pick<SwayPerson, 'ageMin' | 'ageMax'>) {
+  if (person.ageMin === person.ageMax) return `${person.ageMin} años`;
+  return `${person.ageMin}–${person.ageMax} años`;
+}
+
+function ProfileView({ id, mode, mine, viewer, onBack, onChat, onSelf, onViewer }: { id: number; mode: Mode; mine?: boolean; viewer: SwayPerson | null; onBack?: () => void; onChat: () => void; onSelf?: (person: SwayPerson) => void; onViewer?: (person: SwayPerson) => void }) {
   const [data, setData] = useState<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; chatOpen: boolean } | null>(null);
   const [panel, setPanel] = useState<'posts' | 'galeria' | 'gusta'>('posts');
   const [editing, setEditing] = useState(false);
-  const load = () => swayApi.profile(id).then(setData);
-  useEffect(() => { load().catch(() => setData(null)); }, [id]);
+  const [blocked, setBlocked] = useState('');
+  const load = () => swayApi.profile(id).then((next) => {
+    setData(next);
+    if (next.viewer) onViewer?.(next.viewer);
+  });
+  useEffect(() => {
+    setBlocked('');
+    load().catch((err) => {
+      setData(null);
+      setBlocked(err instanceof Error ? err.message : 'Completa tu perfil para seguir explorando.');
+    });
+  }, [id]);
+  if (blocked) return <p className="p-6 text-sm leading-relaxed text-[#f3e6d4]/70">{blocked}</p>;
   if (!data) return <p className="p-6 text-sm text-[#f3e6d4]/50">Cargando.</p>;
   const person = data.profile;
   const kind = typeLabel(person);
-  const age = person.ageMin === person.ageMax ? `${person.ageMin}` : `${person.ageMin}–${person.ageMax}`;
+  const age = ageRange(person);
   const liked = data.liked || [];
-  const tags = [...person.styles.slice(0, 2), ...person.seeks.slice(0, 1)].filter(Boolean).slice(0, 3);
+  const phrases = person.stylePhrases || [];
   return (
     <div className="relative px-5 pb-28 pt-5">
       <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-48" />
@@ -719,8 +860,8 @@ function ProfileView({ id, mode, mine, viewer, onBack, onChat, onSelf }: { id: n
         <Face person={person} size="h-[6.75rem] w-[6.75rem]" />
         <div className="min-w-0 flex-1 pt-0.5">
           <h1 className="sway-name font-sway text-[2.05rem] leading-[1.1] tracking-[0.01em] text-[#f3e6d4]">{person.alias}</h1>
-          <p className="mt-2.5 text-[0.92rem] tracking-[0.02em] text-[#f3e6d4]/62">{person.city} · {age} años</p>
-          <p className={`mt-1.5 text-[0.88rem] tracking-[0.02em] ${kind === 'Pareja' ? 'text-[#c4a574]/85' : 'text-[#f3e6d4]/52'}`}>{kind}</p>
+          <p className={`mt-2 text-[0.88rem] tracking-[0.02em] ${kind === 'Pareja' ? 'text-[#c4a574]/85' : 'text-[#f3e6d4]/52'}`}>{kind}</p>
+          <p className="mt-1.5 text-[0.92rem] tracking-[0.02em] text-[#f3e6d4]/62">{person.city} · {age}</p>
           <Checks person={person} />
         </div>
       </div>
@@ -731,11 +872,10 @@ function ProfileView({ id, mode, mine, viewer, onBack, onChat, onSelf }: { id: n
           <p className="mt-3 text-sm leading-relaxed text-[#f3e6d4]/58">{person.reason}</p>
         </section>
       )}
-      {person.self && (
+      {person.self && phrases.length === 0 && (
         <section className="sway-card relative mt-6 rounded-[1.2rem] px-5 py-5">
           <p className="sway-kicker">Tu estilo</p>
           <p className="mt-2 text-sm text-[#f3e6d4]/55">{bondLabel(person.bond)}</p>
-          <Declared person={person} />
         </section>
       )}
       {!mine && (
@@ -744,20 +884,26 @@ function ProfileView({ id, mode, mine, viewer, onBack, onChat, onSelf }: { id: n
           <button type="button" onClick={() => (person.following ? swayApi.unfollow(person.id) : swayApi.follow(person.id)).then((next) => setData({ ...data, profile: next.profile }))} className={`h-12 rounded-2xl border ${person.following ? 'border-[#d06a45]/70 text-[#e7b5a4]' : 'sway-outline'}`}>{person.following ? 'Siguiendo' : 'Seguir'}</button>
         </div>
       )}
-      {tags.length > 0 && (
-        <div className="relative mt-5 flex flex-wrap gap-2">
-          {tags.map((tag) => (
-            <span key={tag} className="rounded-full border border-[#cbb7a4]/28 px-3 py-1 text-[0.72rem] tracking-[0.04em] text-[#f3e6d4]/62">{tag}</span>
-          ))}
-        </div>
-      )}
       {!mine && person.following && viewer?.verifiedApp && !person.vouched && (
         <button type="button" className="sway-outline relative mt-4 h-10 rounded-2xl px-4 text-sm" onClick={() => swayApi.vouch(person.id).then((next) => setData({ ...data, profile: next.profile }))}>Confirmar el trato</button>
       )}
       {!mine && !data.chatOpen && <p className="relative mt-3 text-xs text-[#f3e6d4]/40">El chat espera perfiles activos y verificación azul.</p>}
       {mode === 'super' && <button type="button" className="relative mt-3 text-sm text-[#d06a45]" onClick={() => setEditing((value) => !value)}>Editar este perfil</button>}
       {editing && viewer && <Editor person={person} viewer={viewer} onSaved={(next) => { setData({ ...data, profile: next }); if (mine) onSelf?.(next); setEditing(false); }} />}
-      {person.bio && <p className="relative mt-6 text-sm leading-relaxed text-[#f3e6d4]/70">{person.bio}</p>}
+      <div className="relative mt-6">
+        {mine ? (
+          <BioLine bio={person.bio} onSaved={(next) => { setData({ ...data, profile: next }); onSelf?.(next); }} />
+        ) : (
+          person.bio && <p className="text-sm leading-relaxed text-[#f3e6d4]/70">{person.bio}</p>
+        )}
+      </div>
+      {phrases.length > 0 && (
+        <div className="relative mt-4 flex flex-wrap gap-2">
+          {phrases.map((phrase) => (
+            <span key={phrase} className="rounded-full border border-[#cbb7a4]/28 px-3 py-1.5 font-sway text-[0.98rem] tracking-[0.01em] text-[#f3e6d4]/82">{phrase}</span>
+          ))}
+        </div>
+      )}
       <div className="relative mt-7 flex gap-6 border-b border-[#cbb7a4]/18 text-sm">
         {([['posts', 'Posts'], ['galeria', 'Galería'], ['gusta', 'Me gusta']] as const).map(([tabId, label]) => (
           <button key={tabId} type="button" onClick={() => setPanel(tabId)} className={`pb-2.5 tracking-[0.03em] ${panel === tabId ? 'border-b border-[#d4b896] text-[#f3e6d4]' : 'text-[#f3e6d4]/40'}`}>{label}</button>
@@ -778,26 +924,6 @@ function ProfileView({ id, mode, mine, viewer, onBack, onChat, onSelf }: { id: n
         </div>
       )}
       {panel === 'gusta' && <div className="relative mt-5 space-y-3">{liked.map((post) => <p key={post.id} className="text-sm leading-relaxed text-[#f3e6d4]/68">{post.body}</p>)}{liked.length === 0 && <p className="text-sm text-[#f3e6d4]/42">Todavía no marcó me gusta.</p>}</div>}
-    </div>
-  );
-}
-
-function Declared({ person }: { person: SwayPerson }) {
-  const groups = [
-    ['Busca', person.seeks.slice(0, 2)],
-    ['Estilo', person.styles.slice(0, 2)],
-  ] as const;
-  return (
-    <div className="mt-4 space-y-3">
-      {groups.map(([label, items]) => (
-        <div key={label}>
-          <p className="text-[0.68rem] tracking-[0.14em] text-[#f3e6d4]/38">{label}</p>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {items.length === 0 && <span className="text-sm text-[#f3e6d4]/35">Sin declarar</span>}
-            {items.map((item) => <span key={item} className="rounded-full border border-[#cbb7a4]/25 px-2.5 py-1 text-xs text-[#f3e6d4]/72">{item}</span>)}
-          </div>
-        </div>
-      ))}
     </div>
   );
 }
@@ -849,7 +975,7 @@ function Feed({ mode, onOpen }: { mode: Mode; onOpen: (id: number) => void }) {
   useEffect(() => { swayApi.strip().then((data) => setStrip(data.people)).catch(() => undefined); }, []);
   const publish = async () => {
     if (draft.trim().length < 2) return;
-    await swayApi.post(draft.trim().slice(0, 240));
+    await swayApi.post({ body: draft.trim().slice(0, 240) });
     setDraft('');
     if (tab !== 'para-ti') setTab('para-ti');
     else load();
@@ -917,7 +1043,14 @@ function PostCard({ post, onChange, onOpen }: { post: SwayPost; onChange: (post:
           {post.author.affinity !== null && <span className="sway-affinity mt-0.5 block text-[0.78rem] tracking-[0.02em]">{post.author.affinity}%</span>}
         </span>
       </button>
-      <p className="mt-4 text-sm leading-relaxed text-[#f3e6d4]/74">{post.body}</p>
+      {post.mediaUrl && post.mediaKind === 'image' && (
+        <img src={post.mediaUrl} alt="" className="mt-4 max-h-[26rem] w-full rounded-[1.05rem] object-cover" />
+      )}
+      {post.mediaUrl && post.mediaKind === 'video' && (
+        <video src={post.mediaUrl} controls playsInline preload="metadata" className="mt-4 max-h-[26rem] w-full rounded-[1.05rem] bg-black" />
+      )}
+      {post.body && <p className="mt-4 text-sm leading-relaxed text-[#f3e6d4]/74">{post.body}</p>}
+      {post.visibility === 'private' && <p className="mt-3 text-[0.72rem] tracking-[0.14em] text-[#d4b896]/80">PRIVADO</p>}
       <div className="mt-4 flex gap-5 text-sm text-[#f3e6d4]/52">
         <button type="button" onClick={react} className={post.mine === 'like' ? 'text-[#d4b896]' : ''}><ThumbsUp className="mr-1 inline h-4 w-4" strokeWidth={1.4} />{post.likes}</button>
         <button type="button" onClick={() => setOpen((value) => !value)}><MessageCircle className="mr-1 inline h-4 w-4" strokeWidth={1.4} />{post.comments.length}</button>
@@ -980,6 +1113,68 @@ function Chat({ personId, mine, onBack }: { personId: number; mine: number; onBa
   );
 }
 
+function readAsData(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('No se pudo leer el archivo.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function videoSeconds(file: File) {
+  return new Promise<number>((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement('video');
+    video.preload = 'metadata';
+    video.onloadedmetadata = () => {
+      const seconds = video.duration;
+      URL.revokeObjectURL(url);
+      resolve(seconds);
+    };
+    video.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('No se pudo leer el video.'));
+    };
+    video.src = url;
+  });
+}
+
+function BioLine({ bio, onSaved }: { bio: string; onSaved: (person: SwayPerson) => void }) {
+  const [value, setValue] = useState(bio);
+  const [editing, setEditing] = useState(false);
+  const [note, setNote] = useState('');
+  const save = async () => {
+    try {
+      const result = await swayApi.saveBio(value.trim().slice(0, 180));
+      onSaved(result.profile);
+      setEditing(false);
+      setNote('');
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
+    }
+  };
+  if (!editing) {
+    return (
+      <div>
+        <p className="text-sm leading-relaxed text-[#f3e6d4]/70">{bio || 'Una línea sobre ti.'}</p>
+        <button type="button" className="mt-2 text-[0.78rem] tracking-[0.08em] text-[#c4a574]" onClick={() => { setValue(bio); setEditing(true); }}>Editar bio</button>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <textarea className="sway-field h-24 py-2" maxLength={180} value={value} onChange={(event) => setValue(event.target.value)} placeholder="Una bio corta" />
+      <div className="mt-2 flex items-center gap-3">
+        <button type="button" className="sway-clay rounded-xl px-4 py-2 text-sm" onClick={save}>Guardar</button>
+        <button type="button" className="text-sm text-[#f3e6d4]/50" onClick={() => setEditing(false)}>Cancelar</button>
+        <span className="ml-auto text-[11px] text-[#f3e6d4]/35">{value.length}/180</span>
+      </div>
+      {note && <p className="mt-2 text-sm text-[#e7b5a4]">{note}</p>}
+    </div>
+  );
+}
+
 function Compose({ person, mode, onClose, onPosted }: { person: SwayPerson; mode: Mode; onClose: () => void; onPosted: () => void }) {
   const canHost = person.role !== 'solo_male' || mode === 'super';
   const [event, setEvent] = useState(false);
@@ -988,6 +1183,58 @@ function Compose({ person, mode, onClose, onPosted }: { person: SwayPerson; mode
   const [audience, setAudience] = useState('Todos');
   const [spots, setSpots] = useState('8');
   const [note, setNote] = useState('');
+  const [body, setBody] = useState('');
+  const [visibility, setVisibility] = useState<'public' | 'private'>('public');
+  const [mediaUrl, setMediaUrl] = useState('');
+  const [mediaKind, setMediaKind] = useState<'' | 'image' | 'video'>('');
+  const [busy, setBusy] = useState(false);
+  const takeFile = async (file: File | undefined, kind: 'image' | 'video') => {
+    setNote('');
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) {
+      setNote('El archivo es demasiado grande.');
+      return;
+    }
+    if (kind === 'video') {
+      try {
+        const seconds = await videoSeconds(file);
+        if (!Number.isFinite(seconds) || seconds > 15.05) {
+          setNote('El video puede durar hasta 15 segundos.');
+          return;
+        }
+      } catch (err) {
+        setNote(err instanceof Error ? err.message : 'No se pudo leer el video.');
+        return;
+      }
+    }
+    try {
+      setMediaUrl(await readAsData(file));
+      setMediaKind(kind);
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo leer el archivo.');
+    }
+  };
+  const publish = async () => {
+    if (busy) return;
+    if (body.trim().length < 2 && !mediaUrl) {
+      setNote('Escribe algo o elige una foto o un video.');
+      return;
+    }
+    setBusy(true);
+    setNote('');
+    try {
+      await swayApi.post({
+        body: body.trim().slice(0, 240),
+        mediaUrl,
+        mediaKind,
+        visibility,
+      });
+      onPosted();
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo publicar.');
+      setBusy(false);
+    }
+  };
   const create = async () => {
     try {
       await swayApi.createEvent({ title, day, audience, spots: Number(spots) || 8 }, mode);
@@ -998,15 +1245,36 @@ function Compose({ person, mode, onClose, onPosted }: { person: SwayPerson; mode
   };
   return (
     <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col justify-end bg-black/70">
-      <div className="rounded-t-3xl border border-white/10 bg-[#100d0c] px-5 pb-8 pt-5">
+      <div className="max-h-[88dvh] overflow-y-auto rounded-t-3xl border border-[#cbb7a4]/20 bg-[#1a090c] px-5 pb-8 pt-5">
         <div className="flex items-center justify-between">
-          <h2 className="font-sway text-4xl text-[#d06a45]">{event ? 'La casa' : 'Publicar'}</h2>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-white/15 p-2"><X className="h-4 w-4" /></button>
+          <h2 className="font-sway text-4xl text-[#f3e6d4]">{event ? 'La casa' : 'Publicar'}</h2>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#cbb7a4]/28 p-2"><X className="h-4 w-4" /></button>
         </div>
         {!event && (
           <div className="mt-4 space-y-3">
-            <button type="button" className="sway-clay h-12 w-full rounded-2xl" onClick={onPosted}>Escribir en Inicio</button>
-            {canHost ? <button type="button" className="sway-outline h-12 w-full rounded-2xl" onClick={() => setEvent(true)}>Crear un evento</button> : <p className="text-sm text-white/55">Un hombre solo no abre la casa. Puede pedir lugar en un evento.</p>}
+            <textarea className="sway-field h-24 py-3" maxLength={240} placeholder="Qué quieres dejar en la sala" value={body} onChange={(event) => setBody(event.target.value)} />
+            {mediaUrl && mediaKind === 'image' && <img src={mediaUrl} alt="" className="max-h-56 w-full rounded-[1rem] object-cover" />}
+            {mediaUrl && mediaKind === 'video' && <video src={mediaUrl} controls playsInline className="max-h-56 w-full rounded-[1rem] bg-black" />}
+            <div className="flex gap-2">
+              <label className="sway-select flex h-11 flex-1 cursor-pointer items-center justify-center font-sway text-[0.98rem]">
+                Foto
+                <input type="file" accept="image/*" className="sr-only" onChange={(event) => { void takeFile(event.target.files?.[0], 'image'); event.target.value = ''; }} />
+              </label>
+              <label className="sway-select flex h-11 flex-1 cursor-pointer items-center justify-center font-sway text-[0.98rem]">
+                Video
+                <input type="file" accept="video/*" className="sr-only" onChange={(event) => { void takeFile(event.target.files?.[0], 'video'); event.target.value = ''; }} />
+              </label>
+            </div>
+            <div className="flex gap-2">
+              <button type="button" className={`sway-select h-11 flex-1 font-sway ${visibility === 'public' ? 'sway-select-on' : ''}`} onClick={() => setVisibility('public')}>Público</button>
+              <button type="button" className={`sway-select h-11 flex-1 font-sway ${visibility === 'private' ? 'sway-select-on' : ''}`} onClick={() => setVisibility('private')}>Privado</button>
+            </div>
+            <p className="text-xs leading-relaxed text-[#f3e6d4]/45">
+              {visibility === 'public' ? 'Se ve en Inicio y en tu perfil.' : 'Solo tú, y quien ya se sigue contigo.'} El video puede durar hasta 15 segundos.
+            </p>
+            {note && <p className="text-sm text-[#e7b5a4]">{note}</p>}
+            <button type="button" className="sway-clay h-12 w-full rounded-2xl" disabled={busy} onClick={publish}>{busy ? 'Publicando…' : 'Publicar'}</button>
+            {canHost ? <button type="button" className="sway-outline h-12 w-full rounded-2xl" onClick={() => { setNote(''); setEvent(true); }}>Crear un evento</button> : <p className="text-sm text-white/55">Un hombre solo no abre la casa. Puede pedir lugar en un evento.</p>}
           </div>
         )}
         {event && (
@@ -1019,6 +1287,147 @@ function Compose({ person, mode, onClose, onPosted }: { person: SwayPerson; mode
             {note && <p className="text-sm text-[#d06a45]">{note}</p>}
             <button type="button" className="sway-clay h-12 w-full rounded-2xl" onClick={create}>Abrir la casa</button>
           </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function AdaptiveFlow({ type, onDone }: { type: ProfilePick; onDone: (profile: SwayPerson) => void }) {
+  const [picks, setPicks] = useState<string[]>([]);
+  const [follow, setFollow] = useState('');
+  const [women, setWomen] = useState('');
+  const [step, setStep] = useState(0);
+  const [phase, setPhase] = useState<'ask' | 'leaving' | 'done'>('ask');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [hint, setHint] = useState('');
+  const questions = questionsForAdaptive(type, picks);
+  const current = questions[Math.min(step, Math.max(questions.length - 1, 0))];
+  const total = Math.max(questions.length, 1);
+  const progress = total > 1 ? step / (total - 1) : 1;
+
+  const goNext = async (nextPicks: string[], nextFollow: string, nextWomen: string) => {
+    const upcoming = questionsForAdaptive(type, nextPicks);
+    setPhase('leaving');
+    await new Promise((resolve) => setTimeout(resolve, 280));
+    if (step + 1 >= upcoming.length) {
+      const result = await swayApi.adaptive({
+        picks: nextPicks,
+        ...(nextFollow ? { follow: nextFollow } : {}),
+        ...(nextWomen ? { women: nextWomen } : {}),
+      });
+      setPhase('done');
+      await new Promise((resolve) => setTimeout(resolve, 640));
+      onDone(result.profile);
+      return;
+    }
+    setStep((value) => value + 1);
+    setHint('');
+    setPhase('ask');
+    setBusy(false);
+  };
+
+  const chooseOne = async (option: string) => {
+    if (busy || !current || current.max !== 1 || phase !== 'ask') return;
+    softVibrate();
+    setBusy(true);
+    setError('');
+    const nextFollow = current.key === 'follow' ? option : follow;
+    const nextWomen = current.key === 'women' ? option : women;
+    if (current.key === 'follow') setFollow(option);
+    if (current.key === 'women') setWomen(option);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 160));
+      await goNext(picks, nextFollow, nextWomen);
+    } catch (err) {
+      setBusy(false);
+      setPhase('ask');
+      setError(err instanceof Error ? err.message : 'No se pudo guardar.');
+    }
+  };
+
+  const togglePick = (option: string) => {
+    if (busy || phase !== 'ask') return;
+    softVibrate();
+    setHint('');
+    setPicks((list) => {
+      if (list.includes(option)) return list.filter((item) => item !== option);
+      if (list.length >= 2) {
+        setHint('Puedes elegir hasta dos.');
+        return list;
+      }
+      return [...list, option];
+    });
+  };
+
+  const continuePicks = async () => {
+    if (busy || picks.length < 1) return;
+    softVibrate();
+    setBusy(true);
+    setError('');
+    try {
+      await goNext(picks, follow, women);
+    } catch (err) {
+      setBusy(false);
+      setPhase('ask');
+      setError(err instanceof Error ? err.message : 'No se pudo guardar.');
+    }
+  };
+
+  if (phase === 'done') {
+    return (
+      <div className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col items-center justify-center overflow-hidden px-8" style={{ background: quizBackdrop }}>
+        <p className="text-center font-sway text-[2rem] leading-snug text-[#f3e6d4]">Tu perfil está listo</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-hidden px-7" style={{ background: quizBackdrop }}>
+      <div
+        className="pointer-events-none absolute inset-0 opacity-[0.2] mix-blend-overlay"
+        style={{
+          backgroundImage:
+            "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.7'/%3E%3C/svg%3E\")",
+        }}
+      />
+      <div className="relative pt-10 text-center">
+        <p className="text-[0.72rem] tracking-[0.22em] text-[#d8c4a8]/85">PREGUNTA {Math.min(step + 1, total)} DE {total}</p>
+        <div className="mx-auto mt-3 h-px w-[88%] overflow-hidden bg-[#cbb7a4]/25">
+          <div className="h-full bg-[#e8d5c0]/70 transition-[width] duration-500 ease-out" style={{ width: `${Math.max(8, progress * 100)}%` }} />
+        </div>
+      </div>
+      <div
+        key={`${current?.key || step}`}
+        className={`relative mt-[11%] flex flex-1 flex-col items-center ${phase === 'leaving' ? 'opacity-0 -translate-y-1.5' : 'opacity-100 translate-y-0'} transition-all duration-[340ms] ease-out`}
+      >
+        <h1 className="max-w-[20rem] text-center font-sway text-[clamp(1.45rem,6vw,1.85rem)] font-medium leading-[1.28] text-[#f3e6d4]" style={{ textShadow: '0 0 18px rgba(243,230,212,0.18)' }}>
+          {current?.prompt}
+        </h1>
+        {current?.max === 2 && <p className="mt-3 text-[0.78rem] tracking-[0.08em] text-[#d8c4a8]/70">Hasta dos</p>}
+        <div className="mt-8 flex w-full flex-col items-center gap-3.5">
+          {(current?.options || []).map((label) => {
+            const on = current?.max === 2 ? picks.includes(label) : (current?.key === 'follow' ? follow === label : women === label);
+            return (
+              <button
+                key={label}
+                type="button"
+                disabled={busy}
+                onClick={() => (current?.max === 2 ? togglePick(label) : chooseOne(label))}
+                className={`sway-select flex min-h-[3.2rem] w-[88%] max-w-[22rem] items-center justify-center px-4 py-3 text-center font-sway text-[0.98rem] leading-snug ${on ? 'sway-select-on' : ''}`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        {hint && <p className="mt-4 text-sm text-[#e7b5a4]">{hint}</p>}
+        {error && <p className="mt-4 text-sm text-[#e7b5a4]">{error}</p>}
+        {current?.max === 2 && (
+          <button type="button" disabled={busy || picks.length < 1} onClick={continuePicks} className="sway-select sway-select-on mt-8 flex h-12 w-[88%] max-w-[22rem] items-center justify-center font-sway text-[1.02rem] disabled:opacity-40">
+            Continuar
+          </button>
         )}
       </div>
     </div>

@@ -9,6 +9,10 @@ export interface SwayPerson {
   profileType: SwayProfileType;
   quizDone: boolean;
   prefsDone: boolean;
+  adaptiveDone: boolean;
+  previewUsed: boolean;
+  previewProfileId: number;
+  stylePhrases: string[];
   city: string;
   ageMin: number;
   ageMax: number;
@@ -49,6 +53,9 @@ export interface SwayPost {
   dislikes?: number;
   mine: 'like' | 'dislike' | null;
   comments: { id: number; body: string; alias: string }[];
+  mediaUrl?: string;
+  mediaKind?: '' | 'image' | 'video';
+  visibility?: 'public' | 'private';
 }
 
 export interface SwayEvent {
@@ -126,6 +133,10 @@ export const swayApi = {
       body: JSON.stringify({ qIndex, optionIndex }),
     }),
   me: () => call<{ profile: SwayPerson; canSuper: boolean }>('/api/sway/me'),
+  adaptive: (body: { picks: string[]; follow?: string; women?: string }) =>
+    call<{ profile: SwayPerson }>('/api/sway/adaptive', { method: 'POST', body: JSON.stringify(body) }),
+  saveBio: (bio: string) =>
+    call<{ profile: SwayPerson }>('/api/sway/bio', { method: 'POST', body: JSON.stringify({ bio }) }),
   savePrefs: (body: {
     seekGenders: SwaySeekGender[];
     visibleTo?: SwaySeekGender[];
@@ -143,7 +154,7 @@ export const swayApi = {
     if (query.usePrefs !== false) params.set('prefs', '1');
     return call<{ people: SwayPerson[] }>(`/api/sway/people?${params}`, {}, mode);
   },
-  profile: (id: number) => call<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; chatOpen: boolean }>(`/api/sway/profiles/${id}`),
+  profile: (id: number) => call<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; chatOpen: boolean; viewer?: SwayPerson }>(`/api/sway/profiles/${id}`),
   saveProfile: (id: number, body: Record<string, unknown>) =>
     call<{ profile: SwayPerson }>(`/api/sway/profiles/${id}`, { method: 'PATCH', body: JSON.stringify(body) }, 'super'),
   follow: (id: number) => call<{ profile: SwayPerson }>(`/api/sway/follow/${id}`, { method: 'POST' }),
@@ -153,7 +164,8 @@ export const swayApi = {
   createEvent: (body: { title: string; day: string; audience: string; spots: number }, mode?: 'user' | 'super') =>
     call('/api/sway/events', { method: 'POST', body: JSON.stringify(body) }, mode),
   askEvent: (id: number) => call(`/api/sway/events/${id}/ask`, { method: 'POST' }),
-  post: (body: string) => call<{ post: SwayPost }>('/api/sway/posts', { method: 'POST', body: JSON.stringify({ body }) }),
+  post: (body: { body?: string; mediaUrl?: string; mediaKind?: '' | 'image' | 'video'; visibility?: 'public' | 'private' }) =>
+    call<{ post: SwayPost }>('/api/sway/posts', { method: 'POST', body: JSON.stringify(body) }),
   react: (id: number, kind: 'like' = 'like') =>
     call<{ post: SwayPost }>(`/api/sway/posts/${id}/react`, { method: 'POST', body: JSON.stringify({ kind }) }),
   comment: (id: number, body: string) =>
