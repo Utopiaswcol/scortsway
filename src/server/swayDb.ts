@@ -276,6 +276,22 @@ function migrate() {
   addPost('media_url', "media_url TEXT NOT NULL DEFAULT ''");
   addPost('media_kind', "media_kind TEXT NOT NULL DEFAULT ''");
   addPost('visibility', "visibility TEXT NOT NULL DEFAULT 'public'");
+  const messageNames = new Set((db().prepare('PRAGMA table_info(messages)').all() as { name: string }[]).map((column) => column.name));
+  const addMessage = (name: string, ddl: string) => {
+    if (!messageNames.has(name)) db().exec(`ALTER TABLE messages ADD COLUMN ${ddl}`);
+  };
+  addMessage('media', "media TEXT NOT NULL DEFAULT '[]'");
+  addMessage('delivery_state', "delivery_state TEXT NOT NULL DEFAULT 'sent'");
+  addMessage('media_acceptance', "media_acceptance TEXT NOT NULL DEFAULT ''");
+  db().exec(`
+    CREATE TABLE IF NOT EXISTS chat_limits (
+      sender_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      recipient_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      muted_until TEXT NOT NULL DEFAULT '',
+      warned INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (sender_id, recipient_id)
+    );
+  `);
   db().prepare(`UPDATE profiles SET profile_type = CASE role
     WHEN 'solo_male' THEN 'hombre'
     WHEN 'solo_female' THEN 'mujer'
@@ -749,6 +765,161 @@ function isMutual(a: number, b: number) {
 
 function canWrite(a: ProfileRow, b: ProfileRow) {
   return Boolean(a.active && b.active && (a.verified_app || b.verified_app));
+}
+
+type MessageMediaKind = 'image' | 'video';
+type MessageMediaStatus = 'pending' | 'accepted' | 'rejected';
+type DeliveryState = 'sent' | 'delivered' | 'seen';
+
+interface MessageMediaItem {
+  url: string;
+  kind: MessageMediaKind;
+  status: MessageMediaStatus;
+}
+
+interface MessageRow {
+  id: number;
+  sender_id: number;
+  recipient_id: number;
+  body: string;
+  created_at: string;
+  media: string;
+  delivery_state: string;
+  media_acceptance: string;
+}
+
+const SPAM_STREAK = 4;
+const SPAM_MUTE_MINUTES = 12;
+const MAX_MESSAGE_MEDIA = 2;
+const MAX_MEDIA_DATA_CHARS = 6_000_000;
+
+function parseMessageMedia(raw: string): MessageMediaItem[] {
+  try {
+    const list = JSON.parse(raw || '[]');
+    if (!Array.isArray(list)) return [];
+    return list
+      .map((item) => {
+        if (!item || typeof item !== 'object') return null;
+        const kind = (item as { kind?: string }).kind === 'video' ? 'video' : (item as { kind?: string }).kind === 'image' ? 'image' : '';
+        const url = String((item as { url?: string }).url || '').trim();
+        const statusRaw = String((item as { status?: string }).status || 'pending');
+        const status: MessageMediaStatus = statusRaw === 'accepted' || statusRaw === 'rejected' ? statusRaw : 'pending';
+        if (!kind || !url) return null;
+        return { url, kind, status } as MessageMediaItem;
+      })
+      .filter((item): item is MessageMediaItem => Boolean(item))
+      .slice(0, MAX_MESSAGE_MEDIA);
+  } catch {
+    return [];
+  }
+}
+
+function normalizeMediaAcceptance(media: MessageMediaItem[], stored: string): '' | MessageMediaStatus {
+  if (media.length === 0) return '';
+  if (media.some((item) => item.status === 'rejected') || stored === 'rejected') return 'rejected';
+  if (media.every((item) => item.status === 'accepted') || stored === 'accepted') return 'accepted';
+  return 'pending';
+}
+
+function sanitizeIncomingMedia(raw: unknown): { ok: true; media: MessageMediaItem[] } | { ok: false; error: string } {
+  if (raw == null) return { ok: true, media: [] };
+  if (!Array.isArray(raw)) return { ok: false, error: 'El adjunto no es válido.' };
+  if (raw.length > MAX_MESSAGE_MEDIA) return { ok: false, error: 'Máximo dos fotos por mensaje.' };
+  const media: MessageMediaItem[] = [];
+  let hasVideo = false;
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') return { ok: false, error: 'El adjunto no es válido.' };
+    const kind = (item as { kind?: string }).kind === 'video' ? 'video' : (item as { kind?: string }).kind === 'image' ? 'image' : '';
+    let url = String((item as { url?: string }).url || '').trim();
+    if (!kind || !url) return { ok: false, error: 'El adjunto no es válido.' };
+    if (kind === 'video') {
+      if (hasVideo || media.length > 0) return { ok: false, error: 'Un video por mensaje, sin mezclar con fotos.' };
+      hasVideo = true;
+    } else if (hasVideo) {
+      return { ok: false, error: 'Un video por mensaje, sin mezclar con fotos.' };
+    }
+    if (url.startsWith('data:')) {
+      const imageOk = kind === 'image' && /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(url);
+      const videoOk = kind === 'video' && /^data:video\/[a-z0-9.+-]+;base64,/i.test(url);
+      if (!imageOk && !videoOk) return { ok: false, error: 'El formato del archivo no es válido.' };
+      if (url.length > MAX_MEDIA_DATA_CHARS) return { ok: false, error: 'El archivo es demasiado grande.' };
+    } else if (!/^https:\/\//i.test(url)) {
+      return { ok: false, error: 'El adjunto no es válido.' };
+    }
+    media.push({ url, kind, status: 'pending' });
+  }
+  return { ok: true, media };
+}
+
+function consecutiveOutgoing(meId: number, otherId: number) {
+  const rows = db().prepare(`SELECT sender_id AS senderId FROM messages
+    WHERE (sender_id = ? AND recipient_id = ?) OR (sender_id = ? AND recipient_id = ?)
+    ORDER BY id DESC LIMIT 12`).all(meId, otherId, otherId, meId) as { senderId: number }[];
+  let streak = 0;
+  for (const row of rows) {
+    if (row.senderId !== meId) break;
+    streak += 1;
+  }
+  return streak;
+}
+
+function chatMuteUntil(meId: number, otherId: number) {
+  const row = db().prepare('SELECT muted_until AS mutedUntil, warned FROM chat_limits WHERE sender_id = ? AND recipient_id = ?')
+    .get(meId, otherId) as { mutedUntil: string; warned: number } | undefined;
+  if (!row?.mutedUntil) return { muted: false, mutedUntil: '', warned: Boolean(row?.warned) };
+  const until = Date.parse(row.mutedUntil.includes('T') ? row.mutedUntil : `${row.mutedUntil.replace(' ', 'T')}Z`);
+  if (!Number.isFinite(until) || until <= Date.now()) {
+    if (row.mutedUntil) {
+      db().prepare('UPDATE chat_limits SET muted_until = ? WHERE sender_id = ? AND recipient_id = ?').run('', meId, otherId);
+    }
+    return { muted: false, mutedUntil: '', warned: Boolean(row.warned) };
+  }
+  return { muted: true, mutedUntil: row.mutedUntil, warned: Boolean(row.warned) };
+}
+
+function markChatWarned(meId: number, otherId: number) {
+  db().prepare(`INSERT INTO chat_limits (sender_id, recipient_id, muted_until, warned) VALUES (?, ?, '', 1)
+    ON CONFLICT(sender_id, recipient_id) DO UPDATE SET warned = 1`).run(meId, otherId);
+}
+
+function muteChat(meId: number, otherId: number) {
+  const until = new Date(Date.now() + SPAM_MUTE_MINUTES * 60_000).toISOString();
+  db().prepare(`INSERT INTO chat_limits (sender_id, recipient_id, muted_until, warned) VALUES (?, ?, ?, 1)
+    ON CONFLICT(sender_id, recipient_id) DO UPDATE SET muted_until = excluded.muted_until, warned = 1`).run(meId, otherId, until);
+  return until;
+}
+
+function clearChatWarned(meId: number, otherId: number) {
+  db().prepare('DELETE FROM chat_limits WHERE sender_id = ? AND recipient_id = ?').run(meId, otherId);
+}
+
+function packMessage(row: MessageRow, viewerId: number) {
+  const media = parseMessageMedia(row.media);
+  const mediaAcceptance = normalizeMediaAcceptance(media, row.media_acceptance || '');
+  const mine = row.sender_id === viewerId;
+  const delivery = (['sent', 'delivered', 'seen'].includes(row.delivery_state) ? row.delivery_state : 'sent') as DeliveryState;
+  const safeMedia = media.map((item) => {
+    const accepted = item.status === 'accepted';
+    const rejected = item.status === 'rejected';
+    const reveal = mine || accepted;
+    const showBlurredPreview = !mine && !accepted && !rejected;
+    return {
+      url: reveal || showBlurredPreview ? item.url : '',
+      kind: item.kind,
+      status: item.status,
+      blurred: !reveal
+    };
+  });
+  return {
+    id: row.id,
+    senderId: row.sender_id,
+    body: row.body,
+    at: row.created_at,
+    media: safeMedia,
+    delivery,
+    mediaAcceptance,
+    deliveryLabel: delivery === 'seen' ? 'Visto' : delivery === 'delivered' ? 'Entregado' : 'Enviado'
+  };
 }
 
 function auth(req: Request, res: Response, next: NextFunction) {
@@ -1348,9 +1519,23 @@ export function mountSway(app: Express) {
     const other = rowById(Number(req.params.id));
     if (!other) return res.status(404).json({ error: 'No está en la sala.' });
     if (other.id !== me.id && !canWrite(me, other)) return res.status(403).json({ error: 'El chat se abre si los dos están activos y alguno tiene la verificación de la app.' });
-    const messages = db().prepare(`SELECT id, sender_id AS senderId, body, created_at AS at FROM messages
-      WHERE (sender_id = ? AND recipient_id = ?) OR (sender_id = ? AND recipient_id = ?) ORDER BY id`).all(me.id, other.id, other.id, me.id);
-    res.json({ messages, chatOpen: true, alias: other.alias, photo: other.photo });
+    db().prepare(`UPDATE messages SET delivery_state = 'delivered'
+      WHERE recipient_id = ? AND sender_id = ? AND delivery_state = 'sent'`).run(me.id, other.id);
+    const rows = db().prepare(`SELECT id, sender_id, recipient_id, body, created_at, media, delivery_state, media_acceptance FROM messages
+      WHERE (sender_id = ? AND recipient_id = ?) OR (sender_id = ? AND recipient_id = ?) ORDER BY id`)
+      .all(me.id, other.id, other.id, me.id) as MessageRow[];
+    const streak = consecutiveOutgoing(me.id, other.id);
+    const limit = chatMuteUntil(me.id, other.id);
+    if (streak >= SPAM_STREAK) markChatWarned(me.id, other.id);
+    res.json({
+      messages: rows.map((row) => packMessage(row, me.id)),
+      chatOpen: true,
+      alias: other.alias,
+      photo: other.photo,
+      spamNotice: streak >= SPAM_STREAK,
+      muted: limit.muted,
+      mutedUntil: limit.mutedUntil
+    });
   });
 
   app.post('/api/sway/messages/:id', auth, (req, res) => {
@@ -1359,9 +1544,95 @@ export function mountSway(app: Express) {
     if (!other) return res.status(404).json({ error: 'No está en la sala.' });
     if (!canWrite(me, other)) return res.status(403).json({ error: 'El chat se abre si los dos están activos y alguno tiene la verificación de la app.' });
     const body = String(req.body?.body || '').trim().slice(0, 280);
-    if (!body) return res.status(400).json({ error: 'Escribe el mensaje.' });
-    db().prepare('INSERT INTO messages (sender_id, recipient_id, body) VALUES (?, ?, ?)').run(me.id, other.id, body);
+    const parsed = sanitizeIncomingMedia(req.body?.media);
+    if (parsed.ok === false) return res.status(400).json({ error: parsed.error });
+    if (!body && parsed.media.length === 0) return res.status(400).json({ error: 'Escribe el mensaje o adjunta algo.' });
+    const limit = chatMuteUntil(me.id, other.id);
+    if (limit.muted) {
+      return res.status(429).json({ error: 'Espera un momento antes de seguir escribiendo.', muted: true, mutedUntil: limit.mutedUntil });
+    }
+    const streak = consecutiveOutgoing(me.id, other.id);
+    if (streak >= SPAM_STREAK) {
+      const until = muteChat(me.id, other.id);
+      return res.status(429).json({
+        error: 'Espera a que respondan. Continuar puede ser marcado como spam.',
+        muted: true,
+        mutedUntil: until,
+        spamNotice: true
+      });
+    }
+    clearChatWarned(other.id, me.id);
+    const mediaJson = JSON.stringify(parsed.media);
+    const mediaAcceptance = parsed.media.length > 0 ? 'pending' : '';
+    const result = db().prepare(
+      `INSERT INTO messages (sender_id, recipient_id, body, media, delivery_state, media_acceptance)
+       VALUES (?, ?, ?, ?, 'sent', ?)`
+    ).run(me.id, other.id, body, mediaJson, mediaAcceptance);
+    const row = db().prepare(`SELECT id, sender_id, recipient_id, body, created_at, media, delivery_state, media_acceptance FROM messages WHERE id = ?`)
+      .get(Number(result.lastInsertRowid)) as MessageRow;
+    const nextStreak = streak + 1;
+    if (nextStreak >= SPAM_STREAK) markChatWarned(me.id, other.id);
+    res.json({
+      ok: true,
+      message: packMessage(row, me.id),
+      spamNotice: nextStreak >= SPAM_STREAK,
+      muted: false
+    });
+  });
+
+  app.post('/api/sway/messages/:id/seen', auth, (req, res) => {
+    const me = viewer(req);
+    const other = rowById(Number(req.params.id));
+    if (!other) return res.status(404).json({ error: 'No está en la sala.' });
+    if (!canWrite(me, other) && other.id !== me.id) return res.status(403).json({ error: 'El chat no está abierto.' });
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter((n: number) => Number.isFinite(n) && n > 0) : [];
+    if (ids.length > 0) {
+      const mark = db().prepare(`UPDATE messages SET delivery_state = 'seen'
+        WHERE id = ? AND recipient_id = ? AND sender_id = ? AND delivery_state IN ('sent', 'delivered')`);
+      for (const id of ids) mark.run(id, me.id, other.id);
+    } else {
+      db().prepare(`UPDATE messages SET delivery_state = 'seen'
+        WHERE recipient_id = ? AND sender_id = ? AND delivery_state IN ('sent', 'delivered')
+        AND (media = '[]' OR media_acceptance = 'accepted' OR media_acceptance = '')`).run(me.id, other.id);
+    }
+    clearChatWarned(other.id, me.id);
     res.json({ ok: true });
+  });
+
+  app.post('/api/sway/messages/:id/media/:messageId/accept', auth, (req, res) => {
+    const me = viewer(req);
+    const other = rowById(Number(req.params.id));
+    const messageId = Number(req.params.messageId);
+    if (!other) return res.status(404).json({ error: 'No está en la sala.' });
+    const row = db().prepare(`SELECT id, sender_id, recipient_id, body, created_at, media, delivery_state, media_acceptance FROM messages WHERE id = ?`)
+      .get(messageId) as MessageRow | undefined;
+    if (!row || row.recipient_id !== me.id || row.sender_id !== other.id) return res.status(404).json({ error: 'Ese mensaje no está.' });
+    const media = parseMessageMedia(row.media).map((item) => ({ ...item, status: 'accepted' as const }));
+    if (media.length === 0) return res.status(400).json({ error: 'Ese mensaje no tiene media.' });
+    db().prepare(`UPDATE messages SET media = ?, media_acceptance = 'accepted', delivery_state = 'seen' WHERE id = ?`)
+      .run(JSON.stringify(media), row.id);
+    clearChatWarned(other.id, me.id);
+    const updated = db().prepare(`SELECT id, sender_id, recipient_id, body, created_at, media, delivery_state, media_acceptance FROM messages WHERE id = ?`)
+      .get(row.id) as MessageRow;
+    res.json({ ok: true, message: packMessage(updated, me.id) });
+  });
+
+  app.post('/api/sway/messages/:id/media/:messageId/reject', auth, (req, res) => {
+    const me = viewer(req);
+    const other = rowById(Number(req.params.id));
+    const messageId = Number(req.params.messageId);
+    if (!other) return res.status(404).json({ error: 'No está en la sala.' });
+    const row = db().prepare(`SELECT id, sender_id, recipient_id, body, created_at, media, delivery_state, media_acceptance FROM messages WHERE id = ?`)
+      .get(messageId) as MessageRow | undefined;
+    if (!row || row.recipient_id !== me.id || row.sender_id !== other.id) return res.status(404).json({ error: 'Ese mensaje no está.' });
+    const media = parseMessageMedia(row.media).map((item) => ({ ...item, status: 'rejected' as const }));
+    if (media.length === 0) return res.status(400).json({ error: 'Ese mensaje no tiene media.' });
+    db().prepare(`UPDATE messages SET media = ?, media_acceptance = 'rejected', delivery_state = 'delivered' WHERE id = ?`)
+      .run(JSON.stringify(media), row.id);
+    clearChatWarned(other.id, me.id);
+    const updated = db().prepare(`SELECT id, sender_id, recipient_id, body, created_at, media, delivery_state, media_acceptance FROM messages WHERE id = ?`)
+      .get(row.id) as MessageRow;
+    res.json({ ok: true, message: packMessage(updated, me.id) });
   });
 
   app.get('/api/sway/notices', auth, (req, res) => {

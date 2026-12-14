@@ -78,6 +78,28 @@ export interface SwaySession {
   canSuper: boolean;
 }
 
+export type SwayDelivery = 'sent' | 'delivered' | 'seen';
+
+export type SwayMediaAcceptance = '' | 'pending' | 'accepted' | 'rejected';
+
+export interface SwayMessageMedia {
+  url: string;
+  kind: 'image' | 'video';
+  status?: 'pending' | 'accepted' | 'rejected';
+  blurred?: boolean;
+}
+
+export interface SwayMessage {
+  id: number;
+  senderId: number;
+  body: string;
+  at: string;
+  media: SwayMessageMedia[];
+  delivery: SwayDelivery;
+  mediaAcceptance: SwayMediaAcceptance;
+  deliveryLabel?: string;
+}
+
 const KEY = 'sway_token';
 
 export function loadToken() {
@@ -170,8 +192,26 @@ export const swayApi = {
     call<{ post: SwayPost }>(`/api/sway/posts/${id}/react`, { method: 'POST', body: JSON.stringify({ kind }) }),
   comment: (id: number, body: string) =>
     call<{ post: SwayPost }>(`/api/sway/posts/${id}/comments`, { method: 'POST', body: JSON.stringify({ body }) }),
-  messages: (id: number) => call<{ messages: { id: number; senderId: number; body: string; at: string }[]; alias: string; photo: string }>(`/api/sway/messages/${id}`),
-  send: (id: number, body: string) => call(`/api/sway/messages/${id}`, { method: 'POST', body: JSON.stringify({ body }) }),
+  messages: (id: number) =>
+    call<{
+      messages: SwayMessage[];
+      alias: string;
+      photo: string;
+      spamNotice?: boolean;
+      muted?: boolean;
+      mutedUntil?: string;
+    }>(`/api/sway/messages/${id}`),
+  send: (id: number, body: string, media: SwayMessageMedia[] = []) =>
+    call<{ ok: boolean; message: SwayMessage; spamNotice?: boolean; muted?: boolean }>(
+      `/api/sway/messages/${id}`,
+      { method: 'POST', body: JSON.stringify({ body, media: media.map((item) => ({ url: item.url, kind: item.kind })) }) }
+    ),
+  markSeen: (id: number, ids?: number[]) =>
+    call<{ ok: boolean }>(`/api/sway/messages/${id}/seen`, { method: 'POST', body: JSON.stringify({ ids }) }),
+  acceptMedia: (peerId: number, messageId: number) =>
+    call<{ ok: boolean; message: SwayMessage }>(`/api/sway/messages/${peerId}/media/${messageId}/accept`, { method: 'POST', body: '{}' }),
+  rejectMedia: (peerId: number, messageId: number) =>
+    call<{ ok: boolean; message: SwayMessage }>(`/api/sway/messages/${peerId}/media/${messageId}/reject`, { method: 'POST', body: '{}' }),
   notices: () => call<{ notices: { id: string; alias: string; photo: string; text: string; at: string; affinity?: number | null; kind?: string }[] }>('/api/sway/notices'),
   strip: () => call<{ people: SwayPerson[] }>('/api/sway/strip')
 };

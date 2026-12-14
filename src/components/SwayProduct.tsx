@@ -1,10 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { MessageCircle, Pencil, ThumbsUp, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, CheckCheck, MessageCircle, Paperclip, Pencil, ThumbsUp, X } from 'lucide-react';
 import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
 import { SwayIdentity } from './SwayIdentity';
 import { SwayPrefs } from './SwayPrefs';
-import { loadToken, saveToken, swayApi, type SwayEvent, type SwayPerson, type SwayPost, type SwayProfileType } from '../sway/client';
+import { loadToken, saveToken, swayApi, type SwayEvent, type SwayMessage, type SwayMessageMedia, type SwayPerson, type SwayPost, type SwayProfileType } from '../sway/client';
 import { BONDS, INTERESTS, LIMITS, PRACTICES, bondLabel, readAffinity, type Taste } from '../sway/affinity';
 import { questionsFor } from '../sway/questions';
 import { questionsForAdaptive } from '../sway/adaptive';
@@ -1068,45 +1068,315 @@ function PostCard({ post, onChange, onOpen }: { post: SwayPost; onChange: (post:
   );
 }
 
+function DeliveryTicks({ delivery, mine }: { delivery: SwayMessage['delivery']; mine: boolean }) {
+  if (!mine) return null;
+  const tone = delivery === 'seen' ? 'text-[#c48978]' : 'text-white/40';
+  if (delivery === 'sent') return <Check className={`ml-auto h-3 w-3 ${tone}`} strokeWidth={2.2} aria-label="Enviado" />;
+  return <CheckCheck className={`ml-auto h-3.5 w-3.5 ${tone}`} strokeWidth={2.2} aria-label={delivery === 'seen' ? 'Visto' : 'Entregado'} />;
+}
+
+function ChatMediaBlock({
+  line,
+  mine,
+  personId,
+  onUpdated
+}: {
+  line: SwayMessage;
+  mine: boolean;
+  personId: number;
+  onUpdated: (message: SwayMessage) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const media = line.media || [];
+  if (media.length === 0) return null;
+  const pendingForMe = !mine && media.some((item) => item.blurred || item.status === 'pending');
+  const rejected = line.mediaAcceptance === 'rejected' || media.some((item) => item.status === 'rejected');
+  const act = async (kind: 'accept' | 'reject') => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = kind === 'accept'
+        ? await swayApi.acceptMedia(personId, line.id)
+        : await swayApi.rejectMedia(personId, line.id);
+      onUpdated(result.message);
+    } catch {
+      setBusy(false);
+      return;
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="space-y-2">
+      <div className={`grid gap-2 ${media.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        {media.map((item, index) => {
+          const blurred = Boolean(item.blurred) || (!mine && item.status !== 'accepted');
+          const src = item.url || '';
+          return (
+            <div key={`${line.id}-${index}`} className="relative overflow-hidden rounded-xl border border-white/10 bg-black/50">
+              {item.kind === 'video' ? (
+                src ? (
+                  <video
+                    src={src}
+                    controls={!blurred}
+                    muted={blurred}
+                    playsInline
+                    preload="metadata"
+                    className={`max-h-44 w-full object-cover ${blurred ? 'pointer-events-none scale-105 blur-[16px]' : ''}`}
+                  />
+                ) : (
+                  <div className="h-36 bg-[radial-gradient(circle_at_30%_20%,#8d3e28,transparent_55%),linear-gradient(160deg,#2a1014,#120608)]" />
+                )
+              ) : src ? (
+                <img src={src} alt="" className={`max-h-44 w-full object-cover ${blurred ? 'scale-110 blur-[18px]' : ''}`} />
+              ) : (
+                <div className="h-36 bg-[radial-gradient(circle_at_70%_30%,#b15a3c55,transparent_50%),linear-gradient(145deg,#3a181c,#120608)]" />
+              )}
+              {blurred && (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/30">
+                  <span className="rounded-full border border-white/15 bg-black/45 px-3 py-1 text-[10px] tracking-[0.14em] text-[#e7b5a4]/80 uppercase">Privado</span>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {pendingForMe && (
+        <div className="flex gap-2">
+          <button type="button" disabled={busy} onClick={() => void act('accept')} className="sway-clay flex-1 rounded-lg px-3 py-1.5 text-[12px] disabled:opacity-50">Ver</button>
+          <button type="button" disabled={busy} onClick={() => void act('reject')} className="flex-1 rounded-lg border border-white/15 bg-black/35 px-3 py-1.5 text-[12px] text-[#e7b5a4]/85 disabled:opacity-50">No ver</button>
+        </div>
+      )}
+      {mine && rejected && <p className="text-[11px] text-[#e7b5a4]/75">No aceptada</p>}
+      {!mine && rejected && <p className="text-[11px] text-white/40">No vista</p>}
+    </div>
+  );
+}
+
 function Chat({ personId, mine, onBack }: { personId: number; mine: number; onBack: () => void }) {
-  const [lines, setLines] = useState<{ id: number; senderId: number; body: string; at?: string }[]>([]);
+  const [lines, setLines] = useState<SwayMessage[]>([]);
   const [alias, setAlias] = useState('');
   const [photo, setPhoto] = useState('');
   const [text, setText] = useState('');
+  const [draftMedia, setDraftMedia] = useState<SwayMessageMedia[]>([]);
   const [error, setError] = useState('');
-  const load = () => swayApi.messages(personId).then((data) => { setLines(data.messages); setAlias(data.alias); setPhoto(data.photo); }).catch((err) => setError(err instanceof Error ? err.message : 'Cerrado.'));
-  useEffect(() => { load(); }, [personId]);
+  const [note, setNote] = useState('');
+  const [spamNotice, setSpamNotice] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  const load = async () => {
+    try {
+      const data = await swayApi.messages(personId);
+      setLines(data.messages);
+      setAlias(data.alias);
+      setPhoto(data.photo);
+      setSpamNotice(Boolean(data.spamNotice));
+      setMuted(Boolean(data.muted));
+      setError('');
+      const textIds = data.messages
+        .filter((line) => line.senderId !== mine && (!line.media || line.media.length === 0) && line.delivery !== 'seen')
+        .map((line) => line.id);
+      if (textIds.length > 0) {
+        await swayApi.markSeen(personId, textIds).catch(() => undefined);
+        setLines((prev) => prev.map((line) => (textIds.includes(line.id) ? { ...line, delivery: 'seen', deliveryLabel: 'Visto' } : line)));
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Cerrado.');
+    }
+  };
+
+  useEffect(() => { void load(); }, [personId]);
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [lines.length, spamNotice]);
+
+  const takeFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setNote('');
+    const next = [...draftMedia];
+    for (const file of Array.from(files)) {
+      const isVideo = file.type.startsWith('video/');
+      const isImage = file.type.startsWith('image/');
+      if (!isVideo && !isImage) {
+        setNote('Solo fotos o un video corto.');
+        continue;
+      }
+      if (file.size > 8 * 1024 * 1024) {
+        setNote('El archivo es demasiado grande.');
+        continue;
+      }
+      if (isVideo) {
+        if (next.some((item) => item.kind === 'image')) {
+          setNote('Fotos o video, no los dos.');
+          break;
+        }
+        if (next.some((item) => item.kind === 'video')) {
+          setNote('Solo un video por mensaje.');
+          break;
+        }
+        try {
+          const seconds = await videoSeconds(file);
+          if (!Number.isFinite(seconds) || seconds > 15.05) {
+            setNote('El video puede durar hasta 15 segundos.');
+            continue;
+          }
+        } catch (err) {
+          setNote(err instanceof Error ? err.message : 'No se pudo leer el video.');
+          continue;
+        }
+        try {
+          next.length = 0;
+          next.push({ url: await readAsData(file), kind: 'video', status: 'pending' });
+        } catch (err) {
+          setNote(err instanceof Error ? err.message : 'No se pudo leer el archivo.');
+        }
+        break;
+      }
+      if (next.some((item) => item.kind === 'video')) {
+        setNote('Fotos o video, no los dos.');
+        break;
+      }
+      if (next.filter((item) => item.kind === 'image').length >= 2) {
+        setNote('Máximo dos fotos por mensaje.');
+        break;
+      }
+      try {
+        next.push({ url: await readAsData(file), kind: 'image', status: 'pending' });
+      } catch (err) {
+        setNote(err instanceof Error ? err.message : 'No se pudo leer el archivo.');
+      }
+    }
+    setDraftMedia(next.slice(0, 2));
+  };
+
   const send = async () => {
     const body = text.trim().slice(0, 280);
-    if (!body) return;
-    await swayApi.send(personId, body);
-    setText('');
-    load();
+    if ((!body && draftMedia.length === 0) || busy || muted) return;
+    setBusy(true);
+    setNote('');
+    try {
+      const result = await swayApi.send(personId, body, draftMedia);
+      setText('');
+      setDraftMedia([]);
+      setSpamNotice(Boolean(result.spamNotice));
+      setMuted(Boolean(result.muted));
+      await load();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'No se pudo enviar.';
+      setNote(message);
+      if (/spam|respondan|momento/i.test(message)) {
+        setSpamNotice(true);
+        setMuted(true);
+      }
+    } finally {
+      setBusy(false);
+    }
   };
+
+  const updateLine = (message: SwayMessage) => {
+    setLines((prev) => prev.map((line) => (line.id === message.id ? message : line)));
+  };
+
   return (
     <div className="flex h-full flex-col bg-black/45">
       <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
         <button type="button" onClick={onBack} className="text-sm text-[#e7b5a4]">Volver</button>
         <Face person={{ alias, photo }} size="h-10 w-10" />
-        <div>
-          <p className="font-sway text-2xl leading-none">{alias}</p>
-          <p className="mt-1 text-[11px] text-white/45">Conversación de a uno · 280 caracteres</p>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="truncate font-sway text-2xl leading-none">{alias}</p>
+            <p className="shrink-0 text-[11px] tabular-nums text-white/40">{text.length}/280</p>
+          </div>
+          <p className="mt-1 text-[11px] text-white/45">Conversación de a uno</p>
         </div>
       </div>
       <div className="flex-1 space-y-2 overflow-y-auto px-4 py-4">
         {error && <p className="text-sm text-[#d06a45]">{error}</p>}
         {!error && lines.length === 0 && <p className="text-sm text-white/50">Escribe poco y claro.</p>}
-        {lines.map((line) => (
-          <p key={line.id} className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm leading-relaxed ${line.senderId === mine ? 'sway-clay ml-auto' : 'border border-white/15 bg-black/40'}`}>{line.body}</p>
-        ))}
+        {lines.map((line, index) => {
+          const mineLine = line.senderId === mine;
+          const showSpam = spamNotice && index === lines.length - 1 && mineLine;
+          return (
+            <React.Fragment key={line.id}>
+              <div className={`max-w-[82%] rounded-2xl px-3 py-2 text-sm leading-relaxed ${mineLine ? 'sway-clay ml-auto' : 'border border-white/15 bg-black/40'}`}>
+                <ChatMediaBlock line={line} mine={mineLine} personId={personId} onUpdated={updateLine} />
+                {line.body && <p className={line.media?.length ? 'mt-2' : ''}>{line.body}</p>}
+                <div className="mt-1.5 flex items-center justify-end gap-1">
+                  {mineLine && line.mediaAcceptance === 'rejected' && <span className="mr-auto text-[10px] text-[#f3e6d4]/55">No aceptada</span>}
+                  <DeliveryTicks delivery={line.delivery} mine={mineLine} />
+                </div>
+              </div>
+              {showSpam && (
+                <p className="px-6 py-2 text-center text-[11px] leading-relaxed text-white/35">
+                  Espera a que respondan. Continuar puede ser marcado como spam.
+                </p>
+              )}
+            </React.Fragment>
+          );
+        })}
+        {spamNotice && lines.length === 0 && (
+          <p className="px-6 py-2 text-center text-[11px] leading-relaxed text-white/35">
+            Espera a que respondan. Continuar puede ser marcado como spam.
+          </p>
+        )}
+        <div ref={endRef} />
       </div>
       {!error && (
-        <form className="border-t border-white/10 p-3" onSubmit={(event) => { event.preventDefault(); send(); }}>
-          <div className="flex gap-2">
-            <input className="sway-field" maxLength={280} value={text} onChange={(event) => setText(event.target.value)} placeholder="Mensaje" />
-            <button className="sway-clay rounded-xl px-4">Enviar</button>
+        <form className="border-t border-white/10 p-3" onSubmit={(event) => { event.preventDefault(); void send(); }}>
+          {draftMedia.length > 0 && (
+            <div className="mb-2 flex gap-2 overflow-x-auto pb-1">
+              {draftMedia.map((item, index) => (
+                <div key={`${item.kind}-${index}`} className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-black/50">
+                  {item.kind === 'video' ? (
+                    <video src={item.url} muted playsInline className="h-full w-full object-cover" />
+                  ) : (
+                    <img src={item.url} alt="" className="h-full w-full object-cover" />
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Quitar"
+                    className="absolute right-1 top-1 rounded-full bg-black/60 p-0.5"
+                    onClick={() => setDraftMedia((prev) => prev.filter((_, i) => i !== index))}
+                  >
+                    <X className="h-3 w-3 text-[#e7b5a4]" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label="Adjuntar"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-black/35 text-[#e7b5a4] disabled:opacity-40"
+              disabled={muted || busy}
+              onClick={() => fileRef.current?.click()}
+            >
+              <Paperclip className="h-4 w-4" />
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*,video/*"
+              multiple
+              capture="environment"
+              className="sr-only"
+              onChange={(event) => { void takeFiles(event.target.files); event.target.value = ''; }}
+            />
+            <input
+              className="sway-field"
+              maxLength={280}
+              value={text}
+              disabled={muted || busy}
+              onChange={(event) => setText(event.target.value)}
+              placeholder={muted ? 'Espera un momento…' : 'Mensaje'}
+            />
+            <button className="sway-clay rounded-xl px-4 disabled:opacity-40" disabled={muted || busy || (!text.trim() && draftMedia.length === 0)}>
+              Enviar
+            </button>
           </div>
-          <p className="mt-1 text-right text-[11px] text-white/40">{text.length}/280</p>
+          {note && <p className="mt-2 text-[12px] text-[#e7b5a4]/85">{note}</p>}
+          {muted && !note && <p className="mt-2 text-[12px] text-white/40">Envío en pausa un momento para cuidar la conversación.</p>}
         </form>
       )}
     </div>
