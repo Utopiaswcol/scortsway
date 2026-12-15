@@ -2086,6 +2086,64 @@ export function mountSway(app: Express) {
     res.json({ ok: true, event: created ? packEventCard(created, me.id) : null });
   });
 
+  app.get('/api/sway/profiles/:id/events', auth, (req, res) => {
+    const me = viewer(req);
+    const hostId = Number(req.params.id);
+    const host = rowById(hostId);
+    if (!host) return res.status(404).json({ error: 'No está en la sala.' });
+    const isOwner = hostId === me.id;
+    const connected = isOwner || isConnected(me.id, hostId);
+    const rows = db().prepare(`SELECT e.id, e.title, e.day, e.city, e.audience, e.spots, e.host_id AS hostId,
+      COALESCE(e.visibility, 'public') AS visibility,
+      COALESCE(e.media, '[]') AS media, COALESCE(e.media_url, '') AS media_url, COALESCE(e.media_kind, '') AS media_kind,
+      COALESCE(e.whatsapp, '') AS whatsapp,
+      COALESCE(e.description, '') AS description,
+      COALESCE(e.closed, 0) AS closed,
+      p.alias AS host, p.role AS hostRole, p.photo AS hostPhoto
+      FROM events e JOIN profiles p ON p.id = e.host_id
+      WHERE e.host_id = ?
+      ORDER BY COALESCE(NULLIF(e.created_at, ''), datetime('now')) DESC, e.id DESC`).all(hostId) as EventListRow[];
+    const listed = rows
+      .filter((event) => {
+        if (isOwner) return true;
+        if ((event.visibility || 'public') === 'private') return connected;
+        return true;
+      })
+      .map((event) => packEventCard(event, me.id));
+    res.json({ events: listed, mine: isOwner });
+  });
+
+  app.patch('/api/sway/events/:id', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    const event = loadEventRow(id);
+    if (!event) return res.status(404).json({ error: 'Ese evento ya no está.' });
+    if (event.hostId !== me.id) return res.status(403).json({ error: 'Solo el anfitrión puede editarlo.' });
+    const body = req.body || {};
+    const title = body.title !== undefined ? String(body.title || '').trim() : event.title;
+    const day = body.day !== undefined ? String(body.day || '').trim() : event.day;
+    const description = body.description !== undefined
+      ? String(body.description || '').trim().slice(0, 280)
+      : (event.description || '');
+    const audience = body.audience !== undefined
+      ? (['Parejas', 'Mujeres', 'Todos'].includes(body.audience) ? body.audience : event.audience)
+      : event.audience;
+    const spots = body.spots !== undefined
+      ? Math.max(2, Math.min(30, Number(body.spots) || event.spots))
+      : event.spots;
+    const visibility = body.visibility !== undefined
+      ? (body.visibility === 'private' ? 'private' : 'public')
+      : (event.visibility === 'private' ? 'private' : 'public');
+    if (title.length < 3 || day.length < 3) {
+      return res.status(400).json({ error: 'Escribe el nombre y el día.' });
+    }
+    db().prepare(
+      `UPDATE events SET title = ?, day = ?, description = ?, audience = ?, spots = ?, visibility = ? WHERE id = ?`
+    ).run(title, day, description, audience, spots, visibility, id);
+    const next = loadEventRow(id);
+    res.json({ ok: true, event: next ? packEventCard(next, me.id) : null });
+  });
+
   app.post('/api/sway/events/:id/close', auth, (req, res) => {
     const me = viewer(req);
     const id = Number(req.params.id);
@@ -2709,6 +2767,14 @@ function packEventCard(event: EventListRow, viewerId: number) {
   if (closed) askStatus = 'closed';
   else if (asked) askStatus = 'asked';
   else if (full) askStatus = 'full';
+  const mine = event.hostId === viewerId;
+  const interested = mine
+    ? (db().prepare(
+        `SELECT p.id, p.alias, p.photo FROM event_requests er
+         JOIN profiles p ON p.id = er.user_id WHERE er.event_id = ?
+         ORDER BY er.event_id DESC LIMIT 40`
+      ).all(event.id) as { id: number; alias: string; photo: string }[])
+    : [];
   return {
     id: event.id,
     title: event.title,
@@ -2732,7 +2798,8 @@ function packEventCard(event: EventListRow, viewerId: number) {
     full,
     closed,
     askStatus,
-    mine: event.hostId === viewerId,
+    mine,
+    interested,
   };
 }
 

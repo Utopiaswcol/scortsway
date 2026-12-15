@@ -1330,7 +1330,7 @@ function ProfileView({
   onOverlayChange?: (open: boolean) => void;
 }) {
   const [data, setData] = useState<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; saved: SwayPost[]; chatOpen: boolean } | null>(null);
-  const [panel, setPanel] = useState<'posts' | 'galeria' | 'gusta' | 'guardados' | 'conexiones' | 'invitaciones'>('posts');
+  const [panel, setPanel] = useState<'posts' | 'galeria' | 'eventos' | 'gusta' | 'guardados' | 'conexiones' | 'invitaciones'>('posts');
   const [editing, setEditing] = useState(false);
   const [blocked, setBlocked] = useState('');
   const [connectBusy, setConnectBusy] = useState(false);
@@ -1343,6 +1343,11 @@ function ProfileView({
   const [actionNote, setActionNote] = useState('');
   const [focusPostId, setFocusPostId] = useState<number | null>(null);
   const [scrollSection, setScrollSection] = useState<'conexiones' | 'invitaciones' | null>(null);
+  const [myEvents, setMyEvents] = useState<SwayEvent[]>([]);
+  const [eventsLoading, setEventsLoading] = useState(false);
+  const [eventNote, setEventNote] = useState<{ id: number; text: string } | null>(null);
+  const [eventBusyId, setEventBusyId] = useState<number | null>(null);
+  const [editEvent, setEditEvent] = useState<SwayEvent | null>(null);
   const conexionesRef = useRef<HTMLDivElement>(null);
   const invitacionesRef = useRef<HTMLDivElement>(null);
   const load = () => swayApi.profile(id).then((next) => {
@@ -1363,6 +1368,9 @@ function ProfileView({
     setActionNote('');
     setFocusPostId(null);
     setScrollSection(null);
+    setMyEvents([]);
+    setEventNote(null);
+    setEditEvent(null);
     onOverlayChange?.(false);
     load().catch((err) => {
       setData(null);
@@ -1370,9 +1378,9 @@ function ProfileView({
     });
   }, [id]);
   useEffect(() => {
-    onOverlayChange?.(galleryAdd || lightbox != null || faceOpen || verifyOpen || knowOpen);
+    onOverlayChange?.(galleryAdd || lightbox != null || faceOpen || verifyOpen || knowOpen || editEvent != null);
     return () => onOverlayChange?.(false);
-  }, [galleryAdd, lightbox, faceOpen, verifyOpen, knowOpen, onOverlayChange]);
+  }, [galleryAdd, lightbox, faceOpen, verifyOpen, knowOpen, editEvent, onOverlayChange]);
   useEffect(() => {
     if (panel !== 'posts' || focusPostId == null) return;
     const node = document.getElementById(`sway-post-${focusPostId}`);
@@ -1408,8 +1416,22 @@ function ProfileView({
   const galleryTiles = galleryTilesFrom(person, data.posts);
   const topBars = [...(person.bars || [])].sort((a, b) => b.value - a.value).slice(0, 2);
   const tabs = mine
-    ? ([['posts', 'Posts'], ['galeria', 'Galería'], ['gusta', 'Me gusta'], ['guardados', 'Guardados'], ['conexiones', 'Conexiones']] as const)
-    : ([['posts', 'Posts'], ['galeria', 'Galería']] as const);
+    ? ([['posts', 'Posts'], ['galeria', 'Galería'], ['eventos', 'Mis eventos'], ['gusta', 'Me gusta'], ['guardados', 'Guardados'], ['conexiones', 'Conexiones']] as const)
+    : ([['posts', 'Posts'], ['galeria', 'Galería'], ['eventos', 'Eventos']] as const);
+
+  const loadEvents = () => {
+    setEventsLoading(true);
+    swayApi
+      .profileEvents(id)
+      .then((data) => setMyEvents(data.events || []))
+      .catch(() => setMyEvents([]))
+      .finally(() => setEventsLoading(false));
+  };
+
+  useEffect(() => {
+    if (panel !== 'eventos') return;
+    loadEvents();
+  }, [panel, id]);
   const connectLabel = status === 'connected' ? 'Conectados' : status === 'pending_out' ? 'Pendiente' : 'Conectar';
   const connectClass =
     status === 'connected'
@@ -1858,6 +1880,75 @@ function ProfileView({
           )}
         </div>
       )}
+      {panel === 'eventos' && (
+        <div className="relative mt-5 space-y-4">
+          <div>
+            <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3e6d4]">
+              {mine ? 'Mis eventos' : 'Eventos'}
+            </h2>
+            <p className="mt-1 text-[0.72rem] leading-snug text-[#f3e6d4]/42">
+              {mine
+                ? 'Públicos y privados que creaste. No se mezclan con tus posts.'
+                : limited
+                  ? 'Los eventos privados se abren al conectar.'
+                  : 'Eventos de este perfil. Los privados solo si hay conexión.'}
+            </p>
+          </div>
+          {eventsLoading && <p className="text-sm text-[#f3e6d4]/42">Cargando eventos…</p>}
+          {!eventsLoading && myEvents.map((event) => (
+            <EventCard
+              key={event.id}
+              event={event}
+              note={eventNote?.id === event.id ? eventNote.text : null}
+              askBusy={eventBusyId === event.id}
+              closeBusy={eventBusyId === event.id}
+              onAsk={async () => {
+                if (event.mine || event.asked || event.closed || event.full) return;
+                setEventBusyId(event.id);
+                setEventNote(null);
+                try {
+                  const result = await swayApi.askEvent(event.id);
+                  setEventNote({ id: event.id, text: result.message || 'Pediste información.' });
+                  loadEvents();
+                } catch (err) {
+                  setEventNote({ id: event.id, text: err instanceof Error ? err.message : 'No se pudo pedir información.' });
+                } finally {
+                  setEventBusyId(null);
+                }
+              }}
+              onToggleClose={async () => {
+                if (!event.mine) return;
+                setEventBusyId(event.id);
+                try {
+                  await swayApi.closeEvent(event.id, !event.closed);
+                  loadEvents();
+                } catch (err) {
+                  setEventNote({ id: event.id, text: err instanceof Error ? err.message : 'No se pudo actualizar.' });
+                } finally {
+                  setEventBusyId(null);
+                }
+              }}
+              onOpenHost={() => {
+                if (event.hostId && event.hostId !== id) onOpen?.(event.hostId);
+              }}
+              onEdit={event.mine ? () => setEditEvent(event) : undefined}
+              onOpenPerson={(personId) => onOpen?.(personId)}
+            />
+          ))}
+          {!eventsLoading && myEvents.length === 0 && (
+            <EmptyPublish
+              title={mine ? 'Aún no creaste eventos' : 'Sin eventos visibles'}
+              hint={
+                mine
+                  ? 'Créalos en Inicio → Eventos. Aquí los gestionas todos, públicos y privados.'
+                  : limited
+                    ? 'Conecta para ver más, incluidos los privados.'
+                    : 'Cuando publiquen un evento, aparece aquí.'
+              }
+            />
+          )}
+        </div>
+      )}
       {panel === 'gusta' && mine && (
         <div className="relative mt-5 space-y-3">
           {liked.map((post) => <p key={post.id} className="text-sm leading-relaxed text-[#f3e6d4]/68">{post.body || 'Foto o video'}</p>)}
@@ -1952,6 +2043,16 @@ function ProfileView({
           person={person}
           onClose={() => setKnowOpen(false)}
           onDone={(next) => setData({ ...data, profile: next })}
+        />
+      )}
+      {editEvent && mine && (
+        <EventEditSheet
+          event={editEvent}
+          onClose={() => setEditEvent(null)}
+          onSaved={(next) => {
+            setMyEvents((list) => list.map((item) => (item.id === next.id ? next : item)));
+            setEditEvent(null);
+          }}
         />
       )}
     </div>
@@ -3460,6 +3561,8 @@ function EventCard({
   onAsk,
   onToggleClose,
   onOpenHost,
+  onEdit,
+  onOpenPerson,
   example = false,
 }: {
   event: SwayEvent;
@@ -3469,6 +3572,8 @@ function EventCard({
   onAsk: () => void;
   onToggleClose: () => void;
   onOpenHost: () => void;
+  onEdit?: () => void;
+  onOpenPerson?: (id: number) => void;
   example?: boolean;
 }) {
   const media = eventMediaList(event);
@@ -3554,18 +3659,48 @@ function EventCard({
               {event.asks === 0
                 ? 'Todavía nadie pidió información.'
                 : `${event.asks} ${event.asks === 1 ? 'interesado' : 'interesados'}`}
+              {event.closed ? ' · Cerrado' : event.full ? ' · Lleno' : ' · Abierto'}
             </p>
             {event.whatsapp ? (
               <p className="text-[0.72rem] text-[#f3e6d4]/40">WhatsApp en la tarjeta: +{event.whatsapp}</p>
             ) : null}
-            <button
-              type="button"
-              disabled={closeBusy}
-              className="sway-outline h-10 rounded-2xl px-4 text-sm disabled:opacity-50"
-              onClick={onToggleClose}
-            >
-              {closeBusy ? 'Guardando…' : event.closed ? 'Reabrir evento' : 'Marcar cerrado / lleno'}
-            </button>
+            {(event.interested || []).length > 0 && (
+              <div className="rounded-[0.95rem] border border-[#cbb7a4]/22 bg-[#1a0c0e]/55 px-3 py-2.5">
+                <p className="text-[0.58rem] tracking-[0.14em] text-[#d4b896]/75">INTERESADOS</p>
+                <div className="mt-2 space-y-2">
+                  {(event.interested || []).slice(0, 8).map((person) => (
+                    <button
+                      key={person.id}
+                      type="button"
+                      onClick={() => onOpenPerson?.(person.id)}
+                      className="flex w-full items-center gap-2.5 text-left"
+                    >
+                      <Face person={person} size="h-8 w-8" />
+                      <span className="truncate text-sm text-[#f3e6d4]/78">{person.alias}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+              {onEdit && (
+                <button
+                  type="button"
+                  className="sway-outline h-10 rounded-2xl px-4 text-sm"
+                  onClick={onEdit}
+                >
+                  Editar
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={closeBusy}
+                className="sway-outline h-10 rounded-2xl px-4 text-sm disabled:opacity-50"
+                onClick={onToggleClose}
+              >
+                {closeBusy ? 'Guardando…' : event.closed ? 'Reabrir evento' : 'Marcar cerrado / lleno'}
+              </button>
+            </div>
           </div>
         ) : (
           <div className="mt-4">
@@ -3757,6 +3892,117 @@ function MediaSlots({
         {reading && <p className="text-sm text-[#d4b896]/80">Preparando el archivo…</p>}
       </div>
     </section>
+  );
+}
+
+function EventEditSheet({
+  event,
+  onClose,
+  onSaved,
+}: {
+  event: SwayEvent;
+  onClose: () => void;
+  onSaved: (event: SwayEvent) => void;
+}) {
+  const [title, setTitle] = useState(event.title);
+  const [day, setDay] = useState(event.day);
+  const [description, setDescription] = useState(event.description || '');
+  const [audience, setAudience] = useState(event.audience || 'Todos');
+  const [visibility, setVisibility] = useState<'public' | 'private'>(event.visibility === 'private' ? 'private' : 'public');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const save = async () => {
+    if (busy) return;
+    if (!title.trim() || !day.trim()) {
+      setNote('Escribe el nombre y la fecha / hora.');
+      return;
+    }
+    setBusy(true);
+    setNote('');
+    try {
+      const result = await swayApi.updateEvent(event.id, {
+        title: title.trim(),
+        day: day.trim(),
+        description: description.trim(),
+        audience,
+        visibility,
+      });
+      onSaved(result.event);
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="fixed inset-0 z-50 mx-auto flex max-w-md items-end bg-[#140406]/55 backdrop-blur-[2px]" role="dialog" aria-modal="true">
+      <div
+        className="sway-card max-h-[88dvh] w-full overflow-y-auto rounded-t-[1.35rem] border border-[#cbb7a4]/25 px-5 pb-[max(1.2rem,env(safe-area-inset-bottom))] pt-5"
+        style={{ background: 'linear-gradient(180deg, #3a1a1c 0%, #241014 100%)' }}
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <div>
+            <p className="text-[0.68rem] tracking-[0.14em] text-[#d4b896]/75">MIS EVENTOS</p>
+            <p className="mt-1 font-sway text-[1.45rem] leading-none text-[#f3e6d4]">Editar evento</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#cbb7a4]/35 p-2">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="space-y-3">
+          <label className="block">
+            <span className="text-[0.68rem] tracking-[0.1em] text-[#f3e6d4]/45">Nombre</span>
+            <input
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              className="mt-1.5 h-11 w-full rounded-2xl border border-[#cbb7a4]/25 bg-[#14080a]/70 px-3.5 text-sm text-[#f3e6d4] outline-none"
+            />
+          </label>
+          <label className="block">
+            <span className="text-[0.68rem] tracking-[0.1em] text-[#f3e6d4]/45">Fecha y hora</span>
+            <input
+              value={day}
+              onChange={(event) => setDay(event.target.value)}
+              className="mt-1.5 h-11 w-full rounded-2xl border border-[#cbb7a4]/25 bg-[#14080a]/70 px-3.5 text-sm text-[#f3e6d4] outline-none"
+            />
+          </label>
+          <label className="block">
+            <span className="text-[0.68rem] tracking-[0.1em] text-[#f3e6d4]/45">Descripción</span>
+            <textarea
+              value={description}
+              onChange={(event) => setDescription(event.target.value.slice(0, 280))}
+              rows={3}
+              className="mt-1.5 w-full resize-none rounded-2xl border border-[#cbb7a4]/25 bg-[#14080a]/70 px-3.5 py-2.5 text-sm text-[#f3e6d4] outline-none"
+            />
+          </label>
+          <div>
+            <p className="text-[0.68rem] tracking-[0.1em] text-[#f3e6d4]/45">Público</p>
+            <div className="mt-2 flex gap-2">
+              {(['Parejas', 'Mujeres', 'Todos'] as const).map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => setAudience(item)}
+                  className={`h-9 rounded-full px-3 text-[0.78rem] ${audience === item ? 'sway-clay' : 'sway-outline'}`}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+          </div>
+          <VisibilityPick value={visibility} onChange={setVisibility} />
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void save()}
+            className="sway-clay mt-2 flex h-12 w-full items-center justify-center rounded-2xl disabled:opacity-50"
+          >
+            {busy ? 'Guardando…' : 'Guardar cambios'}
+          </button>
+          {note && <p className="text-center text-[0.78rem] text-[#e7b5a4]">{note}</p>}
+        </div>
+      </div>
+    </div>
   );
 }
 

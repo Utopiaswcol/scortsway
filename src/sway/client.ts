@@ -118,6 +118,8 @@ export interface SwayEvent {
   closed?: boolean;
   askStatus?: 'open' | 'asked' | 'waitlist' | 'full' | 'ok' | 'closed';
   mine: boolean;
+  /** Host-only: people who asked for info */
+  interested?: { id: number; alias: string; photo: string }[];
 }
 
 export interface SwayInboxThread {
@@ -275,6 +277,19 @@ export const swayApi = {
     return call<{ people: SwayPerson[] }>(`/api/sway/people?${params}`, {}, mode);
   },
   profile: (id: number) => call<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; saved: SwayPost[]; chatOpen: boolean; viewer?: SwayPerson }>(`/api/sway/profiles/${id}`),
+  profileEvents: (id: number) =>
+    call<{ events: SwayEvent[]; mine: boolean }>(`/api/sway/profiles/${id}/events`),
+  updateEvent: (
+    id: number,
+    body: {
+      title?: string;
+      day?: string;
+      description?: string;
+      audience?: string;
+      spots?: number;
+      visibility?: 'public' | 'private';
+    }
+  ) => call<{ ok: boolean; event: SwayEvent }>(`/api/sway/events/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   saveProfile: (id: number, body: Record<string, unknown>) =>
     call<{ profile: SwayPerson }>(`/api/sway/profiles/${id}`, { method: 'PATCH', body: JSON.stringify(body) }, 'super'),
   connect: (id: number) => call<{ profile: SwayPerson }>(`/api/sway/connect/${id}`, { method: 'POST' }),
