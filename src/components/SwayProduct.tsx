@@ -1147,16 +1147,16 @@ function ProfileView({
         <div className="relative mt-5">
           <div className="mb-3 flex items-end justify-between gap-3">
             <p className="text-[0.68rem] tracking-[0.1em] text-[#f3e6d4]/38">GALERÍA · MEDIOS</p>
-            {mine && (person.galleryOpen || mine) && (
-              <button
-                type="button"
-                onClick={() => setGalleryAdd(true)}
-                className="text-[0.72rem] tracking-[0.06em] text-[#c4a574]/90 transition-colors hover:text-[#d4b896]"
-              >
-                Añadir a galería
-              </button>
-            )}
           </div>
+          {mine && (
+            <button
+              type="button"
+              onClick={() => setGalleryAdd(true)}
+              className="sway-clay mb-4 flex h-11 w-full items-center justify-center rounded-2xl text-sm tracking-[0.04em]"
+            >
+              Añadir a galería
+            </button>
+          )}
           {person.galleryOpen || mine ? (
             galleryTiles.length > 0 ? (
               <div className="grid grid-cols-3 gap-[0.4rem]">
@@ -1191,7 +1191,7 @@ function ProfileView({
             ) : (
               <EmptyPublish
                 title="La galería está vacía"
-                hint={mine ? 'Las fotos y vídeos de tus posts aparecen aquí. También puedes añadir medios solo a la galería.' : 'Aún no hay medios abiertos.'}
+                hint={mine ? 'Sube fotos o un vídeo con «Añadir a galería». También aparecen los medios de tus posts.' : 'Aún no hay medios abiertos.'}
                 cta={mine ? 'Añadir a galería' : undefined}
                 onCta={mine ? () => setGalleryAdd(true) : undefined}
                 foot={mine ? 'Máx. 2 fotos o 1 vídeo ≤15 s' : ''}
@@ -1223,6 +1223,7 @@ function ProfileView({
           onClose={() => setGalleryAdd(false)}
           onPosted={() => {
             setGalleryAdd(false);
+            setPanel('galeria');
             load().catch(() => undefined);
           }}
         />
@@ -1662,31 +1663,28 @@ function Feed({ mode, onOpen, onCompose, onNotify }: { mode: Mode; onOpen: (id: 
         </button>
       )}
       {tab === 'eventos' && (
-        <div className="mt-5">
+        <div className="mt-5 space-y-3">
           <div className="rounded-[1.2rem] border border-[#d4b896]/28 bg-[linear-gradient(165deg,rgba(68,28,32,0.55)_0%,rgba(22,8,10,0.88)_100%)] px-4 py-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[0.62rem] tracking-[0.2em] text-[#d4b896]/85">EVENTOS</p>
-                <p className="mt-1.5 font-sway text-[1.55rem] leading-none text-[#f3e6d4]">Casas y encuentros</p>
-                <p className="mt-2 text-[0.72rem] leading-snug text-[#f3e6d4]/45">
-                  La dirección no se publica. «Me interesa» pide info; el anfitrión decide a quién responde.
-                </p>
-              </div>
-              {canHost ? (
-                <button
-                  type="button"
-                  onClick={() => setEventSheet(true)}
-                  className="shrink-0 rounded-xl border border-[#d4b896]/55 bg-[#d4b896]/14 px-3.5 py-2.5 text-[0.72rem] tracking-[0.1em] text-[#d4b896]"
-                >
-                  Crear
-                </button>
-              ) : (
-                <p className="max-w-[7.5rem] shrink-0 text-right text-[0.68rem] leading-snug text-[#f3e6d4]/40">
-                  Puedes pedir info; no abrir casa.
-                </p>
-              )}
-            </div>
+            <p className="text-[0.62rem] tracking-[0.2em] text-[#d4b896]/85">EVENTOS</p>
+            <p className="mt-1.5 font-sway text-[1.55rem] leading-none text-[#f3e6d4]">Casas y encuentros</p>
+            <p className="mt-2 text-[0.72rem] leading-snug text-[#f3e6d4]/45">
+              La dirección no se publica. «Me interesa» pide info; el anfitrión decide a quién responde.
+            </p>
+            {!canHost && (
+              <p className="mt-3 text-[0.72rem] leading-snug text-[#f3e6d4]/40">
+                Puedes pedir información; abrir casa es para perfiles que pueden anfitrionar.
+              </p>
+            )}
           </div>
+          {canHost && (
+            <button
+              type="button"
+              onClick={() => setEventSheet(true)}
+              className="sway-clay flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[0.95rem] tracking-[0.04em]"
+            >
+              Crear evento
+            </button>
+          )}
         </div>
       )}
       <div className="mt-5 space-y-4">
@@ -1706,9 +1704,9 @@ function Feed({ mode, onOpen, onCompose, onNotify }: { mode: Mode; onOpen: (id: 
           <EmptyPublish
             title="Todavía no hay eventos"
             hint={canHost
-              ? 'Abre una casa desde aquí. El post modal ya no crea eventos.'
+              ? 'Usa «Crear evento» arriba. El modal Publicar ya no crea eventos.'
               : 'Cuando alguien abra una casa, aparece aquí.'}
-            cta={canHost ? 'Crear evento' : undefined}
+            cta={canHost ? 'Abrir casa' : undefined}
             onCta={canHost ? () => setEventSheet(true) : undefined}
             foot="Fecha, hora e interés — no la dirección."
           />
