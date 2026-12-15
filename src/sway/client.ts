@@ -93,13 +93,16 @@ export interface SwayEvent {
   media?: SwayPostMedia[];
   mediaUrl?: string;
   mediaKind?: '' | 'image' | 'video';
+  /** Optional short blurb; empty when not set. */
+  description?: string;
   /** Optional digits-only WhatsApp; empty when not set. */
   whatsapp?: string;
   asks: number;
   asked: boolean;
   remaining?: number;
   full?: boolean;
-  askStatus?: 'open' | 'asked' | 'waitlist' | 'full' | 'ok';
+  closed?: boolean;
+  askStatus?: 'open' | 'asked' | 'waitlist' | 'full' | 'ok' | 'closed';
   mine: boolean;
 }
 
@@ -229,6 +232,7 @@ export const swayApi = {
       title: string;
       day: string;
       audience: string;
+      description?: string;
       spots?: number;
       visibility?: 'public' | 'private';
       media?: SwayPostMedia[];
@@ -236,6 +240,12 @@ export const swayApi = {
     },
     mode?: 'user' | 'super'
   ) => call('/api/sway/events', { method: 'POST', body: JSON.stringify(body) }, mode),
+  closeEvent: (id: number, closed = true, mode?: 'user' | 'super') =>
+    call<{ ok: boolean; event: SwayEvent }>(
+      `/api/sway/events/${id}/close`,
+      { method: 'POST', body: JSON.stringify({ closed }) },
+      mode
+    ),
   askEvent: (id: number) =>
     call<{ ok: boolean; status: string; remaining: number; spots: number; asks: number; message: string }>(
       `/api/sway/events/${id}/ask`,

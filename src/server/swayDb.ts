@@ -326,6 +326,8 @@ function migrate() {
   addEvent('media_url', "media_url TEXT NOT NULL DEFAULT ''");
   addEvent('media_kind', "media_kind TEXT NOT NULL DEFAULT ''");
   addEvent('whatsapp', "whatsapp TEXT NOT NULL DEFAULT ''");
+  addEvent('description', "description TEXT NOT NULL DEFAULT ''");
+  addEvent('closed', 'closed INTEGER NOT NULL DEFAULT 0');
   db().exec(`
     CREATE TABLE IF NOT EXISTS chat_limits (
       sender_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -1544,11 +1546,13 @@ export function mountSway(app: Express) {
         COALESCE(e.visibility, 'public') AS visibility,
         COALESCE(e.media, '[]') AS media, COALESCE(e.media_url, '') AS media_url, COALESCE(e.media_kind, '') AS media_kind,
         COALESCE(e.whatsapp, '') AS whatsapp,
+        COALESCE(e.description, '') AS description,
+        COALESCE(e.closed, 0) AS closed,
         p.alias AS host, p.role AS hostRole, p.photo AS hostPhoto
         FROM events e JOIN profiles p ON p.id = e.host_id ORDER BY e.id DESC`).all() as {
         id: number; title: string; day: string; city: string; audience: string; spots: number;
         hostId: number; visibility: string; media: string; media_url: string; media_kind: string;
-        whatsapp: string; host: string; hostRole: string; hostPhoto: string;
+        whatsapp: string; description: string; closed: number; host: string; hostRole: string; hostPhoto: string;
       }[];
       const listed = events
         .filter((event) => {
@@ -1559,33 +1563,7 @@ export function mountSway(app: Express) {
           if (!host) return false;
           return canSeePublicInFeed(host, me);
         })
-        .map((event) => {
-          const asks = (db().prepare('SELECT COUNT(*) AS n FROM event_requests WHERE event_id = ?').get(event.id) as { n: number }).n;
-          const asked = Boolean(db().prepare('SELECT 1 AS ok FROM event_requests WHERE event_id = ? AND user_id = ?').get(event.id, me.id));
-          const media = parseEventMedia(event);
-          const primary = media[0];
-          return {
-            id: event.id,
-            title: event.title,
-            day: event.day,
-            city: event.city,
-            audience: event.audience,
-            spots: event.spots,
-            host: event.host,
-            hostRole: event.hostRole,
-            hostId: event.hostId,
-            hostPhoto: event.hostPhoto || '',
-            visibility: event.visibility === 'private' ? 'private' : 'public',
-            media,
-            mediaUrl: primary?.url || '',
-            mediaKind: primary?.kind || '',
-            whatsapp: event.whatsapp || '',
-            asks,
-            asked,
-            askStatus: asked ? 'asked' : 'open',
-            mine: event.hostId === me.id,
-          };
-        });
+        .map((event) => packEventCard(event, me.id));
       return res.json({ events: listed, canHost });
     }
     const rows = db().prepare('SELECT * FROM posts ORDER BY created_at DESC').all() as PostRow[];
@@ -1611,6 +1589,7 @@ export function mountSway(app: Express) {
     }
     const title = String(req.body?.title || '').trim();
     const day = String(req.body?.day || '').trim();
+    const description = String(req.body?.description || '').trim().slice(0, 280);
     const audience = ['Parejas', 'Mujeres', 'Todos'].includes(req.body?.audience) ? req.body.audience : 'Todos';
     const spots = Math.max(2, Math.min(30, Number(req.body?.spots) || 12));
     const visibility = req.body?.visibility === 'private' ? 'private' : 'public';
@@ -1626,9 +1605,9 @@ export function mountSway(app: Express) {
     if (whatsappRaw && !whatsapp) {
       return res.status(400).json({ error: 'El WhatsApp no es válido. Déjalo vacío o escribe solo el número.' });
     }
-    db().prepare(
-      `INSERT INTO events (host_id, title, day, city, audience, spots, visibility, media, media_url, media_kind, whatsapp)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    const result = db().prepare(
+      `INSERT INTO events (host_id, title, day, city, audience, spots, visibility, media, media_url, media_kind, whatsapp, description, closed)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`
     ).run(
       me.id,
       title,
@@ -1640,43 +1619,81 @@ export function mountSway(app: Express) {
       JSON.stringify(media),
       mediaUrl,
       mediaKind,
-      whatsapp
+      whatsapp,
+      description
     );
-    res.json({ ok: true });
+    const created = loadEventRow(Number(result.lastInsertRowid));
+    res.json({ ok: true, event: created ? packEventCard(created, me.id) : null });
+  });
+
+  app.post('/api/sway/events/:id/close', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    const event = loadEventRow(id);
+    if (!event) return res.status(404).json({ error: 'Ese evento ya no está.' });
+    if (event.hostId !== me.id) return res.status(403).json({ error: 'Solo el anfitrión puede cerrarlo.' });
+    const closed = req.body?.closed === false || req.body?.closed === 0 ? 0 : 1;
+    db().prepare('UPDATE events SET closed = ? WHERE id = ?').run(closed, id);
+    const next = loadEventRow(id);
+    res.json({ ok: true, event: next ? packEventCard(next, me.id) : null });
   });
 
   app.post('/api/sway/events/:id/ask', auth, (req, res) => {
     const me = viewer(req);
     const id = Number(req.params.id);
     const event = db().prepare(
-      `SELECT host_id, spots, COALESCE(visibility, 'public') AS visibility FROM events WHERE id = ?`
-    ).get(id) as { host_id: number; spots: number; visibility: string } | undefined;
+      `SELECT id, host_id, title, spots,
+        COALESCE(visibility, 'public') AS visibility,
+        COALESCE(closed, 0) AS closed
+       FROM events WHERE id = ?`
+    ).get(id) as { id: number; host_id: number; title: string; spots: number; visibility: string; closed: number } | undefined;
     if (!event) return res.status(404).json({ error: 'Ese evento ya no está.' });
     if (event.host_id === me.id) return res.status(400).json({ error: 'Es tu casa.' });
     if (event.visibility === 'private' && !follows(me.id, event.host_id)) {
       return res.status(403).json({ error: 'Este evento es privado.' });
     }
+    if (event.closed) {
+      return res.status(400).json({ error: 'Este evento ya está cerrado.' });
+    }
+    const asksNow = (db().prepare('SELECT COUNT(*) AS n FROM event_requests WHERE event_id = ?').get(id) as { n: number }).n;
+    if (asksNow >= event.spots) {
+      return res.status(400).json({
+        error: 'Este evento está lleno.',
+        status: 'full',
+        remaining: 0,
+        spots: event.spots,
+        asks: asksNow,
+      });
+    }
     const already = Boolean(db().prepare('SELECT 1 AS ok FROM event_requests WHERE event_id = ? AND user_id = ?').get(id, me.id));
     if (already) {
-      const asks = (db().prepare('SELECT COUNT(*) AS n FROM event_requests WHERE event_id = ?').get(id) as { n: number }).n;
       return res.json({
         ok: true,
         status: 'asked',
-        remaining: Math.max(0, event.spots - asks),
+        remaining: Math.max(0, event.spots - asksNow),
         spots: event.spots,
-        asks,
+        asks: asksNow,
         message: 'Ya pediste información.',
       });
     }
     db().prepare('INSERT OR IGNORE INTO event_requests (event_id, user_id) VALUES (?, ?)').run(id, me.id);
     const asks = (db().prepare('SELECT COUNT(*) AS n FROM event_requests WHERE event_id = ?').get(id) as { n: number }).n;
+    const host = rowById(event.host_id);
+    if (host && canWrite(me, host)) {
+      const short = event.title.length > 48 ? `${event.title.slice(0, 46)}…` : event.title;
+      const body = `Me interesa tu evento «${short}». La dirección no se publica; ¿me cuentas más?`;
+      db().prepare(
+        `INSERT INTO messages (sender_id, recipient_id, body, media, delivery_state, media_acceptance)
+         VALUES (?, ?, ?, '[]', 'sent', '')`
+      ).run(me.id, event.host_id, body);
+    }
     res.json({
       ok: true,
       status: 'ok',
       remaining: Math.max(0, event.spots - asks),
       spots: event.spots,
       asks,
-      message: 'Pediste información. El anfitrión te responderá.',
+      message: 'Pediste información. El anfitrión te responderá en Notificaciones o Mensajes.',
     });
   });
 
@@ -2122,6 +2139,76 @@ function normalizeWhatsapp(raw: string) {
   if (!digits) return '';
   if (digits.length < 10 || digits.length > 15) return '';
   return digits;
+}
+
+type EventListRow = {
+  id: number;
+  title: string;
+  day: string;
+  city: string;
+  audience: string;
+  spots: number;
+  hostId: number;
+  visibility: string;
+  media: string;
+  media_url: string;
+  media_kind: string;
+  whatsapp: string;
+  description: string;
+  closed: number;
+  host: string;
+  hostRole: string;
+  hostPhoto: string;
+};
+
+function loadEventRow(id: number): EventListRow | undefined {
+  return db().prepare(`SELECT e.id, e.title, e.day, e.city, e.audience, e.spots, e.host_id AS hostId,
+    COALESCE(e.visibility, 'public') AS visibility,
+    COALESCE(e.media, '[]') AS media, COALESCE(e.media_url, '') AS media_url, COALESCE(e.media_kind, '') AS media_kind,
+    COALESCE(e.whatsapp, '') AS whatsapp,
+    COALESCE(e.description, '') AS description,
+    COALESCE(e.closed, 0) AS closed,
+    p.alias AS host, p.role AS hostRole, p.photo AS hostPhoto
+    FROM events e JOIN profiles p ON p.id = e.host_id WHERE e.id = ?`).get(id) as EventListRow | undefined;
+}
+
+function packEventCard(event: EventListRow, viewerId: number) {
+  const asks = (db().prepare('SELECT COUNT(*) AS n FROM event_requests WHERE event_id = ?').get(event.id) as { n: number }).n;
+  const asked = Boolean(db().prepare('SELECT 1 AS ok FROM event_requests WHERE event_id = ? AND user_id = ?').get(event.id, viewerId));
+  const media = parseEventMedia(event);
+  const primary = media[0];
+  const closed = Boolean(event.closed);
+  const full = asks >= event.spots;
+  const remaining = Math.max(0, event.spots - asks);
+  let askStatus: 'open' | 'asked' | 'full' | 'closed' = 'open';
+  if (closed) askStatus = 'closed';
+  else if (asked) askStatus = 'asked';
+  else if (full) askStatus = 'full';
+  return {
+    id: event.id,
+    title: event.title,
+    day: event.day,
+    city: event.city,
+    audience: event.audience,
+    spots: event.spots,
+    host: event.host,
+    hostRole: event.hostRole,
+    hostId: event.hostId,
+    hostPhoto: event.hostPhoto || '',
+    visibility: event.visibility === 'private' ? 'private' : 'public',
+    media,
+    mediaUrl: primary?.url || '',
+    mediaKind: primary?.kind || '',
+    description: event.description || '',
+    whatsapp: event.whatsapp || '',
+    asks,
+    asked,
+    remaining,
+    full,
+    closed,
+    askStatus,
+    mine: event.hostId === viewerId,
+  };
 }
 
 function parseEventMedia(event: {
