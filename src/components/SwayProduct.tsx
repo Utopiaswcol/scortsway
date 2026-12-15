@@ -708,25 +708,23 @@ function WhoAreYou({ onBack: _onBack, onPick }: { onBack: () => void; onPick: (t
     <div
       className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-hidden px-8 text-[#e8eef6]"
       style={{
+        /* Navy only — same shell as prefs / identity / quiz (no warm art). */
         background:
-          'radial-gradient(ellipse 120% 90% at 8% -10%, rgba(46,111,255,0.34) 0%, rgba(18,40,68,0.2) 34%, transparent 60%), linear-gradient(180deg, #16325a 0%, #122844 28%, #0b1d36 62%, #0a1628 100%)',
+          'radial-gradient(ellipse 110% 80% at 12% -8%, rgba(46,111,255,0.38) 0%, rgba(18,40,68,0.18) 36%, transparent 62%), linear-gradient(180deg, #16325a 0%, #122844 30%, #0b1d36 64%, #0a1628 100%)',
       }}
     >
       <div
-        className="pointer-events-none absolute inset-0 opacity-[0.2] mix-blend-overlay"
+        className="pointer-events-none absolute inset-0 opacity-[0.18] mix-blend-overlay"
         style={{
           backgroundImage:
             "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.7'/%3E%3C/svg%3E\")",
         }}
       />
-      <div className="relative flex flex-1 flex-col items-center justify-center pb-10 pt-8">
-        <h1
-          className="text-center font-sway text-[clamp(2.1rem,8vw,2.75rem)] font-medium leading-none tracking-[0.01em] text-[#e8eef6]"
-          style={{ textShadow: '0 0 18px rgba(107,158,255,0.22)' }}
-        >
+      <div className="relative flex flex-1 flex-col items-center justify-center pb-12 pt-10">
+        <h1 className="text-center font-sway text-[clamp(2.15rem,8.2vw,2.8rem)] font-medium leading-none tracking-[0.01em] text-[#e8eef6]">
           ¿Qué eres?
         </h1>
-        <div className="mt-10 flex w-full max-w-[18.5rem] flex-col gap-3.5">
+        <div className="mt-12 flex w-full max-w-[18.5rem] flex-col gap-3.5">
           {options.map((item) => {
             const on = picked === item.id;
             return (
@@ -735,7 +733,7 @@ function WhoAreYou({ onBack: _onBack, onPick }: { onBack: () => void; onPick: (t
                 type="button"
                 disabled={busy}
                 onClick={() => choose(item.id)}
-                className={`sway-select flex min-h-[3.25rem] w-full items-center justify-center font-sway text-[1.08rem] ${
+                className={`sway-select flex min-h-[3.25rem] w-full items-center justify-center font-sway text-[1.08rem] text-[#e8eef6] ${
                   on ? 'sway-select-on' : ''
                 }`}
               >
@@ -749,7 +747,7 @@ function WhoAreYou({ onBack: _onBack, onPick }: { onBack: () => void; onPick: (t
             type="button"
             disabled={busy}
             onClick={() => void confirm()}
-            className="sway-select sway-select-on mt-10 flex h-12 w-full max-w-[18.5rem] items-center justify-center font-sway text-[1.05rem] disabled:opacity-50"
+            className="sway-select sway-select-on mt-10 flex h-12 w-full max-w-[18.5rem] items-center justify-center font-sway text-[1.05rem] text-[#e8eef6] disabled:opacity-50"
             style={{ animation: 'swayRise 340ms ease-out' }}
           >
             {busy ? '…' : 'Continuar'}
@@ -757,7 +755,7 @@ function WhoAreYou({ onBack: _onBack, onPick }: { onBack: () => void; onPick: (t
         )}
         {error && <p className="mt-4 text-center text-sm text-[#a8c0e0]">{error}</p>}
       </div>
-      <p className="relative pb-8 text-center text-[0.72rem] tracking-[0.06em] text-[#e8eef6]/42">
+      <p className="relative pb-8 text-center text-[0.72rem] tracking-[0.06em] text-[#8aa0bc]/75">
         Esto define tu experiencia
       </p>
       <style>{`@keyframes swayRise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}`}</style>
