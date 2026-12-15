@@ -76,7 +76,14 @@ export interface SwayPost {
   id: number;
   body: string;
   at: string;
-  author: { id: number; alias: string; photo: string; affinity: number | null };
+  author: {
+    id: number;
+    alias: string;
+    photo: string;
+    affinity: number | null;
+    planSeeking?: 'hoy' | 'semana' | null;
+    planLabel?: string;
+  };
   /** True when the viewer is the post author. */
   own?: boolean;
   pinned?: boolean;

@@ -1080,7 +1080,6 @@ function Card({ person, onOpen, showAffinityLabel = false }: { person: SwayPerso
             <div className="min-w-0 flex-1 pr-1">
               <p className="sway-name font-sway text-[1.32rem] leading-[1.2] tracking-[0.01em] text-[#f3e6d4]">{person.alias}</p>
               <Checks person={person} />
-              <PlanBadge person={person} className="mt-2" />
               <p className={`mt-3 text-[0.88rem] tracking-[0.02em] ${kind === 'Pareja' ? 'text-[#c4a574]/80' : 'text-[#f3e6d4]/55'}`}>{kind}</p>
               <p className="mt-2 inline-flex items-center gap-1 text-[0.78rem] tracking-[0.03em] text-[#f3e6d4]/38">
                 <MapPin className="h-3 w-3 shrink-0 opacity-70" strokeWidth={1.25} />
@@ -1097,17 +1096,6 @@ function Card({ person, onOpen, showAffinityLabel = false }: { person: SwayPerso
         </div>
       </div>
     </button>
-  );
-}
-
-function PlanBadge({ person, className = '' }: { person: Pick<SwayPerson, 'planSeeking' | 'planLabel'>; className?: string }) {
-  if (!person.planSeeking || !person.planLabel) return null;
-  return (
-    <span
-      className={`inline-flex items-center rounded-full border border-[#d4b896]/40 bg-[#d4b896]/10 px-2.5 py-0.5 text-[0.62rem] tracking-[0.08em] text-[#e2c89a] ${className}`}
-    >
-      {person.planLabel}
-    </span>
   );
 }
 
@@ -1189,17 +1177,29 @@ function PlanSeekControl({
 function Checks({
   person,
 }: {
-  person: Pick<SwayPerson, 'verifiedApp' | 'verifiedUsers' | 'verificationStatus' | 'communityCount'>;
+  person: Pick<
+    SwayPerson,
+    'verifiedApp' | 'verifiedUsers' | 'verificationStatus' | 'communityCount' | 'planSeeking' | 'planLabel'
+  >;
 }) {
   const community = person.verifiedUsers || (person.communityCount || 0) > 0;
   const pending = !person.verifiedApp && person.verificationStatus === 'pending';
-  if (!person.verifiedApp && !community && !pending) return null;
+  const plan =
+    person.planSeeking === 'hoy' || person.planSeeking === 'semana'
+      ? person.planLabel || (person.planSeeking === 'hoy' ? 'Busca plan · Hoy' : 'Busca plan · Esta semana')
+      : '';
+  if (!person.verifiedApp && !community && !pending && !plan) return null;
   return (
     <span className="mt-2 inline-flex flex-wrap items-center gap-2">
       {person.verifiedApp && (
         <span className="sway-verify sway-verify-official" title="Verificación oficial de SWAY">
           <BadgeCheck className="sway-verify-check" strokeWidth={1.35} />
           Verificado
+        </span>
+      )}
+      {plan && (
+        <span className="sway-verify sway-verify-plan" title="Busca plan activo">
+          {plan}
         </span>
       )}
       {pending && (
@@ -1633,7 +1633,6 @@ function ProfileView({
           <p className={`mt-2 text-[0.88rem] tracking-[0.02em] ${kind === 'Pareja' ? 'text-[#c4a574]/85' : 'text-[#f3e6d4]/52'}`}>{kind}</p>
           <p className="mt-1.5 text-[0.92rem] tracking-[0.02em] text-[#f3e6d4]/62">{person.city} · {age}</p>
           <Checks person={person} />
-          <PlanBadge person={person} className="mt-2" />
         </div>
       </div>
 
@@ -2843,6 +2842,11 @@ function Feed({ mode, onOpen, onCompose, onNotify, noticeUnread = 0, onOverlayCh
           <button key={person.id} type="button" onClick={() => onOpen(person.id)} className="sway-card w-[5rem] shrink-0 rounded-[1.15rem] px-2 py-3.5 text-center">
             <Face person={person} size="mx-auto h-14 w-14" />
             <p className="mt-2.5 truncate text-[11px] text-[#f3e6d4]/70">{person.alias.split(' ')[0]}</p>
+            {person.planSeeking && (
+              <p className="mt-1 truncate text-[0.55rem] tracking-[0.06em] text-[#a8d4b4]/90">
+                {person.planSeeking === 'hoy' ? 'Plan hoy' : 'Plan semana'}
+              </p>
+            )}
             <p className="sway-affinity mt-1 text-[1.35rem] leading-none">{affinityPct(person.affinity)}%</p>
           </button>
         ))}
@@ -3017,6 +3021,11 @@ function PostCard({
           <Face person={post.author} size="h-10 w-10" />
           <span className="min-w-0">
             <span className="block truncate text-[0.95rem] text-[#f3e6d4]">{post.author.alias}</span>
+            {post.author.planSeeking && (
+              <span className="mt-0.5 block text-[0.62rem] tracking-[0.06em] text-[#a8d4b4]/90">
+                {post.author.planLabel || (post.author.planSeeking === 'hoy' ? 'Busca plan · Hoy' : 'Busca plan · Esta semana')}
+              </span>
+            )}
             {affinityPct(post.author.affinity) !== null && <span className="sway-affinity mt-0.5 block text-[0.78rem] tracking-[0.02em]">{affinityPct(post.author.affinity)}%</span>}
           </span>
         </button>

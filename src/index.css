@@ -88,6 +88,10 @@
     color: rgba(243, 230, 212, 0.45);
   }
 
+  .sway-verify-plan {
+    color: rgba(168, 212, 180, 0.9);
+  }
+
   .sway-name {
     display: -webkit-box;
     -webkit-box-orient: vertical;

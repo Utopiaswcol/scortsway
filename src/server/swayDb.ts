@@ -1736,6 +1736,9 @@ export function mountSway(app: Express) {
       })
       .map((row) => publicProfile(row, me.id))
       .sort((a, b) => {
+        const aPlan = a.planSeeking ? 1 : 0;
+        const bPlan = b.planSeeking ? 1 : 0;
+        if (aPlan !== bPlan) return bPlan - aPlan;
         const aff = b.affinity - a.affinity;
         // Within similar affinity (±3), prefer same city as the viewer.
         if (Math.abs(aff) <= 3) {
@@ -2743,7 +2746,15 @@ export function mountSway(app: Express) {
   app.get('/api/sway/strip', auth, (req, res) => {
     const me = viewer(req);
     const rows = db().prepare(`SELECT u.email, u.is_super, p.* FROM profiles p JOIN users u ON u.id = p.id WHERE p.id != ? AND p.active = 1`).all(me.id) as ProfileRow[];
-    const people = rows.map((row) => publicProfile(row, me.id)).sort((a, b) => b.affinity - a.affinity).slice(0, 4);
+    const people = rows
+      .map((row) => publicProfile(row, me.id))
+      .sort((a, b) => {
+        const aPlan = a.planSeeking ? 1 : 0;
+        const bPlan = b.planSeeking ? 1 : 0;
+        if (aPlan !== bPlan) return bPlan - aPlan;
+        return b.affinity - a.affinity;
+      })
+      .slice(0, 4);
     res.json({ people });
   });
 }
@@ -3012,7 +3023,8 @@ function postCard(post: PostRow, viewerId: number) {
       id: author.id,
       alias: author.alias,
       photo: author.photo,
-      affinity: author.id === viewerId ? null : readAffinity(tasteOf(rowById(viewerId)!), tasteOf(author)).score
+      affinity: author.id === viewerId ? null : readAffinity(tasteOf(rowById(viewerId)!), tasteOf(author)).score,
+      ...planFieldsOf(author),
     },
     own: isAuthor,
     pinned: Boolean(post.pinned),
