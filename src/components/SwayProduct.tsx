@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Check, CheckCheck, MapPin, MessageCircle, Paperclip, Pencil, Pin, Search, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
+import { Bell, Check, CheckCheck, MapPin, MessageCircle, Paperclip, Pencil, Pin, Play, Search, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
 import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
 import { SwayIdentity } from './SwayIdentity';
@@ -59,6 +59,8 @@ export const SwayProduct: React.FC = () => {
   const [chatId, setChatId] = useState<number | null>(null);
   const [notices, setNotices] = useState(false);
   const [sheet, setSheet] = useState(false);
+  const [sheetOrigin, setSheetOrigin] = useState<'nav' | 'profile'>('nav');
+  const [profileRev, setProfileRev] = useState(0);
   const [error, setError] = useState('');
   const [draftType, setDraftType] = useState<ProfilePick | ''>('');
   const [draftAnswers, setDraftAnswers] = useState<number[]>([]);
@@ -247,10 +249,11 @@ export const SwayProduct: React.FC = () => {
     setChatId(null);
     setTab(next);
   };
-  const openCompose = () => {
+  const openCompose = (from: 'nav' | 'profile' = 'nav') => {
     if (me && !me.adaptiveDone && openId !== null) clearPreview();
-    setOpenId(null);
+    if (from !== 'profile') setOpenId(null);
     setChatId(null);
+    setSheetOrigin(from);
     setSheet(true);
   };
 
@@ -274,7 +277,7 @@ export const SwayProduct: React.FC = () => {
           </div>
         )}
         {chatId === null && openId === null && tab === 'feed' && (
-          <Feed mode={mode} onOpen={openPerson} onCompose={openCompose} onNotify={() => setNotices(true)} />
+          <Feed mode={mode} onOpen={openPerson} onCompose={() => openCompose('nav')} onNotify={() => setNotices(true)} />
         )}
         {chatId === null && openId === null && tab === 'explore' && (
           <Explore mode={mode} city={cityName(me?.city || 'Bogotá')} onOpen={openPerson} />
@@ -287,7 +290,17 @@ export const SwayProduct: React.FC = () => {
         )}
         {chatId === null && openId === null && tab === 'dual_profile' && me && (
           <div className="sway-profile-enter">
-            <ProfileView id={me.id} mode={mode} mine viewer={me} onSelf={setMe} onChat={() => undefined} onOpen={openPerson} onCompose={openCompose} />
+            <ProfileView
+              key={`me-${profileRev}`}
+              id={me.id}
+              mode={mode}
+              mine
+              viewer={me}
+              onSelf={setMe}
+              onChat={() => undefined}
+              onOpen={openPerson}
+              onCompose={() => openCompose('profile')}
+            />
           </div>
         )}
       </main>
@@ -299,7 +312,7 @@ export const SwayProduct: React.FC = () => {
           onHome={() => goTab('explore')}
           onNotify={() => setNotices(true)}
           doorActive={sheet}
-          onPropose={openCompose}
+          onPropose={() => openCompose('nav')}
         />
       )}
       {softNudge && (
@@ -328,7 +341,22 @@ export const SwayProduct: React.FC = () => {
         </div>
       )}
       {notices && <Notices onClose={() => setNotices(false)} />}
-      {sheet && me && !hardLocked && <Compose mode={mode} person={me} onClose={() => setSheet(false)} onPosted={() => { setSheet(false); setTab('feed'); }} />}
+      {sheet && me && !hardLocked && (
+        <Compose
+          mode={mode}
+          person={me}
+          onClose={() => setSheet(false)}
+          onPosted={() => {
+            setSheet(false);
+            if (sheetOrigin === 'profile') {
+              setTab('dual_profile');
+              setProfileRev((value) => value + 1);
+            } else {
+              setTab('feed');
+            }
+          }}
+        />
+      )}
       {error && <p className="sr-only">{error}</p>}
     </div>
   );
@@ -914,6 +942,9 @@ function ProfileView({
   const [editing, setEditing] = useState(false);
   const [blocked, setBlocked] = useState('');
   const [vouchNote, setVouchNote] = useState('');
+  const [galleryAdd, setGalleryAdd] = useState(false);
+  const [lightbox, setLightbox] = useState<GalleryTile | null>(null);
+  const [focusPostId, setFocusPostId] = useState<number | null>(null);
   const load = () => swayApi.profile(id).then((next) => {
     setData(next);
     if (next.viewer) onViewer?.(next.viewer);
@@ -923,11 +954,19 @@ function ProfileView({
     setPanel('posts');
     setEditing(false);
     setVouchNote('');
+    setGalleryAdd(false);
+    setLightbox(null);
+    setFocusPostId(null);
     load().catch((err) => {
       setData(null);
       setBlocked(err instanceof Error ? err.message : 'Completa tu perfil para seguir explorando.');
     });
   }, [id]);
+  useEffect(() => {
+    if (panel !== 'posts' || focusPostId == null) return;
+    const node = document.getElementById(`sway-post-${focusPostId}`);
+    node?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [panel, focusPostId, data?.posts.length]);
   if (blocked) {
     return (
       <div className="px-6 pb-28 pt-10">
@@ -953,9 +992,15 @@ function ProfileView({
     !person.vouched &&
     (person.followsYou || (affinityPct(person.affinity) ?? 0) >= VOUCH_AFFINITY_MIN);
   const galleryTiles = galleryTilesFrom(person, data.posts);
+  const topBars = [...(person.bars || [])].sort((a, b) => b.value - a.value).slice(0, 2);
   const tabs = mine
     ? ([['posts', 'Posts'], ['galeria', 'Galería'], ['gusta', 'Me gusta'], ['siguiendo', 'Siguiendo'], ['seguidores', 'Seguidores']] as const)
     : ([['posts', 'Posts'], ['galeria', 'Galería']] as const);
+  const applyPostChange = (next: SwayPost) => {
+    const list = data.posts.map((item) => (item.id === next.id ? next : { ...item, pinned: next.pinned && item.id !== next.id ? false : item.pinned }));
+    list.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+    setData({ ...data, posts: list });
+  };
   return (
     <div className="relative px-5 pb-28 pt-5">
       <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-48" />
@@ -970,21 +1015,34 @@ function ProfileView({
         </div>
       </div>
       {mine && (
-        <div className="relative mt-5 grid grid-cols-2 gap-2.5">
-          <button type="button" onClick={() => setPanel('siguiendo')} className={`sway-card rounded-[1.1rem] px-4 py-3 text-left ${panel === 'siguiendo' ? 'ring-1 ring-[#d4b896]/45' : ''}`}>
-            <p className="sway-kicker">Siguiendo</p>
-            <p className="mt-1 font-sway text-[1.85rem] leading-none text-[#f3e6d4]">{person.followingCount ?? followingPeople.length}</p>
+        <div className="relative mt-3.5 grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => setPanel('siguiendo')} className={`sway-card rounded-[0.85rem] px-3 py-2 text-left ${panel === 'siguiendo' ? 'ring-1 ring-[#d4b896]/40' : ''}`}>
+            <p className="text-[0.58rem] tracking-[0.14em] text-[#f3e6d4]/42">SIGUIENDO</p>
+            <p className="mt-0.5 font-sway text-[1.35rem] leading-none text-[#f3e6d4]">{person.followingCount ?? followingPeople.length}</p>
           </button>
-          <button type="button" onClick={() => setPanel('seguidores')} className={`sway-card rounded-[1.1rem] px-4 py-3 text-left ${panel === 'seguidores' ? 'ring-1 ring-[#d4b896]/45' : ''}`}>
-            <p className="sway-kicker">Seguidores</p>
-            <p className="mt-1 font-sway text-[1.85rem] leading-none text-[#f3e6d4]">{person.followersCount ?? followersPeople.length}</p>
+          <button type="button" onClick={() => setPanel('seguidores')} className={`sway-card rounded-[0.85rem] px-3 py-2 text-left ${panel === 'seguidores' ? 'ring-1 ring-[#d4b896]/40' : ''}`}>
+            <p className="text-[0.58rem] tracking-[0.14em] text-[#f3e6d4]/42">SEGUIDORES</p>
+            <p className="mt-0.5 font-sway text-[1.35rem] leading-none text-[#f3e6d4]">{person.followersCount ?? followersPeople.length}</p>
           </button>
         </div>
       )}
       {!person.self && (
-        <section className="sway-card relative mt-6 rounded-[1.2rem] px-5 py-5">
+        <section className="sway-card relative mt-5 rounded-[1.15rem] px-4 py-4">
           <p className="sway-kicker">Afinidad</p>
-          <p className="sway-affinity mt-2 text-[3.6rem] leading-none">{affinityPct(person.affinity)}%</p>
+          <p className="sway-affinity mt-1.5 text-[3rem] leading-none">{affinityPct(person.affinity)}%</p>
+          {topBars.length > 0 && (
+            <div className="mt-3.5 space-y-2">
+              {topBars.map((bar) => (
+                <div key={bar.label} className="flex items-center gap-2.5">
+                  <span className="w-[4.6rem] shrink-0 text-[0.7rem] tracking-[0.02em] text-[#f3e6d4]/55">{bar.label}</span>
+                  <span className="h-[0.28rem] flex-1 overflow-hidden rounded-full bg-[#cbb7a4]/14">
+                    <span className="block h-full rounded-full bg-[linear-gradient(90deg,#c4a574,#d4b896)]" style={{ width: `${Math.max(0, Math.min(100, bar.value))}%` }} />
+                  </span>
+                  <span className="w-8 text-right text-[0.7rem] tabular-nums text-[#d4b896]">{Math.round(bar.value)}%</span>
+                </div>
+              ))}
+            </div>
+          )}
           {person.because && <p className="mt-3 text-sm leading-relaxed text-[#f3e6d4]/62">{person.because}</p>}
           {person.reason && <AffinityReason text={person.reason} />}
         </section>
@@ -1054,18 +1112,26 @@ function ProfileView({
       </div>
       {panel === 'posts' && (
         <div className="relative mt-5 space-y-4">
-          <p className="text-[0.68rem] tracking-[0.1em] text-[#f3e6d4]/38">FEED · TEXTO Y MEDIOS</p>
+          <div className="flex items-end justify-between gap-3">
+            <p className="text-[0.68rem] tracking-[0.1em] text-[#f3e6d4]/38">FEED · TEXTO Y MEDIOS</p>
+            {mine && onCompose && data.posts.length > 0 && (
+              <button
+                type="button"
+                onClick={onCompose}
+                className="text-[0.72rem] tracking-[0.08em] text-[#c4a574]/90 transition-colors hover:text-[#d4b896]"
+              >
+                Publicar
+              </button>
+            )}
+          </div>
           {data.posts.map((post) => (
-            <PostCard
-              key={post.id}
-              post={post}
-              onChange={(next) => {
-                const list = data.posts.map((item) => (item.id === next.id ? next : { ...item, pinned: next.pinned && item.id !== next.id ? false : item.pinned }));
-                list.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
-                setData({ ...data, posts: list });
-              }}
-              onRemove={(postId) => setData({ ...data, posts: data.posts.filter((item) => item.id !== postId) })}
-            />
+            <div key={post.id} id={`sway-post-${post.id}`} className={focusPostId === post.id ? 'rounded-[1.25rem] ring-1 ring-[#d4b896]/45' : undefined}>
+              <PostCard
+                post={post}
+                onChange={applyPostChange}
+                onRemove={(postId) => setData({ ...data, posts: data.posts.filter((item) => item.id !== postId) })}
+              />
+            </div>
           ))}
           {data.posts.length === 0 && (
             <EmptyPublish
@@ -1079,28 +1145,56 @@ function ProfileView({
       )}
       {panel === 'galeria' && (
         <div className="relative mt-5">
-          <p className="mb-3 text-[0.68rem] tracking-[0.1em] text-[#f3e6d4]/38">GALERÍA · CUADRÍCULA DE FOTOS</p>
+          <div className="mb-3 flex items-end justify-between gap-3">
+            <p className="text-[0.68rem] tracking-[0.1em] text-[#f3e6d4]/38">GALERÍA · MEDIOS</p>
+            {mine && (person.galleryOpen || mine) && (
+              <button
+                type="button"
+                onClick={() => setGalleryAdd(true)}
+                className="text-[0.72rem] tracking-[0.06em] text-[#c4a574]/90 transition-colors hover:text-[#d4b896]"
+              >
+                Añadir a galería
+              </button>
+            )}
+          </div>
           {person.galleryOpen || mine ? (
             galleryTiles.length > 0 ? (
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-[0.4rem]">
                 {galleryTiles.map((tile) => (
-                  <div key={tile.key} className="relative overflow-hidden rounded-[0.85rem]">
-                    <img src={tile.url} alt="" className="aspect-square h-full w-full object-cover" />
+                  <button
+                    key={tile.key}
+                    type="button"
+                    onClick={() => setLightbox(tile)}
+                    className="group relative aspect-square overflow-hidden rounded-[0.7rem] bg-[#1a090c] ring-1 ring-[#cbb7a4]/12"
+                  >
+                    {tile.kind === 'video' ? (
+                      <>
+                        <video src={tile.url} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+                        <span className="absolute inset-0 flex items-center justify-center bg-[#140406]/28">
+                          <span className="rounded-full border border-[#d4b896]/40 bg-[#140406]/55 p-2 text-[#d4b896]">
+                            <Play className="h-3.5 w-3.5" fill="currentColor" strokeWidth={1.2} />
+                          </span>
+                        </span>
+                      </>
+                    ) : (
+                      <img src={tile.url} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+                    )}
                     {tile.pinned && (
-                      <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-md bg-[#140406]/75 px-1.5 py-0.5 text-[0.55rem] tracking-[0.14em] text-[#d4b896]">
+                      <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-md bg-[#140406]/78 px-1.5 py-0.5 text-[0.52rem] tracking-[0.14em] text-[#d4b896]">
                         <Pin className="h-2.5 w-2.5" strokeWidth={1.6} />
                         FIJADO
                       </span>
                     )}
-                  </div>
+                  </button>
                 ))}
               </div>
             ) : (
               <EmptyPublish
                 title="La galería está vacía"
-                hint={mine ? 'Las fotos de tus posts aparecen aquí, con lo fijado primero.' : 'Aún no hay fotos abiertas.'}
-                cta={mine ? 'Publicar foto' : undefined}
-                onCta={mine ? onCompose : undefined}
+                hint={mine ? 'Las fotos y vídeos de tus posts aparecen aquí. También puedes añadir medios solo a la galería.' : 'Aún no hay medios abiertos.'}
+                cta={mine ? 'Añadir a galería' : undefined}
+                onCta={mine ? () => setGalleryAdd(true) : undefined}
+                foot={mine ? 'Máx. 2 fotos o 1 vídeo ≤15 s' : ''}
               />
             )
           ) : (
@@ -1123,6 +1217,37 @@ function ProfileView({
       )}
       {panel === 'seguidores' && mine && (
         <FollowList empty="Todavía no tienes seguidores." people={followersPeople} onOpen={(personId) => onOpen?.(personId)} />
+      )}
+      {galleryAdd && mine && (
+        <GalleryAddSheet
+          onClose={() => setGalleryAdd(false)}
+          onPosted={() => {
+            setGalleryAdd(false);
+            load().catch(() => undefined);
+          }}
+        />
+      )}
+      {lightbox && (
+        <GalleryLightbox
+          tile={lightbox}
+          mine={mine}
+          onClose={() => setLightbox(null)}
+          onOpenPost={lightbox.postId ? () => {
+            const postId = lightbox.postId!;
+            setLightbox(null);
+            setFocusPostId(postId);
+            setPanel('posts');
+          } : undefined}
+          onPin={lightbox.postId && mine ? async () => {
+            const postId = lightbox.postId!;
+            const current = data.posts.find((item) => item.id === postId);
+            if (!current) return;
+            const next = await swayApi.pinPost(postId, !current.pinned);
+            applyPostChange(next.post);
+            setLightbox({ ...lightbox, pinned: Boolean(next.post.pinned) });
+          } : undefined}
+          pinned={Boolean(lightbox.pinned)}
+        />
       )}
     </div>
   );
@@ -1162,23 +1287,168 @@ function EmptyPublish({ title, hint, cta, onCta, foot }: { title: string; hint: 
   );
 }
 
-function galleryTilesFrom(person: SwayPerson, posts: SwayPost[]) {
-  const tiles: { key: string; url: string; pinned: boolean }[] = [];
+type GalleryTile = {
+  key: string;
+  url: string;
+  kind: 'image' | 'video';
+  pinned: boolean;
+  postId?: number;
+};
+
+function galleryTilesFrom(person: SwayPerson, posts: SwayPost[]): GalleryTile[] {
+  const tiles: GalleryTile[] = [];
   const seen = new Set<string>();
-  const push = (key: string, url: string, pinned: boolean) => {
-    if (!url || seen.has(url)) return;
-    seen.add(url);
-    tiles.push({ key, url, pinned });
+  const push = (tile: GalleryTile) => {
+    if (!tile.url || seen.has(tile.url)) return;
+    seen.add(tile.url);
+    tiles.push(tile);
   };
   for (const post of [...posts].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)))) {
-    for (const item of postMediaList(post)) {
-      if (item.kind === 'image') push(`post-${post.id}-${item.url.slice(0, 24)}`, item.url, Boolean(post.pinned));
+    const list = postMediaList(post);
+    const hasVideo = list.some((item) => item.kind === 'video');
+    const media = hasVideo
+      ? list.filter((item) => item.kind === 'video').slice(0, 1)
+      : list.filter((item) => item.kind === 'image').slice(0, 2);
+    for (const item of media) {
+      push({
+        key: `post-${post.id}-${item.kind}-${item.url.slice(0, 28)}`,
+        url: item.url,
+        kind: item.kind,
+        pinned: Boolean(post.pinned),
+        postId: post.id,
+      });
     }
   }
   for (const item of person.gallery || []) {
-    push(`gal-${item.id}`, item.url, false);
+    push({ key: `gal-${item.id}`, url: item.url, kind: 'image', pinned: false });
   }
+  tiles.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
   return tiles;
+}
+
+function GalleryLightbox({
+  tile,
+  mine,
+  pinned,
+  onClose,
+  onOpenPost,
+  onPin,
+}: {
+  tile: GalleryTile;
+  mine: boolean;
+  pinned: boolean;
+  onClose: () => void;
+  onOpenPost?: () => void;
+  onPin?: () => Promise<void> | void;
+}) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col bg-black/88" role="dialog" aria-modal="true">
+      <div className="flex items-center justify-between px-4 pb-2 pt-4">
+        <p className="text-[0.68rem] tracking-[0.14em] text-[#d4b896]/75">GALERÍA</p>
+        <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#cbb7a4]/28 p-2">
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+      <div className="relative flex min-h-0 flex-1 items-center justify-center px-3 pb-4">
+        {tile.kind === 'video' ? (
+          <video src={tile.url} controls playsInline autoPlay className="max-h-full max-w-full rounded-[0.9rem] bg-black" />
+        ) : (
+          <img src={tile.url} alt="" className="max-h-full max-w-full rounded-[0.9rem] object-contain" />
+        )}
+        {pinned && (
+          <span className="absolute left-5 top-3 inline-flex items-center gap-1 rounded-md bg-[#140406]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#d4b896]">
+            <Pin className="h-3 w-3" strokeWidth={1.6} />
+            FIJADO
+          </span>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-3 border-t border-[#cbb7a4]/15 px-4 py-4">
+        {onOpenPost && (
+          <button type="button" onClick={onOpenPost} className="text-[0.78rem] tracking-[0.06em] text-[#d4b896]">
+            Ver post original
+          </button>
+        )}
+        {mine && onPin && (
+          <button
+            type="button"
+            disabled={busy}
+            className={`ml-auto text-[0.78rem] tracking-[0.06em] ${pinned ? 'text-[#d4b896]' : 'text-[#f3e6d4]/55'}`}
+            onClick={() => {
+              if (busy) return;
+              setBusy(true);
+              Promise.resolve(onPin()).finally(() => setBusy(false));
+            }}
+          >
+            <Pin className="mr-1 inline h-3.5 w-3.5" strokeWidth={1.5} />
+            {pinned ? 'Quitar fijado' : 'Fijar'}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function GalleryAddSheet({ onClose, onPosted }: { onClose: () => void; onPosted: () => void }) {
+  const [note, setNote] = useState('');
+  const [media, setMedia] = useState<SwayPostMedia[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(false);
+  const hasVideo = media.some((item) => item.kind === 'video');
+  const photoCount = media.filter((item) => item.kind === 'image').length;
+
+  const publish = async () => {
+    if (busy || reading) return;
+    if (media.length === 0) {
+      setNote('Elige hasta 2 fotos o 1 vídeo ≤15 s.');
+      return;
+    }
+    if (hasVideo && photoCount > 0) {
+      setNote('Fotos o vídeo, no los dos.');
+      return;
+    }
+    if (hasVideo && media.length !== 1) {
+      setNote('Exactamente 1 vídeo.');
+      return;
+    }
+    if (photoCount > 2) {
+      setNote('Máximo 2 fotos.');
+      return;
+    }
+    setBusy(true);
+    setNote('');
+    try {
+      await swayApi.post({ body: '', media, visibility: 'public' });
+      onPosted();
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo añadir.');
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col justify-end bg-black/70">
+      <div className="max-h-[88dvh] overflow-y-auto rounded-t-3xl border border-[#cbb7a4]/20 bg-[#1a090c] px-5 pb-8 pt-5">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-[0.68rem] tracking-[0.14em] text-[#d4b896]/70">GALERÍA</p>
+            <h2 className="font-sway text-3xl text-[#f3e6d4]">Añadir medios</h2>
+            <p className="mt-1.5 text-[0.72rem] text-[#f3e6d4]/42">Crea un post solo con foto o vídeo. También aparece en Posts.</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#cbb7a4]/28 p-2">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="mt-4 space-y-4">
+          <MediaSlots media={media} setMedia={setMedia} reading={reading} setReading={setReading} setNote={setNote} />
+          {note && <p className="text-sm text-[#e7b5a4]">{note}</p>}
+          <button type="button" className="sway-clay h-12 w-full rounded-2xl" disabled={busy || reading || media.length === 0} onClick={() => void publish()}>
+            {busy ? 'Publicando…' : reading ? 'Espera…' : 'Añadir a galería'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function FollowList({ people, empty, onOpen }: { people: { id: number; alias: string; photo: string }[]; empty: string; onOpen: (id: number) => void }) {

@@ -166,10 +166,10 @@ export function readAffinity(viewer: Taste, other: Taste): AffinityReading {
   return {
     score,
     bars: [
-      { label: 'Qué hacen', value: practicas, detail: `${sharedStyles.length ? `En común: ${joinList(sharedStyles)}.` : 'Ninguna práctica igual.'}${aside(otherStyles)}` },
-      { label: 'A quién buscan', value: relacionScore, detail: `Tú buscas ${joinList(viewer.seeks).toLowerCase() || 'sin definir'}. Del otro lado buscan ${joinList(other.seeks).toLowerCase() || 'sin definir'}.` },
-      { label: 'Qué acuerdan', value: acuerdosScore, detail: `${sharedLimits.length ? `En común: ${joinList(sharedLimits)}.` : 'Ningún acuerdo igual.'}${aside(otherLimits)}${clash ? ' Chocan misma habitación y habitaciones separadas.' : ''}` },
-      { label: 'Qué les gusta', value: intereses, detail: `${sharedInterests.length ? `En común: ${joinList(sharedInterests)}.` : 'Ningún interés igual.'}${aside(otherInterests)}` }
+      { label: 'Estilo', value: practicas, detail: `${sharedStyles.length ? `En común: ${joinList(sharedStyles)}.` : 'Ninguna práctica igual.'}${aside(otherStyles)}` },
+      { label: 'Relación', value: relacionScore, detail: `Tú buscas ${joinList(viewer.seeks).toLowerCase() || 'sin definir'}. Del otro lado buscan ${joinList(other.seeks).toLowerCase() || 'sin definir'}.` },
+      { label: 'Acuerdos', value: acuerdosScore, detail: `${sharedLimits.length ? `En común: ${joinList(sharedLimits)}.` : 'Ningún acuerdo igual.'}${aside(otherLimits)}${clash ? ' Chocan misma habitación y habitaciones separadas.' : ''}` },
+      { label: 'Intereses', value: intereses, detail: `${sharedInterests.length ? `En común: ${joinList(sharedInterests)}.` : 'Ningún interés igual.'}${aside(otherInterests)}` }
     ],
     reason: `${practice}, y ${search}. ${limit}`.trim(),
     because: sharedStyles.length ? sharedStyles.slice(0, 2).join(' · ') : 'Prácticas distintas',
