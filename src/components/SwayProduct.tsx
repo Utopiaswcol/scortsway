@@ -771,15 +771,39 @@ function typeLabel(person: Pick<SwayPerson, 'role' | 'profileType'>) {
   return kindOf(person.role);
 }
 
-function Face({ person, size = 'h-[4.75rem] w-[4.75rem]' }: { person: { alias: string; photo: string }; size?: string }) {
+function typeKey(person: Pick<SwayPerson, 'role' | 'profileType'>): ProfilePick {
+  if (person.profileType === 'mujer' || person.profileType === 'pareja' || person.profileType === 'hombre') {
+    return person.profileType;
+  }
+  if (person.role === 'solo_female') return 'mujer';
+  if (person.role === 'couple') return 'pareja';
+  return 'hombre';
+}
+
+function Face({
+  person,
+  size = 'h-[4.75rem] w-[4.75rem]',
+  onOpen,
+}: {
+  person: { alias: string; photo: string };
+  size?: string;
+  onOpen?: () => void;
+}) {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     setFailed(false);
   }, [person.photo]);
-  if (person.photo && !failed) {
-    return <img src={person.photo} alt="" onError={() => setFailed(true)} className={`sway-ring ${size} shrink-0 rounded-full object-cover`} />;
-  }
-  return <span className={`sway-ring flex ${size} shrink-0 items-center justify-center rounded-full bg-[#3a241c] font-sway text-xl text-[#c4a574]`}>{person.alias.slice(0, 1) || '?'}</span>;
+  const face = person.photo && !failed ? (
+    <img src={person.photo} alt="" onError={() => setFailed(true)} className={`sway-ring ${size} shrink-0 rounded-full object-cover`} />
+  ) : (
+    <span className={`sway-ring flex ${size} shrink-0 items-center justify-center rounded-full bg-[#3a241c] font-sway text-xl text-[#c4a574]`}>{person.alias.slice(0, 1) || '?'}</span>
+  );
+  if (!onOpen) return face;
+  return (
+    <button type="button" onClick={onOpen} className="shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4b896]/55" aria-label="Ver foto de perfil">
+      {face}
+    </button>
+  );
 }
 
 function Explore({ mode, city, onOpen }: { mode: Mode; city: string; onOpen: (id: number) => void }) {
@@ -884,8 +908,9 @@ function Pill({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 
 function Card({ person, onOpen, showAffinityLabel = false }: { person: SwayPerson; onOpen: () => void; showAffinityLabel?: boolean }) {
   const kind = typeLabel(person);
+  const tint = `sway-card-${typeKey(person)}`;
   return (
-    <button type="button" onClick={onOpen} className="sway-card w-full rounded-[1.15rem] px-5 py-6 text-left">
+    <button type="button" onClick={onOpen} className={`sway-card ${tint} w-full rounded-[1.15rem] px-5 py-6 text-left`}>
       <div className="flex gap-4">
         <Face person={person} />
         <div className="min-w-0 flex-1">
@@ -969,6 +994,7 @@ function ProfileView({
   const [connectBusy, setConnectBusy] = useState(false);
   const [galleryAdd, setGalleryAdd] = useState(false);
   const [lightbox, setLightbox] = useState<GalleryTile | null>(null);
+  const [faceOpen, setFaceOpen] = useState(false);
   const [focusPostId, setFocusPostId] = useState<number | null>(null);
   const [scrollSection, setScrollSection] = useState<'conexiones' | 'invitaciones' | null>(null);
   const conexionesRef = useRef<HTMLDivElement>(null);
@@ -984,6 +1010,7 @@ function ProfileView({
     setConnectBusy(false);
     setGalleryAdd(false);
     setLightbox(null);
+    setFaceOpen(false);
     setFocusPostId(null);
     setScrollSection(null);
     onOverlayChange?.(false);
@@ -993,9 +1020,9 @@ function ProfileView({
     });
   }, [id]);
   useEffect(() => {
-    onOverlayChange?.(galleryAdd || lightbox != null);
+    onOverlayChange?.(galleryAdd || lightbox != null || faceOpen);
     return () => onOverlayChange?.(false);
-  }, [galleryAdd, lightbox, onOverlayChange]);
+  }, [galleryAdd, lightbox, faceOpen, onOverlayChange]);
   useEffect(() => {
     if (panel !== 'posts' || focusPostId == null) return;
     const node = document.getElementById(`sway-post-${focusPostId}`);
@@ -1084,12 +1111,14 @@ function ProfileView({
     list.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
     setData({ ...data, posts: list });
   };
+  const tone = typeKey(person);
   return (
     <div className="relative px-5 pb-sway-nav pt-5">
+      <div className={`pointer-events-none absolute inset-0 sway-type-${tone}`} />
       <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-48" />
       {onBack && <button type="button" onClick={onBack} className="relative mb-5 text-sm text-[#c4a574]">Volver</button>}
       <div className="relative flex gap-4">
-        <Face person={person} size="h-[6.75rem] w-[6.75rem]" />
+        <Face person={person} size="h-[6.75rem] w-[6.75rem]" onOpen={() => setFaceOpen(true)} />
         <div className="min-w-0 flex-1 pt-0.5">
           <h1 className="sway-name font-sway text-[2.05rem] leading-[1.1] tracking-[0.01em] text-[#f3e6d4]">{person.alias}</h1>
           <p className={`mt-2 text-[0.88rem] tracking-[0.02em] ${kind === 'Pareja' ? 'text-[#c4a574]/85' : 'text-[#f3e6d4]/52'}`}>{kind}</p>
@@ -1404,6 +1433,17 @@ function ProfileView({
           pinned={Boolean(lightbox.pinned)}
         />
       )}
+      {faceOpen && (
+        <ProfileFaceLightbox
+          person={person}
+          mine={Boolean(mine)}
+          onClose={() => setFaceOpen(false)}
+          onSaved={(next) => {
+            setData({ ...data, profile: next });
+            onSelf?.(next);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -1503,6 +1543,100 @@ function galleryTilesFrom(person: SwayPerson, posts: SwayPost[]): GalleryTile[] 
   }
   tiles.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
   return tiles;
+}
+
+function ProfileFaceLightbox({
+  person,
+  mine,
+  onClose,
+  onSaved,
+}: {
+  person: SwayPerson;
+  mine: boolean;
+  onClose: () => void;
+  onSaved: (person: SwayPerson) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const [preview, setPreview] = useState(person.photo || '');
+
+  useEffect(() => {
+    setPreview(person.photo || '');
+    setNote('');
+  }, [person.photo]);
+
+  const pick = async (file: File | null) => {
+    if (!file || busy) return;
+    if (!/^image\/(jpeg|jpg|png|webp)$/i.test(file.type)) {
+      setNote('Usa una foto JPEG, PNG o WebP.');
+      return;
+    }
+    setBusy(true);
+    setNote('');
+    try {
+      const photo = await compressProfilePhoto(file);
+      const result = await swayApi.savePhoto(photo);
+      setPreview(result.profile.photo);
+      onSaved(result.profile);
+      setNote('Foto actualizada.');
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo guardar la foto.');
+    } finally {
+      setBusy(false);
+      if (inputRef.current) inputRef.current.value = '';
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col bg-black/92" role="dialog" aria-modal="true">
+      <div className="flex items-center justify-between px-4 pb-2 pt-4">
+        <div>
+          <p className="text-[0.68rem] tracking-[0.14em] text-[#d4b896]/75">FOTO DE PERFIL</p>
+          <p className="mt-1 font-sway text-[1.35rem] leading-none text-[#f3e6d4]">{person.alias}</p>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#cbb7a4]/28 p-2">
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+      <div className="relative flex min-h-0 flex-1 items-center justify-center px-4 pb-4">
+        {preview ? (
+          <img src={preview} alt="" className="max-h-full max-w-full rounded-[1.1rem] object-contain shadow-[0_18px_48px_rgba(0,0,0,0.45)]" />
+        ) : (
+          <span className="flex h-48 w-48 items-center justify-center rounded-full border border-[#c4a574]/40 bg-[#3a241c] font-sway text-6xl text-[#c4a574]">
+            {person.alias.slice(0, 1) || '?'}
+          </span>
+        )}
+      </div>
+      <div className="border-t border-[#cbb7a4]/15 px-4 py-4">
+        {mine ? (
+          <>
+            <input
+              ref={inputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={(event) => void pick(event.target.files?.[0] || null)}
+            />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => inputRef.current?.click()}
+              className="sway-clay flex h-12 w-full items-center justify-center rounded-2xl text-[0.95rem] tracking-[0.04em] disabled:opacity-50"
+            >
+              {busy ? 'Guardando…' : preview ? 'Cambiar foto' : 'Subir foto'}
+            </button>
+            <p className="mt-2.5 text-center text-[0.68rem] leading-snug text-[#f3e6d4]/42">
+              Calidad media o alta · JPEG, PNG o WebP
+            </p>
+          </>
+        ) : (
+          <p className="text-center text-[0.78rem] tracking-[0.04em] text-[#f3e6d4]/45">Vista ampliada</p>
+        )}
+        {note && <p className={`mt-2.5 text-center text-[0.78rem] ${note.includes('actualizada') ? 'text-[#a8d4b4]' : 'text-[#e7b5a4]'}`}>{note}</p>}
+      </div>
+    </div>
+  );
 }
 
 function GalleryLightbox({
@@ -2621,6 +2755,37 @@ function readAsData(file: File) {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ''));
     reader.onerror = () => reject(new Error('No se pudo leer el archivo.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+/** Keep medium/high quality for the main profile face (larger than onboarding thumbnails). */
+function compressProfilePhoto(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('No se pudo leer la foto.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('No se pudo abrir la foto.'));
+      img.onload = () => {
+        const maxEdge = 1600;
+        const scale = Math.min(1, maxEdge / Math.max(img.width, img.height));
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('No se pudo preparar la foto.'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const quality = scale < 1 ? 0.88 : 0.9;
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = String(reader.result || '');
+    };
     reader.readAsDataURL(file);
   });
 }

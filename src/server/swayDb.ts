@@ -1653,6 +1653,21 @@ export function mountSway(app: Express) {
     res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
   });
 
+  const MAX_PROFILE_PHOTO_CHARS = 4_500_000;
+  app.post('/api/sway/photo', auth, (req, res) => {
+    const me = viewer(req);
+    const photo = String(req.body?.photo || '').trim();
+    if (!photo) return res.status(400).json({ error: 'Elige una foto.' });
+    if (!/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(photo)) {
+      return res.status(400).json({ error: 'Usa una foto JPEG, PNG o WebP.' });
+    }
+    if (photo.length > MAX_PROFILE_PHOTO_CHARS) {
+      return res.status(400).json({ error: 'La foto es demasiado grande. Prueba una de calidad media o alta más liviana.' });
+    }
+    db().prepare('UPDATE profiles SET photo = ? WHERE id = ?').run(photo, me.id);
+    res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
+  });
+
   app.patch('/api/sway/profiles/:id', auth, superMode, (req, res) => {
     const row = rowById(Number(req.params.id));
     if (!row) return res.status(404).json({ error: 'No está en la sala.' });

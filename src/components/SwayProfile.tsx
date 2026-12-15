@@ -31,8 +31,10 @@ export const SwayProfile: React.FC<SwayProfileProps> = ({ person, mine, mineNote
   const hosted = !mine && person.eventsOrganizedCount ? person.eventsOrganizedCount : 0;
   const [albumAsked, setAlbumAsked] = React.useState(false);
 
+  const tone = person.role === 'couple' ? 'pareja' : person.role === 'solo_female' ? 'mujer' : 'hombre';
   return (
     <div className="relative min-h-full bg-black text-white">
+      <div className={`pointer-events-none absolute inset-0 sway-type-${tone}`} />
       <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-56" />
       <div className={`relative px-5 pb-28 ${onBack ? 'pt-4' : 'pt-6'}`}>
         {onBack && (

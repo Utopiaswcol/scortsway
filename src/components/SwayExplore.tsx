@@ -149,6 +149,7 @@ function Card({
   showAffinityLabel?: boolean;
 }) {
   const kind = person.role === 'couple' ? 'Pareja' : person.role === 'solo_female' ? 'Mujer' : 'Hombre';
+  const tint = person.role === 'couple' ? 'sway-card-pareja' : person.role === 'solo_female' ? 'sway-card-mujer' : 'sway-card-hombre';
   const [photoOk, setPhotoOk] = React.useState(true);
   const verified = person.verifiedBadges.length > 0;
   const city = cityName(person.location) || person.location.split('/')[0].trim();
@@ -156,7 +157,7 @@ function Card({
     <button
       type="button"
       onClick={onOpen}
-      className="sway-card relative w-full overflow-hidden rounded-[1.15rem] px-5 py-6 text-left"
+      className={`sway-card ${tint} relative w-full overflow-hidden rounded-[1.15rem] px-5 py-6 text-left`}
     >
       <div className="flex gap-4">
         {photoOk ? (

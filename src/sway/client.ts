@@ -208,6 +208,8 @@ export const swayApi = {
     call<{ profile: SwayPerson }>('/api/sway/adaptive', { method: 'POST', body: JSON.stringify(body) }),
   saveBio: (bio: string) =>
     call<{ profile: SwayPerson }>('/api/sway/bio', { method: 'POST', body: JSON.stringify({ bio }) }),
+  savePhoto: (photo: string) =>
+    call<{ profile: SwayPerson }>('/api/sway/photo', { method: 'POST', body: JSON.stringify({ photo }) }),
   savePrefs: (body: {
     seekGenders: SwaySeekGender[];
     visibleTo?: SwaySeekGender[];

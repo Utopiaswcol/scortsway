@@ -149,6 +149,41 @@
       radial-gradient(ellipse 55% 70% at 92% 10%, rgba(177, 90, 60, 0.2), transparent 52%);
   }
 
+  /* Subtle profile-type atmospheres — still dark SWAY */
+  .sway-type-hombre {
+    background:
+      radial-gradient(ellipse 115% 85% at 8% -12%, rgba(72, 110, 148, 0.22) 0%, rgba(28, 48, 78, 0.12) 34%, transparent 62%),
+      linear-gradient(165deg, rgba(18, 32, 52, 0.55) 0%, rgba(14, 18, 28, 0.18) 48%, transparent 78%);
+  }
+
+  .sway-type-mujer {
+    background:
+      radial-gradient(ellipse 115% 85% at 10% -10%, rgba(200, 96, 118, 0.26) 0%, rgba(122, 42, 56, 0.16) 32%, transparent 60%),
+      linear-gradient(165deg, rgba(52, 14, 24, 0.58) 0%, rgba(28, 8, 14, 0.2) 48%, transparent 78%);
+  }
+
+  .sway-type-pareja {
+    background:
+      radial-gradient(ellipse 90% 70% at 4% -8%, rgba(72, 110, 148, 0.16) 0%, transparent 48%),
+      radial-gradient(ellipse 90% 70% at 96% -6%, rgba(200, 96, 118, 0.18) 0%, transparent 48%),
+      linear-gradient(135deg, rgba(22, 34, 52, 0.42) 0%, rgba(36, 14, 24, 0.36) 52%, rgba(18, 12, 22, 0.12) 100%);
+  }
+
+  .sway-card-hombre {
+    background:
+      linear-gradient(145deg, rgba(28, 44, 68, 0.34) 0%, rgba(78, 32, 40, 0.62) 55%, rgba(52, 22, 30, 0.78) 100%);
+  }
+
+  .sway-card-mujer {
+    background:
+      linear-gradient(145deg, rgba(78, 28, 42, 0.88) 0%, rgba(78, 32, 40, 0.78) 48%, rgba(58, 18, 28, 0.82) 100%);
+  }
+
+  .sway-card-pareja {
+    background:
+      linear-gradient(135deg, rgba(32, 44, 66, 0.42) 0%, rgba(78, 32, 44, 0.76) 48%, rgba(48, 24, 40, 0.8) 100%);
+  }
+
   .sway-bar {
     background: linear-gradient(90deg, #c4a574 0%, #d06a45 58%, #8d3e28 100%);
   }
