@@ -1882,26 +1882,45 @@ function ProfileFaceLightbox({
   };
 
   return (
-    <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col bg-black/92" role="dialog" aria-modal="true">
-      <div className="flex items-center justify-between px-4 pb-2 pt-4">
+    <div
+      className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col"
+      style={{
+        background:
+          'radial-gradient(ellipse 120% 70% at 50% -8%, rgba(200, 133, 78, 0.22) 0%, transparent 48%), linear-gradient(180deg, #3a1418 0%, #261014 42%, #1c0d10 100%)',
+      }}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className="flex shrink-0 items-center justify-between px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
         <div>
-          <p className="text-[0.68rem] tracking-[0.14em] text-[#d4b896]/75">FOTO DE PERFIL</p>
+          <p className="text-[0.68rem] tracking-[0.14em] text-[#d4b896]/85">FOTO DE PERFIL</p>
           <p className="mt-1 font-sway text-[1.35rem] leading-none text-[#f3e6d4]">{person.alias}</p>
         </div>
-        <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#cbb7a4]/28 p-2">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Cerrar"
+          className="rounded-full border border-[#cbb7a4]/40 bg-[#2a1814]/70 p-2.5 text-[#f3e6d4]"
+        >
           <X className="h-4 w-4" />
         </button>
       </div>
-      <div className="relative flex min-h-0 flex-1 items-center justify-center px-4 pb-4">
+
+      <div className="relative flex min-h-0 flex-1 items-center justify-center px-5 py-3">
         {preview ? (
-          <img src={preview} alt="" className="max-h-full max-w-full rounded-[1.1rem] object-contain shadow-[0_18px_48px_rgba(0,0,0,0.45)]" />
+          <img
+            src={preview}
+            alt=""
+            className="max-h-full max-w-full rounded-[1.15rem] object-contain shadow-[0_12px_40px_rgba(20,4,6,0.35)] ring-1 ring-[#d4b896]/25"
+          />
         ) : (
-          <span className="flex h-48 w-48 items-center justify-center rounded-full border border-[#c4a574]/40 bg-[#3a241c] font-sway text-6xl text-[#c4a574]">
+          <span className="flex h-52 w-52 items-center justify-center rounded-full border border-[#c4a574]/45 bg-[#3a241c] font-sway text-6xl text-[#c4a574]">
             {person.alias.slice(0, 1) || '?'}
           </span>
         )}
       </div>
-      <div className="border-t border-[#cbb7a4]/15 px-4 py-4">
+
+      <div className="shrink-0 border-t border-[#cbb7a4]/28 bg-[#221014]/95 px-4 pb-[max(1.1rem,env(safe-area-inset-bottom))] pt-4 backdrop-blur-md">
         {mine ? (
           <>
             <input
@@ -1919,14 +1938,18 @@ function ProfileFaceLightbox({
             >
               {busy ? 'Guardando…' : preview ? 'Cambiar foto' : 'Subir foto'}
             </button>
-            <p className="mt-2.5 text-center text-[0.68rem] leading-snug text-[#f3e6d4]/42">
-              Calidad media o alta · JPEG, PNG o WebP
+            <p className="mt-2.5 text-center text-[0.72rem] leading-snug text-[#f3e6d4]/55">
+              JPEG, PNG o WebP · se guarda al elegirla
             </p>
           </>
         ) : (
-          <p className="text-center text-[0.78rem] tracking-[0.04em] text-[#f3e6d4]/45">Vista ampliada</p>
+          <p className="text-center text-[0.82rem] tracking-[0.04em] text-[#f3e6d4]/60">Vista ampliada</p>
         )}
-        {note && <p className={`mt-2.5 text-center text-[0.78rem] ${note.includes('actualizada') ? 'text-[#a8d4b4]' : 'text-[#e7b5a4]'}`}>{note}</p>}
+        {note && (
+          <p className={`mt-2.5 text-center text-[0.8rem] ${note.includes('actualizada') ? 'text-[#a8d4b4]' : 'text-[#e7b5a4]'}`}>
+            {note}
+          </p>
+        )}
       </div>
     </div>
   );
