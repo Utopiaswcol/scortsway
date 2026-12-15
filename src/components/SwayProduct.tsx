@@ -58,6 +58,7 @@ export const SwayProduct: React.FC = () => {
   const [openId, setOpenId] = useState<number | null>(null);
   const [chatId, setChatId] = useState<number | null>(null);
   const [notices, setNotices] = useState(false);
+  const [noticeUnread, setNoticeUnread] = useState(0);
   const [sheet, setSheet] = useState(false);
   const [sheetOrigin, setSheetOrigin] = useState<'nav' | 'profile'>('nav');
   const [childOverlay, setChildOverlay] = useState(false);
@@ -66,6 +67,17 @@ export const SwayProduct: React.FC = () => {
   const [draftType, setDraftType] = useState<ProfilePick | ''>('');
   const [draftAnswers, setDraftAnswers] = useState<number[]>([]);
   const [adaptiveOn, setAdaptiveOn] = useState(false);
+
+  const refreshNoticeUnread = () => {
+    if (!loadToken()) {
+      setNoticeUnread(0);
+      return;
+    }
+    swayApi
+      .notices()
+      .then((data) => setNoticeUnread(Math.max(0, Number(data.unread) || 0)))
+      .catch(() => setNoticeUnread(0));
+  };
 
   useEffect(() => {
     const token = loadToken();
@@ -84,8 +96,16 @@ export const SwayProduct: React.FC = () => {
         setOpenId(data.profile.previewProfileId);
         setTab('explore');
       }
+      refreshNoticeUnread();
     }).catch(() => saveToken(''));
   }, []);
+
+  useEffect(() => {
+    if (gate !== 'app' || !me) return;
+    refreshNoticeUnread();
+    const timer = window.setInterval(refreshNoticeUnread, 45_000);
+    return () => window.clearInterval(timer);
+  }, [gate, me?.id, profileRev, notices]);
 
   const clearPreview = () => {
     try { sessionStorage.removeItem('sway_preview_open'); } catch { /* ignore */ }
@@ -285,7 +305,7 @@ export const SwayProduct: React.FC = () => {
           </div>
         )}
         {chatId === null && openId === null && tab === 'feed' && (
-          <Feed mode={mode} onOpen={openPerson} onCompose={() => openCompose('nav')} onNotify={() => setNotices(true)} onOverlayChange={setChildOverlay} />
+          <Feed mode={mode} onOpen={openPerson} onCompose={() => openCompose('nav')} onNotify={() => setNotices(true)} noticeUnread={noticeUnread} onOverlayChange={setChildOverlay} />
         )}
         {chatId === null && openId === null && tab === 'explore' && (
           <Explore mode={mode} city={cityName(me?.city || 'Bogotá')} onOpen={openPerson} />
@@ -294,6 +314,7 @@ export const SwayProduct: React.FC = () => {
           <Inbox
             onOpen={(id) => setChatId(id)}
             onNotify={() => setNotices(true)}
+            noticeUnread={noticeUnread}
           />
         )}
         {chatId === null && openId === null && tab === 'dual_profile' && me && (
@@ -351,12 +372,20 @@ export const SwayProduct: React.FC = () => {
       )}
       {notices && (
         <Notices
-          onClose={() => setNotices(false)}
+          onClose={() => {
+            setNotices(false);
+            refreshNoticeUnread();
+          }}
           onOpen={(id) => {
             setNotices(false);
+            refreshNoticeUnread();
             openPerson(id);
           }}
-          onChanged={() => setProfileRev((value) => value + 1)}
+          onChanged={() => {
+            setProfileRev((value) => value + 1);
+            refreshNoticeUnread();
+          }}
+          onUnread={setNoticeUnread}
         />
       )}
       {sheet && me && !hardLocked && (
@@ -1311,6 +1340,7 @@ function ProfileView({
   const [verifyOpen, setVerifyOpen] = useState(false);
   const [knowOpen, setKnowOpen] = useState(false);
   const [knowBusy, setKnowBusy] = useState(false);
+  const [actionNote, setActionNote] = useState('');
   const [focusPostId, setFocusPostId] = useState<number | null>(null);
   const [scrollSection, setScrollSection] = useState<'conexiones' | 'invitaciones' | null>(null);
   const conexionesRef = useRef<HTMLDivElement>(null);
@@ -1330,6 +1360,7 @@ function ProfileView({
     setVerifyOpen(false);
     setKnowOpen(false);
     setKnowBusy(false);
+    setActionNote('');
     setFocusPostId(null);
     setScrollSection(null);
     onOverlayChange?.(false);
@@ -1389,20 +1420,36 @@ function ProfileView({
   const onConnectTap = async () => {
     if (connectBusy || status === 'pending_in') return;
     setConnectBusy(true);
+    setActionNote('');
     try {
       if (status === 'none') {
         const next = await swayApi.connect(person.id);
-        setData({ ...data, profile: next.profile, posts: next.profile.connected ? data.posts : [] });
-        if (next.profile.connected) await load();
+        if (!next.profile) throw new Error('No se pudo enviar la solicitud.');
+        setData({
+          ...data,
+          profile: next.profile,
+          posts: next.profile.connected ? data.posts : [],
+          chatOpen: next.profile.connected ? true : data.chatOpen,
+        });
+        setActionNote(next.profile.connected ? 'Conectados.' : 'Solicitud enviada · Pendiente');
+        await load();
       } else if (status === 'pending_out') {
         const next = await swayApi.disconnect(person.id);
-        if (next.profile) setData({ ...data, profile: next.profile, posts: [] });
+        if (next.profile) {
+          setData({ ...data, profile: next.profile, posts: [] });
+          setActionNote('Solicitud cancelada.');
+        }
+        await load();
       } else if (status === 'connected') {
         const next = await swayApi.disconnect(person.id);
-        if (next.profile) setData({ ...data, profile: next.profile, posts: [] });
+        if (next.profile) {
+          setData({ ...data, profile: next.profile, posts: [], chatOpen: data.chatOpen });
+          setActionNote('Conexión quitada.');
+        }
+        await load();
       }
-    } catch {
-      /* keep current */
+    } catch (err) {
+      setActionNote(err instanceof Error ? err.message : 'No se pudo conectar.');
     } finally {
       setConnectBusy(false);
     }
@@ -1410,21 +1457,36 @@ function ProfileView({
   const onInviteRespond = async (action: 'accept' | 'reject') => {
     if (connectBusy) return;
     setConnectBusy(true);
+    setActionNote('');
     try {
       const next = action === 'accept'
         ? await swayApi.acceptConnect(person.id)
         : await swayApi.rejectConnect(person.id);
       if (next.profile) {
-        setData({ ...data, profile: next.profile, posts: next.profile.connected ? data.posts : [] });
+        setData({
+          ...data,
+          profile: next.profile,
+          posts: next.profile.connected ? data.posts : [],
+          chatOpen: next.profile.connected ? true : data.chatOpen,
+        });
+        setActionNote(action === 'accept' ? 'Conectados. Ya puedes escribir.' : 'Solicitud rechazada.');
         if (next.profile.connected) await load();
       } else if (action === 'reject') {
         await load();
       }
-    } catch {
-      /* keep current */
+    } catch (err) {
+      setActionNote(err instanceof Error ? err.message : 'No se pudo responder.');
     } finally {
       setConnectBusy(false);
     }
+  };
+  const onMessageTap = () => {
+    setActionNote('');
+    if (data.chatOpen || status === 'connected') {
+      onChat();
+      return;
+    }
+    setActionNote('El chat se abre con ✅ Verificado (tuyo o suyo) o cuando estén conectados.');
   };
   const applyPostChange = (next: SwayPost) => {
     const list = data.posts.map((item) => (item.id === next.id ? next : { ...item, pinned: next.pinned && item.id !== next.id ? false : item.pinned }));
@@ -1466,6 +1528,64 @@ function ProfileView({
           <Checks person={person} />
         </div>
       </div>
+
+      {!mine && status === 'pending_in' && (
+        <div className="relative z-10 mt-4 space-y-2.5">
+          <p className="text-center text-[0.78rem] tracking-[0.04em] text-[#e2c89a]/85">Quiere conectar contigo</p>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              disabled={connectBusy}
+              onClick={() => void onInviteRespond('accept')}
+              className="h-12 rounded-2xl border border-[#6a9e7a]/75 bg-[#1a2a1e]/55 text-[0.92rem] tracking-[0.04em] text-[#a8d4b4] disabled:opacity-50"
+            >
+              {connectBusy ? '…' : 'Aceptar'}
+            </button>
+            <button
+              type="button"
+              disabled={connectBusy}
+              onClick={() => void onInviteRespond('reject')}
+              className="h-12 rounded-2xl border border-[#d06a45]/55 bg-[#2a1014]/45 text-[0.92rem] tracking-[0.04em] text-[#e7b5a4] disabled:opacity-50"
+            >
+              {connectBusy ? '…' : 'Rechazar'}
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={onMessageTap}
+            className={`sway-outline flex h-11 w-full items-center justify-center gap-2 rounded-2xl ${!data.chatOpen && status !== 'connected' ? 'opacity-70' : ''}`}
+          >
+            <Pencil className="h-4 w-4" />
+            Mensaje
+          </button>
+        </div>
+      )}
+      {!mine && status !== 'pending_in' && (
+        <div className="relative z-10 mt-4 grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={onMessageTap}
+            className={`sway-outline flex h-12 items-center justify-center gap-2 rounded-2xl ${!data.chatOpen && status !== 'connected' ? 'opacity-70' : ''}`}
+          >
+            <Pencil className="h-4 w-4" />
+            Mensaje
+          </button>
+          <button
+            type="button"
+            disabled={connectBusy}
+            onClick={() => void onConnectTap()}
+            className={`h-12 rounded-2xl border ${connectClass} disabled:opacity-50`}
+          >
+            {connectBusy ? '…' : connectLabel}
+          </button>
+        </div>
+      )}
+      {!mine && actionNote && (
+        <p className={`relative z-10 mt-2 text-center text-[0.72rem] ${/enviada|Conectados|Pendiente/i.test(actionNote) ? 'text-[#a8d4b4]' : 'text-[#e7b5a4]'}`}>
+          {actionNote}
+        </p>
+      )}
+
       {mine && !person.verifiedApp && (
         <div className="sway-card relative mt-4 rounded-[1.05rem] px-4 py-3.5">
           <p className="text-[0.68rem] tracking-[0.12em] text-[#d4b896]/70">VERIFICACIÓN OFICIAL</p>
@@ -1492,7 +1612,7 @@ function ProfileView({
         <p className="relative mt-3 text-[0.72rem] leading-relaxed text-[#d4b896]/65">{person.verificationNote}</p>
       )}
       {!mine && (
-        <div className="relative mt-3.5 space-y-2">
+        <div className="relative z-10 mt-3.5 space-y-2">
           {(person.communityCount || 0) > 0 && (
             <p className="text-[0.72rem] leading-relaxed text-[#e08a62]/75">
               {(person.communityNames || []).slice(0, 3).join(', ')}
@@ -1591,44 +1711,6 @@ function ProfileView({
           </button>
         </div>
       )}
-      {!mine && status === 'pending_in' && (
-        <div className="relative mt-4 space-y-2.5">
-          <p className="text-center text-[0.78rem] tracking-[0.04em] text-[#e2c89a]/85">Quiere conectar contigo</p>
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              disabled={connectBusy}
-              onClick={() => void onInviteRespond('accept')}
-              className="h-12 rounded-2xl border border-[#6a9e7a]/75 bg-[#1a2a1e]/55 text-[0.92rem] tracking-[0.04em] text-[#a8d4b4] disabled:opacity-50"
-            >
-              {connectBusy ? '…' : 'Aceptar'}
-            </button>
-            <button
-              type="button"
-              disabled={connectBusy}
-              onClick={() => void onInviteRespond('reject')}
-              className="h-12 rounded-2xl border border-[#d06a45]/55 bg-[#2a1014]/45 text-[0.92rem] tracking-[0.04em] text-[#e7b5a4] disabled:opacity-50"
-            >
-              {connectBusy ? '…' : 'Rechazar'}
-            </button>
-          </div>
-          <button type="button" disabled={!data.chatOpen} onClick={onChat} className="sway-outline flex h-11 w-full items-center justify-center gap-2 rounded-2xl disabled:opacity-40"><Pencil className="h-4 w-4" />Mensaje</button>
-        </div>
-      )}
-      {!mine && status !== 'pending_in' && (
-        <div className="relative mt-4 grid grid-cols-2 gap-2.5">
-          <button type="button" disabled={!data.chatOpen} onClick={onChat} className="sway-outline flex h-12 items-center justify-center gap-2 rounded-2xl disabled:opacity-40"><Pencil className="h-4 w-4" />Mensaje</button>
-          <button
-            type="button"
-            disabled={connectBusy}
-            onClick={() => void onConnectTap()}
-            className={`h-12 rounded-2xl border ${connectClass} disabled:opacity-50`}
-          >
-            {connectBusy ? '…' : connectLabel}
-          </button>
-        </div>
-      )}
-      {!mine && !data.chatOpen && <p className="relative mt-3 text-xs text-[#f3e6d4]/40">El chat espera perfiles activos y verificación azul.</p>}
       {mode === 'super' && !mine && <button type="button" className="relative mt-3 text-sm text-[#d06a45]" onClick={() => setEditing((value) => !value)}>Editar este perfil</button>}
       {editing && mine && (
         <TasteEditor
@@ -2481,7 +2563,26 @@ function Editor({ person, viewer, onSaved }: { person: SwayPerson; viewer: SwayP
   );
 }
 
-function Feed({ mode, onOpen, onCompose, onNotify, onOverlayChange }: { mode: Mode; onOpen: (id: number) => void; onCompose?: () => void; onNotify?: () => void; onOverlayChange?: (open: boolean) => void }) {
+function NotifyBell({ unread, onClick }: { unread: number; onClick: () => void }) {
+  const count = Math.max(0, Math.min(99, Math.round(unread)));
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={count > 0 ? `Notificaciones, ${count} sin leer` : 'Notificaciones'}
+      className="relative mt-1 flex h-11 w-11 items-center justify-center rounded-full border border-[#cbb7a4]/28 bg-[#2a1014]/55 text-[#f3e6d4]/75"
+    >
+      <Bell className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.3} />
+      {count > 0 && (
+        <span className="absolute -right-0.5 -top-0.5 flex h-[1.05rem] min-w-[1.05rem] items-center justify-center rounded-full border border-[#3a1418] bg-[#c47852] px-1 text-[0.58rem] font-medium tabular-nums leading-none text-[#1a0a0c]">
+          {count > 9 ? '9+' : count}
+        </span>
+      )}
+    </button>
+  );
+}
+
+function Feed({ mode, onOpen, onCompose, onNotify, noticeUnread = 0, onOverlayChange }: { mode: Mode; onOpen: (id: number) => void; onCompose?: () => void; onNotify?: () => void; noticeUnread?: number; onOverlayChange?: (open: boolean) => void }) {
   const [tab, setTab] = useState<'para-ti' | 'conexiones' | 'eventos'>('para-ti');
   const [posts, setPosts] = useState<SwayPost[]>([]);
   const [events, setEvents] = useState<SwayEvent[]>([]);
@@ -2538,16 +2639,7 @@ function Feed({ mode, onOpen, onCompose, onNotify, onOverlayChange }: { mode: Mo
           <p className="font-sway text-[3.15rem] leading-none tracking-[0.03em] text-[#f3e6d4]">SWAY</p>
           <h1 className="mt-3 font-sway text-[1.55rem] font-medium tracking-[0.04em] text-[#f3e6d4]/58">Inicio</h1>
         </div>
-        {onNotify && (
-          <button
-            type="button"
-            onClick={onNotify}
-            aria-label="Notificaciones"
-            className="mt-2 flex h-11 w-11 items-center justify-center rounded-full border border-[#cbb7a4]/28 bg-[#2a1014]/55 text-[#f3e6d4]/75"
-          >
-            <Bell className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.3} />
-          </button>
-        )}
+        {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
       </div>
       <div className="scrollbar-none mt-6 flex gap-3 overflow-x-auto pb-1">
         {strip.map((person) => (
@@ -4045,7 +4137,7 @@ function AdaptiveFlow({ type, onDone }: { type: ProfilePick; onDone: (profile: S
   );
 }
 
-function Inbox({ onOpen, onNotify }: { onOpen: (id: number) => void; onNotify?: () => void }) {
+function Inbox({ onOpen, onNotify, noticeUnread = 0 }: { onOpen: (id: number) => void; onNotify?: () => void; noticeUnread?: number }) {
   const [threads, setThreads] = useState<SwayInboxThread[]>([]);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
@@ -4063,16 +4155,7 @@ function Inbox({ onOpen, onNotify }: { onOpen: (id: number) => void; onNotify?: 
           <h1 className="mt-2 font-sway text-[2.55rem] leading-none tracking-[0.02em] text-[#f3e6d4]">Mensajes</h1>
           <p className="mt-2 text-sm text-[#f3e6d4]/48">Solo chats. Las alertas viven en Notificaciones.</p>
         </div>
-        {onNotify && (
-          <button
-            type="button"
-            onClick={onNotify}
-            aria-label="Notificaciones"
-            className="mt-1 flex h-11 w-11 items-center justify-center rounded-full border border-[#cbb7a4]/28 bg-[#2a1014]/55 text-[#f3e6d4]/75"
-          >
-            <Bell className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.3} />
-          </button>
-        )}
+        {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
       </div>
       <div className="mt-6 space-y-2.5">
         {loading && <p className="text-sm text-[#f3e6d4]/42">Cargando.</p>}
@@ -4104,10 +4187,33 @@ function Inbox({ onOpen, onNotify }: { onOpen: (id: number) => void; onNotify?: 
   );
 }
 
-function Notices({ onClose, onOpen, onChanged }: { onClose: () => void; onOpen?: (id: number) => void; onChanged?: () => void }) {
+function Notices({
+  onClose,
+  onOpen,
+  onChanged,
+  onUnread,
+}: {
+  onClose: () => void;
+  onOpen?: (id: number) => void;
+  onChanged?: () => void;
+  onUnread?: (count: number) => void;
+}) {
   const [items, setItems] = useState<{ id: string; fromId?: number; alias: string; photo: string; text: string; affinity?: number | null; kind?: string }[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const reload = () => swayApi.notices().then((data) => setItems(data.notices)).catch(() => setItems([]));
+  const reload = async () => {
+    try {
+      const data = await swayApi.notices();
+      setItems(data.notices);
+      onUnread?.(Math.max(0, Number(data.unread) || 0));
+      const ids = data.notices.map((item) => item.id);
+      if (ids.length > 0) {
+        await swayApi.readNotices(ids);
+        onUnread?.(0);
+      }
+    } catch {
+      setItems([]);
+    }
+  };
   useEffect(() => { void reload(); }, []);
   const respond = async (fromId: number, noticeId: string, action: 'accept' | 'reject') => {
     if (busyId) return;

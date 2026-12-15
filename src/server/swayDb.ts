@@ -284,6 +284,12 @@ function db() {
       reviewed_at TEXT NOT NULL DEFAULT ''
     );
     CREATE INDEX IF NOT EXISTS verification_requests_user_idx ON verification_requests (user_id, created_at DESC);
+    CREATE TABLE IF NOT EXISTS notice_reads (
+      user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      notice_id TEXT NOT NULL,
+      read_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (user_id, notice_id)
+    );
     CREATE TABLE IF NOT EXISTS event_requests (
       event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
       user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -427,6 +433,12 @@ function migrate() {
       reviewed_at TEXT NOT NULL DEFAULT ''
     );
     CREATE INDEX IF NOT EXISTS verification_requests_user_idx ON verification_requests (user_id, created_at DESC);
+    CREATE TABLE IF NOT EXISTS notice_reads (
+      user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      notice_id TEXT NOT NULL,
+      read_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (user_id, notice_id)
+    );
   `);
   migrateFollowsToConnections();
   // Legacy follows → connections; keep table shell, clear orphan rows.
@@ -1115,7 +1127,10 @@ function previewIdsOf(row: Pick<ProfileRow, 'preview_ids' | 'preview_profile_id'
 }
 
 function canWrite(a: ProfileRow, b: ProfileRow) {
-  return Boolean(a.active && b.active && (a.verified_app || b.verified_app));
+  if (!a.active || !b.active) return false;
+  // Chat opens with official ✅ on either side, or once both are connected.
+  if (a.verified_app || b.verified_app) return true;
+  return isConnected(a.id, b.id);
 }
 
 type MessageMediaKind = 'image' | 'video';
@@ -2258,7 +2273,9 @@ export function mountSway(app: Express) {
     const me = viewer(req);
     const other = rowById(Number(req.params.id));
     if (!other) return res.status(404).json({ error: 'No está en la sala.' });
-    if (other.id !== me.id && !canWrite(me, other)) return res.status(403).json({ error: 'El chat se abre si los dos están activos y alguno tiene la verificación de la app.' });
+    if (other.id !== me.id && !canWrite(me, other)) {
+      return res.status(403).json({ error: 'El chat se abre con ✅ Verificado (tuyo o suyo) o cuando están conectados.' });
+    }
     db().prepare(`UPDATE messages SET delivery_state = 'delivered'
       WHERE recipient_id = ? AND sender_id = ? AND delivery_state = 'sent'`).run(me.id, other.id);
     const rows = db().prepare(`SELECT id, sender_id, recipient_id, body, created_at, media, delivery_state, media_acceptance FROM messages
@@ -2282,7 +2299,9 @@ export function mountSway(app: Express) {
     const me = viewer(req);
     const other = rowById(Number(req.params.id));
     if (!other) return res.status(404).json({ error: 'No está en la sala.' });
-    if (!canWrite(me, other)) return res.status(403).json({ error: 'El chat se abre si los dos están activos y alguno tiene la verificación de la app.' });
+    if (!canWrite(me, other)) {
+      return res.status(403).json({ error: 'El chat se abre con ✅ Verificado (tuyo o suyo) o cuando están conectados.' });
+    }
     const body = String(req.body?.body || '').trim().slice(0, 280);
     const parsed = sanitizeIncomingMedia(req.body?.media);
     if (parsed.ok === false) return res.status(400).json({ error: parsed.error });
@@ -2500,7 +2519,25 @@ export function mountSway(app: Express) {
       if (a.kind !== 'connect' && b.kind !== 'connect' && aHot !== bHot) return bHot - aHot;
       return String(b.at).localeCompare(String(a.at));
     });
-    res.json({ notices: unique.slice(0, 16).map(({ rank: _rank, ...rest }) => rest) });
+    const notices = unique.slice(0, 16).map(({ rank: _rank, ...rest }) => rest);
+    const readIds = new Set(
+      (db().prepare('SELECT notice_id AS id FROM notice_reads WHERE user_id = ?').all(me.id) as { id: string }[])
+        .map((row) => row.id)
+    );
+    const unread = notices.filter((item) => !readIds.has(item.id)).length;
+    res.json({ notices, unread });
+  });
+
+  app.post('/api/sway/notices/read', auth, (req, res) => {
+    const me = viewer(req);
+    const raw = Array.isArray(req.body?.ids) ? req.body.ids.map(String) : [];
+    const ids = [...new Set(raw.map((id: string) => id.trim()).filter(Boolean))].slice(0, 40);
+    const mark = db().prepare(
+      `INSERT INTO notice_reads (user_id, notice_id) VALUES (?, ?)
+       ON CONFLICT(user_id, notice_id) DO NOTHING`
+    );
+    for (const id of ids) mark.run(me.id, id);
+    res.json({ ok: true });
   });
 
   app.get('/api/sway/inbox', auth, (req, res) => {

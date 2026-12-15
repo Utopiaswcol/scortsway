@@ -361,6 +361,12 @@ export const swayApi = {
         affinity?: number | null;
         kind?: string;
       }[];
+      unread: number;
     }>('/api/sway/notices'),
+  readNotices: (ids: string[]) =>
+    call<{ ok: boolean }>('/api/sway/notices/read', {
+      method: 'POST',
+      body: JSON.stringify({ ids }),
+    }),
   strip: () => call<{ people: SwayPerson[] }>('/api/sway/strip')
 };
