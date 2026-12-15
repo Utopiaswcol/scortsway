@@ -1169,7 +1169,7 @@ function planFieldsOf(row: Pick<ProfileRow, 'id' | 'plan_seeking' | 'plan_until'
     const mode = activePlanMode(row);
     return {
       planSeeking: mode,
-      planLabel: mode === 'hoy' ? 'Busca plan · Hoy' : mode === 'semana' ? 'Busca plan · Esta semana' : '',
+      planLabel: mode === 'hoy' ? 'Buscando plan: Hoy' : mode === 'semana' ? 'Buscando plan: Esta semana' : '',
       planUntil: mode ? String(row.plan_until || '') : '',
     };
   } catch {
@@ -2112,11 +2112,11 @@ export function mountSway(app: Express) {
       }[];
       const listed = events
         .filter((event) => {
-          if (event.hostId === me.id) return true;
-          // Privado: solo en el perfil del anfitrión (no en el feed).
+          // Privado: solo en Mis eventos del perfil (dueño + conexiones), nunca en Eventos general.
           if ((event.visibility || 'public') === 'private') return false;
           const host = rowById(event.hostId);
           if (!host) return false;
+          if (event.hostId === me.id) return true;
           return canSeePublicInFeed(host, me);
         })
         .map((event) => packEventCard(event, me.id));

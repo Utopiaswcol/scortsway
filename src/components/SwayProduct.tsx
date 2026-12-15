@@ -1041,7 +1041,7 @@ function Explore({ mode, city, onOpen }: { mode: Mode; city: string; onOpen: (id
           <Pill on={role === 'solo_female'} onClick={() => setRole((value) => (value === 'solo_female' ? '' : 'solo_female'))}>Mujer</Pill>
           <Pill on={role === 'solo_male'} onClick={() => setRole((value) => (value === 'solo_male' ? '' : 'solo_male'))}>Hombre</Pill>
         </div>
-        <div className="mt-7 space-y-7">
+        <div className="mt-7 space-y-8">
           {people.length === 0 && (
             <p className="sway-card rounded-[1.1rem] px-5 py-10 text-center font-sway text-lg text-[#f3e6d4]/48">
               {picked ? `Nadie en ${picked} con estos filtros.` : 'Nadie con estos filtros.'}
@@ -1070,26 +1070,43 @@ function Pill({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 
 function Card({ person, onOpen, showAffinityLabel = false }: { person: SwayPerson; onOpen: () => void; showAffinityLabel?: boolean }) {
   const kind = typeLabel(person);
-  const tint = `sway-card-${typeKey(person)}`;
+  const tone = typeKey(person);
+  const tint = `sway-card-${tone}`;
+  const pct = affinityPct(person.affinity);
+  const topBars = [...(person.bars || [])]
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 2)
+    .map((bar) => {
+      const label = bar.label === 'Estilo' ? 'Prácticas' : bar.label;
+      const value = affinityPct(bar.value);
+      return value == null ? '' : `${label} ${value}%`;
+    })
+    .filter(Boolean)
+    .join(' · ');
   return (
-    <button type="button" onClick={onOpen} className={`sway-card ${tint} w-full rounded-[1.15rem] px-5 py-6 text-left`}>
-      <div className="flex gap-4">
+    <button type="button" onClick={onOpen} className={`sway-card sway-explore-card ${tint} w-full rounded-[1.15rem] px-4 py-4 text-left`}>
+      <div className="flex items-start gap-3.5">
         <Face person={person} />
         <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-3.5">
-            <div className="min-w-0 flex-1 pr-1">
-              <p className="sway-name font-sway text-[1.32rem] leading-[1.2] tracking-[0.01em] text-[#f3e6d4]">{person.alias}</p>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1 pt-0.5">
+              <p className="sway-name font-sway text-[1.28rem] leading-[1.15] tracking-[0.01em] text-[#f3e6d4]">{person.alias}</p>
               <Checks person={person} />
-              <p className={`mt-3 text-[0.88rem] tracking-[0.02em] ${kind === 'Pareja' ? 'text-[#c4a574]/80' : 'text-[#f3e6d4]/55'}`}>{kind}</p>
-              <p className="mt-2 inline-flex items-center gap-1 text-[0.78rem] tracking-[0.03em] text-[#f3e6d4]/38">
+              <p className={`mt-2 text-[0.82rem] tracking-[0.02em] ${kind === 'Pareja' ? 'text-[#c4a574]/80' : 'text-[#f3e6d4]/55'}`}>{kind}</p>
+              <p className="mt-1.5 inline-flex items-center gap-1 text-[0.74rem] tracking-[0.03em] text-[#f3e6d4]/38">
                 <MapPin className="h-3 w-3 shrink-0 opacity-70" strokeWidth={1.25} />
                 {person.city}
               </p>
             </div>
-            <div className="shrink-0 self-start pt-0.5 text-right">
-              <p className="sway-affinity text-[2.55rem] leading-none">{affinityPct(person.affinity)}%</p>
+            <div className="shrink-0 self-start text-right">
+              {pct != null && <p className="sway-affinity text-[2.35rem] leading-none">{pct}%</p>}
               {showAffinityLabel && (
-                <p className="mt-1.5 text-[0.58rem] tracking-[0.12em] text-[#d4b896]/65">Afinidad</p>
+                <p className="mt-1 text-[0.55rem] tracking-[0.12em] text-[#d4b896]/65">Afinidad</p>
+              )}
+              {topBars && (
+                <p className="mt-1.5 max-w-[8.2rem] text-[0.58rem] leading-snug tracking-[0.02em] text-[#f3e6d4]/48">
+                  {topBars}
+                </p>
               )}
             </div>
           </div>
@@ -1108,68 +1125,149 @@ function PlanSeekControl({
 }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
+  const [confirm, setConfirm] = useState<'hoy' | 'semana' | 'off' | null>(null);
   const mode = person.planSeeking || null;
-  const setMode = async (next: '' | 'hoy' | 'semana') => {
+  const statusLabel =
+    mode === 'hoy' ? 'Buscando plan: Hoy' : mode === 'semana' ? 'Buscando plan: Esta semana' : '';
+
+  const apply = async (next: '' | 'hoy' | 'semana') => {
     if (busy) return;
     setBusy(true);
     setNote('');
     try {
       const result = await swayApi.setPlan(next);
       onSaved(result.profile);
+      setConfirm(null);
+      setNote(
+        next === 'hoy'
+          ? 'Buscando plan: Hoy'
+          : next === 'semana'
+            ? 'Buscando plan: Esta semana'
+            : 'Busca plan desactivado.'
+      );
     } catch (err) {
       setNote(err instanceof Error ? err.message : 'No se pudo actualizar.');
     } finally {
       setBusy(false);
     }
   };
+
+  const askMode = (next: 'hoy' | 'semana') => {
+    if (busy) return;
+    if (mode === next) return;
+    setNote('');
+    setConfirm(next);
+  };
+
   return (
-    <div className="sway-card relative mt-4 rounded-[1.05rem] px-4 py-3.5">
+    <div
+      className={`sway-card relative mt-4 rounded-[1.05rem] px-4 py-3.5 ${
+        mode ? 'border border-[#a8d4b4]/35 bg-[#1a2a1e]/35' : ''
+      }`}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[0.68rem] tracking-[0.12em] text-[#d4b896]/70">BUSCA PLAN</p>
-          <p className="mt-1.5 text-sm leading-relaxed text-[#f3e6d4]/68">
-            {mode
-              ? `Activo: ${mode === 'hoy' ? 'hoy' : 'esta semana'}. Se apaga solo al vencer.`
-              : 'Enciéndelo si buscas plan para hoy o esta semana.'}
-          </p>
+          {mode ? (
+            <p className="mt-1.5 font-sway text-[1.15rem] leading-snug text-[#a8d4b4]">{statusLabel}</p>
+          ) : (
+            <p className="mt-1.5 text-sm leading-relaxed text-[#f3e6d4]/68">
+              Elige Hoy o Esta semana. Se verá en tu perfil y en Explorar.
+            </p>
+          )}
+          {mode && (
+            <p className="mt-1 text-[0.72rem] leading-relaxed text-[#f3e6d4]/45">
+              Visible como badge. Se apaga solo al vencer.
+            </p>
+          )}
         </div>
         <button
           type="button"
           disabled={busy}
-          onClick={() => void setMode(mode ? '' : 'hoy')}
+          onClick={() => {
+            if (busy) return;
+            if (mode) {
+              setNote('');
+              setConfirm('off');
+            } else {
+              setConfirm('hoy');
+            }
+          }}
           aria-pressed={Boolean(mode)}
+          aria-label={mode ? 'Apagar busca plan' : 'Activar busca plan'}
           className={`relative h-7 w-12 shrink-0 rounded-full border transition-colors disabled:opacity-50 ${
-            mode ? 'border-[#d4b896]/55 bg-[#d4b896]/25' : 'border-[#cbb7a4]/30 bg-[#1a0c0e]'
+            mode ? 'border-[#a8d4b4]/55 bg-[#a8d4b4]/25' : 'border-[#cbb7a4]/30 bg-[#1a0c0e]'
           }`}
         >
           <span
             className={`absolute top-0.5 h-5 w-5 rounded-full transition-all ${
-              mode ? 'left-6 bg-[#e2c89a]' : 'left-0.5 bg-[#f3e6d4]/35'
+              mode ? 'left-6 bg-[#a8d4b4]' : 'left-0.5 bg-[#f3e6d4]/35'
             }`}
           />
         </button>
       </div>
-      {mode && (
-        <div className="mt-3 flex gap-2">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void setMode('hoy')}
-            className={`h-9 flex-1 rounded-full text-[0.78rem] tracking-[0.04em] ${mode === 'hoy' ? 'sway-clay' : 'sway-outline'}`}
-          >
-            Hoy
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void setMode('semana')}
-            className={`h-9 flex-1 rounded-full text-[0.78rem] tracking-[0.04em] ${mode === 'semana' ? 'sway-clay' : 'sway-outline'}`}
-          >
-            Esta semana
-          </button>
+      <div className="mt-3 flex gap-2">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => askMode('hoy')}
+          className={`h-9 flex-1 rounded-full text-[0.78rem] tracking-[0.04em] ${mode === 'hoy' ? 'sway-clay' : 'sway-outline'}`}
+        >
+          Hoy
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => askMode('semana')}
+          className={`h-9 flex-1 rounded-full text-[0.78rem] tracking-[0.04em] ${mode === 'semana' ? 'sway-clay' : 'sway-outline'}`}
+        >
+          Esta semana
+        </button>
+      </div>
+      {note && (
+        <p className={`mt-2 text-[0.78rem] ${/desactivado|No se pudo/i.test(note) ? 'text-[#e7b5a4]' : 'text-[#a8d4b4]'}`}>
+          {note}
+        </p>
+      )}
+      {confirm && (
+        <div className="fixed inset-0 z-50 mx-auto flex max-w-md items-end bg-black/70" role="dialog" aria-modal="true">
+          <div className="sway-card w-full rounded-t-[1.35rem] border border-[#cbb7a4]/22 px-5 pb-8 pt-5">
+            <p className="text-[0.68rem] tracking-[0.12em] text-[#d4b896]/80">CONFIRMAR</p>
+            <p className="mt-2 font-sway text-[1.55rem] leading-none text-[#f3e6d4]">
+              {confirm === 'off'
+                ? '¿Apagar busca plan?'
+                : confirm === 'hoy'
+                  ? '¿Buscar plan para hoy?'
+                  : '¿Buscar plan esta semana?'}
+            </p>
+            <p className="mt-3 text-sm leading-relaxed text-[#f3e6d4]/62">
+              {confirm === 'off'
+                ? 'Se quita el aviso de tu perfil y de Explorar.'
+                : confirm === 'hoy'
+                  ? 'Quedará marcado «Buscando plan: Hoy» en tu perfil y en Explorar hasta el final del día (Bogotá).'
+                  : 'Quedará marcado «Buscando plan: Esta semana» en tu perfil y en Explorar hasta el domingo (Bogotá).'}
+            </p>
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setConfirm(null)}
+                className="sway-outline h-12 rounded-2xl disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void apply(confirm === 'off' ? '' : confirm)}
+                className="sway-clay h-12 rounded-2xl disabled:opacity-50"
+              >
+                {busy ? '…' : 'Confirmar'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
-      {note && <p className="mt-2 text-[0.72rem] text-[#e7b5a4]">{note}</p>}
     </div>
   );
 }
@@ -1186,7 +1284,7 @@ function Checks({
   const pending = !person.verifiedApp && person.verificationStatus === 'pending';
   const plan =
     person.planSeeking === 'hoy' || person.planSeeking === 'semana'
-      ? person.planLabel || (person.planSeeking === 'hoy' ? 'Busca plan · Hoy' : 'Busca plan · Esta semana')
+      ? person.planLabel || (person.planSeeking === 'hoy' ? 'Buscando plan: Hoy' : 'Buscando plan: Esta semana')
       : '';
   if (!person.verifiedApp && !community && !pending && !plan) return null;
   return (
@@ -1435,6 +1533,7 @@ function ProfileView({
   const [eventNote, setEventNote] = useState<{ id: number; text: string } | null>(null);
   const [eventBusyId, setEventBusyId] = useState<number | null>(null);
   const [editEvent, setEditEvent] = useState<SwayEvent | null>(null);
+  const [createEventOpen, setCreateEventOpen] = useState(false);
   const conexionesRef = useRef<HTMLDivElement>(null);
   const invitacionesRef = useRef<HTMLDivElement>(null);
   const load = () => swayApi.profile(id).then((next) => {
@@ -1458,6 +1557,7 @@ function ProfileView({
     setMyEvents([]);
     setEventNote(null);
     setEditEvent(null);
+    setCreateEventOpen(false);
     onOverlayChange?.(false);
     load().catch((err) => {
       setData(null);
@@ -1465,9 +1565,11 @@ function ProfileView({
     });
   }, [id]);
   useEffect(() => {
-    onOverlayChange?.(galleryAdd || lightbox != null || faceOpen || verifyOpen || knowOpen || editEvent != null);
+    onOverlayChange?.(
+      galleryAdd || lightbox != null || faceOpen || verifyOpen || knowOpen || editEvent != null || createEventOpen
+    );
     return () => onOverlayChange?.(false);
-  }, [galleryAdd, lightbox, faceOpen, verifyOpen, knowOpen, editEvent, onOverlayChange]);
+  }, [galleryAdd, lightbox, faceOpen, verifyOpen, knowOpen, editEvent, createEventOpen, onOverlayChange]);
   useEffect(() => {
     if (panel !== 'posts' || focusPostId == null) return;
     const node = document.getElementById(`sway-post-${focusPostId}`);
@@ -1983,12 +2085,22 @@ function ProfileView({
             </h2>
             <p className="mt-1 text-[0.72rem] leading-snug text-[#f3e6d4]/42">
               {mine
-                ? 'Públicos y privados que creaste. No se mezclan con tus posts.'
+                ? 'Públicos van a Eventos general; privados solo aquí (tú y conexiones).'
                 : limited
                   ? 'Los eventos privados se abren al conectar.'
                   : 'Eventos de este perfil. Los privados solo si hay conexión.'}
             </p>
           </div>
+          {mine && (
+            <button
+              type="button"
+              onClick={() => setCreateEventOpen(true)}
+              className="sway-clay flex h-[3.1rem] w-full items-center justify-center gap-2 rounded-2xl text-[0.95rem] tracking-[0.05em]"
+            >
+              <Plus className="h-4 w-4" strokeWidth={1.8} />
+              Crear evento
+            </button>
+          )}
           {eventsLoading && <p className="text-sm text-[#f3e6d4]/42">Cargando eventos…</p>}
           {!eventsLoading && myEvents.map((event) => (
             <EventCard
@@ -2035,11 +2147,13 @@ function ProfileView({
               title={mine ? 'Aún no creaste eventos' : 'Sin eventos visibles'}
               hint={
                 mine
-                  ? 'Créalos en Inicio → Eventos. Aquí los gestionas todos, públicos y privados.'
+                  ? 'Usa «Crear evento» arriba. Público también sale en Inicio → Eventos; privado solo aquí.'
                   : limited
                     ? 'Conecta para ver más, incluidos los privados.'
                     : 'Cuando publiquen un evento, aparece aquí.'
               }
+              cta={mine ? 'Crear evento' : undefined}
+              onCta={mine ? () => setCreateEventOpen(true) : undefined}
             />
           )}
         </div>
@@ -2147,6 +2261,17 @@ function ProfileView({
           onSaved={(next) => {
             setMyEvents((list) => list.map((item) => (item.id === next.id ? next : item)));
             setEditEvent(null);
+          }}
+        />
+      )}
+      {createEventOpen && mine && (
+        <EventCompose
+          mode={mode}
+          onClose={() => setCreateEventOpen(false)}
+          onCreated={() => {
+            setCreateEventOpen(false);
+            setPanel('eventos');
+            loadEvents();
           }}
         />
       )}
@@ -3023,7 +3148,7 @@ function PostCard({
             <span className="block truncate text-[0.95rem] text-[#f3e6d4]">{post.author.alias}</span>
             {post.author.planSeeking && (
               <span className="mt-0.5 block text-[0.62rem] tracking-[0.06em] text-[#a8d4b4]/90">
-                {post.author.planLabel || (post.author.planSeeking === 'hoy' ? 'Busca plan · Hoy' : 'Busca plan · Esta semana')}
+                {post.author.planLabel || (post.author.planSeeking === 'hoy' ? 'Buscando plan: Hoy' : 'Buscando plan: Esta semana')}
               </span>
             )}
             {affinityPct(post.author.affinity) !== null && <span className="sway-affinity mt-0.5 block text-[0.78rem] tracking-[0.02em]">{affinityPct(post.author.affinity)}%</span>}
@@ -3558,14 +3683,19 @@ function VisibilityPick({
 }: {
   value: 'public' | 'private';
   onChange: (next: 'public' | 'private') => void;
-  context?: 'post' | 'gallery';
+  context?: 'post' | 'gallery' | 'event';
 }) {
   const gallery = context === 'gallery';
+  const event = context === 'event';
   return (
     <section className="rounded-[1.15rem] border border-[#d4b896]/32 bg-[linear-gradient(180deg,rgba(60,24,28,0.62)_0%,rgba(28,10,14,0.78)_100%)] p-3.5 shadow-[inset_0_1px_0_rgba(212,184,150,0.08)]">
       <p className="text-[0.68rem] tracking-[0.18em] text-[#d4b896]/90">VISIBILIDAD</p>
       <p className="mt-1.5 text-[0.68rem] leading-snug text-[#f3e6d4]/42">
-        {gallery ? 'Quién puede ver este medio en tu galería.' : 'Quién puede ver esto — distinto del medio.'}
+        {gallery
+          ? 'Quién puede ver este medio en tu galería.'
+          : event
+            ? 'Público en Eventos general + Mis eventos; privado solo en el perfil.'
+            : 'Quién puede ver esto — distinto del medio.'}
       </p>
       <div className="mt-3 grid grid-cols-2 gap-2.5">
         <button
@@ -3579,7 +3709,11 @@ function VisibilityPick({
         >
           <p className="font-sway text-[1.25rem] leading-none text-[#f3e6d4]">Público</p>
           <p className="mt-2 text-[0.68rem] leading-snug text-[#f3e6d4]/48">
-            {gallery ? 'Visible para todos en la galería abierta' : 'Feed solo para quienes coinciden con «Busco y soy visible para»'}
+            {gallery
+              ? 'Visible para todos en la galería abierta'
+              : event
+                ? 'Sale en Inicio → Eventos y en Mis eventos'
+                : 'Feed solo para quienes coinciden con «Busco y soy visible para»'}
           </p>
         </button>
         <button
@@ -3593,7 +3727,11 @@ function VisibilityPick({
         >
           <p className="font-sway text-[1.25rem] leading-none text-[#f3e6d4]">{gallery ? 'Privada' : 'Privado'}</p>
           <p className="mt-2 text-[0.68rem] leading-snug text-[#f3e6d4]/48">
-            {gallery ? 'Solo conexiones mutuas' : 'Solo en tu perfil, solo conexiones'}
+            {gallery
+              ? 'Solo conexiones mutuas'
+              : event
+                ? 'Solo en Mis eventos (tú y conexiones)'
+                : 'Solo en tu perfil, solo conexiones'}
           </p>
         </button>
       </div>
@@ -4095,7 +4233,7 @@ function EventEditSheet({
               ))}
             </div>
           </div>
-          <VisibilityPick value={visibility} onChange={setVisibility} />
+          <VisibilityPick value={visibility} onChange={setVisibility} context="event" />
           <button
             type="button"
             disabled={busy}
@@ -4224,7 +4362,7 @@ function EventCompose({ mode, onClose, onCreated }: { mode: Mode; onClose: () =>
           />
 
           <Choice title="Quién puede llegar / ver" options={['Parejas', 'Mujeres', 'Todos']} selected={[audience]} onToggle={setAudience} />
-          <VisibilityPick value={visibility} onChange={setVisibility} />
+          <VisibilityPick value={visibility} onChange={setVisibility} context="event" />
 
           <div>
             <Field

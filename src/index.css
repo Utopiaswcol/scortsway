@@ -200,6 +200,31 @@
       linear-gradient(135deg, rgba(32, 44, 66, 0.42) 0%, rgba(78, 32, 44, 0.76) 48%, rgba(48, 24, 40, 0.8) 100%);
   }
 
+  /* Explore cards: subtle type-tinted edge glow */
+  .sway-explore-card.sway-card-hombre {
+    border: 1px solid rgba(150, 178, 210, 0.28);
+    box-shadow:
+      0 0 0 1px rgba(120, 150, 190, 0.1),
+      0 10px 28px rgba(8, 1, 3, 0.22),
+      inset 0 1px 0 rgba(190, 210, 235, 0.14);
+  }
+
+  .sway-explore-card.sway-card-mujer {
+    border: 1px solid rgba(210, 140, 128, 0.32);
+    box-shadow:
+      0 0 0 1px rgba(190, 110, 95, 0.12),
+      0 10px 28px rgba(8, 1, 3, 0.22),
+      inset 0 1px 0 rgba(235, 190, 175, 0.14);
+  }
+
+  .sway-explore-card.sway-card-pareja {
+    border: 1px solid rgba(180, 155, 175, 0.3);
+    box-shadow:
+      0 0 0 1px rgba(130, 140, 180, 0.1),
+      0 10px 28px rgba(8, 1, 3, 0.22),
+      inset 0 1px 0 rgba(210, 185, 200, 0.12);
+  }
+
   .sway-bar {
     background: linear-gradient(90deg, #c4a574 0%, #d06a45 58%, #8d3e28 100%);
   }
