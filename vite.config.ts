@@ -103,7 +103,7 @@ export default defineConfig(() => {
           theme_color: '#0a1628',
           background_color: '#0a1628',
           display: 'standalone',
-          start_url: '/?v=sway-173',
+          start_url: '/?v=sway-174',
           scope: '/',
           icons: [
             {
@@ -137,14 +137,14 @@ export default defineConfig(() => {
               urlPattern: ({ request }) => request.mode === 'navigate',
               handler: 'NetworkOnly',
               options: {
-                cacheName: 'sway-pages-173',
+                cacheName: 'sway-pages-174',
               },
             },
             {
               urlPattern: ({ request }) => request.destination === 'script' || request.destination === 'style',
               handler: 'NetworkFirst',
               options: {
-                cacheName: 'sway-assets-173',
+                cacheName: 'sway-assets-174',
                 networkTimeoutSeconds: 2,
               },
             },

@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { swayApi, type SwayPerson, type SwayProfileType } from '../sway/client';
+import { QuitSignupControl } from './QuitSignupControl';
 
 /** Seek gender keys stored in DB / used by the explorer filter. */
 export type SeekGender = 'hombres' | 'mujeres' | 'parejas';
@@ -150,9 +151,11 @@ function DualAgeSlider({
 export function SwayPrefs({
   profile,
   onDone,
+  onExit,
 }: {
   profile: SwayPerson;
   onDone: (next: SwayPerson) => void;
+  onExit?: () => void;
 }) {
   const defaults = useMemo(() => defaultSeekGenders(profile.profileType), [profile.profileType]);
   const [selected, setSelected] = useState<SeekGender[]>(() => {
@@ -230,6 +233,7 @@ export function SwayPrefs({
       className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-y-auto px-8 pb-10 text-[#e8eef6]"
       style={{ background: quizBackdrop }}
     >
+      {onExit && <QuitSignupControl onConfirm={onExit} />}
       <div
         className="pointer-events-none absolute inset-0 opacity-[0.2] mix-blend-overlay"
         style={{

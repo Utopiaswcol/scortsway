@@ -12,6 +12,7 @@ import { questionsForAdaptive } from '../sway/adaptive';
 import { cityName } from '../sway/cityName';
 import { searchColombiaPlaces } from '../sway/colombiaPlaces';
 import { SexosferaHeaderBrand } from './SexosferaBrand';
+import { QuitSignupControl } from './QuitSignupControl';
 
 const POST_BODY_MAX = 140;
 const POST_LIMIT_HINT = 'Máx. 2 fotos o 1 vídeo · 140 caracteres';
@@ -166,6 +167,20 @@ export const SwayProduct: React.FC = () => {
     setGate(routeAfterAuth(profile, canSuper));
   };
 
+  const abandonSignup = () => {
+    saveToken('');
+    setMe(null);
+    setDraftType('');
+    setDraftAnswers([]);
+    setAdaptiveOn(false);
+    setMustComplete(false);
+    setOpenId(null);
+    setChatId(null);
+    try { sessionStorage.removeItem(HONESTY_KEY); } catch { /* ignore */ }
+    clearPreview();
+    setGate('login');
+  };
+
   if (gate === 'cover') {
     return (
       <SwayCover
@@ -185,7 +200,7 @@ export const SwayProduct: React.FC = () => {
   if (gate === 'who' || (gate === 'identity' && !draftType) || (gate === 'taste' && !me && !draftType)) {
     return (
       <WhoAreYou
-        onBack={() => { setDraftType(''); setDraftAnswers([]); setGate('cover'); }}
+        onExit={abandonSignup}
         onPick={async (type) => {
           // New accounts always answer the 8 questions before identity.
           saveToken('');
@@ -202,6 +217,7 @@ export const SwayProduct: React.FC = () => {
     return (
       <AffinityQuiz
         guestType={draftType}
+        onExit={abandonSignup}
         onGuestDone={(answers) => {
           if (answers.length < 8) return;
           setDraftAnswers(answers);
@@ -215,6 +231,7 @@ export const SwayProduct: React.FC = () => {
       <SwayIdentity
         profileType={draftType}
         answers={draftAnswers}
+        onExit={abandonSignup}
         onDone={(session) => {
           // After basic profile → preferences, then explorer.
           saveToken(session.token);
@@ -233,6 +250,7 @@ export const SwayProduct: React.FC = () => {
     return (
       <SwayPrefs
         profile={me}
+        onExit={abandonSignup}
         onDone={(profile) => {
           setMe(profile);
           setTab('explore');
@@ -246,6 +264,7 @@ export const SwayProduct: React.FC = () => {
     return (
       <AffinityQuiz
         guestType={draftType}
+        onExit={abandonSignup}
         onGuestDone={(answers) => {
           if (answers.length < 8) return;
           setDraftAnswers(answers);
@@ -678,7 +697,7 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
   );
 }
 
-function WhoAreYou({ onBack: _onBack, onPick }: { onBack: () => void; onPick: (type: ProfilePick) => Promise<void> | void }) {
+function WhoAreYou({ onExit, onPick }: { onExit: () => void; onPick: (type: ProfilePick) => Promise<void> | void }) {
   const [picked, setPicked] = useState<ProfilePick | ''>('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -713,6 +732,7 @@ function WhoAreYou({ onBack: _onBack, onPick }: { onBack: () => void; onPick: (t
           'radial-gradient(ellipse 110% 80% at 12% -8%, rgba(46,111,255,0.38) 0%, rgba(18,40,68,0.18) 36%, transparent 62%), linear-gradient(180deg, #16325a 0%, #122844 30%, #0b1d36 64%, #0a1628 100%)',
       }}
     >
+      <QuitSignupControl onConfirm={onExit} />
       <div
         className="pointer-events-none absolute inset-0 opacity-[0.18] mix-blend-overlay"
         style={{
@@ -784,10 +804,11 @@ function markHonestySeen() {
 const quizBackdrop =
   'radial-gradient(ellipse 120% 90% at 8% -10%, rgba(46,111,255,0.34) 0%, rgba(18,40,68,0.2) 34%, transparent 60%), linear-gradient(180deg, #16325a 0%, #122844 28%, #0b1d36 62%, #0a1628 100%)';
 
-function AffinityQuiz({ guestType, onDone, onGuestDone }: {
+function AffinityQuiz({ guestType, onDone, onGuestDone, onExit }: {
   guestType?: ProfilePick;
   onDone?: (profile: SwayPerson) => void;
   onGuestDone?: (answers: number[]) => void;
+  onExit?: () => void;
 }) {
   const guest = Boolean(guestType);
   const [loading, setLoading] = useState(!guest);
@@ -900,6 +921,7 @@ function AffinityQuiz({ guestType, onDone, onGuestDone }: {
         className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-hidden px-8"
         style={{ background: quizBackdrop }}
       >
+        {onExit && <QuitSignupControl onConfirm={onExit} />}
         <div
           className="pointer-events-none absolute inset-0 opacity-[0.2] mix-blend-overlay"
           style={{
@@ -918,7 +940,7 @@ function AffinityQuiz({ guestType, onDone, onGuestDone }: {
             className="mt-5 max-w-[18.5rem] text-center font-sway text-[clamp(1.05rem,4.2vw,1.2rem)] font-medium leading-[1.45] tracking-[0.01em] text-[#e8eef6]/88"
             style={{ textShadow: '0 0 14px rgba(232,238,246,0.12)' }}
           >
-            Esto nos ayuda a mostrarte personas y parejas más afines a tu estilo.
+            Son obligatorias: así afinamos afinidades y cuidamos la calidad de la sala.
           </p>
         </div>
         <button
@@ -950,6 +972,7 @@ function AffinityQuiz({ guestType, onDone, onGuestDone }: {
       className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-hidden px-7"
       style={{ background: quizBackdrop }}
     >
+      {onExit && <QuitSignupControl onConfirm={onExit} />}
       <div
         className="pointer-events-none absolute inset-0 opacity-[0.2] mix-blend-overlay"
         style={{
@@ -960,7 +983,7 @@ function AffinityQuiz({ guestType, onDone, onGuestDone }: {
       <div className="relative pt-10 text-center">
         <p className="text-[0.72rem] tracking-[0.22em] text-[#8aa0bc]/85">PREGUNTA {step + 1} DE {total}</p>
         <div className="mx-auto mt-3 h-px w-[88%] overflow-hidden bg-[#8aa0bc]/25">
-          <div className="h-full bg-[#e8d5c0]/70 transition-[width] duration-500 ease-out" style={{ width: `${Math.max(8, progress * 100)}%` }} />
+          <div className="h-full bg-[#6b9eff]/70 transition-[width] duration-500 ease-out" style={{ width: `${Math.max(8, progress * 100)}%` }} />
         </div>
       </div>
 

@@ -4,6 +4,7 @@ import { formatPlace, searchColombiaPlaces } from '../sway/colombiaPlaces';
 import { validateNick } from '../sway/nickRules';
 import { passwordStrength, validatePassword } from '../sway/passwordRules';
 import type { ProfilePick } from '../sway/questions';
+import { QuitSignupControl } from './QuitSignupControl';
 
 const AGE_BANDS = [
   { id: '18-24', label: '18–24' },
@@ -192,10 +193,12 @@ export function SwayIdentity({
   profileType,
   answers,
   onDone,
+  onExit,
 }: {
   profileType: ProfilePick;
   answers: number[];
   onDone: (session: SwaySession) => void;
+  onExit?: () => void;
 }) {
   const couple = profileType === 'pareja';
   const [nick, setNick] = useState('');
@@ -348,6 +351,7 @@ export function SwayIdentity({
       className="relative mx-auto h-dvh min-h-[100svh] w-full max-w-md overflow-y-auto px-7 pb-14 text-[#e8eef6]"
       style={{ background: quizBackdrop }}
     >
+      {onExit && <QuitSignupControl onConfirm={onExit} />}
       <div
         className="pointer-events-none absolute inset-0 opacity-[0.2] mix-blend-overlay"
         style={{
