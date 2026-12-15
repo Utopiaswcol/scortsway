@@ -83,6 +83,10 @@ export interface SwayPost {
     affinity: number | null;
     planSeeking?: 'hoy' | 'semana' | null;
     planLabel?: string;
+    verifiedApp?: boolean;
+    verifiedUsers?: boolean;
+    communityCount?: number;
+    following?: boolean;
   };
   /** True when the viewer is the post author. */
   own?: boolean;
@@ -357,6 +361,19 @@ export const swayApi = {
   unsavePost: (id: number) => call<{ post: SwayPost }>(`/api/sway/posts/${id}/save`, { method: 'DELETE' }),
   comment: (id: number, body: string) =>
     call<{ post: SwayPost }>(`/api/sway/posts/${id}/comments`, { method: 'POST', body: JSON.stringify({ body }) }),
+  hidePost: (id: number) =>
+    call<{ ok: boolean; id: number }>(`/api/sway/posts/${id}/hide`, { method: 'POST', body: '{}' }),
+  reportPost: (id: number, reason = 'report') =>
+    call<{ ok: boolean; id: number }>(`/api/sway/posts/${id}/report`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+  follow: (id: number) =>
+    call<{ ok: boolean; following: boolean; id: number }>(`/api/sway/follow/${id}`, { method: 'POST', body: '{}' }),
+  unfollow: (id: number) =>
+    call<{ ok: boolean; following: boolean; id: number }>(`/api/sway/follow/${id}`, { method: 'DELETE' }),
+  blockUser: (id: number) =>
+    call<{ ok: boolean; blocked: boolean; id: number }>(`/api/sway/block/${id}`, { method: 'POST', body: '{}' }),
   messages: (id: number) =>
     call<{
       messages: SwayMessage[];

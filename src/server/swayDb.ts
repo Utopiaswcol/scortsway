@@ -443,6 +443,31 @@ function migrate() {
       read_at TEXT NOT NULL DEFAULT (datetime('now')),
       PRIMARY KEY (user_id, notice_id)
     );
+    CREATE TABLE IF NOT EXISTS hidden_posts (
+      user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (user_id, post_id)
+    );
+    CREATE TABLE IF NOT EXISTS blocks (
+      blocker_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      blocked_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (blocker_id, blocked_id)
+    );
+    CREATE TABLE IF NOT EXISTS feed_follows (
+      follower_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      followed_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (follower_id, followed_id)
+    );
+    CREATE TABLE IF NOT EXISTS post_reports (
+      id INTEGER PRIMARY KEY,
+      reporter_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+      reason TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
   migrateFollowsToConnections();
   // Legacy follows → connections; keep table shell, clear orphan rows.
@@ -2129,7 +2154,15 @@ export function mountSway(app: Express) {
         FROM connections WHERE status = 'accepted' AND (from_id = ? OR to_id = ?)
       `).all(me.id, me.id, me.id) as { peer_id: number }[]).map((item) => item.peer_id)
     );
+    const hiddenIds = new Set(
+      (db().prepare('SELECT post_id AS id FROM hidden_posts WHERE user_id = ?').all(me.id) as { id: number }[]).map((row) => row.id)
+    );
+    const blockedIds = new Set(
+      (db().prepare('SELECT blocked_id AS id FROM blocks WHERE blocker_id = ?').all(me.id) as { id: number }[]).map((row) => row.id)
+    );
     const visible = rows.filter((post) => {
+      if (hiddenIds.has(post.id)) return false;
+      if (blockedIds.has(post.author_id)) return false;
       if ((post.visibility || 'public') === 'private') return false;
       if (post.author_id === me.id) return tab !== 'conexiones' && tab !== 'seguidos';
       const author = rowById(post.author_id);
@@ -2411,6 +2444,65 @@ export function mountSway(app: Express) {
     db().prepare('DELETE FROM saved_posts WHERE user_id = ? AND post_id = ?').run(me.id, id);
     const next = db().prepare('SELECT * FROM posts WHERE id = ?').get(id) as PostRow;
     res.json({ post: postCard(next, me.id) });
+  });
+
+  app.post('/api/sway/posts/:id/hide', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    const post = db().prepare('SELECT id, author_id FROM posts WHERE id = ?').get(id) as { id: number; author_id: number } | undefined;
+    if (!post) return res.status(404).json({ error: 'Ese post no está.' });
+    if (post.author_id === me.id) return res.status(400).json({ error: 'No puedes ocultar tu propio post.' });
+    db().prepare(
+      'INSERT INTO hidden_posts (user_id, post_id) VALUES (?, ?) ON CONFLICT(user_id, post_id) DO NOTHING'
+    ).run(me.id, id);
+    res.json({ ok: true, id });
+  });
+
+  app.post('/api/sway/posts/:id/report', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    const post = db().prepare('SELECT id, author_id FROM posts WHERE id = ?').get(id) as { id: number; author_id: number } | undefined;
+    if (!post) return res.status(404).json({ error: 'Ese post no está.' });
+    if (post.author_id === me.id) return res.status(400).json({ error: 'No puedes denunciar tu propio post.' });
+    const reason = String(req.body?.reason || 'report').trim().slice(0, 120);
+    db().prepare(
+      'INSERT INTO post_reports (reporter_id, post_id, reason) VALUES (?, ?, ?)'
+    ).run(me.id, id, reason || 'report');
+    db().prepare(
+      'INSERT INTO hidden_posts (user_id, post_id) VALUES (?, ?) ON CONFLICT(user_id, post_id) DO NOTHING'
+    ).run(me.id, id);
+    res.json({ ok: true, id });
+  });
+
+  app.post('/api/sway/follow/:id', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id) || id === me.id) return res.status(400).json({ error: 'No válido.' });
+    if (!rowById(id)) return res.status(404).json({ error: 'No está en la sala.' });
+    db().prepare(
+      'INSERT INTO feed_follows (follower_id, followed_id) VALUES (?, ?) ON CONFLICT(follower_id, followed_id) DO NOTHING'
+    ).run(me.id, id);
+    res.json({ ok: true, following: true, id });
+  });
+
+  app.delete('/api/sway/follow/:id', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    db().prepare('DELETE FROM feed_follows WHERE follower_id = ? AND followed_id = ?').run(me.id, id);
+    res.json({ ok: true, following: false, id });
+  });
+
+  app.post('/api/sway/block/:id', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id) || id === me.id) return res.status(400).json({ error: 'No válido.' });
+    if (!rowById(id)) return res.status(404).json({ error: 'No está en la sala.' });
+    db().prepare(
+      'INSERT INTO blocks (blocker_id, blocked_id) VALUES (?, ?) ON CONFLICT(blocker_id, blocked_id) DO NOTHING'
+    ).run(me.id, id);
+    db().prepare('DELETE FROM feed_follows WHERE follower_id = ? AND followed_id = ?').run(me.id, id);
+    db().prepare('DELETE FROM feed_follows WHERE follower_id = ? AND followed_id = ?').run(id, me.id);
+    res.json({ ok: true, blocked: true, id });
   });
 
   app.post('/api/sway/posts/:id/comments', auth, (req, res) => {
@@ -3013,6 +3105,14 @@ function postCard(post: PostRow, viewerId: number) {
   const mine = db().prepare('SELECT kind FROM reactions WHERE post_id = ? AND user_id = ?').get(post.id, viewerId) as { kind: string } | undefined;
   const savedRow = db().prepare('SELECT 1 AS ok FROM saved_posts WHERE post_id = ? AND user_id = ?').get(post.id, viewerId) as { ok: number } | undefined;
   const comments = db().prepare(`SELECT c.id, c.body, p.alias FROM comments c JOIN profiles p ON p.id = c.author_id WHERE c.post_id = ? ORDER BY c.id`).all(post.id) as { id: number; body: string; alias: string }[];
+  const voices = db().prepare(
+    `SELECT COUNT(*) AS n FROM verifications WHERE subject_id = ? AND kind = 'user'`
+  ).get(author.id) as { n: number };
+  const following = !isAuthor
+    ? Boolean(
+        (db().prepare('SELECT 1 AS ok FROM feed_follows WHERE follower_id = ? AND followed_id = ?').get(viewerId, author.id) as { ok: number } | undefined)?.ok
+      )
+    : false;
   const media = parsePostMedia(post);
   const primary = media[0];
   return {
@@ -3024,6 +3124,10 @@ function postCard(post: PostRow, viewerId: number) {
       alias: author.alias,
       photo: author.photo,
       affinity: author.id === viewerId ? null : readAffinity(tasteOf(rowById(viewerId)!), tasteOf(author)).score,
+      verifiedApp: Boolean(author.verified_app),
+      verifiedUsers: Boolean(author.verified_users) || voices.n > 0,
+      communityCount: voices.n,
+      following,
       ...planFieldsOf(author),
     },
     own: isAuthor,

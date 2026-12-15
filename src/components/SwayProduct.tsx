@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BadgeCheck, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Images, MapPin, MessageCircle, Paperclip, Pencil, Pin, Play, Plus, Search, ThumbsDown, ThumbsUp, Trash2, Users, X } from 'lucide-react';
+import { BadgeCheck, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Images, MapPin, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, ThumbsDown, ThumbsUp, Trash2, Users, X } from 'lucide-react';
 import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
 import { SwayIdentity } from './SwayIdentity';
@@ -3149,6 +3149,7 @@ function Feed({ mode, onOpen, onCompose, onNotify, noticeUnread = 0, onOverlayCh
             post={post}
             onChange={(next) => setPosts((list) => list.map((item) => (item.id === next.id ? next : item)))}
             onRemove={(postId) => setPosts((list) => list.filter((item) => item.id !== postId))}
+            onHideAuthor={(authorId) => setPosts((list) => list.filter((item) => item.author.id !== authorId))}
             onOpen={() => onOpen(post.author.id)}
           />
         ))}
@@ -3188,18 +3189,24 @@ function PostCard({
   post,
   onChange,
   onRemove,
+  onHideAuthor,
   onOpen,
 }: {
   post: SwayPost;
   onChange: (post: SwayPost) => void;
   onRemove?: (id: number) => void;
+  onHideAuthor?: (authorId: number) => void;
   onOpen?: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuNote, setMenuNote] = useState('');
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [following, setFollowing] = useState(Boolean(post.author.following));
   const own = Boolean(post.own);
   const media = postMediaList(post);
+  const community = Boolean(post.author.verifiedUsers) || (post.author.communityCount || 0) > 0;
   const react = (kind: 'like' | 'dislike') => swayApi.react(post.id, kind).then((data) => onChange(data.post));
   const toggleSave = () => {
     const call = post.saved ? swayApi.unsavePost(post.id) : swayApi.savePost(post.id);
@@ -3231,13 +3238,67 @@ function PostCard({
       setBusy(false);
     }
   };
+  const runMenu = async (action: 'hide' | 'follow' | 'block' | 'report') => {
+    if (busy || own) return;
+    setBusy(true);
+    setMenuNote('');
+    try {
+      if (action === 'hide') {
+        await swayApi.hidePost(post.id);
+        setMenuOpen(false);
+        onRemove?.(post.id);
+        return;
+      }
+      if (action === 'follow') {
+        if (following) {
+          await swayApi.unfollow(post.author.id);
+          setFollowing(false);
+          setMenuNote('Dejaste de seguir.');
+        } else {
+          await swayApi.follow(post.author.id);
+          setFollowing(true);
+          setMenuNote('Ahora sigues a esta persona.');
+        }
+        onChange({
+          ...post,
+          author: { ...post.author, following: !following },
+        });
+        return;
+      }
+      if (action === 'block') {
+        await swayApi.blockUser(post.author.id);
+        setMenuOpen(false);
+        onHideAuthor?.(post.author.id);
+        return;
+      }
+      await swayApi.reportPost(post.id);
+      setMenuOpen(false);
+      onRemove?.(post.id);
+    } catch (err) {
+      setMenuNote(err instanceof Error ? err.message : 'No se pudo completar.');
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
-    <article className="sway-card overflow-hidden rounded-[1.2rem] pb-2.5 pt-4">
+    <article className="sway-card relative overflow-hidden rounded-[1.2rem] pb-2.5 pt-4">
       <div className="flex items-start gap-3 px-4">
         <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
           <Face person={post.author} size="h-10 w-10" />
           <span className="min-w-0">
-            <span className="block truncate text-[0.95rem] text-[#e8eef6]">{post.author.alias}</span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate text-[0.95rem] text-[#e8eef6]">{post.author.alias}</span>
+              {post.author.verifiedApp && (
+                <span className="sway-verify sway-verify-official shrink-0" title="Verificado">
+                  <BadgeCheck className="sway-verify-check" strokeWidth={1.35} />
+                </span>
+              )}
+              {community && (
+                <span className="sway-verify sway-verify-community shrink-0" title="Conocido por la comunidad">
+                  <Users className="sway-verify-check" strokeWidth={1.35} />
+                </span>
+              )}
+            </span>
             {post.author.planSeeking && (
               <span className="mt-0.5 block text-[0.62rem] tracking-[0.06em] text-[#a8d4b4]/90">
                 {post.author.planLabel || (post.author.planSeeking === 'hoy' ? 'Buscando plan: Hoy' : 'Buscando plan: Esta semana')}
@@ -3246,13 +3307,66 @@ function PostCard({
             {affinityPct(post.author.affinity) !== null && <span className="sway-affinity mt-0.5 block text-[0.78rem] tracking-[0.02em]">{affinityPct(post.author.affinity)}%</span>}
           </span>
         </button>
-        {post.pinned && (
-          <span className="inline-flex items-center gap-1 rounded-md border border-[#6b9eff]/55 bg-[#6b9eff]/12 px-2.5 py-1 text-[0.68rem] tracking-[0.14em] text-[#6b9eff]">
-            <Pin className="h-3.5 w-3.5" strokeWidth={1.7} fill="currentColor" fillOpacity={0.35} />
-            FIJADO
-          </span>
-        )}
+        <div className="flex shrink-0 items-start gap-1.5">
+          {post.pinned && (
+            <span className="inline-flex items-center gap-1 rounded-md border border-[#6b9eff]/55 bg-[#6b9eff]/12 px-2.5 py-1 text-[0.68rem] tracking-[0.14em] text-[#6b9eff]">
+              <Pin className="h-3.5 w-3.5" strokeWidth={1.7} fill="currentColor" fillOpacity={0.35} />
+              FIJADO
+            </span>
+          )}
+          {!own && (
+            <button
+              type="button"
+              aria-label="Más opciones"
+              aria-expanded={menuOpen}
+              onClick={() => {
+                setMenuOpen((value) => !value);
+                setMenuNote('');
+              }}
+              className="rounded-full p-1.5 text-[#e8eef6]/55 hover:bg-white/5 hover:text-[#e8eef6]/85"
+            >
+              <MoreHorizontal className="h-4 w-4" strokeWidth={1.6} />
+            </button>
+          )}
+        </div>
       </div>
+      {menuOpen && !own && (
+        <div className="absolute right-3 top-12 z-20 w-[13.5rem] overflow-hidden rounded-[0.95rem] border border-[#8aa0bc]/25 bg-[#0b1d36] shadow-[0_12px_28px_rgba(2,8,20,0.45)]">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void runMenu('hide')}
+            className="block w-full border-b border-[#8aa0bc]/12 px-3.5 py-2.5 text-left text-[0.78rem] text-[#e8eef6]/88 disabled:opacity-50"
+          >
+            No me interesa este post
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void runMenu('follow')}
+            className="block w-full border-b border-[#8aa0bc]/12 px-3.5 py-2.5 text-left text-[0.78rem] text-[#e8eef6]/88 disabled:opacity-50"
+          >
+            {following ? 'Dejar de seguir' : 'Seguir'}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void runMenu('block')}
+            className="block w-full border-b border-[#8aa0bc]/12 px-3.5 py-2.5 text-left text-[0.78rem] text-[#e8eef6]/88 disabled:opacity-50"
+          >
+            Bloquear
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void runMenu('report')}
+            className="block w-full px-3.5 py-2.5 text-left text-[0.78rem] text-[#a8c0e0] disabled:opacity-50"
+          >
+            Denunciar post
+          </button>
+          {menuNote && <p className="border-t border-[#8aa0bc]/12 px-3.5 py-2 text-[0.68rem] text-[#9bb6e8]">{menuNote}</p>}
+        </div>
+      )}
       {media.length === 1 && media[0].kind === 'image' && (
         <div className="relative mt-3 px-1">
           <img src={media[0].url} alt="" className="max-h-[28rem] w-full rounded-[0.85rem] object-cover" />
