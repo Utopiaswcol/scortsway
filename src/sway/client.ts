@@ -12,6 +12,8 @@ export interface SwayPerson {
   adaptiveDone: boolean;
   previewUsed: boolean;
   previewProfileId: number;
+  previewCount?: number;
+  previewMax?: number;
   stylePhrases: string[];
   city: string;
   ageMin: number;
@@ -87,6 +89,9 @@ export interface SwayEvent {
   hostRole: string;
   asks: number;
   asked: boolean;
+  remaining?: number;
+  full?: boolean;
+  askStatus?: 'open' | 'asked' | 'waitlist' | 'full' | 'ok';
   mine: boolean;
 }
 
@@ -203,7 +208,11 @@ export const swayApi = {
   feed: (tab: string, mode?: 'user' | 'super') => call<{ posts?: SwayPost[]; events?: SwayEvent[]; canHost?: boolean }>(`/api/sway/feed?tab=${tab}`, {}, mode),
   createEvent: (body: { title: string; day: string; audience: string; spots: number }, mode?: 'user' | 'super') =>
     call('/api/sway/events', { method: 'POST', body: JSON.stringify(body) }, mode),
-  askEvent: (id: number) => call(`/api/sway/events/${id}/ask`, { method: 'POST' }),
+  askEvent: (id: number) =>
+    call<{ ok: boolean; status: string; remaining: number; spots: number; asks: number; message: string }>(
+      `/api/sway/events/${id}/ask`,
+      { method: 'POST' }
+    ),
   post: (body: {
     body?: string;
     media?: SwayPostMedia[];

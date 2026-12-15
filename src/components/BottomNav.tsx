@@ -81,12 +81,13 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             haptics.selection();
             onPropose?.();
           }}
-          className={`-mt-5 flex h-11 w-11 items-center justify-center rounded-full border bg-[#2a1216]/95 transition-shadow ${
+          title="Publicar"
+          className={`-mt-5 flex h-11 w-11 flex-col items-center justify-center rounded-full border bg-[#2a1216]/95 transition-shadow ${
             doorActive
               ? 'border-[#d4af37]/85 shadow-[0_0_0_1px_rgba(212,175,55,0.35),0_0_18px_rgba(200,133,78,0.35)]'
               : 'border-[#c4a574]/55 shadow-[0_0_16px_rgba(200,133,78,0.22)]'
           }`}
-          aria-label="La puerta"
+          aria-label="Publicar"
         >
           <Plus className="h-5 w-5 text-[#f3e6d4]" strokeWidth={1.35} />
         </button>

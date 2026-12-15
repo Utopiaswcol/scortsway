@@ -47,8 +47,11 @@ interface ProfileRow {
   preview_profile_seen: number;
   preview_used: number;
   preview_profile_id: number;
+  preview_ids: string;
   adaptive_done: number;
 }
+
+const PREVIEW_MAX = 3;
 
 interface PostMediaItem {
   url: string;
@@ -279,7 +282,18 @@ function migrate() {
   add('preview_profile_seen', 'preview_profile_seen INTEGER NOT NULL DEFAULT 0');
   add('preview_used', 'preview_used INTEGER NOT NULL DEFAULT 0');
   add('preview_profile_id', 'preview_profile_id INTEGER NOT NULL DEFAULT 0');
+  add('preview_ids', "preview_ids TEXT NOT NULL DEFAULT '[]'");
   add('adaptive_done', 'adaptive_done INTEGER NOT NULL DEFAULT 0');
+  // Migrate single preview id into the allow-list so soft onboarding keeps working.
+  const previewBackfill = db().prepare(`SELECT id, preview_profile_id, preview_ids FROM profiles WHERE preview_profile_id > 0`).all() as { id: number; preview_profile_id: number; preview_ids: string }[];
+  const stampPreview = db().prepare('UPDATE profiles SET preview_ids = ? WHERE id = ?');
+  for (const row of previewBackfill) {
+    const ids = parseList(row.preview_ids || '[]').map(Number).filter((n) => Number.isFinite(n) && n > 0);
+    if (!ids.includes(row.preview_profile_id)) {
+      ids.push(row.preview_profile_id);
+      stampPreview.run(JSON.stringify(ids), row.id);
+    }
+  }
   const postNames = new Set((db().prepare('PRAGMA table_info(posts)').all() as { name: string }[]).map((column) => column.name));
   const addPost = (name: string, ddl: string) => {
     if (!postNames.has(name)) db().exec(`ALTER TABLE posts ADD COLUMN ${ddl}`);
@@ -704,7 +718,7 @@ function person(
     affinity: 0, axes: '[]', bond: taste.bond, limits: JSON.stringify(taste.limits),
     interests: JSON.stringify(taste.interests), taste_version: 1,
     verified_app: app, verified_users: users, active,
-    adaptive_answers: '', style_phrases: '[]', preview_profile_seen: 0, preview_used: 0, preview_profile_id: 0, adaptive_done: 0
+    adaptive_answers: '', style_phrases: '[]', preview_profile_seen: 0, preview_used: 0, preview_profile_id: 0, preview_ids: '[]', adaptive_done: 0
   };
 }
 
@@ -781,8 +795,10 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     quizDone: row.taste_version >= 2 || (db().prepare('SELECT COUNT(*) AS n FROM affinity_answers WHERE user_id = ? AND block = ?').get(row.id, QUIZ_BLOCK) as { n: number }).n >= 8,
     prefsDone: Boolean(row.prefs_done) && seekGenders.length > 0,
     adaptiveDone: Boolean(row.adaptive_done),
-    previewUsed: Boolean(row.preview_used || row.preview_profile_seen),
+    previewUsed: Boolean(row.preview_used || row.preview_profile_seen) || previewIdsOf(row).length > 0,
     previewProfileId: row.preview_profile_id || 0,
+    previewCount: previewIdsOf(row).length,
+    previewMax: PREVIEW_MAX,
     stylePhrases: parseList(row.style_phrases || '[]').slice(0, 3),
     city: cityName(row.city),
     ageMin: row.age_min,
@@ -818,6 +834,14 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     galleryCount,
     gallery
   };
+}
+
+function previewIdsOf(row: Pick<ProfileRow, 'preview_ids' | 'preview_profile_id'>) {
+  const ids = parseList(row.preview_ids || '[]')
+    .map(Number)
+    .filter((n) => Number.isFinite(n) && n > 0);
+  if (row.preview_profile_id > 0 && !ids.includes(row.preview_profile_id)) ids.push(row.preview_profile_id);
+  return ids;
 }
 
 function isMutual(a: number, b: number) {
@@ -1136,6 +1160,7 @@ export function mountSway(app: Express) {
         preview_profile_seen: 0,
         preview_used: 0,
         preview_profile_id: 0,
+        preview_ids: '[]',
         adaptive_done: 0
       });
       db().prepare(`UPDATE profiles SET partner_alias = ?, partner_email = ?, age_band = ?, department = ? WHERE id = ?`).run(
@@ -1369,12 +1394,20 @@ export function mountSway(app: Express) {
     if (!row) return res.status(404).json({ error: 'No está en la sala.' });
     let me = viewer(req);
     if (row.id !== me.id && !me.adaptive_done) {
-      const used = Boolean(me.preview_used || me.preview_profile_seen);
-      if (!used) {
-        db().prepare(`UPDATE profiles SET preview_used = 1, preview_profile_seen = 1, preview_profile_id = ? WHERE id = ?`).run(row.id, me.id);
+      const seen = previewIdsOf(me);
+      if (seen.includes(row.id)) {
+        // Reabrir un perfil ya visto en el preview sigue permitido.
+      } else if (seen.length < PREVIEW_MAX) {
+        const next = [...seen, row.id];
+        db().prepare(
+          `UPDATE profiles SET preview_used = 1, preview_profile_seen = 1, preview_profile_id = ?, preview_ids = ? WHERE id = ?`
+        ).run(row.id, JSON.stringify(next), me.id);
         me = rowById(me.id)!;
-      } else if (me.preview_profile_id !== row.id) {
-        return res.status(403).json({ error: 'Completa tu perfil para seguir explorando.', field: 'adaptive' });
+      } else {
+        return res.status(403).json({
+          error: 'Ya exploraste un poco. Completa tu perfil para seguir con más personas.',
+          field: 'adaptive',
+        });
       }
     }
     const posts = postsOf(row.id, me.id);
@@ -1469,6 +1502,13 @@ export function mountSway(app: Express) {
     if (!me.verified_app) return res.status(403).json({ error: 'El chulo naranja lo dan las cuentas que la app ya revisó.' });
     const follows = db().prepare('SELECT 1 AS ok FROM follows WHERE follower_id = ? AND followed_id = ?').get(me.id, id);
     if (!follows) return res.status(403).json({ error: 'Primero sigue el perfil. Así la confirmación tiene peso.' });
+    const mutual = isMutual(me.id, id);
+    const affinity = readAffinity(tasteOf(me), tasteOf(other)).score;
+    if (!mutual && affinity < 70) {
+      return res.status(403).json({
+        error: 'Confirma el trato cuando hay seguimiento mutuo o afinidad alta (70%+). Así no queda suelto.',
+      });
+    }
     db().prepare(`INSERT INTO verifications (subject_id, author_id, kind) SELECT ?, ?, 'user' WHERE NOT EXISTS (SELECT 1 FROM verifications WHERE subject_id = ? AND author_id = ? AND kind = 'user')`).run(id, me.id, id, me.id);
     db().prepare('UPDATE profiles SET verified_users = 1 WHERE id = ?').run(id);
     res.json({ profile: publicProfile(rowById(id)!, me.id) });
@@ -1492,7 +1532,18 @@ export function mountSway(app: Express) {
       const listed = events.map((event) => {
         const asks = (db().prepare('SELECT COUNT(*) AS n FROM event_requests WHERE event_id = ?').get(event.id) as { n: number }).n;
         const asked = Boolean(db().prepare('SELECT 1 AS ok FROM event_requests WHERE event_id = ? AND user_id = ?').get(event.id, me.id));
-        return { ...event, asks, asked, mine: event.hostId === me.id };
+        const remaining = Math.max(0, event.spots - asks);
+        const full = asks >= event.spots;
+        const askStatus = asked ? (asks > event.spots ? 'waitlist' : 'asked') : full ? 'full' : 'open';
+        return {
+          ...event,
+          asks,
+          asked,
+          remaining,
+          full,
+          askStatus,
+          mine: event.hostId === me.id,
+        };
       });
       return res.json({ events: listed, canHost });
     }
@@ -1525,11 +1576,35 @@ export function mountSway(app: Express) {
   app.post('/api/sway/events/:id/ask', auth, (req, res) => {
     const me = viewer(req);
     const id = Number(req.params.id);
-    const event = db().prepare('SELECT host_id FROM events WHERE id = ?').get(id) as { host_id: number } | undefined;
+    const event = db().prepare('SELECT host_id, spots FROM events WHERE id = ?').get(id) as { host_id: number; spots: number } | undefined;
     if (!event) return res.status(404).json({ error: 'Ese evento ya no está.' });
     if (event.host_id === me.id) return res.status(400).json({ error: 'Es tu casa.' });
+    const already = Boolean(db().prepare('SELECT 1 AS ok FROM event_requests WHERE event_id = ? AND user_id = ?').get(id, me.id));
+    if (already) {
+      const asks = (db().prepare('SELECT COUNT(*) AS n FROM event_requests WHERE event_id = ?').get(id) as { n: number }).n;
+      const remaining = Math.max(0, event.spots - asks);
+      const status = asks > event.spots ? 'waitlist' : 'asked';
+      return res.json({
+        ok: true,
+        status,
+        remaining,
+        spots: event.spots,
+        asks,
+        message: status === 'waitlist' ? 'Ya estás en lista de espera.' : 'Ya pediste lugar.',
+      });
+    }
+    const asksBefore = (db().prepare('SELECT COUNT(*) AS n FROM event_requests WHERE event_id = ?').get(id) as { n: number }).n;
     db().prepare('INSERT OR IGNORE INTO event_requests (event_id, user_id) VALUES (?, ?)').run(id, me.id);
-    res.json({ ok: true });
+    const asks = (db().prepare('SELECT COUNT(*) AS n FROM event_requests WHERE event_id = ?').get(id) as { n: number }).n;
+    const remaining = Math.max(0, event.spots - asks);
+    const status = asksBefore >= event.spots ? 'waitlist' : 'ok';
+    const message =
+      status === 'waitlist'
+        ? 'La casa está llena. Entraste a lista de espera.'
+        : remaining === 0
+          ? 'Lugar pedido. Era el último cupo.'
+          : `Lugar pedido. Quedan ${remaining} ${remaining === 1 ? 'lugar' : 'lugares'}.`;
+    res.json({ ok: true, status, remaining, spots: event.spots, asks, message });
   });
 
   app.post('/api/sway/posts', auth, (req, res) => {
