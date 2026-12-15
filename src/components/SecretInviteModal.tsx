@@ -106,7 +106,7 @@ export const SecretInviteModal: React.FC<SecretInviteModalProps> = ({ alias, rol
             Enlace Secreto de Invitación (Sin @ tipo redes abiertas):
           </label>
 
-          <div className="flex items-center space-x-2 bg-[#070709] p-2 rounded-xl border border-white/10">
+          <div className="flex items-center space-x-2 bg-[#08101c] p-2 rounded-xl border border-white/10">
             <input
               type="text"
               readOnly

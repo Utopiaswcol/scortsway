@@ -231,12 +231,12 @@ export const SecureMediaViewer: React.FC<SecureMediaViewerProps> = ({
         className="relative w-full max-w-2xl bg-[#0e0e14] border border-white/[0.09] rounded-3xl shadow-2xl overflow-hidden flex flex-col touch-manipulation"
       >
         {/* Drag Handle Bar Minimalista */}
-        <div className="w-full bg-[#070709] pt-2.5 pb-1 flex justify-center items-center cursor-grab active:cursor-grabbing">
+        <div className="w-full bg-[#08101c] pt-2.5 pb-1 flex justify-center items-center cursor-grab active:cursor-grabbing">
           <div className="w-12 h-1.5 rounded-full bg-slate-700/80 hover:bg-slate-500 transition-colors" />
         </div>
 
         {/* Modal Top Header */}
-        <div className="flex items-center justify-between px-5 py-3 border-b border-white/[0.08] bg-[#070709]">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-white/[0.08] bg-[#08101c]">
           <div className="flex items-center space-x-3">
             <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20 shrink-0">
               <Lock className="w-4 h-4" />
@@ -266,7 +266,7 @@ export const SecureMediaViewer: React.FC<SecureMediaViewerProps> = ({
         </div>
 
         {/* Modal Body Area */}
-        <div className="relative min-h-[340px] bg-[#070709] flex items-center justify-center overflow-hidden">
+        <div className="relative min-h-[340px] bg-[#08101c] flex items-center justify-center overflow-hidden">
           {/* Alerta de intento de captura de pantalla */}
           {screenshotAttempted && (
             <div className="absolute top-4 left-4 right-4 z-40 bg-rose-950/95 border border-rose-600 p-3 rounded-2xl text-xs text-rose-200 flex items-center space-x-2 animate-bounce shadow-xl">
@@ -280,7 +280,7 @@ export const SecureMediaViewer: React.FC<SecureMediaViewerProps> = ({
 
           {/* Cortina de Privacidad Instantánea / Detección DevTools */}
           {shouldBlockScreen && !error && !loading && (
-            <div className="absolute inset-0 z-30 bg-[#070709]/95 backdrop-blur-2xl flex flex-col items-center justify-center p-6 text-center space-y-3">
+            <div className="absolute inset-0 z-30 bg-[#08101c]/95 backdrop-blur-2xl flex flex-col items-center justify-center p-6 text-center space-y-3">
               <div className="p-4 rounded-full bg-rose-950/60 border border-rose-800/80 text-rose-400 animate-pulse">
                 <EyeOff className="w-8 h-8" />
               </div>
@@ -337,7 +337,7 @@ export const SecureMediaViewer: React.FC<SecureMediaViewerProps> = ({
         </div>
 
         {/* Modal Bottom Footer bar with TTL & Security Info */}
-        <div className="flex flex-col sm:flex-row items-center justify-between px-5 py-3 border-t border-white/[0.08] bg-[#070709] text-xs gap-2">
+        <div className="flex flex-col sm:flex-row items-center justify-between px-5 py-3 border-t border-white/[0.08] bg-[#08101c] text-xs gap-2">
           <div className="flex items-center space-x-2 text-slate-400 font-mono">
             <Clock className="w-4 h-4 text-amber-400" />
             <span>Expiración TTL:</span>

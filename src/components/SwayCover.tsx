@@ -9,7 +9,7 @@ interface SwayCoverProps {
 
 export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate }) => {
   return (
-    <div className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-hidden bg-[#0c0809]">
+    <div className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-hidden bg-[#08101c]">
       <div className="relative w-full shrink-0" style={{ aspectRatio: '576 / 520' }}>
         <img
           src="/sway-cover-art.jpg"
@@ -21,39 +21,39 @@ export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate }) => {
           className="block h-full w-full object-cover object-[center_22%]"
           draggable={false}
         />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[28%] bg-gradient-to-b from-transparent via-[#0c0809]/45 to-[#0c0809]" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[28%] bg-gradient-to-b from-transparent via-[#08101c]/45 to-[#08101c]" />
       </div>
 
       <div className="relative z-10 -mt-[5%] flex min-h-0 flex-1 flex-col items-center px-[10.8%] pb-[max(1.4rem,env(safe-area-inset-bottom))]">
         <h1 className="sr-only">sexosfera</h1>
         <SexosferaLockup wordSize="xl" className="mt-1 w-full max-w-[16.5rem]" />
 
-        <p className="mt-[7%] font-sway text-[clamp(0.95rem,4.1vw,1.08rem)] font-medium leading-none tracking-[0.02em] text-[#e5d6c8]">
+        <p className="mt-[7%] font-sway text-[clamp(0.95rem,4.1vw,1.08rem)] font-medium leading-none tracking-[0.02em] text-[#d5dde8]">
           Privado. Claro. Deseado.
         </p>
 
         <button
           type="button"
           onClick={onCreate}
-          className="mt-[7.8%] flex h-[6.2%] min-h-[3.35rem] w-[56.5%] max-w-[20.3rem] items-center justify-center rounded-[0.7rem] border border-[#6a3a32] bg-[#561614] font-sway text-[clamp(1.02rem,4.4vw,1.15rem)] font-medium tracking-[0.01em] text-[#ffe8d6]"
+          className="mt-[7.8%] flex h-[6.2%] min-h-[3.35rem] w-[56.5%] max-w-[20.3rem] items-center justify-center rounded-[0.7rem] border border-[#1a4068] bg-[#123056] font-sway text-[clamp(1.02rem,4.4vw,1.15rem)] font-medium tracking-[0.01em] text-[#eef3fa]"
         >
           Crear cuenta
         </button>
         <button
           type="button"
           onClick={onEnter}
-          className="mt-[2.2%] flex h-[5.6%] min-h-[3.15rem] w-[56.5%] max-w-[20.3rem] items-center justify-center rounded-[0.7rem] border border-[#5a4b46] bg-[#1f1514] font-sway text-[clamp(1.02rem,4.4vw,1.15rem)] font-medium tracking-[0.01em] text-[#e5d6c8]"
+          className="mt-[2.2%] flex h-[5.6%] min-h-[3.15rem] w-[56.5%] max-w-[20.3rem] items-center justify-center rounded-[0.7rem] border border-[#2a4468] bg-[#0e1a30] font-sway text-[clamp(1.02rem,4.4vw,1.15rem)] font-medium tracking-[0.01em] text-[#d5dde8]"
         >
           Entrar
         </button>
 
         <div className="mt-auto flex flex-col items-center pt-5">
-          <p className="flex items-center gap-2 font-sway text-[0.78rem] leading-none text-[#cfc8c0]">
-            <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.7} color="#cfc8c0" />
+          <p className="flex items-center gap-2 font-sway text-[0.78rem] leading-none text-[#b8c4d6]">
+            <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.7} color="#b8c4d6" />
             Privacidad y seguridad garantizadas
           </p>
-          <p className="mt-[0.95rem] text-[0.92rem] tracking-[0.2em] text-[#e9e2da]">+18</p>
-          <span className="mt-[1.05rem] h-px w-[3.4rem] bg-[#9e938f]/85" />
+          <p className="mt-[0.95rem] text-[0.92rem] tracking-[0.2em] text-[#dce4f0]">+18</p>
+          <span className="mt-[1.05rem] h-px w-[3.4rem] bg-[#7a90b0]/85" />
         </div>
       </div>
     </div>
@@ -68,9 +68,9 @@ export function SwayMural({ className = 'h-[68%] w-full' }: { className?: string
       preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"
     >
-      <rect width="390" height="640" fill="#070605" />
+      <rect width="390" height="640" fill="#08101c" />
       <g opacity="0.55">
-        <path d="M28 150 C70 40, 150 70, 168 168 C186 266, 120 250, 96 188 C72 126, 70 210, 28 150 Z" fill="#8d3e28" />
+        <path d="M28 150 C70 40, 150 70, 168 168 C186 266, 120 250, 96 188 C72 126, 70 210, 28 150 Z" fill="#1e4fcc" />
         <path d="M118 168 C150 120, 196 150, 188 214 C180 278, 112 250, 118 168 Z" fill="#1c3a52" />
         <path d="M210 90 C270 20, 360 80, 348 190 C336 300, 250 250, 230 170 C210 90, 190 130, 210 90 Z" fill="#a34b32" />
         <path d="M248 176 C290 130, 350 170, 336 230 C322 290, 250 270, 248 176 Z" fill="#c9843a" opacity="0.85" />

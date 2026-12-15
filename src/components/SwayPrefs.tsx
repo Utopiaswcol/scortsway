@@ -57,7 +57,7 @@ const DEFAULT_AGE_LO = 28;
 const DEFAULT_AGE_HI = 42;
 
 const quizBackdrop =
-  'radial-gradient(ellipse 120% 90% at 6% -8%, rgba(200,133,78,0.48) 0%, rgba(122,42,40,0.24) 28%, transparent 58%), linear-gradient(180deg, #5a1a1c 0%, #3a0d12 28%, #23090a 62%, #140406 100%)';
+  'radial-gradient(ellipse 120% 90% at 6% -8%, rgba(200,133,78,0.48) 0%, rgba(122,42,40,0.24) 28%, transparent 58%), linear-gradient(180deg, #16325a 0%, #122844 28%, #0b1d36 62%, #0a1628 100%)';
 
 function softVibrate() {
   try {
@@ -119,7 +119,7 @@ function DualAgeSlider({
         onPointerUp={end}
         onPointerCancel={end}
       >
-        <div className="absolute left-0 right-0 top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-[#c4a574]/35" />
+        <div className="absolute left-0 right-0 top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-[#5b8fe8]/35" />
         <div
           className="absolute top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-[#d4af37]/90"
           style={{ left: `${pct(lo)}%`, width: `${pct(hi) - pct(lo)}%` }}
@@ -139,7 +139,7 @@ function DualAgeSlider({
           onPointerDown={start('hi')}
         />
       </div>
-      <div className="relative mt-1 h-5 text-[0.85rem] text-[#f3e6d4]/85">
+      <div className="relative mt-1 h-5 text-[0.85rem] text-[#e8eef6]/85">
         <span className="absolute -translate-x-1/2 font-sway" style={{ left: `${pct(lo)}%` }}>{lo}</span>
         <span className="absolute -translate-x-1/2 font-sway" style={{ left: `${pct(hi)}%` }}>{hi >= AGE_MAX ? '70+' : hi}</span>
       </div>
@@ -227,7 +227,7 @@ export function SwayPrefs({
 
   return (
     <div
-      className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-y-auto px-8 pb-10 text-[#f3e6d4]"
+      className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-y-auto px-8 pb-10 text-[#e8eef6]"
       style={{ background: quizBackdrop }}
     >
       <div
@@ -241,7 +241,7 @@ export function SwayPrefs({
       <div className="relative pt-12 text-center" style={{ animation: 'swayRise 420ms ease-out' }}>
         <h1
           className="font-sway text-[clamp(1.7rem,6.5vw,2.15rem)] font-medium leading-[1.2] tracking-[0.01em]"
-          style={{ textShadow: '0 0 18px rgba(243,230,212,0.18)' }}
+          style={{ textShadow: '0 0 18px rgba(232,238,246,0.18)' }}
         >
           Busco y soy visible para
         </h1>
@@ -273,7 +273,7 @@ export function SwayPrefs({
       </div>
 
       <div className="relative mx-auto mt-8 w-full max-w-[18.5rem]">
-        <p className="text-left text-[0.95rem] text-[#f3e6d4]/78">Rango de edad</p>
+        <p className="text-left text-[0.95rem] text-[#e8eef6]/78">Rango de edad</p>
         <DualAgeSlider
           lo={ageLo}
           hi={ageHi}
@@ -286,7 +286,7 @@ export function SwayPrefs({
 
       {confirmOpen && (
         <div className="relative mx-auto mt-6 w-full max-w-[18.5rem] rounded-[0.45rem] border border-[#d4af37]/45 bg-[#120608]/92 px-4 py-4 text-center shadow-[0_0_24px_rgba(212,175,55,0.18)]">
-          <p className="font-sway text-[1.05rem] leading-snug text-[#f3e6d4]/92">{confirmCopy}</p>
+          <p className="font-sway text-[1.05rem] leading-snug text-[#e8eef6]/92">{confirmCopy}</p>
           <div className="mt-4 flex gap-2">
             <button
               type="button"
@@ -309,7 +309,7 @@ export function SwayPrefs({
         </div>
       )}
 
-      {error && <p className="relative mt-4 text-center text-sm text-[#e7b5a4]">{error}</p>}
+      {error && <p className="relative mt-4 text-center text-sm text-[#a8c0e0]">{error}</p>}
 
       <div className="relative mt-auto flex flex-col items-center pt-8">
         <button

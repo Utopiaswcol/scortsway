@@ -286,7 +286,7 @@ export const SwayProduct: React.FC = () => {
   const hideNav = sheet || notices || childOverlay;
 
   return (
-    <div className="relative mx-auto h-dvh max-w-md overflow-hidden text-[#f3e6d4]">
+    <div className="relative mx-auto h-dvh max-w-md overflow-hidden text-[#e8eef6]">
       <div className="pointer-events-none absolute inset-0 sway-app-backdrop" />
       <div className="pointer-events-none absolute inset-0 sway-app-texture" />
       <main className={`relative h-full overflow-y-auto ${hardLocked ? 'pointer-events-none select-none blur-[2px]' : ''}`}>
@@ -349,20 +349,20 @@ export const SwayProduct: React.FC = () => {
       {softNudge && (
         <div className="pointer-events-none absolute inset-x-0 bottom-[4.6rem] z-40 px-4">
           <div className="pointer-events-auto sway-card mx-auto flex max-w-md items-center gap-3 rounded-[1.05rem] px-4 py-3">
-            <p className="min-w-0 flex-1 text-[0.78rem] leading-snug text-[#f3e6d4]/70">
+            <p className="min-w-0 flex-1 text-[0.78rem] leading-snug text-[#e8eef6]/70">
               Puedes mirar un poco más. Luego completa el perfil para afinidad precisa.
             </p>
-            <button type="button" className="shrink-0 text-[0.78rem] tracking-[0.06em] text-[#d4b896]" onClick={() => setAdaptiveOn(true)}>
+            <button type="button" className="shrink-0 text-[0.78rem] tracking-[0.06em] text-[#6b9eff]" onClick={() => setAdaptiveOn(true)}>
               Completar
             </button>
           </div>
         </div>
       )}
       {hardLocked && (
-        <div className="absolute inset-0 z-50 flex items-end justify-center bg-[#140406]/42 px-5 pb-10 backdrop-blur-[3px]">
+        <div className="absolute inset-0 z-50 flex items-end justify-center bg-[#0a1628]/42 px-5 pb-10 backdrop-blur-[3px]">
           <div className="sway-card w-full rounded-[1.2rem] px-6 py-7 text-center">
-            <p className="font-sway text-[1.85rem] leading-snug text-[#f3e6d4]">Completa tu perfil</p>
-            <p className="mt-3 text-sm leading-relaxed text-[#f3e6d4]/65">
+            <p className="font-sway text-[1.85rem] leading-snug text-[#e8eef6]">Completa tu perfil</p>
+            <p className="mt-3 text-sm leading-relaxed text-[#e8eef6]/65">
               Ya exploraste un poco. Unas preguntas breves afinan lo que ves y arman tu perfil. Luego sigues con calma.
             </p>
             <button type="button" className="sway-select sway-select-on mt-6 flex h-12 w-full items-center justify-center font-sway text-[1.05rem]" onClick={() => setAdaptiveOn(true)}>
@@ -425,7 +425,7 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
   return (
     <div className="relative flex h-dvh flex-col bg-black px-6 py-8 text-white">
       <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-56" />
-      <button type="button" onClick={onBack} className="relative text-sm text-[#c4a574]">Volver</button>
+      <button type="button" onClick={onBack} className="relative text-sm text-[#5b8fe8]">Volver</button>
       <h1 className="relative mt-8 font-sway text-5xl">Entrar</h1>
       <p className="relative mt-2 text-sm text-white/60">Privado. Claro. Deseado.</p>
       <label className="relative mt-8 text-sm text-white/60">Correo</label>
@@ -435,11 +435,11 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
       <button
         type="button"
         onClick={() => setShowPassword((on) => !on)}
-        className="relative mt-2 self-start text-[0.78rem] tracking-[0.08em] text-[#c4a574]/75 transition-colors hover:text-[#c4a574]"
+        className="relative mt-2 self-start text-[0.78rem] tracking-[0.08em] text-[#5b8fe8]/75 transition-colors hover:text-[#5b8fe8]"
       >
         {showPassword ? 'Ocultar clave' : 'Ver clave'}
       </button>
-      {error && <p className="relative mt-3 text-sm text-[#d06a45]">{error}</p>}
+      {error && <p className="relative mt-3 text-sm text-[#3d7eff]">{error}</p>}
       <button type="button" className="sway-select relative mt-8 flex h-14 w-full items-center justify-center font-sway text-lg" onClick={submit}>Entrar</button>
     </div>
   );
@@ -503,7 +503,7 @@ function WhoAreYou({ onBack: _onBack, onPick }: { onBack: () => void; onPick: (t
             className={`absolute left-[25.5%] h-[6.8%] w-[49%] rounded-[0.35rem] transition-[box-shadow,border-color,background-color] duration-200 ${
               on
                 ? 'border border-[#d4af37]/92 bg-black/20 shadow-[0_0_0_1px_rgba(212,175,55,0.28),0_0_18px_rgba(212,175,55,0.4)]'
-                : 'border border-[#cbb7a4]/40 bg-black/10 shadow-[inset_0_0_0_1px_rgba(203,183,164,0.1)]'
+                : 'border border-[#8aa0bc]/40 bg-black/10 shadow-[inset_0_0_0_1px_rgba(138,160,188,0.1)]'
             }`}
             style={{ top: hit.top }}
           />
@@ -521,7 +521,7 @@ function WhoAreYou({ onBack: _onBack, onPick }: { onBack: () => void; onPick: (t
         </button>
       )}
       {error && (
-        <p className="absolute inset-x-8 bottom-[5%] z-10 text-center text-sm text-[#e7b5a4]">{error}</p>
+        <p className="absolute inset-x-8 bottom-[5%] z-10 text-center text-sm text-[#a8c0e0]">{error}</p>
       )}
       <style>{`@keyframes swayRise{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}`}</style>
     </div>
@@ -547,7 +547,7 @@ function markHonestySeen() {
 }
 
 const quizBackdrop =
-  'radial-gradient(ellipse 120% 90% at 6% -8%, rgba(200,133,78,0.48) 0%, rgba(122,42,40,0.24) 28%, transparent 58%), linear-gradient(180deg, #5a1a1c 0%, #3a0d12 28%, #23090a 62%, #140406 100%)';
+  'radial-gradient(ellipse 120% 90% at 6% -8%, rgba(200,133,78,0.48) 0%, rgba(122,42,40,0.24) 28%, transparent 58%), linear-gradient(180deg, #16325a 0%, #122844 28%, #0b1d36 62%, #0a1628 100%)';
 
 function AffinityQuiz({ guestType, onDone, onGuestDone }: {
   guestType?: ProfilePick;
@@ -653,7 +653,7 @@ function AffinityQuiz({ guestType, onDone, onGuestDone }: {
 
   if (loading) {
     return (
-      <div className="flex h-dvh items-center justify-center bg-[#200308] font-sway text-[#f3e6d4]/70">
+      <div className="flex h-dvh items-center justify-center bg-[#200308] font-sway text-[#e8eef6]/70">
         Cargando…
       </div>
     );
@@ -674,14 +674,14 @@ function AffinityQuiz({ guestType, onDone, onGuestDone }: {
         />
         <div className="relative flex flex-1 flex-col items-center justify-center px-2" style={{ animation: 'swayRise 420ms ease-out' }}>
           <p
-            className="max-w-[17.5rem] text-center font-sway text-[clamp(1.55rem,6.2vw,1.85rem)] font-medium leading-[1.35] tracking-[0.01em] text-[#f3e6d4]"
-            style={{ textShadow: '0 0 18px rgba(243,230,212,0.18)' }}
+            className="max-w-[17.5rem] text-center font-sway text-[clamp(1.55rem,6.2vw,1.85rem)] font-medium leading-[1.35] tracking-[0.01em] text-[#e8eef6]"
+            style={{ textShadow: '0 0 18px rgba(232,238,246,0.18)' }}
           >
             Responde con honestidad.
           </p>
           <p
-            className="mt-5 max-w-[18.5rem] text-center font-sway text-[clamp(1.05rem,4.2vw,1.2rem)] font-medium leading-[1.45] tracking-[0.01em] text-[#f3e6d4]/88"
-            style={{ textShadow: '0 0 14px rgba(243,230,212,0.12)' }}
+            className="mt-5 max-w-[18.5rem] text-center font-sway text-[clamp(1.05rem,4.2vw,1.2rem)] font-medium leading-[1.45] tracking-[0.01em] text-[#e8eef6]/88"
+            style={{ textShadow: '0 0 14px rgba(232,238,246,0.12)' }}
           >
             Esto nos ayuda a mostrarte personas y parejas más afines a tu estilo.
           </p>
@@ -704,7 +704,7 @@ function AffinityQuiz({ guestType, onDone, onGuestDone }: {
         className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col items-center justify-center overflow-hidden px-8"
         style={{ background: quizBackdrop }}
       >
-        <p className="font-sway text-3xl text-[#f3e6d4]" style={{ animation: 'swayFade 700ms ease' }}>Bloque completado</p>
+        <p className="font-sway text-3xl text-[#e8eef6]" style={{ animation: 'swayFade 700ms ease' }}>Bloque completado</p>
         <style>{`@keyframes swayFade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}`}</style>
       </div>
     );
@@ -724,7 +724,7 @@ function AffinityQuiz({ guestType, onDone, onGuestDone }: {
       />
       <div className="relative pt-10 text-center">
         <p className="text-[0.72rem] tracking-[0.22em] text-[#d8c4a8]/85">PREGUNTA {step + 1} DE {total}</p>
-        <div className="mx-auto mt-3 h-px w-[88%] overflow-hidden bg-[#cbb7a4]/25">
+        <div className="mx-auto mt-3 h-px w-[88%] overflow-hidden bg-[#8aa0bc]/25">
           <div className="h-full bg-[#e8d5c0]/70 transition-[width] duration-500 ease-out" style={{ width: `${Math.max(8, progress * 100)}%` }} />
         </div>
       </div>
@@ -734,8 +734,8 @@ function AffinityQuiz({ guestType, onDone, onGuestDone }: {
         className={`relative mt-[11%] flex flex-1 flex-col items-center ${phase === 'leaving' ? 'opacity-0 translate-y-[-6px]' : 'opacity-100 translate-y-0'} transition-all duration-[340ms] ease-out`}
       >
         <h1
-          className="max-w-[20rem] text-center font-sway text-[clamp(1.55rem,6.4vw,1.9rem)] font-medium leading-[1.25] tracking-[0.01em] text-[#f3e6d4]"
-          style={{ textShadow: '0 0 18px rgba(243,230,212,0.18)' }}
+          className="max-w-[20rem] text-center font-sway text-[clamp(1.55rem,6.4vw,1.9rem)] font-medium leading-[1.25] tracking-[0.01em] text-[#e8eef6]"
+          style={{ textShadow: '0 0 18px rgba(232,238,246,0.18)' }}
         >
           {current?.prompt}
         </h1>
@@ -757,7 +757,7 @@ function AffinityQuiz({ guestType, onDone, onGuestDone }: {
             );
           })}
         </div>
-        {error && <p className="mt-5 text-sm text-[#e7b5a4]">{error}</p>}
+        {error && <p className="mt-5 text-sm text-[#a8c0e0]">{error}</p>}
       </div>
 
       <p className="relative mb-8 mt-auto text-center text-[0.78rem] tracking-[0.08em] text-[#d8c4a8]/75">
@@ -772,7 +772,7 @@ function Field({ label, value, onChange, bad, error, type = 'text', inputMode, a
     <label className="block text-sm text-white/60">
       {label}
       <input className={`sway-field mt-1 ${bad ? 'sway-bad' : ''}`} type={type} inputMode={inputMode} autoComplete={autoComplete} value={value} onChange={(event) => onChange(event.target.value)} />
-      {error && <span className="mt-1 block text-sm text-[#d06a45]">{error}</span>}
+      {error && <span className="mt-1 block text-sm text-[#3d7eff]">{error}</span>}
     </label>
   );
 }
@@ -828,11 +828,11 @@ function Face({
   const face = person.photo && !failed ? (
     <img src={person.photo} alt="" onError={() => setFailed(true)} className={`${ringClass} ${size} shrink-0 rounded-full object-cover`} />
   ) : (
-    <span className={`${ringClass} flex ${size} shrink-0 items-center justify-center rounded-full bg-[#3a241c] font-sway text-xl text-[#c4a574]`}>{person.alias.slice(0, 1) || '?'}</span>
+    <span className={`${ringClass} flex ${size} shrink-0 items-center justify-center rounded-full bg-[#1a3358] font-sway text-xl text-[#5b8fe8]`}>{person.alias.slice(0, 1) || '?'}</span>
   );
   if (!onOpen) return face;
   return (
-    <button type="button" onClick={onOpen} className="shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4b896]/55" aria-label="Ver foto de perfil">
+    <button type="button" onClick={onOpen} className="shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6b9eff]/55" aria-label="Ver foto de perfil">
       {face}
     </button>
   );
@@ -887,7 +887,7 @@ function OwnProfilePhoto({
       <button
         type="button"
         onClick={() => setPreviewOpen(true)}
-        className="relative block rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4b896]/55"
+        className="relative block rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6b9eff]/55"
         aria-label="Ver o cambiar foto de perfil"
       >
         {person.photo && !failed ? (
@@ -898,11 +898,11 @@ function OwnProfilePhoto({
             className="sway-ring h-[6.75rem] w-[6.75rem] rounded-full object-cover"
           />
         ) : (
-          <span className="sway-ring flex h-[6.75rem] w-[6.75rem] items-center justify-center rounded-full bg-[#3a241c] font-sway text-3xl text-[#c4a574]">
+          <span className="sway-ring flex h-[6.75rem] w-[6.75rem] items-center justify-center rounded-full bg-[#1a3358] font-sway text-3xl text-[#5b8fe8]">
             {person.alias.slice(0, 1) || '?'}
           </span>
         )}
-        <span className="absolute bottom-0.5 right-0.5 flex h-8 w-8 items-center justify-center rounded-full border border-[#d4b896]/55 bg-[#2a1410] text-[#d4b896] shadow-[0_4px_12px_rgba(0,0,0,0.35)]">
+        <span className="absolute bottom-0.5 right-0.5 flex h-8 w-8 items-center justify-center rounded-full border border-[#6b9eff]/55 bg-[#122844] text-[#6b9eff] shadow-[0_4px_12px_rgba(0,0,0,0.35)]">
           <Pencil className="h-3.5 w-3.5" strokeWidth={1.7} />
         </span>
       </button>
@@ -910,44 +910,44 @@ function OwnProfilePhoto({
         type="button"
         disabled={busy}
         onClick={() => inputRef.current?.click()}
-        className="mt-2 block w-full text-center text-[0.72rem] tracking-[0.06em] text-[#d4b896] disabled:opacity-50"
+        className="mt-2 block w-full text-center text-[0.72rem] tracking-[0.06em] text-[#6b9eff] disabled:opacity-50"
       >
         {busy ? 'Guardando…' : 'Cambiar foto'}
       </button>
       {note && !previewOpen && (
-        <p className={`mt-1 max-w-[6.75rem] text-center text-[0.62rem] leading-snug ${note.includes('actualizada') ? 'text-[#a8d4b4]' : 'text-[#e7b5a4]'}`}>
+        <p className={`mt-1 max-w-[6.75rem] text-center text-[0.62rem] leading-snug ${note.includes('actualizada') ? 'text-[#a8d4b4]' : 'text-[#a8c0e0]'}`}>
           {note}
         </p>
       )}
 
       {previewOpen && (
         <div
-          className="fixed inset-0 z-50 mx-auto flex max-w-md items-center justify-center bg-[#140406]/55 px-5 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 mx-auto flex max-w-md items-center justify-center bg-[#0a1628]/55 px-5 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
           onClick={() => !busy && setPreviewOpen(false)}
         >
           <div
-            className="sway-card w-full max-w-[22rem] rounded-[1.35rem] border border-[#cbb7a4]/30 px-5 py-5"
-            style={{ background: 'linear-gradient(180deg, #3a1a1c 0%, #241014 100%)' }}
+            className="sway-card w-full max-w-[22rem] rounded-[1.35rem] border border-[#8aa0bc]/30 px-5 py-5"
+            style={{ background: 'linear-gradient(180deg, #3a1a1c 0%, #102038 100%)' }}
             onClick={(event) => event.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">
-              <p className="font-sway text-[1.25rem] text-[#f3e6d4]">Tu foto</p>
+              <p className="font-sway text-[1.25rem] text-[#e8eef6]">Tu foto</p>
               <button
                 type="button"
                 onClick={() => setPreviewOpen(false)}
                 aria-label="Cerrar"
-                className="rounded-full border border-[#cbb7a4]/35 p-2 text-[#f3e6d4]"
+                className="rounded-full border border-[#8aa0bc]/35 p-2 text-[#e8eef6]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="mx-auto flex h-56 w-56 items-center justify-center overflow-hidden rounded-full border border-[#d4b896]/30 bg-[#2a1814]">
+            <div className="mx-auto flex h-56 w-56 items-center justify-center overflow-hidden rounded-full border border-[#6b9eff]/30 bg-[#2a1814]">
               {person.photo && !failed ? (
                 <img src={person.photo} alt="" className="h-full w-full object-cover" />
               ) : (
-                <span className="font-sway text-6xl text-[#c4a574]">{person.alias.slice(0, 1) || '?'}</span>
+                <span className="font-sway text-6xl text-[#5b8fe8]">{person.alias.slice(0, 1) || '?'}</span>
               )}
             </div>
             <button
@@ -958,9 +958,9 @@ function OwnProfilePhoto({
             >
               {busy ? 'Guardando…' : 'Cambiar foto'}
             </button>
-            <p className="mt-2.5 text-center text-[0.7rem] text-[#f3e6d4]/50">Elige una imagen de la galería · JPEG o PNG</p>
+            <p className="mt-2.5 text-center text-[0.7rem] text-[#e8eef6]/50">Elige una imagen de la galería · JPEG o PNG</p>
             {note && (
-              <p className={`mt-2 text-center text-[0.78rem] ${note.includes('actualizada') ? 'text-[#a8d4b4]' : 'text-[#e7b5a4]'}`}>
+              <p className={`mt-2 text-center text-[0.78rem] ${note.includes('actualizada') ? 'text-[#a8d4b4]' : 'text-[#a8c0e0]'}`}>
                 {note}
               </p>
             )}
@@ -1006,12 +1006,12 @@ function Explore({ mode, city, onOpen }: { mode: Mode; city: string; onOpen: (id
     <div className="relative min-h-full pb-28">
       <div className="relative px-5 pt-5">
         <SexosferaHeaderBrand />
-        <h1 className="mt-1.5 font-sway text-[1.45rem] font-medium tracking-[0.04em] text-[#f3e6d4]/62">Explorar</h1>
-        <p className="mt-1 text-[0.72rem] leading-snug text-[#f3e6d4]/42">
+        <h1 className="mt-1.5 font-sway text-[1.45rem] font-medium tracking-[0.04em] text-[#e8eef6]/62">Explorar</h1>
+        <p className="mt-1 text-[0.72rem] leading-snug text-[#e8eef6]/42">
           Descubre por afinidad, ciudad y tipo. La búsqueda por nombre está en Conexiones.
         </p>
         <label className="relative mt-3 block">
-          <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#d4b896]/55" strokeWidth={1.25} />
+          <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6b9eff]/55" strokeWidth={1.25} />
           <input
             className="sway-field sway-field-search"
             placeholder="Buscar ciudad"
@@ -1037,7 +1037,7 @@ function Explore({ mode, city, onOpen }: { mode: Mode; city: string; onOpen: (id
                 key={name}
                 type="button"
                 onClick={() => chooseCity(name)}
-                className="block w-full border-b border-[#cbb7a4]/10 px-4 py-3 text-left font-sway text-[1.08rem] text-[#f3e6d4] last:border-0"
+                className="block w-full border-b border-[#8aa0bc]/10 px-4 py-3 text-left font-sway text-[1.08rem] text-[#e8eef6] last:border-0"
               >
                 {name}
               </button>
@@ -1052,7 +1052,7 @@ function Explore({ mode, city, onOpen }: { mode: Mode; city: string; onOpen: (id
         </div>
         <div className="mt-7 space-y-8">
           {people.length === 0 && (
-            <p className="sway-card rounded-[1.1rem] px-5 py-10 text-center font-sway text-lg text-[#f3e6d4]/48">
+            <p className="sway-card rounded-[1.1rem] px-5 py-10 text-center font-sway text-lg text-[#e8eef6]/48">
               {picked ? `Nadie en ${picked} con estos filtros.` : 'Nadie con estos filtros.'}
             </p>
           )}
@@ -1070,7 +1070,7 @@ function Pill({ on, onClick, children }: { on: boolean; onClick: () => void; chi
     <button
       type="button"
       onClick={onClick}
-      className={`sway-select shrink-0 rounded-full px-3.5 py-1.5 font-sway text-[0.95rem] tracking-[0.03em] ${on ? 'sway-select-on' : 'border-[#cbb7a4]/18'}`}
+      className={`sway-select shrink-0 rounded-full px-3.5 py-1.5 font-sway text-[0.95rem] tracking-[0.03em] ${on ? 'sway-select-on' : 'border-[#8aa0bc]/18'}`}
     >
       {children}
     </button>
@@ -1105,18 +1105,18 @@ function Card({ person, onOpen }: { person: SwayPerson; onOpen: () => void; show
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1 pt-0.5">
-              <p className="sway-name font-sway text-[1.3rem] leading-[1.12] tracking-[0.01em] text-[#f3e6d4]">
+              <p className="sway-name font-sway text-[1.3rem] leading-[1.12] tracking-[0.01em] text-[#e8eef6]">
                 {person.alias}
               </p>
               <Checks person={person} compact />
               <p
                 className={`mt-2 text-[0.8rem] tracking-[0.03em] ${
-                  kind === 'Pareja' ? 'text-[#d4b896]/85' : 'text-[#f3e6d4]/58'
+                  kind === 'Pareja' ? 'text-[#6b9eff]/85' : 'text-[#e8eef6]/58'
                 }`}
               >
                 {kind}
               </p>
-              <p className="mt-1.5 inline-flex items-center gap-1 text-[0.72rem] tracking-[0.03em] text-[#f3e6d4]/42">
+              <p className="mt-1.5 inline-flex items-center gap-1 text-[0.72rem] tracking-[0.03em] text-[#e8eef6]/42">
                 <MapPin className="h-3 w-3 shrink-0 opacity-75" strokeWidth={1.25} />
                 {person.city}
               </p>
@@ -1125,16 +1125,16 @@ function Card({ person, onOpen }: { person: SwayPerson; onOpen: () => void; show
               {pct != null && (
                 <p className="sway-affinity text-[2.4rem] leading-none tracking-tight">{pct}%</p>
               )}
-              <p className="mt-1 text-[0.52rem] tracking-[0.14em] text-[#d4b896]/70">AFINIDAD</p>
+              <p className="mt-1 text-[0.52rem] tracking-[0.14em] text-[#6b9eff]/70">AFINIDAD</p>
             </div>
           </div>
           {topBars.length > 0 && (
-            <div className="mt-3 space-y-2 border-t border-[#cbb7a4]/12 pt-2.5">
+            <div className="mt-3 space-y-2 border-t border-[#8aa0bc]/12 pt-2.5">
               {topBars.map((bar) => (
                 <div key={bar.key}>
                   <div className="mb-1 flex items-baseline justify-between gap-2">
-                    <span className="text-[0.62rem] tracking-[0.04em] text-[#f3e6d4]/58">{bar.label}</span>
-                    <span className="tabular-nums text-[0.62rem] text-[#d4b896]/88">{bar.value}%</span>
+                    <span className="text-[0.62rem] tracking-[0.04em] text-[#e8eef6]/58">{bar.label}</span>
+                    <span className="tabular-nums text-[0.62rem] text-[#6b9eff]/88">{bar.value}%</span>
                   </div>
                   <div className="sway-explore-bar-track" aria-hidden>
                     <div className="sway-explore-bar-fill" style={{ width: `${Math.max(4, Math.min(100, bar.value))}%` }} />
@@ -1200,16 +1200,16 @@ function PlanSeekControl({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[0.68rem] tracking-[0.12em] text-[#d4b896]/70">BUSCA PLAN</p>
+          <p className="text-[0.68rem] tracking-[0.12em] text-[#6b9eff]/70">BUSCA PLAN</p>
           {mode ? (
             <p className="mt-1.5 font-sway text-[1.15rem] leading-snug text-[#a8d4b4]">{statusLabel}</p>
           ) : (
-            <p className="mt-1.5 text-sm leading-relaxed text-[#f3e6d4]/68">
+            <p className="mt-1.5 text-sm leading-relaxed text-[#e8eef6]/68">
               Elige Hoy o Esta semana. Se verá en tu perfil y en Explorar.
             </p>
           )}
           {mode && (
-            <p className="mt-1 text-[0.72rem] leading-relaxed text-[#f3e6d4]/45">
+            <p className="mt-1 text-[0.72rem] leading-relaxed text-[#e8eef6]/45">
               Visible como badge. Se apaga solo al vencer.
             </p>
           )}
@@ -1229,12 +1229,12 @@ function PlanSeekControl({
           aria-pressed={Boolean(mode)}
           aria-label={mode ? 'Apagar busca plan' : 'Activar busca plan'}
           className={`relative h-7 w-12 shrink-0 rounded-full border transition-colors disabled:opacity-50 ${
-            mode ? 'border-[#a8d4b4]/55 bg-[#a8d4b4]/25' : 'border-[#cbb7a4]/30 bg-[#1a0c0e]'
+            mode ? 'border-[#a8d4b4]/55 bg-[#a8d4b4]/25' : 'border-[#8aa0bc]/30 bg-[#0c1830]'
           }`}
         >
           <span
             className={`absolute top-0.5 h-5 w-5 rounded-full transition-all ${
-              mode ? 'left-6 bg-[#a8d4b4]' : 'left-0.5 bg-[#f3e6d4]/35'
+              mode ? 'left-6 bg-[#a8d4b4]' : 'left-0.5 bg-[#e8eef6]/35'
             }`}
           />
         </button>
@@ -1258,22 +1258,22 @@ function PlanSeekControl({
         </button>
       </div>
       {note && (
-        <p className={`mt-2 text-[0.78rem] ${/desactivado|No se pudo/i.test(note) ? 'text-[#e7b5a4]' : 'text-[#a8d4b4]'}`}>
+        <p className={`mt-2 text-[0.78rem] ${/desactivado|No se pudo/i.test(note) ? 'text-[#a8c0e0]' : 'text-[#a8d4b4]'}`}>
           {note}
         </p>
       )}
       {confirm && (
         <div className="fixed inset-0 z-50 mx-auto flex max-w-md items-end bg-black/70" role="dialog" aria-modal="true">
-          <div className="sway-card w-full rounded-t-[1.35rem] border border-[#cbb7a4]/22 px-5 pb-8 pt-5">
-            <p className="text-[0.68rem] tracking-[0.12em] text-[#d4b896]/80">CONFIRMAR</p>
-            <p className="mt-2 font-sway text-[1.55rem] leading-none text-[#f3e6d4]">
+          <div className="sway-card w-full rounded-t-[1.35rem] border border-[#8aa0bc]/22 px-5 pb-8 pt-5">
+            <p className="text-[0.68rem] tracking-[0.12em] text-[#6b9eff]/80">CONFIRMAR</p>
+            <p className="mt-2 font-sway text-[1.55rem] leading-none text-[#e8eef6]">
               {confirm === 'off'
                 ? '¿Apagar busca plan?'
                 : confirm === 'hoy'
                   ? '¿Buscar plan para hoy?'
                   : '¿Buscar plan esta semana?'}
             </p>
-            <p className="mt-3 text-sm leading-relaxed text-[#f3e6d4]/62">
+            <p className="mt-3 text-sm leading-relaxed text-[#e8eef6]/62">
               {confirm === 'off'
                 ? 'Se quita el aviso de tu perfil y de Explorar.'
                 : confirm === 'hoy'
@@ -1401,23 +1401,23 @@ function VerifyRequestSheet({
     <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col bg-black/94" role="dialog" aria-modal="true">
       <div className="flex items-center justify-between px-4 pb-2 pt-4">
         <div>
-          <p className="text-[0.68rem] tracking-[0.14em] text-[#d4b896]/75">VERIFICACIÓN OFICIAL</p>
-          <p className="mt-1 font-sway text-[1.35rem] leading-none text-[#f3e6d4]">Pedir ✅ Verificado</p>
+          <p className="text-[0.68rem] tracking-[0.14em] text-[#6b9eff]/75">VERIFICACIÓN OFICIAL</p>
+          <p className="mt-1 font-sway text-[1.35rem] leading-none text-[#e8eef6]">Pedir ✅ Verificado</p>
         </div>
-        <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#cbb7a4]/28 p-2">
+        <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2">
           <X className="h-4 w-4" />
         </button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-        <p className="text-sm leading-relaxed text-[#f3e6d4]/68">
-          Sube una foto donde se vea claramente tu nick <span className="text-[#d4b896]">{person.alias}</span> escrito
+        <p className="text-sm leading-relaxed text-[#e8eef6]/68">
+          Sube una foto donde se vea claramente tu nick <span className="text-[#6b9eff]">{person.alias}</span> escrito
           (papel o similar) junto a tu rostro. Solo con esa foto sexosfera otorga el ✅ oficial.
         </p>
-        <div className="mt-4 flex min-h-[12rem] items-center justify-center overflow-hidden rounded-[1.1rem] border border-[#cbb7a4]/22 bg-[#14080a]">
+        <div className="mt-4 flex min-h-[12rem] items-center justify-center overflow-hidden rounded-[1.1rem] border border-[#8aa0bc]/22 bg-[#14080a]">
           {preview ? (
             <img src={preview} alt="" className="max-h-72 w-full object-contain" />
           ) : (
-            <p className="px-6 text-center text-sm text-[#f3e6d4]/40">Vista previa de tu foto de verificación</p>
+            <p className="px-6 text-center text-sm text-[#e8eef6]/40">Vista previa de tu foto de verificación</p>
           )}
         </div>
         <input
@@ -1443,7 +1443,7 @@ function VerifyRequestSheet({
           {busy ? 'Enviando…' : 'Enviar a revisión'}
         </button>
         {note && (
-          <p className={`mt-3 text-center text-[0.8rem] ${note.includes('Listo') || note.includes('Pedido') ? 'text-[#a8d4b4]' : 'text-[#e7b5a4]'}`}>
+          <p className={`mt-3 text-center text-[0.8rem] ${note.includes('Listo') || note.includes('Pedido') ? 'text-[#a8d4b4]' : 'text-[#a8c0e0]'}`}>
             {note}
           </p>
         )}
@@ -1480,26 +1480,26 @@ function KnowPersonSheet({
   };
   return (
     <div className="fixed inset-0 z-50 mx-auto flex max-w-md items-end bg-black/70" role="dialog" aria-modal="true">
-      <div className="sway-card w-full rounded-t-[1.35rem] border border-[#cbb7a4]/22 px-5 pb-8 pt-5">
+      <div className="sway-card w-full rounded-t-[1.35rem] border border-[#8aa0bc]/22 px-5 pb-8 pt-5">
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
-            <p className="text-[0.68rem] tracking-[0.12em] text-[#e08a62]/80">COMUNIDAD</p>
-            <p className="mt-1 font-sway text-[1.35rem] leading-none text-[#f3e6d4]">Conozco a {person.alias}</p>
+            <p className="text-[0.68rem] tracking-[0.12em] text-[#5b9aff]/80">COMUNIDAD</p>
+            <p className="mt-1 font-sway text-[1.35rem] leading-none text-[#e8eef6]">Conozco a {person.alias}</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#cbb7a4]/28 p-2">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2">
             <X className="h-4 w-4" />
           </button>
         </div>
-        <p className="rounded-2xl border border-[#e08a62]/35 bg-[#2a1410]/55 px-3.5 py-3 text-sm leading-relaxed text-[#f3e6d4]/82">
+        <p className="rounded-2xl border border-[#5b9aff]/35 bg-[#122844]/55 px-3.5 py-3 text-sm leading-relaxed text-[#e8eef6]/82">
           {COMMUNITY_CLAUSE}
         </p>
-        <p className="mt-3 text-[0.72rem] leading-relaxed text-[#f3e6d4]/45">
+        <p className="mt-3 text-[0.72rem] leading-relaxed text-[#e8eef6]/45">
           Esto no es el ✅ oficial. Es una afirmación tuya visible como «Conocido por la comunidad».
         </p>
-        <label className="mt-4 flex items-start gap-2.5 text-sm text-[#f3e6d4]/78">
+        <label className="mt-4 flex items-start gap-2.5 text-sm text-[#e8eef6]/78">
           <input
             type="checkbox"
-            className="mt-1 accent-[#d4b896]"
+            className="mt-1 accent-[#6b9eff]"
             checked={agreed}
             onChange={(event) => setAgreed(event.target.checked)}
           />
@@ -1513,7 +1513,7 @@ function KnowPersonSheet({
         >
           {busy ? 'Guardando…' : 'Confirmar'}
         </button>
-        {note && <p className="mt-2 text-center text-[0.78rem] text-[#e7b5a4]">{note}</p>}
+        {note && <p className="mt-2 text-center text-[0.78rem] text-[#a8c0e0]">{note}</p>}
       </div>
     </div>
   );
@@ -1631,15 +1631,15 @@ function ProfileView({
   if (blocked) {
     return (
       <div className="px-6 pb-sway-nav pt-10">
-        {onBack && <button type="button" onClick={onBack} className="mb-6 text-sm text-[#c4a574]">Volver</button>}
+        {onBack && <button type="button" onClick={onBack} className="mb-6 text-sm text-[#5b8fe8]">Volver</button>}
         <div className="sway-card rounded-[1.2rem] px-5 py-7 text-center">
-          <p className="font-sway text-[1.7rem] text-[#f3e6d4]">Completa tu perfil</p>
-          <p className="mt-3 text-sm leading-relaxed text-[#f3e6d4]/65">{blocked}</p>
+          <p className="font-sway text-[1.7rem] text-[#e8eef6]">Completa tu perfil</p>
+          <p className="mt-3 text-sm leading-relaxed text-[#e8eef6]/65">{blocked}</p>
         </div>
       </div>
     );
   }
-  if (!data) return <p className="p-6 text-sm text-[#f3e6d4]/50">Cargando.</p>;
+  if (!data) return <p className="p-6 text-sm text-[#e8eef6]/50">Cargando.</p>;
   const person = data.profile;
   const kind = typeLabel(person);
   const age = ageRange(person);
@@ -1659,8 +1659,8 @@ function ProfileView({
     status === 'connected'
       ? 'border-[#6a9e7a]/75 bg-[#1a2a1e]/55 text-[#a8d4b4]'
       : status === 'pending_out'
-        ? 'border-[#c4a574]/70 bg-[#2a2214]/55 text-[#e2c89a]'
-        : 'sway-outline text-[#f3e6d4]';
+        ? 'border-[#5b8fe8]/70 bg-[#152848]/55 text-[#9bb6e8]'
+        : 'sway-outline text-[#e8eef6]';
   const onConnectTap = async () => {
     if (connectBusy || status === 'pending_in') return;
     setConnectBusy(true);
@@ -1752,7 +1752,7 @@ function ProfileView({
     <div className="relative px-5 pb-sway-nav pt-5">
       <div className={`pointer-events-none absolute inset-0 sway-type-${tone}`} />
       <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-48" />
-      {onBack && <button type="button" onClick={onBack} className="relative mb-5 text-sm text-[#c4a574]">Volver</button>}
+      {onBack && <button type="button" onClick={onBack} className="relative mb-5 text-sm text-[#5b8fe8]">Volver</button>}
       <div className="relative flex gap-4">
         {mine ? (
           <OwnProfilePhoto
@@ -1766,9 +1766,9 @@ function ProfileView({
           <Face person={person} size="h-[6.75rem] w-[6.75rem]" onOpen={() => setFaceOpen(true)} />
         )}
         <div className="min-w-0 flex-1 pt-0.5">
-          <h1 className="sway-name font-sway text-[2.05rem] leading-[1.1] tracking-[0.01em] text-[#f3e6d4]">{person.alias}</h1>
-          <p className={`mt-2 text-[0.88rem] tracking-[0.02em] ${kind === 'Pareja' ? 'text-[#c4a574]/85' : 'text-[#f3e6d4]/52'}`}>{kind}</p>
-          <p className="mt-1.5 text-[0.92rem] tracking-[0.02em] text-[#f3e6d4]/62">{person.city} · {age}</p>
+          <h1 className="sway-name font-sway text-[2.05rem] leading-[1.1] tracking-[0.01em] text-[#e8eef6]">{person.alias}</h1>
+          <p className={`mt-2 text-[0.88rem] tracking-[0.02em] ${kind === 'Pareja' ? 'text-[#5b8fe8]/85' : 'text-[#e8eef6]/52'}`}>{kind}</p>
+          <p className="mt-1.5 text-[0.92rem] tracking-[0.02em] text-[#e8eef6]/62">{person.city} · {age}</p>
           <Checks person={person} />
         </div>
       </div>
@@ -1785,7 +1785,7 @@ function ProfileView({
 
       {!mine && status === 'pending_in' && (
         <div className="relative z-10 mt-4 space-y-2.5">
-          <p className="text-center text-[0.78rem] tracking-[0.04em] text-[#e2c89a]/85">Quiere conectar contigo</p>
+          <p className="text-center text-[0.78rem] tracking-[0.04em] text-[#9bb6e8]/85">Quiere conectar contigo</p>
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
@@ -1799,7 +1799,7 @@ function ProfileView({
               type="button"
               disabled={connectBusy}
               onClick={() => void onInviteRespond('reject')}
-              className="h-12 rounded-2xl border border-[#d06a45]/55 bg-[#2a1014]/45 text-[0.92rem] tracking-[0.04em] text-[#e7b5a4] disabled:opacity-50"
+              className="h-12 rounded-2xl border border-[#3d7eff]/55 bg-[#122844]/45 text-[0.92rem] tracking-[0.04em] text-[#a8c0e0] disabled:opacity-50"
             >
               {connectBusy ? '…' : 'Rechazar'}
             </button>
@@ -1835,15 +1835,15 @@ function ProfileView({
         </div>
       )}
       {!mine && actionNote && (
-        <p className={`relative z-10 mt-2 text-center text-[0.72rem] ${/enviada|Conectados|Pendiente/i.test(actionNote) ? 'text-[#a8d4b4]' : 'text-[#e7b5a4]'}`}>
+        <p className={`relative z-10 mt-2 text-center text-[0.72rem] ${/enviada|Conectados|Pendiente/i.test(actionNote) ? 'text-[#a8d4b4]' : 'text-[#a8c0e0]'}`}>
           {actionNote}
         </p>
       )}
 
       {mine && !person.verifiedApp && (
         <div className="sway-card relative mt-4 rounded-[1.05rem] px-4 py-3.5">
-          <p className="text-[0.68rem] tracking-[0.12em] text-[#d4b896]/70">VERIFICACIÓN OFICIAL</p>
-          <p className="mt-1.5 text-sm leading-relaxed text-[#f3e6d4]/68">
+          <p className="text-[0.68rem] tracking-[0.12em] text-[#6b9eff]/70">VERIFICACIÓN OFICIAL</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-[#e8eef6]/68">
             {person.verificationStatus === 'pending'
               ? 'Tu foto está en revisión. El ✅ aparece cuando sexosfera la aprueba.'
               : person.verificationStatus === 'rejected'
@@ -1863,12 +1863,12 @@ function ProfileView({
         </div>
       )}
       {mine && person.verifiedApp && person.verificationNote && (
-        <p className="relative mt-3 text-[0.72rem] leading-relaxed text-[#d4b896]/65">{person.verificationNote}</p>
+        <p className="relative mt-3 text-[0.72rem] leading-relaxed text-[#6b9eff]/65">{person.verificationNote}</p>
       )}
       {!mine && (
         <div className="relative z-10 mt-3.5 space-y-2">
           {(person.communityCount || 0) > 0 && (
-            <p className="text-[0.72rem] leading-relaxed text-[#e08a62]/75">
+            <p className="text-[0.72rem] leading-relaxed text-[#5b9aff]/75">
               {(person.communityNames || []).slice(0, 3).join(', ')}
               {(person.communityCount || 0) > 3 ? ` y ${(person.communityCount || 0) - 3} más` : ''}
               {' '}afirman conocer a esta persona en persona. No es el ✅ oficial.
@@ -1884,7 +1884,7 @@ function ProfileView({
                   .then((next) => setData({ ...data, profile: next.profile }))
                   .finally(() => setKnowBusy(false));
               }}
-              className="text-[0.72rem] tracking-[0.04em] text-[#f3e6d4]/45 underline-offset-2 hover:underline"
+              className="text-[0.72rem] tracking-[0.04em] text-[#e8eef6]/45 underline-offset-2 hover:underline"
             >
               Quitar mi afirmación de comunidad
             </button>
@@ -1908,10 +1908,10 @@ function ProfileView({
               setPanel('conexiones');
               setScrollSection('conexiones');
             }}
-            className={`sway-card rounded-[0.85rem] px-3 py-2 text-left ${panel === 'conexiones' ? 'ring-1 ring-[#d4b896]/40' : ''}`}
+            className={`sway-card rounded-[0.85rem] px-3 py-2 text-left ${panel === 'conexiones' ? 'ring-1 ring-[#6b9eff]/40' : ''}`}
           >
-            <p className="text-[0.58rem] tracking-[0.14em] text-[#f3e6d4]/42">CONEXIONES</p>
-            <p className="mt-0.5 font-sway text-[1.35rem] leading-none text-[#f3e6d4]">{person.connectionsCount ?? connectionsPeople.length}</p>
+            <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/42">CONEXIONES</p>
+            <p className="mt-0.5 font-sway text-[1.35rem] leading-none text-[#e8eef6]">{person.connectionsCount ?? connectionsPeople.length}</p>
           </button>
           <button
             type="button"
@@ -1919,10 +1919,10 @@ function ProfileView({
               setPanel('invitaciones');
               setScrollSection('invitaciones');
             }}
-            className={`sway-card rounded-[0.85rem] px-3 py-2 text-left ${panel === 'invitaciones' ? 'ring-1 ring-[#d4b896]/40' : ''}`}
+            className={`sway-card rounded-[0.85rem] px-3 py-2 text-left ${panel === 'invitaciones' ? 'ring-1 ring-[#6b9eff]/40' : ''}`}
           >
-            <p className="text-[0.58rem] tracking-[0.12em] text-[#f3e6d4]/42">INVITACIONES PENDIENTES</p>
-            <p className="mt-0.5 font-sway text-[1.35rem] leading-none text-[#f3e6d4]">{person.pendingInvitesCount ?? pendingInvitesPeople.length}</p>
+            <p className="text-[0.58rem] tracking-[0.12em] text-[#e8eef6]/42">INVITACIONES PENDIENTES</p>
+            <p className="mt-0.5 font-sway text-[1.35rem] leading-none text-[#e8eef6]">{person.pendingInvitesCount ?? pendingInvitesPeople.length}</p>
           </button>
         </div>
       )}
@@ -1934,24 +1934,24 @@ function ProfileView({
             <div className="mt-3.5 space-y-2">
               {topBars.map((bar) => (
                 <div key={bar.label} className="flex items-center gap-2.5">
-                  <span className="w-[4.6rem] shrink-0 text-[0.7rem] tracking-[0.02em] text-[#f3e6d4]/55">{bar.label}</span>
-                  <span className="h-[0.28rem] flex-1 overflow-hidden rounded-full bg-[#cbb7a4]/14">
-                    <span className="block h-full rounded-full bg-[linear-gradient(90deg,#c4a574,#d4b896)]" style={{ width: `${Math.max(0, Math.min(100, bar.value))}%` }} />
+                  <span className="w-[4.6rem] shrink-0 text-[0.7rem] tracking-[0.02em] text-[#e8eef6]/55">{bar.label}</span>
+                  <span className="h-[0.28rem] flex-1 overflow-hidden rounded-full bg-[#8aa0bc]/14">
+                    <span className="block h-full rounded-full bg-[linear-gradient(90deg,#5b8fe8,#6b9eff)]" style={{ width: `${Math.max(0, Math.min(100, bar.value))}%` }} />
                   </span>
-                  <span className="w-8 text-right text-[0.7rem] tabular-nums text-[#d4b896]">{Math.round(bar.value)}%</span>
+                  <span className="w-8 text-right text-[0.7rem] tabular-nums text-[#6b9eff]">{Math.round(bar.value)}%</span>
                 </div>
               ))}
             </div>
           )}
-          {!limited && person.because && <p className="mt-3 text-sm leading-relaxed text-[#f3e6d4]/62">{person.because}</p>}
+          {!limited && person.because && <p className="mt-3 text-sm leading-relaxed text-[#e8eef6]/62">{person.because}</p>}
           {!limited && person.reason && <AffinityReason text={person.reason} />}
         </section>
       )}
       {!limited && <TasteTags person={person} showInterests={Boolean(mine)} />}
       {limited && (
         <div className="sway-card relative mt-5 rounded-[1.15rem] px-4 py-4 text-center">
-          <p className="font-sway text-[1.45rem] text-[#f3e6d4]/90">Perfil limitado</p>
-          <p className="mt-2 text-sm leading-relaxed text-[#f3e6d4]/52">
+          <p className="font-sway text-[1.45rem] text-[#e8eef6]/90">Perfil limitado</p>
+          <p className="mt-2 text-sm leading-relaxed text-[#e8eef6]/52">
             {status === 'pending_out' || status === 'pending_in'
               ? 'La solicitud está pendiente. Gustos, bio y posts completos se abren al conectar.'
               : 'Conecta para ver gustos, bio, posts y galería completa.'}
@@ -1960,12 +1960,12 @@ function ProfileView({
       )}
       {mine && (
         <div className="relative mt-3">
-          <button type="button" className="text-[0.78rem] tracking-[0.08em] text-[#c4a574]" onClick={() => setEditing((value) => !value)}>
+          <button type="button" className="text-[0.78rem] tracking-[0.08em] text-[#5b8fe8]" onClick={() => setEditing((value) => !value)}>
             {editing ? 'Cerrar edición' : 'Editar gustos'}
           </button>
         </div>
       )}
-      {mode === 'super' && !mine && <button type="button" className="relative mt-3 text-sm text-[#d06a45]" onClick={() => setEditing((value) => !value)}>Editar este perfil</button>}
+      {mode === 'super' && !mine && <button type="button" className="relative mt-3 text-sm text-[#3d7eff]" onClick={() => setEditing((value) => !value)}>Editar este perfil</button>}
       {editing && mine && (
         <TasteEditor
           person={person}
@@ -1980,13 +1980,13 @@ function ProfileView({
         {mine ? (
           <BioLine bio={person.bio} onSaved={(next) => { setData({ ...data, profile: next }); onSelf?.(next); }} />
         ) : (
-          !limited && person.bio && <p className="text-sm leading-relaxed text-[#f3e6d4]/70">{person.bio}</p>
+          !limited && person.bio && <p className="text-sm leading-relaxed text-[#e8eef6]/70">{person.bio}</p>
         )}
       </div>
-      <div className="relative -mx-5 mt-7 overflow-x-auto border-b border-[#cbb7a4]/18 text-sm scrollbar-none">
+      <div className="relative -mx-5 mt-7 overflow-x-auto border-b border-[#8aa0bc]/18 text-sm scrollbar-none">
         <div className="flex min-w-max gap-5 px-5 pr-8">
           {tabs.map(([tabId, label]) => (
-            <button key={tabId} type="button" onClick={() => setPanel(tabId)} className={`shrink-0 pb-2.5 tracking-[0.03em] ${panel === tabId ? 'border-b border-[#d4b896] text-[#f3e6d4]' : 'text-[#f3e6d4]/40'}`}>{label}</button>
+            <button key={tabId} type="button" onClick={() => setPanel(tabId)} className={`shrink-0 pb-2.5 tracking-[0.03em] ${panel === tabId ? 'border-b border-[#6b9eff] text-[#e8eef6]' : 'text-[#e8eef6]/40'}`}>{label}</button>
           ))}
         </div>
       </div>
@@ -1994,14 +1994,14 @@ function ProfileView({
         <div className="relative mt-5 space-y-4">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3e6d4]">Posts</h2>
-              <p className="mt-1 text-[0.72rem] leading-snug text-[#f3e6d4]/42">Notas y medios de tu perfil</p>
+              <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#e8eef6]">Posts</h2>
+              <p className="mt-1 text-[0.72rem] leading-snug text-[#e8eef6]/42">Notas y medios de tu perfil</p>
             </div>
             {mine && onCompose && (
               <button
                 type="button"
                 onClick={onCompose}
-                className="sway-outline inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.78rem] tracking-[0.04em] text-[#f3e6d4]/90 transition-colors hover:border-[#d4b896]/45 hover:text-[#d4b896]"
+                className="sway-outline inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.78rem] tracking-[0.04em] text-[#e8eef6]/90 transition-colors hover:border-[#6b9eff]/45 hover:text-[#6b9eff]"
               >
                 <Plus className="h-3.5 w-3.5" strokeWidth={1.7} />
                 Publicar
@@ -2009,7 +2009,7 @@ function ProfileView({
             )}
           </div>
           {data.posts.map((post) => (
-            <div key={post.id} id={`sway-post-${post.id}`} className={focusPostId === post.id ? 'rounded-[1.25rem] ring-1 ring-[#d4b896]/45' : undefined}>
+            <div key={post.id} id={`sway-post-${post.id}`} className={focusPostId === post.id ? 'rounded-[1.25rem] ring-1 ring-[#6b9eff]/45' : undefined}>
               <PostCard
                 post={post}
                 onChange={applyPostChange}
@@ -2037,9 +2037,9 @@ function ProfileView({
         <div className="relative mt-5 pb-2">
           <div className="mb-3 flex items-end justify-between gap-3">
             <div>
-              <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3e6d4]">Galería</h2>
+              <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#e8eef6]">Galería</h2>
               {galleryTiles.length > 0 && (
-                <p className="mt-1 text-[0.72rem] text-[#f3e6d4]/42">
+                <p className="mt-1 text-[0.72rem] text-[#e8eef6]/42">
                   {galleryTiles.length} {galleryTiles.length === 1 ? 'pieza' : 'piezas'}
                   {galleryTiles.some((tile) => tile.album) ? ' · incluye álbumes' : ''}
                 </p>
@@ -2064,13 +2064,13 @@ function ProfileView({
                     key={tile.key}
                     type="button"
                     onClick={() => setLightbox(tile)}
-                    className="group relative aspect-square overflow-hidden rounded-[0.85rem] bg-[#1a090c] shadow-[0_10px_24px_rgba(0,0,0,0.28)] ring-1 ring-[#d4b896]/16 transition-[transform,box-shadow] duration-300 hover:ring-[#d4b896]/35"
+                    className="group relative aspect-square overflow-hidden rounded-[0.85rem] bg-[#1a090c] shadow-[0_10px_24px_rgba(0,0,0,0.28)] ring-1 ring-[#6b9eff]/16 transition-[transform,box-shadow] duration-300 hover:ring-[#6b9eff]/35"
                   >
                     {tile.kind === 'video' ? (
                       <>
                         <video src={tile.url} muted playsInline preload="metadata" className="h-full w-full object-cover" />
-                        <span className="absolute inset-0 flex items-center justify-center bg-[#140406]/32">
-                          <span className="rounded-full border border-[#d4b896]/45 bg-[#140406]/6 p-2 text-[#d4b896] shadow-[0_8px_18px_rgba(0,0,0,0.35)]">
+                        <span className="absolute inset-0 flex items-center justify-center bg-[#0a1628]/32">
+                          <span className="rounded-full border border-[#6b9eff]/45 bg-[#0a1628]/6 p-2 text-[#6b9eff] shadow-[0_8px_18px_rgba(0,0,0,0.35)]">
                             <Play className="h-3.5 w-3.5" fill="currentColor" strokeWidth={1.2} />
                           </span>
                         </span>
@@ -2079,18 +2079,18 @@ function ProfileView({
                       <img src={tile.url} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
                     )}
                     {tile.album && (
-                      <span className="absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 rounded-md border border-[#d4b896]/35 bg-[#140406]/82 px-1.5 py-0.5 text-[0.58rem] tracking-[0.08em] text-[#d4b896] shadow-[0_6px_14px_rgba(0,0,0,0.35)]">
+                      <span className="absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 rounded-md border border-[#6b9eff]/35 bg-[#0a1628]/82 px-1.5 py-0.5 text-[0.58rem] tracking-[0.08em] text-[#6b9eff] shadow-[0_6px_14px_rgba(0,0,0,0.35)]">
                         <Images className="h-3 w-3" strokeWidth={1.7} />
                         {tile.items?.length || 2}
                       </span>
                     )}
                     {tile.pinned && (
-                      <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-md bg-[#140406]/78 px-1.5 py-0.5 text-[0.52rem] tracking-[0.14em] text-[#d4b896]">
+                      <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-md bg-[#0a1628]/78 px-1.5 py-0.5 text-[0.52rem] tracking-[0.14em] text-[#6b9eff]">
                         <Pin className="h-2.5 w-2.5" strokeWidth={1.6} />
                         FIJADO
                       </span>
                     )}
-                    <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#140406]/35 via-transparent to-transparent opacity-80" />
+                    <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0a1628]/35 via-transparent to-transparent opacity-80" />
                   </button>
                 ))}
               </div>
@@ -2105,9 +2105,9 @@ function ProfileView({
             )
           ) : (
             <div className="sway-card rounded-[1.2rem] px-4 py-8 text-center">
-              <p className="font-sway text-3xl text-[#f3e6d4]/85">Galería privada</p>
-              <p className="mt-2 text-sm text-[#f3e6d4]/48">Se abre cuando hay conexión mutua.</p>
-              {person.galleryCount > 0 && <p className="mt-2 text-sm text-[#d4b896]">{person.galleryCount} fotos esperando.</p>}
+              <p className="font-sway text-3xl text-[#e8eef6]/85">Galería privada</p>
+              <p className="mt-2 text-sm text-[#e8eef6]/48">Se abre cuando hay conexión mutua.</p>
+              {person.galleryCount > 0 && <p className="mt-2 text-sm text-[#6b9eff]">{person.galleryCount} fotos esperando.</p>}
             </div>
           )}
         </div>
@@ -2115,10 +2115,10 @@ function ProfileView({
       {panel === 'eventos' && (
         <div className="relative mt-5 space-y-4">
           <div>
-            <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3e6d4]">
+            <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#e8eef6]">
               {mine ? 'Mis eventos' : 'Eventos'}
             </h2>
-            <p className="mt-1 text-[0.72rem] leading-snug text-[#f3e6d4]/42">
+            <p className="mt-1 text-[0.72rem] leading-snug text-[#e8eef6]/42">
               {mine
                 ? 'Públicos van a Eventos general; privados solo aquí (tú y conexiones).'
                 : limited
@@ -2136,7 +2136,7 @@ function ProfileView({
               Crear evento
             </button>
           )}
-          {eventsLoading && <p className="text-sm text-[#f3e6d4]/42">Cargando eventos…</p>}
+          {eventsLoading && <p className="text-sm text-[#e8eef6]/42">Cargando eventos…</p>}
           {!eventsLoading && myEvents.map((event) => (
             <EventCard
               key={event.id}
@@ -2195,15 +2195,15 @@ function ProfileView({
       )}
       {panel === 'gusta' && mine && (
         <div className="relative mt-5 space-y-3">
-          {liked.map((post) => <p key={post.id} className="text-sm leading-relaxed text-[#f3e6d4]/68">{post.body || 'Foto o video'}</p>)}
-          {liked.length === 0 && <p className="text-sm text-[#f3e6d4]/42">Todavía no marcaste me gusta.</p>}
+          {liked.map((post) => <p key={post.id} className="text-sm leading-relaxed text-[#e8eef6]/68">{post.body || 'Foto o video'}</p>)}
+          {liked.length === 0 && <p className="text-sm text-[#e8eef6]/42">Todavía no marcaste me gusta.</p>}
         </div>
       )}
       {panel === 'guardados' && mine && (
         <div className="relative mt-5 space-y-4">
           <div>
-            <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3e6d4]">Guardados</h2>
-            <p className="mt-1 text-[0.72rem] leading-snug text-[#f3e6d4]/42">Posts que guardaste para ver después</p>
+            <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#e8eef6]">Guardados</h2>
+            <p className="mt-1 text-[0.72rem] leading-snug text-[#e8eef6]/42">Posts que guardaste para ver después</p>
           </div>
           {savedPosts.map((post) => (
             <PostCard
@@ -2214,7 +2214,7 @@ function ProfileView({
             />
           ))}
           {savedPosts.length === 0 && (
-            <p className="text-sm text-[#f3e6d4]/42">Aún no guardaste ningún post. Usa Guardar en el feed.</p>
+            <p className="text-sm text-[#e8eef6]/42">Aún no guardaste ningún post. Usa Guardar en el feed.</p>
           )}
         </div>
       )}
@@ -2226,8 +2226,8 @@ function ProfileView({
       {panel === 'invitaciones' && mine && (
         <div ref={invitacionesRef} className="relative mt-5">
           <div className="mb-3">
-            <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3e6d4]">Invitaciones</h2>
-            <p className="mt-1 text-[0.72rem] leading-snug text-[#f3e6d4]/42">Acepta, rechaza o mira el perfil limitado</p>
+            <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#e8eef6]">Invitaciones</h2>
+            <p className="mt-1 text-[0.72rem] leading-snug text-[#e8eef6]/42">Acepta, rechaza o mira el perfil limitado</p>
           </div>
           <InviteList
             empty="No hay invitaciones pendientes."
@@ -2321,9 +2321,9 @@ function AffinityReason({ text }: { text: string }) {
   if (!trimmed) return null;
   return (
     <div className="mt-2.5">
-      <p className={`text-sm leading-relaxed text-[#f3e6d4]/48 ${!open && long ? 'line-clamp-2' : ''}`}>{trimmed}</p>
+      <p className={`text-sm leading-relaxed text-[#e8eef6]/48 ${!open && long ? 'line-clamp-2' : ''}`}>{trimmed}</p>
       {long && (
-        <button type="button" className="mt-1.5 text-[0.72rem] tracking-[0.08em] text-[#c4a574]" onClick={() => setOpen((value) => !value)}>
+        <button type="button" className="mt-1.5 text-[0.72rem] tracking-[0.08em] text-[#5b8fe8]" onClick={() => setOpen((value) => !value)}>
           {open ? 'Ver menos' : 'Ver más'}
         </button>
       )}
@@ -2334,15 +2334,15 @@ function AffinityReason({ text }: { text: string }) {
 function EmptyPublish({ title, hint, cta, onCta, foot }: { title: string; hint: string; cta?: string; onCta?: () => void; foot?: string }) {
   return (
     <div className="sway-card rounded-[1.2rem] px-5 py-9 text-center">
-      <p className="font-sway text-[1.65rem] leading-snug text-[#f3e6d4]/88">{title}</p>
-      <p className="mt-2 text-sm leading-relaxed text-[#f3e6d4]/48">{hint}</p>
+      <p className="font-sway text-[1.65rem] leading-snug text-[#e8eef6]/88">{title}</p>
+      <p className="mt-2 text-sm leading-relaxed text-[#e8eef6]/48">{hint}</p>
       {cta && onCta && (
         <button type="button" className="sway-clay mx-auto mt-5 flex h-11 items-center justify-center rounded-2xl px-6 text-sm" onClick={onCta}>
           {cta}
         </button>
       )}
       {foot !== '' && (
-        <p className="mt-3 text-[0.68rem] tracking-[0.04em] text-[#f3e6d4]/32">{foot ?? POST_LIMIT_HINT}</p>
+        <p className="mt-3 text-[0.68rem] tracking-[0.04em] text-[#e8eef6]/32">{foot ?? POST_LIMIT_HINT}</p>
       )}
     </div>
   );
@@ -2423,30 +2423,30 @@ function ProfileFaceLightbox({
 }) {
   return (
     <div
-      className="fixed inset-0 z-50 mx-auto flex max-w-md items-center justify-center bg-[#140406]/55 px-5 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 mx-auto flex max-w-md items-center justify-center bg-[#0a1628]/55 px-5 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       onClick={onClose}
     >
       <div
-        className="sway-card w-full max-w-[22rem] rounded-[1.35rem] border border-[#cbb7a4]/30 px-5 py-5"
-        style={{ background: 'linear-gradient(180deg, #3a1a1c 0%, #241014 100%)' }}
+        className="sway-card w-full max-w-[22rem] rounded-[1.35rem] border border-[#8aa0bc]/30 px-5 py-5"
+        style={{ background: 'linear-gradient(180deg, #3a1a1c 0%, #102038 100%)' }}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
-          <p className="font-sway text-[1.25rem] text-[#f3e6d4]">{person.alias}</p>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#cbb7a4]/35 p-2 text-[#f3e6d4]">
+          <p className="font-sway text-[1.25rem] text-[#e8eef6]">{person.alias}</p>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/35 p-2 text-[#e8eef6]">
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="mx-auto flex h-56 w-56 items-center justify-center overflow-hidden rounded-full border border-[#d4b896]/30 bg-[#2a1814]">
+        <div className="mx-auto flex h-56 w-56 items-center justify-center overflow-hidden rounded-full border border-[#6b9eff]/30 bg-[#2a1814]">
           {person.photo ? (
             <img src={person.photo} alt="" className="h-full w-full object-cover" />
           ) : (
-            <span className="font-sway text-6xl text-[#c4a574]">{person.alias.slice(0, 1) || '?'}</span>
+            <span className="font-sway text-6xl text-[#5b8fe8]">{person.alias.slice(0, 1) || '?'}</span>
           )}
         </div>
-        <p className="mt-4 text-center text-[0.78rem] text-[#f3e6d4]/50">Vista ampliada</p>
+        <p className="mt-4 text-center text-[0.78rem] text-[#e8eef6]/50">Vista ampliada</p>
       </div>
     </div>
   );
@@ -2481,12 +2481,12 @@ function GalleryLightbox({
     <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col bg-black/90" role="dialog" aria-modal="true">
       <div className="flex items-center justify-between px-4 pb-2 pt-4">
         <div>
-          <p className="text-[0.68rem] tracking-[0.14em] text-[#d4b896]/75">{album ? 'ÁLBUM' : 'GALERÍA'}</p>
+          <p className="text-[0.68rem] tracking-[0.14em] text-[#6b9eff]/75">{album ? 'ÁLBUM' : 'GALERÍA'}</p>
           {album && (
-            <p className="mt-1 text-[0.68rem] text-[#f3e6d4]/42">{index + 1} / {items.length}</p>
+            <p className="mt-1 text-[0.68rem] text-[#e8eef6]/42">{index + 1} / {items.length}</p>
           )}
         </div>
-        <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#cbb7a4]/28 p-2">
+        <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2">
           <X className="h-4 w-4" />
         </button>
       </div>
@@ -2497,7 +2497,7 @@ function GalleryLightbox({
           <img key={current.url} src={current.url} alt="" className="max-h-full max-w-full rounded-[0.9rem] object-contain" />
         )}
         {pinned && (
-          <span className="absolute left-5 top-3 inline-flex items-center gap-1 rounded-md bg-[#140406]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#d4b896]">
+          <span className="absolute left-5 top-3 inline-flex items-center gap-1 rounded-md bg-[#0a1628]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#6b9eff]">
             <Pin className="h-3 w-3" strokeWidth={1.6} />
             FIJADO
           </span>
@@ -2509,7 +2509,7 @@ function GalleryLightbox({
               aria-label="Anterior"
               disabled={index <= 0}
               onClick={() => setIndex((value) => Math.max(0, value - 1))}
-              className="absolute left-2 rounded-full border border-[#cbb7a4]/28 bg-[#140406]/7 p-2 text-[#f3e6d4] disabled:opacity-30"
+              className="absolute left-2 rounded-full border border-[#8aa0bc]/28 bg-[#0a1628]/7 p-2 text-[#e8eef6] disabled:opacity-30"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -2518,7 +2518,7 @@ function GalleryLightbox({
               aria-label="Siguiente"
               disabled={index >= items.length - 1}
               onClick={() => setIndex((value) => Math.min(items.length - 1, value + 1))}
-              className="absolute right-2 rounded-full border border-[#cbb7a4]/28 bg-[#140406]/7 p-2 text-[#f3e6d4] disabled:opacity-30"
+              className="absolute right-2 rounded-full border border-[#8aa0bc]/28 bg-[#0a1628]/7 p-2 text-[#e8eef6] disabled:opacity-30"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -2533,17 +2533,17 @@ function GalleryLightbox({
               type="button"
               aria-label={`Foto ${itemIndex + 1}`}
               onClick={() => setIndex(itemIndex)}
-              className={`h-1.5 rounded-full transition-all ${itemIndex === index ? 'w-5 bg-[#d4b896]' : 'w-1.5 bg-[#f3e6d4]/28'}`}
+              className={`h-1.5 rounded-full transition-all ${itemIndex === index ? 'w-5 bg-[#6b9eff]' : 'w-1.5 bg-[#e8eef6]/28'}`}
             />
           ))}
         </div>
       )}
       {tile.body && (
-        <p className="px-5 pb-3 text-sm leading-relaxed text-[#f3e6d4]/72">{tile.body}</p>
+        <p className="px-5 pb-3 text-sm leading-relaxed text-[#e8eef6]/72">{tile.body}</p>
       )}
-      <div className="flex flex-wrap items-center gap-3 border-t border-[#cbb7a4]/15 px-4 py-4">
+      <div className="flex flex-wrap items-center gap-3 border-t border-[#8aa0bc]/15 px-4 py-4">
         {onOpenPost && (
-          <button type="button" onClick={onOpenPost} className="text-[0.78rem] tracking-[0.06em] text-[#d4b896]">
+          <button type="button" onClick={onOpenPost} className="text-[0.78rem] tracking-[0.06em] text-[#6b9eff]">
             Ver post original
           </button>
         )}
@@ -2551,7 +2551,7 @@ function GalleryLightbox({
           <button
             type="button"
             disabled={busy}
-            className={`ml-auto text-[0.78rem] tracking-[0.06em] ${pinned ? 'text-[#d4b896]' : 'text-[#f3e6d4]/55'}`}
+            className={`ml-auto text-[0.78rem] tracking-[0.06em] ${pinned ? 'text-[#6b9eff]' : 'text-[#e8eef6]/55'}`}
             onClick={() => {
               if (busy) return;
               setBusy(true);
@@ -2644,32 +2644,32 @@ function GalleryAddSheet({ onClose, onPosted }: { onClose: () => void; onPosted:
 
   return (
     <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col justify-end bg-black/75">
-      <div className="max-h-[90dvh] overflow-y-auto rounded-t-[1.55rem] border border-[#d4b896]/22 bg-[linear-gradient(180deg,#241014_0%,#16080a_48%,#120506_100%)] px-5 pb-safe pt-5">
+      <div className="max-h-[90dvh] overflow-y-auto rounded-t-[1.55rem] border border-[#6b9eff]/22 bg-[linear-gradient(180deg,#102038_0%,#0a1628_48%,#120506_100%)] px-5 pb-safe pt-5">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-[0.62rem] tracking-[0.2em] text-[#d4b896]/85">GALERÍA</p>
-            <h2 className="mt-1 font-sway text-[2.35rem] leading-none text-[#f3e6d4]">Añadir medios</h2>
-            <p className="mt-2 max-w-[17rem] text-[0.72rem] leading-snug text-[#f3e6d4]/45">
+            <p className="text-[0.62rem] tracking-[0.2em] text-[#6b9eff]/85">GALERÍA</p>
+            <h2 className="mt-1 font-sway text-[2.35rem] leading-none text-[#e8eef6]">Añadir medios</h2>
+            <p className="mt-2 max-w-[17rem] text-[0.72rem] leading-snug text-[#e8eef6]/45">
               Máx. 2 fotos o 1 vídeo ≤15 s. Con dos fotos puedes marcar Álbum para que se vean juntas.
             </p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#cbb7a4]/28 p-2">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2">
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="mt-4 space-y-4 pb-4">
-          <div className="rounded-[1.05rem] border border-[#d4b896]/22 bg-[#d4b896]/08 px-3.5 py-3">
-            <p className="text-[0.58rem] tracking-[0.16em] text-[#d4b896]/85">ESTADO</p>
-            <p className="mt-1 text-[0.86rem] text-[#f3e6d4]/78">{statusLabel}</p>
+          <div className="rounded-[1.05rem] border border-[#6b9eff]/22 bg-[#6b9eff]/08 px-3.5 py-3">
+            <p className="text-[0.58rem] tracking-[0.16em] text-[#6b9eff]/85">ESTADO</p>
+            <p className="mt-1 text-[0.86rem] text-[#e8eef6]/78">{statusLabel}</p>
           </div>
 
           <MediaSlots media={media} setMedia={setMedia} reading={reading} setReading={setReading} setNote={setNote} />
 
           <div>
             <div className="mb-2 flex items-center justify-between gap-3">
-              <p className="text-[0.68rem] tracking-[0.14em] text-[#f3e6d4]/45">TEXTO · OPCIONAL</p>
-              <span className="tabular-nums text-[0.7rem] text-[#f3e6d4]/40">{body.length}/{POST_BODY_MAX}</span>
+              <p className="text-[0.68rem] tracking-[0.14em] text-[#e8eef6]/45">TEXTO · OPCIONAL</p>
+              <span className="tabular-nums text-[0.7rem] text-[#e8eef6]/40">{body.length}/{POST_BODY_MAX}</span>
             </div>
             <textarea
               className="sway-field h-20 py-3"
@@ -2688,25 +2688,25 @@ function GalleryAddSheet({ onClose, onPosted }: { onClose: () => void; onPosted:
               onClick={() => setAsAlbum((value) => !value)}
               className={`flex w-full items-center gap-3 rounded-[1.15rem] border px-3.5 py-3.5 text-left transition-colors ${
                 asAlbum
-                  ? 'border-[#d4b896]/55 bg-[#d4b896]/12'
-                  : 'border-[#cbb7a4]/18 bg-black/25'
+                  ? 'border-[#6b9eff]/55 bg-[#6b9eff]/12'
+                  : 'border-[#8aa0bc]/18 bg-black/25'
               }`}
             >
-              <span className={`flex h-10 w-10 items-center justify-center rounded-xl border ${asAlbum ? 'border-[#d4b896]/45 text-[#d4b896]' : 'border-[#cbb7a4]/22 text-[#f3e6d4]/45'}`}>
+              <span className={`flex h-10 w-10 items-center justify-center rounded-xl border ${asAlbum ? 'border-[#6b9eff]/45 text-[#6b9eff]' : 'border-[#8aa0bc]/22 text-[#e8eef6]/45'}`}>
                 <Images className="h-4 w-4" strokeWidth={1.6} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block font-sway text-[1.2rem] leading-none text-[#f3e6d4]">Álbum</span>
-                <span className="mt-1.5 block text-[0.72rem] leading-snug text-[#f3e6d4]/45">
+                <span className="block font-sway text-[1.2rem] leading-none text-[#e8eef6]">Álbum</span>
+                <span className="mt-1.5 block text-[0.72rem] leading-snug text-[#e8eef6]/45">
                   Las dos fotos quedan juntas en la cuadrícula y se abren como un set.
                 </span>
               </span>
-              <span className={`h-5 w-5 shrink-0 rounded-full border ${asAlbum ? 'border-[#d4b896] bg-[#d4b896]' : 'border-[#cbb7a4]/35'}`} />
+              <span className={`h-5 w-5 shrink-0 rounded-full border ${asAlbum ? 'border-[#6b9eff] bg-[#6b9eff]' : 'border-[#8aa0bc]/35'}`} />
             </button>
           )}
 
-          {note && <p className="rounded-xl border border-[#e7b5a4]/25 bg-[#e7b5a4]/08 px-3 py-2 text-sm text-[#e7b5a4]">{note}</p>}
-          {okNote && !note && <p className="rounded-xl border border-[#d4b896]/25 bg-[#d4b896]/08 px-3 py-2 text-sm text-[#d4b896]/9">{okNote}</p>}
+          {note && <p className="rounded-xl border border-[#a8c0e0]/25 bg-[#a8c0e0]/08 px-3 py-2 text-sm text-[#a8c0e0]">{note}</p>}
+          {okNote && !note && <p className="rounded-xl border border-[#6b9eff]/25 bg-[#6b9eff]/08 px-3 py-2 text-sm text-[#6b9eff]/9">{okNote}</p>}
 
           <button
             type="button"
@@ -2748,18 +2748,18 @@ function ConnectionList({
     return people.filter((person) => normalizeSearch(person.alias).includes(needle));
   }, [people, query]);
 
-  if (people.length === 0) return <p className={`${className} text-sm text-[#f3e6d4]/42`}>{empty}</p>;
+  if (people.length === 0) return <p className={`${className} text-sm text-[#e8eef6]/42`}>{empty}</p>;
 
   return (
     <div className={className}>
       <div className="mb-3">
-        <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3e6d4]">Conexiones</h2>
-        <p className="mt-1 text-[0.72rem] leading-snug text-[#f3e6d4]/42">
+        <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#e8eef6]">Conexiones</h2>
+        <p className="mt-1 text-[0.72rem] leading-snug text-[#e8eef6]/42">
           Busca por nombre solo entre quienes ya conectaste.
         </p>
       </div>
       <label className="relative mb-3 block">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#d4b896]/55" strokeWidth={1.25} />
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6b9eff]/55" strokeWidth={1.25} />
         <input
           className="sway-field sway-field-search"
           placeholder="Buscar conexión por nombre"
@@ -2775,7 +2775,7 @@ function ConnectionList({
             type="button"
             aria-label="Limpiar búsqueda"
             onClick={() => setQuery('')}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[#f3e6d4]/45"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[#e8eef6]/45"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -2790,11 +2790,11 @@ function ConnectionList({
             className="sway-card flex w-full items-center gap-3 rounded-[1.1rem] px-4 py-3 text-left"
           >
             <Face person={person} size="h-11 w-11" />
-            <span className="font-sway text-[1.15rem] text-[#f3e6d4]">{person.alias}</span>
+            <span className="font-sway text-[1.15rem] text-[#e8eef6]">{person.alias}</span>
           </button>
         ))}
         {filtered.length === 0 && (
-          <p className="px-1 py-4 text-center text-sm text-[#f3e6d4]/42">
+          <p className="px-1 py-4 text-center text-sm text-[#e8eef6]/42">
             Ninguna conexión coincide con «{query.trim()}».
           </p>
         )}
@@ -2828,7 +2828,7 @@ function InviteList({
       setBusyId(null);
     }
   };
-  if (people.length === 0) return <p className="text-sm text-[#f3e6d4]/42">{empty}</p>;
+  if (people.length === 0) return <p className="text-sm text-[#e8eef6]/42">{empty}</p>;
   return (
     <div className="space-y-2.5">
       {people.map((person) => (
@@ -2847,8 +2847,8 @@ function InviteList({
               onClick={() => onOpen(person.id)}
               className="min-w-0 flex-1 text-left"
             >
-              <span className="block truncate font-sway text-[1.15rem] leading-none text-[#f3e6d4]">{person.alias}</span>
-              <span className="mt-1.5 block text-[0.72rem] text-[#e2c89a]/80">Quiere conectar · perfil limitado</span>
+              <span className="block truncate font-sway text-[1.15rem] leading-none text-[#e8eef6]">{person.alias}</span>
+              <span className="mt-1.5 block text-[0.72rem] text-[#9bb6e8]/80">Quiere conectar · perfil limitado</span>
             </button>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
@@ -2864,7 +2864,7 @@ function InviteList({
               type="button"
               disabled={busyId === person.id}
               onClick={() => void respond(person.id, 'reject')}
-              className="h-10 rounded-xl border border-[#d06a45]/55 bg-[#2a1014]/45 text-[0.8rem] tracking-[0.04em] text-[#e7b5a4] disabled:opacity-50"
+              className="h-10 rounded-xl border border-[#3d7eff]/55 bg-[#122844]/45 text-[0.8rem] tracking-[0.04em] text-[#a8c0e0] disabled:opacity-50"
             >
               {busyId === person.id ? '…' : 'Rechazar'}
             </button>
@@ -2931,7 +2931,7 @@ function TasteEditor({ person, onSaved, onCancel }: { person: SwayPerson; onSave
       <Choice title="Relación" options={BONDS.map((item) => item.label)} selected={[bondLabel(bond)]} onToggle={(label) => setBond(BONDS.find((item) => item.label === label)?.id || bond)} />
       <Choice title="Acuerdos" options={[...LIMITS]} selected={limits} onToggle={(value) => toggle(limits, value, setLimits)} />
       <Choice title="Intereses" options={[...INTERESTS]} selected={interests} onToggle={(value) => toggle(interests, value, setInterests)} />
-      {note && <p className="text-sm text-[#e7b5a4]">{note}</p>}
+      {note && <p className="text-sm text-[#a8c0e0]">{note}</p>}
       <div className="flex gap-2">
         <button type="button" disabled={busy} className="sway-clay h-11 flex-1 rounded-2xl disabled:opacity-50" onClick={save}>Guardar</button>
         <button type="button" className="sway-outline h-11 rounded-2xl px-4 text-sm" onClick={onCancel}>Cancelar</button>
@@ -2958,7 +2958,7 @@ function Editor({ person, viewer, onSaved }: { person: SwayPerson; viewer: SwayP
     onSaved(result.profile);
   };
   return (
-    <div className="relative mt-4 space-y-3 rounded-3xl border border-[#d06a45]/40 bg-black/50 p-4">
+    <div className="relative mt-4 space-y-3 rounded-3xl border border-[#3d7eff]/40 bg-black/50 p-4">
       <p className="sway-kicker">Super usuario</p>
       <input className="sway-field" value={alias} onChange={(event) => setAlias(event.target.value)} />
       <textarea className="sway-field h-24 py-2" value={bio} onChange={(event) => setBio(event.target.value)} />
@@ -2967,7 +2967,7 @@ function Editor({ person, viewer, onSaved }: { person: SwayPerson; viewer: SwayP
       <Choice title="Relación" options={BONDS.map((item) => item.label)} selected={[bondLabel(bond)]} onToggle={(label) => setBond(BONDS.find((item) => item.label === label)?.id || bond)} />
       <Choice title="Acuerdos" options={[...LIMITS]} selected={limits} onToggle={(value) => toggle(limits, value, setLimits)} />
       <Choice title="Intereses" options={[...INTERESTS]} selected={interests} onToggle={(value) => toggle(interests, value, setInterests)} />
-      {preview && <p className="text-sm text-[#d06a45]">Con este cambio, la afinidad contigo queda en {preview.score}%.</p>}
+      {preview && <p className="text-sm text-[#3d7eff]">Con este cambio, la afinidad contigo queda en {preview.score}%.</p>}
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={verifiedApp} onChange={(event) => setVerifiedApp(event.target.checked)} />Verificación azul, la de la app</label>
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={verifiedUsers} onChange={(event) => setVerifiedUsers(event.target.checked)} />Verificación naranja, la de la sala</label>
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} />Perfil activo</label>
@@ -2983,7 +2983,7 @@ function NotifyBell({ unread, onClick }: { unread: number; onClick: () => void }
       type="button"
       onClick={onClick}
       aria-label={count > 0 ? `Notificaciones, ${count} sin leer` : 'Notificaciones'}
-      className="relative mt-1 flex h-11 w-11 items-center justify-center rounded-full border border-[#cbb7a4]/28 bg-[#2a1014]/55 text-[#f3e6d4]/75"
+      className="relative mt-1 flex h-11 w-11 items-center justify-center rounded-full border border-[#8aa0bc]/28 bg-[#122844]/55 text-[#e8eef6]/75"
     >
       <Bell className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.3} />
       {count > 0 && (
@@ -3050,7 +3050,7 @@ function Feed({ mode, onOpen, onCompose, onNotify, noticeUnread = 0, onOverlayCh
       <div className="flex items-start justify-between gap-3">
         <div>
           <SexosferaHeaderBrand />
-          <h1 className="mt-1.5 font-sway text-[1.45rem] font-medium tracking-[0.04em] text-[#f3e6d4]/62">Inicio</h1>
+          <h1 className="mt-1.5 font-sway text-[1.45rem] font-medium tracking-[0.04em] text-[#e8eef6]/62">Inicio</h1>
         </div>
         {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
       </div>
@@ -3058,7 +3058,7 @@ function Feed({ mode, onOpen, onCompose, onNotify, noticeUnread = 0, onOverlayCh
         {strip.map((person) => (
           <button key={person.id} type="button" onClick={() => onOpen(person.id)} className="sway-card w-[5rem] shrink-0 rounded-[1.15rem] px-2 py-3.5 text-center">
             <Face person={person} size="mx-auto h-14 w-14" />
-            <p className="mt-2.5 truncate text-[11px] text-[#f3e6d4]/70">{person.alias.split(' ')[0]}</p>
+            <p className="mt-2.5 truncate text-[11px] text-[#e8eef6]/70">{person.alias.split(' ')[0]}</p>
             {person.planSeeking && (
               <p className="mt-1 truncate text-[0.55rem] tracking-[0.06em] text-[#a8d4b4]/90">
                 {person.planSeeking === 'hoy' ? 'Plan hoy' : 'Plan semana'}
@@ -3077,23 +3077,23 @@ function Feed({ mode, onOpen, onCompose, onNotify, noticeUnread = 0, onOverlayCh
         <button
           type="button"
           onClick={onCompose}
-          className="mt-5 flex w-full items-center gap-3 rounded-[1.15rem] border border-[#cbb7a4]/22 bg-[#2a1014]/45 px-4 py-3.5 text-left transition-colors hover:border-[#d4b896]/35"
+          className="mt-5 flex w-full items-center gap-3 rounded-[1.15rem] border border-[#8aa0bc]/22 bg-[#122844]/45 px-4 py-3.5 text-left transition-colors hover:border-[#6b9eff]/35"
         >
           <span className="min-w-0 flex-1">
-            <span className="block text-[0.95rem] text-[#f3e6d4]/55">Un post corto…</span>
-            <span className="mt-1 block text-[0.68rem] tracking-[0.04em] text-[#f3e6d4]/32">{POST_LIMIT_HINT}</span>
+            <span className="block text-[0.95rem] text-[#e8eef6]/55">Un post corto…</span>
+            <span className="mt-1 block text-[0.68rem] tracking-[0.04em] text-[#e8eef6]/32">{POST_LIMIT_HINT}</span>
           </span>
-          <span className="shrink-0 rounded-xl border border-[#d4b896]/40 bg-[#d4b896]/12 px-3 py-2 text-[0.72rem] tracking-[0.08em] text-[#d4b896]">
+          <span className="shrink-0 rounded-xl border border-[#6b9eff]/40 bg-[#6b9eff]/12 px-3 py-2 text-[0.72rem] tracking-[0.08em] text-[#6b9eff]">
             Abrir
           </span>
         </button>
       )}
       {tab === 'eventos' && (
         <div className="mt-5 space-y-3">
-          <div className="rounded-[1.25rem] border border-[#d4b896]/32 bg-[linear-gradient(165deg,rgba(68,28,32,0.62)_0%,rgba(22,8,10,0.92)_100%)] px-4 py-4 shadow-[0_16px_36px_rgba(0,0,0,0.28)]">
-            <p className="text-[0.62rem] tracking-[0.2em] text-[#d4b896]/85">EVENTOS</p>
-            <p className="mt-1.5 font-sway text-[1.65rem] leading-none text-[#f3e6d4]">Casas y encuentros</p>
-            <p className="mt-2 text-[0.72rem] leading-snug text-[#f3e6d4]/45">
+          <div className="rounded-[1.25rem] border border-[#6b9eff]/32 bg-[linear-gradient(165deg,rgba(24,48,84,0.62)_0%,rgba(10,22,40,0.92)_100%)] px-4 py-4 shadow-[0_16px_36px_rgba(0,0,0,0.28)]">
+            <p className="text-[0.62rem] tracking-[0.2em] text-[#6b9eff]/85">EVENTOS</p>
+            <p className="mt-1.5 font-sway text-[1.65rem] leading-none text-[#e8eef6]">Casas y encuentros</p>
+            <p className="mt-2 text-[0.72rem] leading-snug text-[#e8eef6]/45">
               La dirección no se publica. «Me interesa» pide info; el anfitrión decide a quién responde.
             </p>
           </div>
@@ -3122,9 +3122,9 @@ function Feed({ mode, onOpen, onCompose, onNotify, noticeUnread = 0, onOverlayCh
         ))}
         {tab === 'eventos' && events.length === 0 && (
           <>
-            <div className="rounded-[1.15rem] border border-[#d4b896]/22 bg-[#2a1014]/40 px-4 py-3">
-              <p className="text-[0.62rem] tracking-[0.18em] text-[#d4b896]/80">EJEMPLOS</p>
-              <p className="mt-1.5 text-[0.78rem] leading-snug text-[#f3e6d4]/48">
+            <div className="rounded-[1.15rem] border border-[#6b9eff]/22 bg-[#122844]/40 px-4 py-3">
+              <p className="text-[0.62rem] tracking-[0.18em] text-[#6b9eff]/80">EJEMPLOS</p>
+              <p className="mt-1.5 text-[0.78rem] leading-snug text-[#e8eef6]/48">
                 Así se ven publicados. Desaparecen cuando haya eventos reales.
               </p>
             </div>
@@ -3237,7 +3237,7 @@ function PostCard({
         <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
           <Face person={post.author} size="h-10 w-10" />
           <span className="min-w-0">
-            <span className="block truncate text-[0.95rem] text-[#f3e6d4]">{post.author.alias}</span>
+            <span className="block truncate text-[0.95rem] text-[#e8eef6]">{post.author.alias}</span>
             {post.author.planSeeking && (
               <span className="mt-0.5 block text-[0.62rem] tracking-[0.06em] text-[#a8d4b4]/90">
                 {post.author.planLabel || (post.author.planSeeking === 'hoy' ? 'Buscando plan: Hoy' : 'Buscando plan: Esta semana')}
@@ -3247,7 +3247,7 @@ function PostCard({
           </span>
         </button>
         {post.pinned && (
-          <span className="inline-flex items-center gap-1 rounded-md border border-[#d4b896]/55 bg-[#d4b896]/12 px-2.5 py-1 text-[0.68rem] tracking-[0.14em] text-[#d4b896]">
+          <span className="inline-flex items-center gap-1 rounded-md border border-[#6b9eff]/55 bg-[#6b9eff]/12 px-2.5 py-1 text-[0.68rem] tracking-[0.14em] text-[#6b9eff]">
             <Pin className="h-3.5 w-3.5" strokeWidth={1.7} fill="currentColor" fillOpacity={0.35} />
             FIJADO
           </span>
@@ -3257,7 +3257,7 @@ function PostCard({
         <div className="relative mt-4">
           <img src={media[0].url} alt="" className="max-h-[26rem] w-full rounded-[1.05rem] object-cover" />
           {post.pinned && (
-            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-[#140406]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#d4b896]">
+            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-[#0a1628]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#6b9eff]">
               <Pin className="h-3 w-3" strokeWidth={1.6} />
               FIJADO
             </span>
@@ -3268,7 +3268,7 @@ function PostCard({
         <div className="relative mt-4">
           <video src={media[0].url} controls playsInline preload="metadata" className="max-h-[26rem] w-full rounded-[1.05rem] bg-black" />
           {post.pinned && (
-            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-[#140406]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#d4b896]">
+            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-[#0a1628]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#6b9eff]">
               <Pin className="h-3 w-3" strokeWidth={1.6} />
               FIJADO
             </span>
@@ -3281,21 +3281,21 @@ function PostCard({
             <img key={`${index}-${item.url.slice(0, 24)}`} src={item.url} alt="" className="h-44 w-full rounded-[1rem] object-cover" />
           ))}
           {post.pinned && (
-            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-[#140406]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#d4b896]">
+            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-[#0a1628]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#6b9eff]">
               <Pin className="h-3 w-3" strokeWidth={1.6} />
               FIJADO
             </span>
           )}
         </div>
       )}
-      {post.body && <p className="mt-4 text-sm leading-relaxed text-[#f3e6d4]/74">{post.body}</p>}
-      {post.visibility === 'private' && <p className="mt-3 text-[0.72rem] tracking-[0.14em] text-[#d4b896]/80">PRIVADO</p>}
-      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[#f3e6d4]/52">
-        <button type="button" onClick={() => react('like')} className={post.mine === 'like' ? 'text-[#d4b896]' : ''}>
+      {post.body && <p className="mt-4 text-sm leading-relaxed text-[#e8eef6]/74">{post.body}</p>}
+      {post.visibility === 'private' && <p className="mt-3 text-[0.72rem] tracking-[0.14em] text-[#6b9eff]/80">PRIVADO</p>}
+      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[#e8eef6]/52">
+        <button type="button" onClick={() => react('like')} className={post.mine === 'like' ? 'text-[#6b9eff]' : ''}>
           <ThumbsUp className="mr-1 inline h-4 w-4" strokeWidth={1.4} />
           Me gusta{own && typeof post.likes === 'number' ? ` · ${post.likes}` : ''}
         </button>
-        <button type="button" onClick={() => react('dislike')} className={post.mine === 'dislike' ? 'text-[#e7b5a4]' : ''}>
+        <button type="button" onClick={() => react('dislike')} className={post.mine === 'dislike' ? 'text-[#a8c0e0]' : ''}>
           <ThumbsDown className="mr-1 inline h-4 w-4" strokeWidth={1.4} />
           No me gusta{own && typeof post.dislikes === 'number' ? ` · ${post.dislikes}` : ''}
         </button>
@@ -3307,7 +3307,7 @@ function PostCard({
           <button
             type="button"
             onClick={() => void toggleSave()}
-            className={post.saved ? 'text-[#d4b896]' : ''}
+            className={post.saved ? 'text-[#6b9eff]' : ''}
             aria-pressed={Boolean(post.saved)}
           >
             <Bookmark
@@ -3321,11 +3321,11 @@ function PostCard({
         )}
         {own && (
           <>
-            <button type="button" disabled={busy} onClick={pin} className={post.pinned ? 'text-[#d4b896]' : ''}>
+            <button type="button" disabled={busy} onClick={pin} className={post.pinned ? 'text-[#6b9eff]' : ''}>
               <Pin className="mr-1 inline h-4 w-4" strokeWidth={1.4} />
               {post.pinned ? 'Quitar fijado' : 'Fijar'}
             </button>
-            <button type="button" disabled={busy} onClick={remove} className="text-[#e7b5a4]/80">
+            <button type="button" disabled={busy} onClick={remove} className="text-[#a8c0e0]/80">
               <Trash2 className="mr-1 inline h-4 w-4" strokeWidth={1.4} />
               Borrar
             </button>
@@ -3334,10 +3334,10 @@ function PostCard({
       </div>
       {open && (
         <div className="mt-3.5 space-y-2.5">
-          {post.comments.map((comment) => <p key={comment.id} className="text-sm text-[#f3e6d4]/62"><span className="text-[#f3e6d4]">{comment.alias}. </span>{comment.body}</p>)}
+          {post.comments.map((comment) => <p key={comment.id} className="text-sm text-[#e8eef6]/62"><span className="text-[#e8eef6]">{comment.alias}. </span>{comment.body}</p>)}
           <div className="flex gap-2">
             <input className="sway-field" value={text} onChange={(event) => setText(event.target.value)} placeholder="Comentario" />
-            <button type="button" className="text-sm text-[#d4b896]" onClick={send}>Enviar</button>
+            <button type="button" className="text-sm text-[#6b9eff]" onClick={send}>Enviar</button>
           </div>
         </div>
       )}
@@ -3401,16 +3401,16 @@ function ChatMediaBlock({
                     className={`max-h-44 w-full object-cover ${blurred ? 'pointer-events-none scale-105 blur-[16px]' : ''}`}
                   />
                 ) : (
-                  <div className="h-36 bg-[radial-gradient(circle_at_30%_20%,#8d3e28,transparent_55%),linear-gradient(160deg,#2a1014,#120608)]" />
+                  <div className="h-36 bg-[radial-gradient(circle_at_30%_20%,#1e4fcc,transparent_55%),linear-gradient(160deg,#122844,#120608)]" />
                 )
               ) : src ? (
                 <img src={src} alt="" className={`max-h-44 w-full object-cover ${blurred ? 'scale-110 blur-[18px]' : ''}`} />
               ) : (
-                <div className="h-36 bg-[radial-gradient(circle_at_70%_30%,#b15a3c55,transparent_50%),linear-gradient(145deg,#3a181c,#120608)]" />
+                <div className="h-36 bg-[radial-gradient(circle_at_70%_30%,#3d7eff55,transparent_50%),linear-gradient(145deg,#3a181c,#120608)]" />
               )}
               {blurred && (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/30">
-                  <span className="rounded-full border border-white/15 bg-black/45 px-3 py-1 text-[10px] tracking-[0.14em] text-[#e7b5a4]/80 uppercase">Privado</span>
+                  <span className="rounded-full border border-white/15 bg-black/45 px-3 py-1 text-[10px] tracking-[0.14em] text-[#a8c0e0]/80 uppercase">Privado</span>
                 </div>
               )}
             </div>
@@ -3420,10 +3420,10 @@ function ChatMediaBlock({
       {pendingForMe && (
         <div className="flex gap-2">
           <button type="button" disabled={busy} onClick={() => void act('accept')} className="sway-clay flex-1 rounded-lg px-3 py-1.5 text-[12px] disabled:opacity-50">Ver</button>
-          <button type="button" disabled={busy} onClick={() => void act('reject')} className="flex-1 rounded-lg border border-white/15 bg-black/35 px-3 py-1.5 text-[12px] text-[#e7b5a4]/85 disabled:opacity-50">No ver</button>
+          <button type="button" disabled={busy} onClick={() => void act('reject')} className="flex-1 rounded-lg border border-white/15 bg-black/35 px-3 py-1.5 text-[12px] text-[#a8c0e0]/85 disabled:opacity-50">No ver</button>
         </div>
       )}
-      {mine && rejected && <p className="text-[11px] text-[#e7b5a4]/75">No aceptada</p>}
+      {mine && rejected && <p className="text-[11px] text-[#a8c0e0]/75">No aceptada</p>}
       {!mine && rejected && <p className="text-[11px] text-white/40">No vista</p>}
     </div>
   );
@@ -3557,7 +3557,7 @@ function Chat({ personId, mine, onBack }: { personId: number; mine: number; onBa
   return (
     <div className="flex h-full flex-col bg-black/45">
       <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
-        <button type="button" onClick={onBack} className="text-sm text-[#e7b5a4]">Volver</button>
+        <button type="button" onClick={onBack} className="text-sm text-[#a8c0e0]">Volver</button>
         <Face person={{ alias, photo }} size="h-10 w-10" />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-3">
@@ -3568,7 +3568,7 @@ function Chat({ personId, mine, onBack }: { personId: number; mine: number; onBa
         </div>
       </div>
       <div className="flex-1 space-y-2 overflow-y-auto px-4 py-4">
-        {error && <p className="text-sm text-[#d06a45]">{error}</p>}
+        {error && <p className="text-sm text-[#3d7eff]">{error}</p>}
         {!error && lines.length === 0 && <p className="text-sm text-white/50">Escribe poco y claro.</p>}
         {lines.map((line, index) => {
           const mineLine = line.senderId === mine;
@@ -3579,7 +3579,7 @@ function Chat({ personId, mine, onBack }: { personId: number; mine: number; onBa
                 <ChatMediaBlock line={line} mine={mineLine} personId={personId} onUpdated={updateLine} />
                 {line.body && <p className={line.media?.length ? 'mt-2' : ''}>{line.body}</p>}
                 <div className="mt-1.5 flex items-center justify-end gap-1">
-                  {mineLine && line.mediaAcceptance === 'rejected' && <span className="mr-auto text-[10px] text-[#f3e6d4]/55">No aceptada</span>}
+                  {mineLine && line.mediaAcceptance === 'rejected' && <span className="mr-auto text-[10px] text-[#e8eef6]/55">No aceptada</span>}
                   <DeliveryTicks delivery={line.delivery} mine={mineLine} />
                 </div>
               </div>
@@ -3615,7 +3615,7 @@ function Chat({ personId, mine, onBack }: { personId: number; mine: number; onBa
                     className="absolute right-1 top-1 rounded-full bg-black/60 p-0.5"
                     onClick={() => setDraftMedia((prev) => prev.filter((_, i) => i !== index))}
                   >
-                    <X className="h-3 w-3 text-[#e7b5a4]" />
+                    <X className="h-3 w-3 text-[#a8c0e0]" />
                   </button>
                 </div>
               ))}
@@ -3625,7 +3625,7 @@ function Chat({ personId, mine, onBack }: { personId: number; mine: number; onBa
             <button
               type="button"
               aria-label="Adjuntar"
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-black/35 text-[#e7b5a4] disabled:opacity-40"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-black/35 text-[#a8c0e0] disabled:opacity-40"
               disabled={muted || busy}
               onClick={() => fileRef.current?.click()}
             >
@@ -3652,7 +3652,7 @@ function Chat({ personId, mine, onBack }: { personId: number; mine: number; onBa
               Enviar
             </button>
           </div>
-          {note && <p className="mt-2 text-[12px] text-[#e7b5a4]/85">{note}</p>}
+          {note && <p className="mt-2 text-[12px] text-[#a8c0e0]/85">{note}</p>}
           {muted && !note && <p className="mt-2 text-[12px] text-white/40">Envío en pausa un momento para cuidar la conversación.</p>}
         </form>
       )}
@@ -3750,8 +3750,8 @@ function BioLine({ bio, onSaved }: { bio: string; onSaved: (person: SwayPerson) 
   if (!editing) {
     return (
       <div>
-        <p className="text-sm leading-relaxed text-[#f3e6d4]/70">{bio || 'Una línea sobre ti.'}</p>
-        <button type="button" className="mt-2 text-[0.78rem] tracking-[0.08em] text-[#c4a574]" onClick={() => { setValue(bio); setEditing(true); }}>Editar bio</button>
+        <p className="text-sm leading-relaxed text-[#e8eef6]/70">{bio || 'Una línea sobre ti.'}</p>
+        <button type="button" className="mt-2 text-[0.78rem] tracking-[0.08em] text-[#5b8fe8]" onClick={() => { setValue(bio); setEditing(true); }}>Editar bio</button>
       </div>
     );
   }
@@ -3760,10 +3760,10 @@ function BioLine({ bio, onSaved }: { bio: string; onSaved: (person: SwayPerson) 
       <textarea className="sway-field h-24 py-2" maxLength={180} value={value} onChange={(event) => setValue(event.target.value)} placeholder="Una bio corta" />
       <div className="mt-2 flex items-center gap-3">
         <button type="button" className="sway-clay rounded-xl px-4 py-2 text-sm" onClick={save}>Guardar</button>
-        <button type="button" className="text-sm text-[#f3e6d4]/50" onClick={() => setEditing(false)}>Cancelar</button>
-        <span className="ml-auto text-[11px] text-[#f3e6d4]/35">{value.length}/180</span>
+        <button type="button" className="text-sm text-[#e8eef6]/50" onClick={() => setEditing(false)}>Cancelar</button>
+        <span className="ml-auto text-[11px] text-[#e8eef6]/35">{value.length}/180</span>
       </div>
-      {note && <p className="mt-2 text-sm text-[#e7b5a4]">{note}</p>}
+      {note && <p className="mt-2 text-sm text-[#a8c0e0]">{note}</p>}
     </div>
   );
 }
@@ -3780,9 +3780,9 @@ function VisibilityPick({
   const gallery = context === 'gallery';
   const event = context === 'event';
   return (
-    <section className="rounded-[1.15rem] border border-[#d4b896]/32 bg-[linear-gradient(180deg,rgba(60,24,28,0.62)_0%,rgba(28,10,14,0.78)_100%)] p-3.5 shadow-[inset_0_1px_0_rgba(212,184,150,0.08)]">
-      <p className="text-[0.68rem] tracking-[0.18em] text-[#d4b896]/90">VISIBILIDAD</p>
-      <p className="mt-1.5 text-[0.68rem] leading-snug text-[#f3e6d4]/42">
+    <section className="rounded-[1.15rem] border border-[#6b9eff]/32 bg-[linear-gradient(180deg,rgba(24,48,84,0.62)_0%,rgba(12,26,48,0.78)_100%)] p-3.5 shadow-[inset_0_1px_0_rgba(107,158,255,0.08)]">
+      <p className="text-[0.68rem] tracking-[0.18em] text-[#6b9eff]/90">VISIBILIDAD</p>
+      <p className="mt-1.5 text-[0.68rem] leading-snug text-[#e8eef6]/42">
         {gallery
           ? 'Quién puede ver este medio en tu galería.'
           : event
@@ -3795,12 +3795,12 @@ function VisibilityPick({
           onClick={() => onChange('public')}
           className={`rounded-[0.95rem] px-3 py-3 text-left transition-shadow ${
             value === 'public'
-              ? 'border border-[#d4b896]/85 bg-[#d4b896]/14 shadow-[0_0_0_1px_rgba(212,184,150,0.2)]'
-              : 'border border-[#cbb7a4]/18 bg-black/25'
+              ? 'border border-[#6b9eff]/85 bg-[#6b9eff]/14 shadow-[0_0_0_1px_rgba(107,158,255,0.2)]'
+              : 'border border-[#8aa0bc]/18 bg-black/25'
           }`}
         >
-          <p className="font-sway text-[1.25rem] leading-none text-[#f3e6d4]">Público</p>
-          <p className="mt-2 text-[0.68rem] leading-snug text-[#f3e6d4]/48">
+          <p className="font-sway text-[1.25rem] leading-none text-[#e8eef6]">Público</p>
+          <p className="mt-2 text-[0.68rem] leading-snug text-[#e8eef6]/48">
             {gallery
               ? 'Visible para todos en la galería abierta'
               : event
@@ -3813,12 +3813,12 @@ function VisibilityPick({
           onClick={() => onChange('private')}
           className={`rounded-[0.95rem] px-3 py-3 text-left transition-shadow ${
             value === 'private'
-              ? 'border border-[#e7b5a4]/70 bg-[#e7b5a4]/10 shadow-[0_0_0_1px_rgba(231,181,164,0.18)]'
-              : 'border border-[#cbb7a4]/18 bg-black/25'
+              ? 'border border-[#a8c0e0]/70 bg-[#a8c0e0]/10 shadow-[0_0_0_1px_rgba(231,181,164,0.18)]'
+              : 'border border-[#8aa0bc]/18 bg-black/25'
           }`}
         >
-          <p className="font-sway text-[1.25rem] leading-none text-[#f3e6d4]">{gallery ? 'Privada' : 'Privado'}</p>
-          <p className="mt-2 text-[0.68rem] leading-snug text-[#f3e6d4]/48">
+          <p className="font-sway text-[1.25rem] leading-none text-[#e8eef6]">{gallery ? 'Privada' : 'Privado'}</p>
+          <p className="mt-2 text-[0.68rem] leading-snug text-[#e8eef6]/48">
             {gallery
               ? 'Solo conexiones mutuas'
               : event
@@ -3914,29 +3914,29 @@ function EventCard({
   const media = eventMediaList(event);
   const locked = Boolean(event.closed || event.full);
   return (
-    <article className="overflow-hidden rounded-[1.35rem] border border-[#d4b896]/22 bg-[linear-gradient(180deg,rgba(42,16,20,0.92)_0%,rgba(18,6,8,0.96)_100%)] shadow-[0_18px_40px_rgba(0,0,0,0.28)]">
-      <div className="flex items-center justify-between gap-3 border-b border-[#d4b896]/12 px-4 py-3">
+    <article className="overflow-hidden rounded-[1.35rem] border border-[#6b9eff]/22 bg-[linear-gradient(180deg,rgba(16,36,64,0.92)_0%,rgba(8,18,36,0.96)_100%)] shadow-[0_18px_40px_rgba(0,0,0,0.28)]">
+      <div className="flex items-center justify-between gap-3 border-b border-[#6b9eff]/12 px-4 py-3">
         <button type="button" onClick={onOpenHost} className="flex min-w-0 items-center gap-3 text-left" disabled={example}>
           <Face person={{ alias: event.host, photo: event.hostPhoto || '' }} size="h-9 w-9" />
           <span className="min-w-0">
-            <span className="block truncate text-[0.9rem] text-[#f3e6d4]">{event.host}</span>
-            <span className="mt-0.5 block text-[0.68rem] tracking-[0.04em] text-[#f3e6d4]/40">{event.city}</span>
+            <span className="block truncate text-[0.9rem] text-[#e8eef6]">{event.host}</span>
+            <span className="mt-0.5 block text-[0.68rem] tracking-[0.04em] text-[#e8eef6]/40">{event.city}</span>
           </span>
         </button>
         <div className="flex shrink-0 items-center gap-2">
           {example ? (
-            <span className="rounded-md border border-[#e7b5a4]/50 bg-[#e7b5a4]/14 px-2 py-1 text-[0.58rem] tracking-[0.16em] text-[#e7b5a4]">
+            <span className="rounded-md border border-[#a8c0e0]/50 bg-[#a8c0e0]/14 px-2 py-1 text-[0.58rem] tracking-[0.16em] text-[#a8c0e0]">
               EJEMPLO
             </span>
           ) : (
-            <span className="rounded-md border border-[#d4b896]/40 bg-[#d4b896]/10 px-2 py-1 text-[0.58rem] tracking-[0.16em] text-[#d4b896]">
+            <span className="rounded-md border border-[#6b9eff]/40 bg-[#6b9eff]/10 px-2 py-1 text-[0.58rem] tracking-[0.16em] text-[#6b9eff]">
               EVENTO
             </span>
           )}
           {event.visibility === 'private' ? (
-            <span className="text-[0.58rem] tracking-[0.14em] text-[#d4b896]/75">PRIVADO</span>
+            <span className="text-[0.58rem] tracking-[0.14em] text-[#6b9eff]/75">PRIVADO</span>
           ) : (
-            <span className="text-[0.58rem] tracking-[0.14em] text-[#f3e6d4]/35">PÚBLICO</span>
+            <span className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/35">PÚBLICO</span>
           )}
         </div>
       </div>
@@ -3948,7 +3948,7 @@ function EventCard({
         <video src={media[0].url} controls playsInline preload="metadata" className="max-h-[20rem] w-full bg-black" />
       )}
       {media.length > 1 && (
-        <div className="grid grid-cols-2 gap-px bg-[#d4b896]/12">
+        <div className="grid grid-cols-2 gap-px bg-[#6b9eff]/12">
           {media.map((item, index) => (
             <img key={`${index}-${item.url.slice(0, 24)}`} src={item.url} alt="" className="h-40 w-full object-cover" />
           ))}
@@ -3958,21 +3958,21 @@ function EventCard({
       <div className="px-4 pb-5 pt-4">
         <div className="flex items-end gap-3">
           <div className="min-w-0 flex-1">
-            <p className="font-sway text-[2rem] leading-[1.05] text-[#f3e6d4]">{event.title}</p>
+            <p className="font-sway text-[2rem] leading-[1.05] text-[#e8eef6]">{event.title}</p>
             {event.description ? (
-              <p className="mt-2 text-[0.86rem] leading-relaxed text-[#f3e6d4]/58">{event.description}</p>
+              <p className="mt-2 text-[0.86rem] leading-relaxed text-[#e8eef6]/58">{event.description}</p>
             ) : null}
           </div>
         </div>
 
-        <div className="mt-4 rounded-[1rem] border border-[#d4b896]/28 bg-[#d4b896]/08 px-3.5 py-3">
-          <p className="text-[0.58rem] tracking-[0.18em] text-[#d4b896]/80">FECHA Y HORA</p>
-          <p className="mt-1 font-sway text-[1.45rem] leading-none text-[#f3e6d4]">{event.day}</p>
-          <p className="mt-2 text-[0.72rem] text-[#f3e6d4]/45">Quién puede llegar · {event.audience}</p>
+        <div className="mt-4 rounded-[1rem] border border-[#6b9eff]/28 bg-[#6b9eff]/08 px-3.5 py-3">
+          <p className="text-[0.58rem] tracking-[0.18em] text-[#6b9eff]/80">FECHA Y HORA</p>
+          <p className="mt-1 font-sway text-[1.45rem] leading-none text-[#e8eef6]">{event.day}</p>
+          <p className="mt-2 text-[0.72rem] text-[#e8eef6]/45">Quién puede llegar · {event.audience}</p>
         </div>
 
         {locked && !example && (
-          <p className="mt-3 text-[0.78rem] tracking-[0.06em] text-[#e7b5a4]/85">
+          <p className="mt-3 text-[0.78rem] tracking-[0.06em] text-[#a8c0e0]/85">
             {event.closed ? 'Cerrado' : 'Lleno'}
           </p>
         )}
@@ -3983,25 +3983,25 @@ function EventCard({
               <button type="button" disabled className="sway-clay h-11 rounded-2xl px-5 text-sm">
                 Me interesa
               </button>
-              <span className="text-[0.68rem] tracking-[0.04em] text-[#f3e6d4]/35">
+              <span className="text-[0.68rem] tracking-[0.04em] text-[#e8eef6]/35">
                 {event.asks} {event.asks === 1 ? 'interesado' : 'interesados'}
               </span>
             </div>
           </div>
         ) : event.mine ? (
           <div className="mt-4 space-y-3">
-            <p className="text-sm text-[#f3e6d4]/62">
+            <p className="text-sm text-[#e8eef6]/62">
               {event.asks === 0
                 ? 'Todavía nadie pidió información.'
                 : `${event.asks} ${event.asks === 1 ? 'interesado' : 'interesados'}`}
               {event.closed ? ' · Cerrado' : event.full ? ' · Lleno' : ' · Abierto'}
             </p>
             {event.whatsapp ? (
-              <p className="text-[0.72rem] text-[#f3e6d4]/40">WhatsApp en la tarjeta: +{event.whatsapp}</p>
+              <p className="text-[0.72rem] text-[#e8eef6]/40">WhatsApp en la tarjeta: +{event.whatsapp}</p>
             ) : null}
             {(event.interested || []).length > 0 && (
-              <div className="rounded-[0.95rem] border border-[#cbb7a4]/22 bg-[#1a0c0e]/55 px-3 py-2.5">
-                <p className="text-[0.58rem] tracking-[0.14em] text-[#d4b896]/75">INTERESADOS</p>
+              <div className="rounded-[0.95rem] border border-[#8aa0bc]/22 bg-[#0c1830]/55 px-3 py-2.5">
+                <p className="text-[0.58rem] tracking-[0.14em] text-[#6b9eff]/75">INTERESADOS</p>
                 <div className="mt-2 space-y-2">
                   {(event.interested || []).slice(0, 8).map((person) => (
                     <button
@@ -4011,7 +4011,7 @@ function EventCard({
                       className="flex w-full items-center gap-2.5 text-left"
                     >
                       <Face person={person} size="h-8 w-8" />
-                      <span className="truncate text-sm text-[#f3e6d4]/78">{person.alias}</span>
+                      <span className="truncate text-sm text-[#e8eef6]/78">{person.alias}</span>
                     </button>
                   ))}
                 </div>
@@ -4041,7 +4041,7 @@ function EventCard({
           <div className="mt-4">
             <div className="flex flex-wrap items-center gap-3">
               {event.asked ? (
-                <p className="text-sm text-[#d4b896]/85">Pediste información</p>
+                <p className="text-sm text-[#6b9eff]/85">Pediste información</p>
               ) : (
                 <button
                   type="button"
@@ -4053,7 +4053,7 @@ function EventCard({
                 </button>
               )}
               {event.asks > 0 && (
-                <span className="text-[0.68rem] tracking-[0.04em] text-[#f3e6d4]/35">
+                <span className="text-[0.68rem] tracking-[0.04em] text-[#e8eef6]/35">
                   {event.asks} {event.asks === 1 ? 'interesado' : 'interesados'}
                 </span>
               )}
@@ -4063,13 +4063,13 @@ function EventCard({
                 href={`https://wa.me/${event.whatsapp}`}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-3 inline-block text-[0.72rem] tracking-[0.04em] text-[#d4b896]/70"
+                className="mt-3 inline-block text-[0.72rem] tracking-[0.04em] text-[#6b9eff]/70"
               >
                 WhatsApp opcional →
               </a>
             )}
             {note && (
-              <p className="mt-2 text-[0.78rem] leading-relaxed text-[#d4b896]/80">{note}</p>
+              <p className="mt-2 text-[0.78rem] leading-relaxed text-[#6b9eff]/80">{note}</p>
             )}
           </div>
         )}
@@ -4156,23 +4156,23 @@ function MediaSlots({
   };
 
   return (
-    <section className="rounded-[1.15rem] border border-[#cbb7a4]/20 bg-[#140608]/55 p-3.5">
+    <section className="rounded-[1.15rem] border border-[#8aa0bc]/20 bg-[#0a1628]/55 p-3.5">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-[0.68rem] tracking-[0.18em] text-[#f3e6d4]/55">
+          <p className="text-[0.68rem] tracking-[0.18em] text-[#e8eef6]/55">
             {optional ? 'MEDIO (OPCIONAL)' : 'MEDIO'}
           </p>
-          <p className="mt-1.5 text-[0.68rem] leading-snug text-[#f3e6d4]/40">
+          <p className="mt-1.5 text-[0.68rem] leading-snug text-[#e8eef6]/40">
             Máx. 2 fotos o 1 vídeo ≤15 s. Sin mezclar.
           </p>
         </div>
-        <span className="shrink-0 text-[0.7rem] tabular-nums text-[#f3e6d4]/40">{mediaHint}</span>
+        <span className="shrink-0 text-[0.7rem] tabular-nums text-[#e8eef6]/40">{mediaHint}</span>
       </div>
       <div className="mt-3 space-y-3">
         {media.length === 1 && media[0].kind === 'image' && (
           <div className="relative">
             <img src={media[0].url} alt="" className="max-h-56 w-full rounded-[1rem] object-cover" />
-            <button type="button" onClick={() => { setMedia([]); setNote(''); }} className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#f3e6d4]" aria-label="Quitar">
+            <button type="button" onClick={() => { setMedia([]); setNote(''); }} className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#e8eef6]" aria-label="Quitar">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -4180,7 +4180,7 @@ function MediaSlots({
         {media.length === 1 && media[0].kind === 'video' && (
           <div className="relative">
             <video src={media[0].url} controls playsInline className="max-h-56 w-full rounded-[1rem] bg-black" />
-            <button type="button" onClick={() => { setMedia([]); setNote(''); }} className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#f3e6d4]" aria-label="Quitar">
+            <button type="button" onClick={() => { setMedia([]); setNote(''); }} className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#e8eef6]" aria-label="Quitar">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -4193,7 +4193,7 @@ function MediaSlots({
                 <button
                   type="button"
                   onClick={() => setMedia((prev) => prev.filter((_, i) => i !== index))}
-                  className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#f3e6d4]"
+                  className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#e8eef6]"
                   aria-label="Quitar foto"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -4224,7 +4224,7 @@ function MediaSlots({
             />
           </label>
         </div>
-        {reading && <p className="text-sm text-[#d4b896]/80">Preparando el archivo…</p>}
+        {reading && <p className="text-sm text-[#6b9eff]/80">Preparando el archivo…</p>}
       </div>
     </section>
   );
@@ -4270,48 +4270,48 @@ function EventEditSheet({
     }
   };
   return (
-    <div className="fixed inset-0 z-50 mx-auto flex max-w-md items-end bg-[#140406]/55 backdrop-blur-[2px]" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 mx-auto flex max-w-md items-end bg-[#0a1628]/55 backdrop-blur-[2px]" role="dialog" aria-modal="true">
       <div
-        className="sway-card max-h-[88dvh] w-full overflow-y-auto rounded-t-[1.35rem] border border-[#cbb7a4]/25 px-5 pb-[max(1.2rem,env(safe-area-inset-bottom))] pt-5"
-        style={{ background: 'linear-gradient(180deg, #3a1a1c 0%, #241014 100%)' }}
+        className="sway-card max-h-[88dvh] w-full overflow-y-auto rounded-t-[1.35rem] border border-[#8aa0bc]/25 px-5 pb-[max(1.2rem,env(safe-area-inset-bottom))] pt-5"
+        style={{ background: 'linear-gradient(180deg, #3a1a1c 0%, #102038 100%)' }}
       >
         <div className="mb-4 flex items-center justify-between">
           <div>
-            <p className="text-[0.68rem] tracking-[0.14em] text-[#d4b896]/75">MIS EVENTOS</p>
-            <p className="mt-1 font-sway text-[1.45rem] leading-none text-[#f3e6d4]">Editar evento</p>
+            <p className="text-[0.68rem] tracking-[0.14em] text-[#6b9eff]/75">MIS EVENTOS</p>
+            <p className="mt-1 font-sway text-[1.45rem] leading-none text-[#e8eef6]">Editar evento</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#cbb7a4]/35 p-2">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/35 p-2">
             <X className="h-4 w-4" />
           </button>
         </div>
         <div className="space-y-3">
           <label className="block">
-            <span className="text-[0.68rem] tracking-[0.1em] text-[#f3e6d4]/45">Nombre</span>
+            <span className="text-[0.68rem] tracking-[0.1em] text-[#e8eef6]/45">Nombre</span>
             <input
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              className="mt-1.5 h-11 w-full rounded-2xl border border-[#cbb7a4]/25 bg-[#14080a]/70 px-3.5 text-sm text-[#f3e6d4] outline-none"
+              className="mt-1.5 h-11 w-full rounded-2xl border border-[#8aa0bc]/25 bg-[#14080a]/70 px-3.5 text-sm text-[#e8eef6] outline-none"
             />
           </label>
           <label className="block">
-            <span className="text-[0.68rem] tracking-[0.1em] text-[#f3e6d4]/45">Fecha y hora</span>
+            <span className="text-[0.68rem] tracking-[0.1em] text-[#e8eef6]/45">Fecha y hora</span>
             <input
               value={day}
               onChange={(event) => setDay(event.target.value)}
-              className="mt-1.5 h-11 w-full rounded-2xl border border-[#cbb7a4]/25 bg-[#14080a]/70 px-3.5 text-sm text-[#f3e6d4] outline-none"
+              className="mt-1.5 h-11 w-full rounded-2xl border border-[#8aa0bc]/25 bg-[#14080a]/70 px-3.5 text-sm text-[#e8eef6] outline-none"
             />
           </label>
           <label className="block">
-            <span className="text-[0.68rem] tracking-[0.1em] text-[#f3e6d4]/45">Descripción</span>
+            <span className="text-[0.68rem] tracking-[0.1em] text-[#e8eef6]/45">Descripción</span>
             <textarea
               value={description}
               onChange={(event) => setDescription(event.target.value.slice(0, 280))}
               rows={3}
-              className="mt-1.5 w-full resize-none rounded-2xl border border-[#cbb7a4]/25 bg-[#14080a]/70 px-3.5 py-2.5 text-sm text-[#f3e6d4] outline-none"
+              className="mt-1.5 w-full resize-none rounded-2xl border border-[#8aa0bc]/25 bg-[#14080a]/70 px-3.5 py-2.5 text-sm text-[#e8eef6] outline-none"
             />
           </label>
           <div>
-            <p className="text-[0.68rem] tracking-[0.1em] text-[#f3e6d4]/45">Público</p>
+            <p className="text-[0.68rem] tracking-[0.1em] text-[#e8eef6]/45">Público</p>
             <div className="mt-2 flex gap-2">
               {(['Parejas', 'Mujeres', 'Todos'] as const).map((item) => (
                 <button
@@ -4334,7 +4334,7 @@ function EventEditSheet({
           >
             {busy ? 'Guardando…' : 'Guardar cambios'}
           </button>
-          {note && <p className="text-center text-[0.78rem] text-[#e7b5a4]">{note}</p>}
+          {note && <p className="text-center text-[0.78rem] text-[#a8c0e0]">{note}</p>}
         </div>
       </div>
     </div>
@@ -4395,23 +4395,23 @@ function EventCompose({ mode, onClose, onCreated }: { mode: Mode; onClose: () =>
 
   return (
     <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col justify-end bg-black/75">
-      <div className="max-h-[92dvh] overflow-y-auto rounded-t-[1.6rem] border border-[#d4b896]/28 bg-[linear-gradient(180deg,#241014_0%,#140608_42%,#100406_100%)] px-5 pb-8 pt-5">
+      <div className="max-h-[92dvh] overflow-y-auto rounded-t-[1.6rem] border border-[#6b9eff]/28 bg-[linear-gradient(180deg,#102038_0%,#0a1628_42%,#081422_100%)] px-5 pb-8 pt-5">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-[0.62rem] tracking-[0.22em] text-[#d4b896]/85">NUEVO EVENTO</p>
-            <h2 className="mt-1 font-sway text-[2.55rem] leading-none text-[#f3e6d4]">Abrir casa</h2>
-            <p className="mt-2 max-w-[16rem] text-[0.72rem] leading-snug text-[#f3e6d4]/45">
+            <p className="text-[0.62rem] tracking-[0.22em] text-[#6b9eff]/85">NUEVO EVENTO</p>
+            <h2 className="mt-1 font-sway text-[2.55rem] leading-none text-[#e8eef6]">Abrir casa</h2>
+            <p className="mt-2 max-w-[16rem] text-[0.72rem] leading-snug text-[#e8eef6]/45">
               Formulario propio de Eventos. Distinto a publicar un post.
             </p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#cbb7a4]/28 p-2">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2">
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="mt-5 space-y-4">
-          <section className="rounded-[1.15rem] border border-[#d4b896]/22 bg-black/25 p-3.5">
-            <p className="text-[0.62rem] tracking-[0.18em] text-[#d4b896]/80">1 · NOMBRE</p>
+          <section className="rounded-[1.15rem] border border-[#6b9eff]/22 bg-black/25 p-3.5">
+            <p className="text-[0.62rem] tracking-[0.18em] text-[#6b9eff]/80">1 · NOMBRE</p>
             <input
               className="sway-field mt-2"
               value={title}
@@ -4420,20 +4420,20 @@ function EventCompose({ mode, onClose, onCreated }: { mode: Mode; onClose: () =>
             />
           </section>
 
-          <section className="rounded-[1.15rem] border border-[#d4b896]/35 bg-[#d4b896]/08 p-3.5">
-            <p className="text-[0.62rem] tracking-[0.18em] text-[#d4b896]/90">2 · FECHA Y HORA</p>
+          <section className="rounded-[1.15rem] border border-[#6b9eff]/35 bg-[#6b9eff]/08 p-3.5">
+            <p className="text-[0.62rem] tracking-[0.18em] text-[#6b9eff]/90">2 · FECHA Y HORA</p>
             <input
-              className="sway-field mt-2 border-[#d4b896]/35"
+              className="sway-field mt-2 border-[#6b9eff]/35"
               value={day}
               onChange={(event) => setDay(event.target.value)}
               placeholder="Ej. Sábado 21 · 9 pm"
             />
           </section>
 
-          <section className="rounded-[1.15rem] border border-[#cbb7a4]/18 bg-black/20 p-3.5">
+          <section className="rounded-[1.15rem] border border-[#8aa0bc]/18 bg-black/20 p-3.5">
             <div className="flex items-center justify-between gap-3">
-              <p className="text-[0.62rem] tracking-[0.18em] text-[#f3e6d4]/55">3 · DESCRIPCIÓN CORTA</p>
-              <span className="tabular-nums text-[0.68rem] text-[#f3e6d4]/35">{description.length}/{DESC_MAX}</span>
+              <p className="text-[0.62rem] tracking-[0.18em] text-[#e8eef6]/55">3 · DESCRIPCIÓN CORTA</p>
+              <span className="tabular-nums text-[0.68rem] text-[#e8eef6]/35">{description.length}/{DESC_MAX}</span>
             </div>
             <textarea
               className="sway-field mt-2 h-20 py-2"
@@ -4464,18 +4464,18 @@ function EventCompose({ mode, onClose, onCreated }: { mode: Mode; onClose: () =>
               inputMode="numeric"
               autoComplete="tel"
             />
-            <p className="mt-1.5 text-[0.72rem] leading-snug text-[#f3e6d4]/42">
+            <p className="mt-1.5 text-[0.72rem] leading-snug text-[#e8eef6]/42">
               No es obligatorio. El contacto principal es «Me interesa» en la app.
             </p>
           </div>
 
-          <div className="rounded-[1.05rem] border border-[#cbb7a4]/16 bg-[#2a1014]/35 px-3.5 py-3">
-            <p className="text-[0.78rem] leading-relaxed text-[#f3e6d4]/62">
+          <div className="rounded-[1.05rem] border border-[#8aa0bc]/16 bg-[#122844]/35 px-3.5 py-3">
+            <p className="text-[0.78rem] leading-relaxed text-[#e8eef6]/62">
               La dirección no se publica. Quien diga «Me interesa» te pide información; tú decides a quién responder.
             </p>
           </div>
 
-          {note && <p className="text-sm text-[#e7b5a4]">{note}</p>}
+          {note && <p className="text-sm text-[#a8c0e0]">{note}</p>}
           <button type="button" className="sway-clay h-12 w-full rounded-2xl disabled:opacity-50" disabled={busy || reading} onClick={() => void create()}>
             {busy ? 'Publicando…' : reading ? 'Espera…' : 'Publicar evento'}
           </button>
@@ -4535,21 +4535,21 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
 
   return (
     <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col justify-end bg-black/70">
-      <div className="max-h-[88dvh] overflow-y-auto rounded-t-3xl border border-[#cbb7a4]/20 bg-[#1a090c] px-5 pb-8 pt-5">
+      <div className="max-h-[88dvh] overflow-y-auto rounded-t-3xl border border-[#8aa0bc]/20 bg-[#1a090c] px-5 pb-8 pt-5">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-[0.68rem] tracking-[0.14em] text-[#d4b896]/70">LA PUERTA</p>
-            <h2 className="font-sway text-4xl text-[#f3e6d4]">Publicar</h2>
-            <p className="mt-1.5 text-[0.72rem] text-[#f3e6d4]/42">Solo posts. Los eventos se crean en Eventos.</p>
+            <p className="text-[0.68rem] tracking-[0.14em] text-[#6b9eff]/70">LA PUERTA</p>
+            <h2 className="font-sway text-4xl text-[#e8eef6]">Publicar</h2>
+            <p className="mt-1.5 text-[0.72rem] text-[#e8eef6]/42">Solo posts. Los eventos se crean en Eventos.</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#cbb7a4]/28 p-2"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2"><X className="h-4 w-4" /></button>
         </div>
         <div className="mt-4 space-y-4">
           <VisibilityPick value={visibility} onChange={setVisibility} />
           <div>
             <div className="mb-2 flex items-center justify-between gap-3">
-              <p className="text-[0.68rem] tracking-[0.14em] text-[#f3e6d4]/45">TEXTO</p>
-              <span className="tabular-nums text-[0.7rem] text-[#f3e6d4]/40">{body.length}/{POST_BODY_MAX}</span>
+              <p className="text-[0.68rem] tracking-[0.14em] text-[#e8eef6]/45">TEXTO</p>
+              <span className="tabular-nums text-[0.7rem] text-[#e8eef6]/40">{body.length}/{POST_BODY_MAX}</span>
             </div>
             <textarea
               className="sway-field h-24 py-3"
@@ -4566,7 +4566,7 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
             setReading={setReading}
             setNote={setNote}
           />
-          {note && <p className="text-sm text-[#e7b5a4]">{note}</p>}
+          {note && <p className="text-sm text-[#a8c0e0]">{note}</p>}
           <button type="button" className="sway-clay h-12 w-full rounded-2xl" disabled={busy || reading} onClick={() => void publish()}>
             {busy ? 'Publicando…' : reading ? 'Espera…' : 'Publicar'}
           </button>
@@ -4662,7 +4662,7 @@ function AdaptiveFlow({ type, onDone }: { type: ProfilePick; onDone: (profile: S
   if (phase === 'done') {
     return (
       <div className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col items-center justify-center overflow-hidden px-8" style={{ background: quizBackdrop }}>
-        <p className="text-center font-sway text-[2rem] leading-snug text-[#f3e6d4]">Tu perfil está listo</p>
+        <p className="text-center font-sway text-[2rem] leading-snug text-[#e8eef6]">Tu perfil está listo</p>
       </div>
     );
   }
@@ -4678,7 +4678,7 @@ function AdaptiveFlow({ type, onDone }: { type: ProfilePick; onDone: (profile: S
       />
       <div className="relative pt-10 text-center">
         <p className="text-[0.72rem] tracking-[0.22em] text-[#d8c4a8]/85">PREGUNTA {Math.min(step + 1, total)} DE {total}</p>
-        <div className="mx-auto mt-3 h-px w-[88%] overflow-hidden bg-[#cbb7a4]/25">
+        <div className="mx-auto mt-3 h-px w-[88%] overflow-hidden bg-[#8aa0bc]/25">
           <div className="h-full bg-[#e8d5c0]/70 transition-[width] duration-500 ease-out" style={{ width: `${Math.max(8, progress * 100)}%` }} />
         </div>
       </div>
@@ -4686,7 +4686,7 @@ function AdaptiveFlow({ type, onDone }: { type: ProfilePick; onDone: (profile: S
         key={`${current?.key || step}`}
         className={`relative mt-[11%] flex flex-1 flex-col items-center ${phase === 'leaving' ? 'opacity-0 -translate-y-1.5' : 'opacity-100 translate-y-0'} transition-all duration-[340ms] ease-out`}
       >
-        <h1 className="max-w-[20rem] text-center font-sway text-[clamp(1.45rem,6vw,1.85rem)] font-medium leading-[1.28] text-[#f3e6d4]" style={{ textShadow: '0 0 18px rgba(243,230,212,0.18)' }}>
+        <h1 className="max-w-[20rem] text-center font-sway text-[clamp(1.45rem,6vw,1.85rem)] font-medium leading-[1.28] text-[#e8eef6]" style={{ textShadow: '0 0 18px rgba(232,238,246,0.18)' }}>
           {current?.prompt}
         </h1>
         {current?.max === 2 && <p className="mt-3 text-[0.78rem] tracking-[0.08em] text-[#d8c4a8]/70">Hasta dos</p>}
@@ -4706,8 +4706,8 @@ function AdaptiveFlow({ type, onDone }: { type: ProfilePick; onDone: (profile: S
             );
           })}
         </div>
-        {hint && <p className="mt-4 text-sm text-[#e7b5a4]">{hint}</p>}
-        {error && <p className="mt-4 text-sm text-[#e7b5a4]">{error}</p>}
+        {hint && <p className="mt-4 text-sm text-[#a8c0e0]">{hint}</p>}
+        {error && <p className="mt-4 text-sm text-[#a8c0e0]">{error}</p>}
         {current?.max === 2 && (
           <button type="button" disabled={busy || picks.length < 1} onClick={continuePicks} className="sway-select sway-select-on mt-8 flex h-12 w-[88%] max-w-[22rem] items-center justify-center font-sway text-[1.02rem] disabled:opacity-40">
             Continuar
@@ -4732,18 +4732,18 @@ function Inbox({ onOpen, onNotify, noticeUnread = 0 }: { onOpen: (id: number) =>
     <div className="px-5 pb-28 pt-6">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[0.68rem] tracking-[0.14em] text-[#d4b896]/70">CONVERSACIONES</p>
-          <h1 className="mt-2 font-sway text-[2.55rem] leading-none tracking-[0.02em] text-[#f3e6d4]">Mensajes</h1>
-          <p className="mt-2 text-sm text-[#f3e6d4]/48">Solo chats. Las alertas viven en Notificaciones.</p>
+          <p className="text-[0.68rem] tracking-[0.14em] text-[#6b9eff]/70">CONVERSACIONES</p>
+          <h1 className="mt-2 font-sway text-[2.55rem] leading-none tracking-[0.02em] text-[#e8eef6]">Mensajes</h1>
+          <p className="mt-2 text-sm text-[#e8eef6]/48">Solo chats. Las alertas viven en Notificaciones.</p>
         </div>
         {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
       </div>
       <div className="mt-6 space-y-2.5">
-        {loading && <p className="text-sm text-[#f3e6d4]/42">Cargando.</p>}
+        {loading && <p className="text-sm text-[#e8eef6]/42">Cargando.</p>}
         {!loading && threads.length === 0 && (
           <div className="sway-card rounded-[1.2rem] px-5 py-9 text-center">
-            <p className="font-sway text-[1.65rem] leading-snug text-[#f3e6d4]/88">Sin conversaciones</p>
-            <p className="mt-2 text-sm leading-relaxed text-[#f3e6d4]/48">Cuando alguien te escriba, el hilo aparece aquí.</p>
+            <p className="font-sway text-[1.65rem] leading-snug text-[#e8eef6]/88">Sin conversaciones</p>
+            <p className="mt-2 text-sm leading-relaxed text-[#e8eef6]/48">Cuando alguien te escriba, el hilo aparece aquí.</p>
           </div>
         )}
         {threads.map((thread) => (
@@ -4756,10 +4756,10 @@ function Inbox({ onOpen, onNotify, noticeUnread = 0 }: { onOpen: (id: number) =>
             <Face person={thread} size="h-12 w-12" />
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline justify-between gap-2">
-                <p className="truncate font-sway text-[1.2rem] leading-none text-[#f3e6d4]">{thread.alias}</p>
-                {thread.unread && <span className="h-2 w-2 shrink-0 rounded-full bg-[#d4b896]" />}
+                <p className="truncate font-sway text-[1.2rem] leading-none text-[#e8eef6]">{thread.alias}</p>
+                {thread.unread && <span className="h-2 w-2 shrink-0 rounded-full bg-[#6b9eff]" />}
               </div>
-              <p className="mt-1.5 truncate text-sm text-[#f3e6d4]/55">{thread.preview}</p>
+              <p className="mt-1.5 truncate text-sm text-[#e8eef6]/55">{thread.preview}</p>
             </div>
           </button>
         ))}
@@ -4815,18 +4815,18 @@ function Notices({
     onOpen(fromId);
   };
   return (
-    <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col sway-notices-backdrop text-[#f3e6d4]">
+    <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col sway-notices-backdrop text-[#e8eef6]">
       <div className="flex items-center justify-between px-5 pt-5">
         <div>
-          <h2 className="font-sway text-[2.4rem] leading-none tracking-[0.02em] text-[#f3e6d4]">Notificaciones</h2>
-          <p className="mt-2 text-sm text-[#f3e6d4]/48">Alertas de la sala. Los chats están en Mensajes.</p>
+          <h2 className="font-sway text-[2.4rem] leading-none tracking-[0.02em] text-[#e8eef6]">Notificaciones</h2>
+          <p className="mt-2 text-sm text-[#e8eef6]/48">Alertas de la sala. Los chats están en Mensajes.</p>
         </div>
-        <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#cbb7a4]/28 p-2"><X className="h-4 w-4" /></button>
+        <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2"><X className="h-4 w-4" /></button>
       </div>
       <div className="mt-5 space-y-3 overflow-y-auto px-5 pb-10">
-        {items.length === 0 && <p className="text-sm text-[#f3e6d4]/48">Todavía no llega nada.</p>}
+        {items.length === 0 && <p className="text-sm text-[#e8eef6]/48">Todavía no llega nada.</p>}
         {items.map((item) => (
-          <article key={item.id} className={`sway-card flex gap-3.5 rounded-[1.15rem] px-3.5 py-3.5 ${item.kind === 'connect' ? 'ring-1 ring-[#d4b896]/28' : ''}`}>
+          <article key={item.id} className={`sway-card flex gap-3.5 rounded-[1.15rem] px-3.5 py-3.5 ${item.kind === 'connect' ? 'ring-1 ring-[#6b9eff]/28' : ''}`}>
             <button
               type="button"
               disabled={item.fromId == null}
@@ -4842,7 +4842,7 @@ function Notices({
                   type="button"
                   disabled={item.fromId == null}
                   onClick={() => openProfile(item.fromId)}
-                  className="min-w-0 truncate text-left font-sway text-[1.2rem] leading-none text-[#f3e6d4] disabled:opacity-100"
+                  className="min-w-0 truncate text-left font-sway text-[1.2rem] leading-none text-[#e8eef6] disabled:opacity-100"
                 >
                   {item.alias}
                 </button>
@@ -4850,7 +4850,7 @@ function Notices({
                   <span className="sway-affinity shrink-0 text-[1.05rem] leading-none">{affinityPct(item.affinity)}%</span>
                 )}
               </div>
-              <p className={`mt-1.5 text-sm leading-snug ${item.kind === 'connect' ? 'text-[#e2c89a]/90' : 'text-[#f3e6d4]/62'}`}>{item.text}</p>
+              <p className={`mt-1.5 text-sm leading-snug ${item.kind === 'connect' ? 'text-[#9bb6e8]/90' : 'text-[#e8eef6]/62'}`}>{item.text}</p>
               {item.kind === 'connect' && item.fromId != null && (
                 <div className="mt-3 flex gap-2">
                   <button
@@ -4865,7 +4865,7 @@ function Notices({
                     type="button"
                     disabled={busyId === item.id}
                     onClick={() => void respond(item.fromId!, item.id, 'reject')}
-                    className="h-9 flex-1 rounded-xl border border-[#d06a45]/55 bg-[#2a1014]/45 text-[0.78rem] tracking-[0.04em] text-[#e7b5a4] disabled:opacity-50"
+                    className="h-9 flex-1 rounded-xl border border-[#3d7eff]/55 bg-[#122844]/45 text-[0.78rem] tracking-[0.04em] text-[#a8c0e0] disabled:opacity-50"
                   >
                     Rechazar
                   </button>

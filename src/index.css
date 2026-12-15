@@ -6,22 +6,22 @@
     --sab: env(safe-area-inset-bottom, 0px);
     --sal: env(safe-area-inset-left, 0px);
     --sar: env(safe-area-inset-right, 0px);
-    --sway-cream: #f3e6d4;
-    --sway-affinity: #d4b896;
-    --sway-border-thin: rgba(203, 183, 164, 0.32);
-    --sway-card-bg: rgba(78, 32, 40, 0.78);
-    --sway-page-deep: #140406;
-    --sway-warm-glow: rgba(200, 133, 78, 0.42);
-    --sway-burgundy: #23090a;
-    --sway-verify: rgba(212, 184, 150, 0.62);
+    --sway-cream: #e8eef6;
+    --sway-affinity: #6b9eff;
+    --sway-border-thin: rgba(138, 160, 188, 0.32);
+    --sway-card-bg: rgba(22, 42, 72, 0.82);
+    --sway-page-deep: #0a1628;
+    --sway-warm-glow: rgba(46, 111, 255, 0.28);
+    --sway-burgundy: #0b1d36;
+    --sway-verify: rgba(107, 158, 255, 0.72);
   }
 
   html, body {
     height: 100dvh;
     width: 100%;
     overflow: hidden;
-    background-color: #140406;
-    color: #f3e6d4;
+    background-color: #0a1628;
+    color: #e8eef6;
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
@@ -40,21 +40,21 @@
   /* Shared onboarding → app atmosphere */
   .sway-app-backdrop {
     background:
-      radial-gradient(ellipse 120% 90% at 6% -8%, rgba(200, 133, 78, 0.46) 0%, rgba(122, 42, 40, 0.22) 28%, transparent 58%),
-      linear-gradient(180deg, #5a1a1c 0%, #3a0d12 28%, #23090a 62%, #140406 100%);
+      radial-gradient(ellipse 120% 90% at 6% -8%, rgba(46, 111, 255, 0.28) 0%, rgba(20, 48, 90, 0.22) 28%, transparent 58%),
+      linear-gradient(180deg, #16325a 0%, #0f2544 28%, #0b1d36 62%, #0a1628 100%);
   }
 
   .sway-app-texture {
     background-image:
-      radial-gradient(ellipse 90% 55% at 12% 8%, rgba(232, 196, 150, 0.07), transparent 52%),
-      radial-gradient(circle at 78% 18%, rgba(90, 28, 32, 0.18), transparent 42%);
+      radial-gradient(ellipse 90% 55% at 12% 8%, rgba(140, 180, 240, 0.07), transparent 52%),
+      radial-gradient(circle at 78% 18%, rgba(24, 56, 100, 0.22), transparent 42%);
     opacity: 1;
   }
 
   .sway-card {
     border: 1px solid var(--sway-border-thin);
     background: var(--sway-card-bg);
-    box-shadow: 0 4px 18px rgba(8, 1, 3, 0.14);
+    box-shadow: 0 4px 18px rgba(2, 8, 20, 0.28);
     backdrop-filter: blur(6px);
   }
 
@@ -77,19 +77,19 @@
   }
 
   .sway-verify-official {
-    color: rgba(212, 184, 150, 0.88);
+    color: rgba(140, 190, 255, 0.9);
   }
 
   .sway-verify-community {
-    color: rgba(224, 138, 98, 0.72);
+    color: rgba(120, 170, 230, 0.78);
   }
 
   .sway-verify-pending {
-    color: rgba(243, 230, 212, 0.45);
+    color: rgba(232, 238, 246, 0.45);
   }
 
   .sway-verify-plan {
-    color: rgba(168, 212, 180, 0.9);
+    color: rgba(120, 210, 180, 0.9);
   }
 
   .sway-name {
@@ -104,8 +104,8 @@
 
   .sway-notices-backdrop {
     background:
-      radial-gradient(ellipse 110% 80% at 10% -10%, rgba(200, 133, 78, 0.28) 0%, transparent 50%),
-      linear-gradient(180deg, #3a0d12 0%, #23090a 42%, #1a0709 100%);
+      radial-gradient(ellipse 110% 80% at 10% -10%, rgba(46, 111, 255, 0.22) 0%, transparent 50%),
+      linear-gradient(180deg, #122844 0%, #0b1d36 42%, #081422 100%);
   }
 
   .sway-affinity {
@@ -118,129 +118,130 @@
   .sway-clay {
     background:
       radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.14), transparent 42%),
-      linear-gradient(180deg, #b15a3c 0%, #8d3e28 100%);
-    border: 1px solid #e0b08a;
-    box-shadow: inset 0 1px 0 rgba(255, 236, 214, 0.35);
+      linear-gradient(180deg, #3d7eff 0%, #2e6fff 100%);
+    border: 1px solid #7eb0ff;
+    box-shadow: inset 0 1px 0 rgba(220, 236, 255, 0.3);
+    color: #ffffff;
   }
 
   .sway-kicker {
     font-size: 0.58rem;
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: #e7b5a4;
+    color: #9eb6d8;
   }
 
   .sway-tag {
     display: inline-flex;
     align-items: center;
     border-radius: 999px;
-    border: 1px solid rgba(176, 74, 78, 0.38);
-    background: rgba(74, 22, 28, 0.68);
+    border: 1px solid rgba(90, 130, 190, 0.38);
+    background: rgba(20, 44, 78, 0.72);
     padding: 0.2rem 0.55rem;
     font-family: 'Cormorant Garamond', Georgia, serif;
     font-size: 0.82rem;
     line-height: 1.2;
     letter-spacing: 0.01em;
-    color: rgba(243, 230, 212, 0.88);
+    color: rgba(232, 238, 246, 0.88);
   }
 
   .sway-outline {
     border: 1px solid rgba(255, 255, 255, 0.28);
-    background: rgba(0, 0, 0, 0.28);
+    background: rgba(8, 18, 36, 0.45);
   }
 
   .sway-bad {
-    border-color: #d06a45;
+    border-color: #5b8fe8;
   }
 
   .sway-ring {
     box-shadow:
-      0 0 0 1px rgba(196, 165, 116, 0.7),
-      0 0 0 2px rgba(177, 90, 60, 0.28);
+      0 0 0 1px rgba(107, 158, 255, 0.55),
+      0 0 0 2px rgba(46, 111, 255, 0.22);
   }
 
   .sway-glow {
     background:
-      radial-gradient(ellipse 70% 80% at 18% 0%, rgba(196, 165, 116, 0.18), transparent 58%),
-      radial-gradient(ellipse 55% 70% at 92% 10%, rgba(177, 90, 60, 0.2), transparent 52%);
+      radial-gradient(ellipse 70% 80% at 18% 0%, rgba(107, 158, 255, 0.16), transparent 58%),
+      radial-gradient(ellipse 55% 70% at 92% 10%, rgba(46, 111, 255, 0.14), transparent 52%);
   }
 
-  /* Subtle profile-type atmospheres — still dark SWAY */
+  /* Subtle profile-type atmospheres — navy family */
   .sway-type-hombre {
     background:
-      radial-gradient(ellipse 115% 85% at 8% -12%, rgba(72, 110, 148, 0.22) 0%, rgba(28, 48, 78, 0.12) 34%, transparent 62%),
-      linear-gradient(165deg, rgba(18, 32, 52, 0.55) 0%, rgba(14, 18, 28, 0.18) 48%, transparent 78%);
+      radial-gradient(ellipse 115% 85% at 8% -12%, rgba(72, 120, 180, 0.26) 0%, rgba(28, 56, 100, 0.14) 34%, transparent 62%),
+      linear-gradient(165deg, rgba(18, 40, 72, 0.55) 0%, rgba(12, 24, 44, 0.18) 48%, transparent 78%);
   }
 
   .sway-type-mujer {
     background:
-      radial-gradient(ellipse 115% 85% at 10% -10%, rgba(200, 96, 118, 0.26) 0%, rgba(122, 42, 56, 0.16) 32%, transparent 60%),
-      linear-gradient(165deg, rgba(52, 14, 24, 0.58) 0%, rgba(28, 8, 14, 0.2) 48%, transparent 78%);
+      radial-gradient(ellipse 115% 85% at 10% -10%, rgba(90, 130, 200, 0.22) 0%, rgba(40, 70, 120, 0.14) 32%, transparent 60%),
+      linear-gradient(165deg, rgba(24, 44, 78, 0.55) 0%, rgba(12, 22, 40, 0.18) 48%, transparent 78%);
   }
 
   .sway-type-pareja {
     background:
-      radial-gradient(ellipse 90% 70% at 4% -8%, rgba(72, 110, 148, 0.16) 0%, transparent 48%),
-      radial-gradient(ellipse 90% 70% at 96% -6%, rgba(200, 96, 118, 0.18) 0%, transparent 48%),
-      linear-gradient(135deg, rgba(22, 34, 52, 0.42) 0%, rgba(36, 14, 24, 0.36) 52%, rgba(18, 12, 22, 0.12) 100%);
+      radial-gradient(ellipse 90% 70% at 4% -8%, rgba(72, 120, 180, 0.18) 0%, transparent 48%),
+      radial-gradient(ellipse 90% 70% at 96% -6%, rgba(90, 140, 210, 0.16) 0%, transparent 48%),
+      linear-gradient(135deg, rgba(18, 36, 64, 0.42) 0%, rgba(20, 36, 64, 0.3) 52%, rgba(12, 20, 36, 0.12) 100%);
   }
 
   .sway-card-hombre {
     background:
-      linear-gradient(145deg, rgba(28, 44, 68, 0.34) 0%, rgba(78, 32, 40, 0.62) 55%, rgba(52, 22, 30, 0.78) 100%);
+      linear-gradient(145deg, rgba(28, 52, 88, 0.55) 0%, rgba(18, 36, 64, 0.78) 55%, rgba(14, 28, 52, 0.88) 100%);
   }
 
   .sway-card-mujer {
     background:
-      linear-gradient(145deg, rgba(78, 28, 42, 0.88) 0%, rgba(78, 32, 40, 0.78) 48%, rgba(58, 18, 28, 0.82) 100%);
+      linear-gradient(145deg, rgba(32, 56, 96, 0.72) 0%, rgba(20, 40, 72, 0.82) 48%, rgba(14, 30, 56, 0.88) 100%);
   }
 
   .sway-card-pareja {
     background:
-      linear-gradient(135deg, rgba(32, 44, 66, 0.42) 0%, rgba(78, 32, 44, 0.76) 48%, rgba(48, 24, 40, 0.8) 100%);
+      linear-gradient(135deg, rgba(28, 50, 86, 0.62) 0%, rgba(20, 40, 72, 0.8) 48%, rgba(14, 30, 56, 0.88) 100%);
   }
 
-  /* Explore cards — deep burgundy + type-tinted premium edge */
+  /* Explore cards — deep navy + type-tinted premium edge */
   .sway-explore-card {
-    border: 1px solid rgba(203, 183, 164, 0.22);
+    border: 1px solid rgba(138, 160, 188, 0.24);
     background:
-      linear-gradient(165deg, rgba(52, 18, 24, 0.94) 0%, rgba(28, 8, 12, 0.96) 48%, rgba(18, 5, 8, 0.98) 100%);
+      linear-gradient(165deg, rgba(24, 46, 78, 0.96) 0%, rgba(14, 30, 54, 0.97) 48%, rgba(10, 22, 40, 0.98) 100%);
     backdrop-filter: blur(8px);
-    box-shadow: 0 10px 28px rgba(8, 1, 3, 0.28);
+    box-shadow: 0 10px 28px rgba(2, 8, 20, 0.35);
   }
 
   .sway-explore-card--hombre {
-    border-color: rgba(148, 176, 210, 0.3);
+    border-color: rgba(148, 176, 210, 0.34);
     box-shadow:
-      0 0 0 1px rgba(120, 150, 190, 0.1),
-      0 12px 30px rgba(8, 1, 3, 0.3),
+      0 0 0 1px rgba(120, 150, 190, 0.12),
+      0 12px 30px rgba(2, 8, 20, 0.35),
       inset 0 1px 0 rgba(186, 208, 235, 0.12);
     background:
-      radial-gradient(ellipse 90% 70% at 0% 0%, rgba(70, 110, 150, 0.14), transparent 55%),
-      linear-gradient(165deg, rgba(36, 28, 42, 0.95) 0%, rgba(24, 10, 16, 0.97) 52%, rgba(16, 6, 10, 0.98) 100%);
+      radial-gradient(ellipse 90% 70% at 0% 0%, rgba(70, 120, 180, 0.18), transparent 55%),
+      linear-gradient(165deg, rgba(22, 44, 78, 0.96) 0%, rgba(12, 28, 52, 0.97) 52%, rgba(8, 18, 36, 0.98) 100%);
   }
 
   .sway-explore-card--mujer {
-    border-color: rgba(212, 148, 128, 0.34);
+    border-color: rgba(150, 180, 220, 0.34);
     box-shadow:
-      0 0 0 1px rgba(190, 110, 95, 0.12),
-      0 12px 30px rgba(8, 1, 3, 0.3),
-      inset 0 1px 0 rgba(235, 190, 170, 0.14);
+      0 0 0 1px rgba(110, 150, 200, 0.12),
+      0 12px 30px rgba(2, 8, 20, 0.35),
+      inset 0 1px 0 rgba(190, 210, 235, 0.12);
     background:
-      radial-gradient(ellipse 90% 70% at 0% 0%, rgba(180, 90, 80, 0.16), transparent 55%),
-      linear-gradient(165deg, rgba(58, 20, 26, 0.96) 0%, rgba(28, 8, 12, 0.97) 52%, rgba(16, 5, 8, 0.98) 100%);
+      radial-gradient(ellipse 90% 70% at 0% 0%, rgba(80, 130, 190, 0.16), transparent 55%),
+      linear-gradient(165deg, rgba(26, 48, 84, 0.96) 0%, rgba(14, 30, 54, 0.97) 52%, rgba(8, 18, 36, 0.98) 100%);
   }
 
   .sway-explore-card--pareja {
-    border-color: rgba(186, 158, 178, 0.32);
+    border-color: rgba(150, 170, 200, 0.34);
     box-shadow:
-      0 0 0 1px rgba(140, 130, 170, 0.1),
-      0 12px 30px rgba(8, 1, 3, 0.3),
-      inset 0 1px 0 rgba(210, 185, 200, 0.12);
+      0 0 0 1px rgba(120, 150, 190, 0.12),
+      0 12px 30px rgba(2, 8, 20, 0.35),
+      inset 0 1px 0 rgba(200, 215, 235, 0.12);
     background:
-      radial-gradient(ellipse 70% 60% at 0% 0%, rgba(70, 110, 150, 0.12), transparent 50%),
-      radial-gradient(ellipse 70% 60% at 100% 0%, rgba(180, 90, 100, 0.12), transparent 50%),
-      linear-gradient(155deg, rgba(42, 22, 36, 0.96) 0%, rgba(26, 10, 16, 0.97) 52%, rgba(16, 6, 10, 0.98) 100%);
+      radial-gradient(ellipse 70% 60% at 0% 0%, rgba(70, 120, 180, 0.14), transparent 50%),
+      radial-gradient(ellipse 70% 60% at 100% 0%, rgba(90, 140, 200, 0.12), transparent 50%),
+      linear-gradient(155deg, rgba(24, 44, 78, 0.96) 0%, rgba(14, 30, 54, 0.97) 52%, rgba(8, 18, 36, 0.98) 100%);
   }
 
   .sway-ring.sway-ring-hombre {
@@ -251,43 +252,43 @@
 
   .sway-ring.sway-ring-mujer {
     box-shadow:
-      0 0 0 1.5px rgba(212, 148, 128, 0.55),
-      0 0 10px rgba(190, 110, 90, 0.14);
+      0 0 0 1.5px rgba(160, 190, 230, 0.5),
+      0 0 10px rgba(110, 150, 200, 0.12);
   }
 
   .sway-ring.sway-ring-pareja {
     box-shadow:
-      0 0 0 1.5px rgba(186, 158, 178, 0.52),
-      0 0 10px rgba(150, 120, 160, 0.12);
+      0 0 0 1.5px rgba(160, 180, 210, 0.5),
+      0 0 10px rgba(120, 150, 190, 0.12);
   }
 
   .sway-explore-bar-track {
     height: 2px;
     overflow: hidden;
     border-radius: 999px;
-    background: rgba(12, 4, 6, 0.72);
-    box-shadow: inset 0 0 0 1px rgba(203, 183, 164, 0.08);
+    background: rgba(6, 14, 28, 0.72);
+    box-shadow: inset 0 0 0 1px rgba(138, 160, 188, 0.1);
   }
 
   .sway-explore-bar-fill {
     height: 100%;
     border-radius: 999px;
-    background: linear-gradient(90deg, rgba(196, 165, 116, 0.75) 0%, rgba(212, 168, 140, 0.95) 55%, rgba(224, 150, 120, 0.88) 100%);
-    box-shadow: 0 0 6px rgba(212, 168, 140, 0.22);
+    background: linear-gradient(90deg, rgba(90, 140, 230, 0.75) 0%, rgba(107, 158, 255, 0.95) 55%, rgba(60, 130, 255, 0.88) 100%);
+    box-shadow: 0 0 6px rgba(46, 111, 255, 0.22);
   }
 
   .sway-bar {
-    background: linear-gradient(90deg, #c4a574 0%, #d06a45 58%, #8d3e28 100%);
+    background: linear-gradient(90deg, #6b9eff 0%, #2e6fff 58%, #1e4fcc 100%);
   }
 
   .sway-field {
     height: 3rem;
     width: 100%;
     border-radius: 0.75rem;
-    border: 1px solid rgba(203, 183, 164, 0.4);
-    background: rgba(18, 6, 8, 0.88);
+    border: 1px solid rgba(138, 160, 188, 0.4);
+    background: rgba(8, 18, 36, 0.9);
     padding: 0 0.75rem;
-    color: #f3e6d4;
+    color: #e8eef6;
   }
 
   .sway-field-search {
@@ -296,22 +297,22 @@
 
   .sway-field:focus {
     outline: none;
-    border-color: rgba(232, 213, 192, 0.75);
+    border-color: rgba(140, 190, 255, 0.75);
   }
 
-  /* Onboarding select: dark + thin gold border; selected = brighter border + soft glow (never light fill). */
+  /* Onboarding select: dark navy + thin blue border; selected = brighter border */
   .sway-select {
     border-radius: 0.45rem;
-    border: 1px solid rgba(203, 183, 164, 0.42);
-    background: rgba(18, 6, 8, 0.88);
-    color: #f3e6d4;
+    border: 1px solid rgba(138, 160, 188, 0.42);
+    background: rgba(8, 18, 36, 0.9);
+    color: #e8eef6;
     transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
   }
 
   .sway-select-on {
-    border-color: rgba(212, 184, 150, 0.88);
-    background: rgba(18, 6, 8, 0.92);
-    box-shadow: 0 0 0 1px rgba(212, 184, 150, 0.18);
+    border-color: rgba(107, 158, 255, 0.88);
+    background: rgba(10, 24, 48, 0.94);
+    box-shadow: 0 0 0 1px rgba(46, 111, 255, 0.2);
   }
 
   /* Smooth momentum scrolling for mobile sub-containers */
@@ -348,23 +349,23 @@
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: #07070a;
+    background: #08101c;
   }
   ::-webkit-scrollbar-thumb {
-    background: #1e1e2d;
+    background: #1a3358;
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #33334d;
+    background: #2a4a78;
   }
 
   /* Dark Luxe Theme Utilities */
   .bg-luxe-dark {
-    background-color: #070709;
+    background-color: #08101c;
   }
 
   .bg-luxe-card {
-    background-color: #0e0e14;
+    background-color: #0e1a30;
   }
 
   .border-luxe {
@@ -372,31 +373,31 @@
   }
 
   .border-luxe-gold {
-    border-color: rgba(212, 175, 55, 0.25);
+    border-color: rgba(107, 158, 255, 0.28);
   }
 
   .text-gold-gradient {
-    background: linear-gradient(135deg, #F3E5AB 0%, #D4AF37 50%, #AA7C11 100%);
+    background: linear-gradient(135deg, #d6e6ff 0%, #6b9eff 50%, #2e6fff 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
   }
 
   .bg-gold-glass {
-    background: rgba(212, 175, 55, 0.08);
+    background: rgba(46, 111, 255, 0.1);
     backdrop-filter: blur(12px);
-    border: 1px solid rgba(212, 175, 55, 0.2);
+    border: 1px solid rgba(107, 158, 255, 0.22);
   }
 }
 
 @keyframes breathGlow {
   0%, 100% {
-    box-shadow: 0 0 12px 2px rgba(245, 158, 11, 0.45), 0 0 25px 4px rgba(225, 29, 72, 0.25);
-    border-color: rgba(251, 191, 36, 0.8);
+    box-shadow: 0 0 12px 2px rgba(46, 111, 255, 0.4), 0 0 25px 4px rgba(30, 80, 200, 0.22);
+    border-color: rgba(107, 158, 255, 0.75);
     transform: scale(1);
   }
   50% {
-    box-shadow: 0 0 26px 8px rgba(244, 63, 94, 0.75), 0 0 35px 10px rgba(245, 158, 11, 0.5);
-    border-color: rgba(251, 113, 133, 1);
+    box-shadow: 0 0 26px 8px rgba(46, 111, 255, 0.65), 0 0 35px 10px rgba(90, 150, 255, 0.4);
+    border-color: rgba(140, 190, 255, 1);
     transform: scale(1.03);
   }
 }
@@ -419,4 +420,3 @@
 .sway-profile-enter {
   animation: swayProfileIn 380ms ease-out both;
 }
-

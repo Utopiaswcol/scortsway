@@ -54,25 +54,25 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     const Icon = icon;
     return (
       <button type="button" onClick={() => go(tab)} className="flex flex-1 flex-col items-center gap-0.5 py-1">
-        <Icon className={`h-[1.15rem] w-[1.15rem] ${on ? 'text-[#d4b896]' : 'text-[#f3e6d4]/42'}`} strokeWidth={1.25} />
-        <span className={`text-[9px] tracking-[0.04em] ${on ? 'text-[#d4b896]' : 'text-[#f3e6d4]/38'}`}>{label}</span>
-        <span className={`mt-0.5 h-px w-3 rounded-full ${on ? 'bg-[#d4b896]/80' : 'bg-transparent'}`} />
+        <Icon className={`h-[1.15rem] w-[1.15rem] ${on ? 'text-[#6b9eff]' : 'text-[#e8eef6]/42'}`} strokeWidth={1.25} />
+        <span className={`text-[9px] tracking-[0.04em] ${on ? 'text-[#6b9eff]' : 'text-[#e8eef6]/38'}`}>{label}</span>
+        <span className={`mt-0.5 h-px w-3 rounded-full ${on ? 'bg-[#6b9eff]/80' : 'bg-transparent'}`} />
       </button>
     );
   };
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#cbb7a4]/18 bg-[linear-gradient(180deg,rgba(26,8,10,0.55)_0%,rgba(18,4,6,0.92)_55%,rgba(14,3,5,0.98)_100%)] pb-safe pt-1.5 backdrop-blur-xl">
+    <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#8aa0bc]/18 bg-[linear-gradient(180deg,rgba(26,8,10,0.55)_0%,rgba(18,4,6,0.92)_55%,rgba(14,3,5,0.98)_100%)] pb-safe pt-1.5 backdrop-blur-xl">
       <div className="mx-auto flex max-w-md items-end px-1.5">
         <button type="button" onClick={() => (onInicio ? onInicio() : home())} className="flex flex-1 flex-col items-center gap-0.5 py-1">
-          <Home className={`h-[1.15rem] w-[1.15rem] ${!doorActive && activeTab === 'feed' ? 'text-[#d4b896]' : 'text-[#f3e6d4]/42'}`} strokeWidth={1.25} />
-          <span className={`text-[9px] tracking-[0.04em] ${!doorActive && activeTab === 'feed' ? 'text-[#d4b896]' : 'text-[#f3e6d4]/38'}`}>Inicio</span>
-          <span className={`mt-0.5 h-px w-3 rounded-full ${!doorActive && activeTab === 'feed' ? 'bg-[#d4b896]/80' : 'bg-transparent'}`} />
+          <Home className={`h-[1.15rem] w-[1.15rem] ${!doorActive && activeTab === 'feed' ? 'text-[#6b9eff]' : 'text-[#e8eef6]/42'}`} strokeWidth={1.25} />
+          <span className={`text-[9px] tracking-[0.04em] ${!doorActive && activeTab === 'feed' ? 'text-[#6b9eff]' : 'text-[#e8eef6]/38'}`}>Inicio</span>
+          <span className={`mt-0.5 h-px w-3 rounded-full ${!doorActive && activeTab === 'feed' ? 'bg-[#6b9eff]/80' : 'bg-transparent'}`} />
         </button>
         <button type="button" onClick={home} className="flex flex-1 flex-col items-center gap-0.5 py-1">
-          <Search className={`h-[1.15rem] w-[1.15rem] ${!doorActive && activeTab === 'explore' ? 'text-[#d4b896]' : 'text-[#f3e6d4]/42'}`} strokeWidth={1.25} />
-          <span className={`text-[9px] tracking-[0.04em] ${!doorActive && activeTab === 'explore' ? 'text-[#d4b896]' : 'text-[#f3e6d4]/38'}`}>Explorar</span>
-          <span className={`mt-0.5 h-px w-3 rounded-full ${!doorActive && activeTab === 'explore' ? 'bg-[#d4b896]/80' : 'bg-transparent'}`} />
+          <Search className={`h-[1.15rem] w-[1.15rem] ${!doorActive && activeTab === 'explore' ? 'text-[#6b9eff]' : 'text-[#e8eef6]/42'}`} strokeWidth={1.25} />
+          <span className={`text-[9px] tracking-[0.04em] ${!doorActive && activeTab === 'explore' ? 'text-[#6b9eff]' : 'text-[#e8eef6]/38'}`}>Explorar</span>
+          <span className={`mt-0.5 h-px w-3 rounded-full ${!doorActive && activeTab === 'explore' ? 'bg-[#6b9eff]/80' : 'bg-transparent'}`} />
         </button>
         <button
           type="button"
@@ -84,11 +84,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           className={`-mt-5 flex h-11 w-11 flex-col items-center justify-center rounded-full border bg-[#2a1216]/95 transition-shadow ${
             doorActive
               ? 'border-[#d4af37]/85 shadow-[0_0_0_1px_rgba(212,175,55,0.35),0_0_18px_rgba(200,133,78,0.35)]'
-              : 'border-[#c4a574]/55 shadow-[0_0_16px_rgba(200,133,78,0.22)]'
+              : 'border-[#5b8fe8]/55 shadow-[0_0_16px_rgba(200,133,78,0.22)]'
           }`}
           aria-label="Publicar"
         >
-          <Plus className="h-5 w-5 text-[#f3e6d4]" strokeWidth={1.35} />
+          <Plus className="h-5 w-5 text-[#e8eef6]" strokeWidth={1.35} />
         </button>
         {item('chat', 'Mensajes', MessageCircle)}
         {item('dual_profile', 'Perfil', User)}

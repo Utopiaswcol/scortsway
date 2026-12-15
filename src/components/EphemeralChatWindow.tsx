@@ -401,7 +401,7 @@ export const EphemeralChatWindow: React.FC<EphemeralChatWindowProps> = ({
   return (
     <div className="bg-[#0e0e14] border border-white/[0.08] rounded-3xl overflow-hidden shadow-2xl flex flex-col h-[600px] max-w-4xl mx-auto select-none">
       {/* Dark Luxe Header Bar */}
-      <div className="p-4 bg-[#070709] border-b border-white/[0.08] flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
+      <div className="p-4 bg-[#08101c] border-b border-white/[0.08] flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
         <div className="flex items-center space-x-3">
           <div className="relative">
             <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-500/20 via-rose-500/20 to-purple-500/20 border border-amber-500/30 text-amber-300 flex items-center justify-center font-black">
@@ -409,7 +409,7 @@ export const EphemeralChatWindow: React.FC<EphemeralChatWindowProps> = ({
             </div>
             {/* Realtime Connection Indicator */}
             <span
-              className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-[#070709] ${
+              className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-[#08101c] ${
                 isConnected ? 'bg-emerald-400 animate-pulse' : 'bg-slate-600'
               }`}
             />
@@ -474,7 +474,7 @@ export const EphemeralChatWindow: React.FC<EphemeralChatWindowProps> = ({
 
       {/* WebSocket Security & Latency Test Report Banner */}
       {wsTestReport && (
-        <div className="bg-[#070709] border-b border-emerald-500/30 p-3 text-xs text-slate-200 space-y-2">
+        <div className="bg-[#08101c] border-b border-emerald-500/30 p-3 text-xs text-slate-200 space-y-2">
           <div className="flex items-center justify-between font-bold text-emerald-300">
             <span>Reporte de Rendimiento & Presencia Discreta WS</span>
             <button onClick={() => setWsTestReport(null)} className="text-slate-400 hover:text-white">
@@ -509,7 +509,7 @@ export const EphemeralChatWindow: React.FC<EphemeralChatWindowProps> = ({
 
       {/* Crypto Suite Report Modal Banner */}
       {cryptoTestReport && (
-        <div className="bg-[#070709] border-b border-amber-500/30 p-3 text-xs text-slate-200 space-y-2">
+        <div className="bg-[#08101c] border-b border-amber-500/30 p-3 text-xs text-slate-200 space-y-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2 font-bold text-amber-300">
               <Sparkles className="w-4 h-4" />
@@ -534,7 +534,7 @@ export const EphemeralChatWindow: React.FC<EphemeralChatWindowProps> = ({
       )}
 
       {/* Messages Scroll Area */}
-      <div className="flex-1 p-4 overflow-y-auto space-y-4 bg-[#070709]/80">
+      <div className="flex-1 p-4 overflow-y-auto space-y-4 bg-[#08101c]/80">
         {rawMessages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-4 max-w-lg mx-auto">
             <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center shadow-lg">
@@ -606,7 +606,7 @@ export const EphemeralChatWindow: React.FC<EphemeralChatWindowProps> = ({
                           haptics.selection();
                           setActiveSecureMediaId(msg.mediaId || 'med_vault_camila_01');
                         }}
-                        className="w-full py-2 bg-[#070709] hover:bg-slate-900 text-amber-300 border border-amber-500/30 rounded-xl font-mono text-[11px] font-bold flex items-center justify-center space-x-1.5 transition-all active:scale-95"
+                        className="w-full py-2 bg-[#08101c] hover:bg-slate-900 text-amber-300 border border-amber-500/30 rounded-xl font-mono text-[11px] font-bold flex items-center justify-center space-x-1.5 transition-all active:scale-95"
                       >
                         <Lock className="w-3.5 h-3.5 text-amber-400" />
                         <span>Abrir Visor Seguro Anti-Captura</span>
@@ -623,7 +623,7 @@ export const EphemeralChatWindow: React.FC<EphemeralChatWindowProps> = ({
       </div>
 
       {/* Bottom Actions & Input Form with Consent Toggle Protocol */}
-      <div className="p-4 bg-[#070709] border-t border-white/[0.08] space-y-3">
+      <div className="p-4 bg-[#08101c] border-t border-white/[0.08] space-y-3">
         {/* Consent Toggle Mandatory Protocol Card for Single Males */}
         {currentUserRole === 'solo_male' && (
           <div className="bg-gradient-to-r from-purple-950/60 via-slate-900 to-rose-950/60 p-3.5 rounded-2xl border border-purple-500/30 space-y-2.5 shadow-xl">

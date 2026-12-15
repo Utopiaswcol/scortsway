@@ -16,12 +16,12 @@ const AGE_BANDS = [
 type AgeBandId = (typeof AGE_BANDS)[number]['id'];
 
 const quizBackdrop =
-  'radial-gradient(ellipse 120% 90% at 6% -8%, rgba(200,133,78,0.48) 0%, rgba(122,42,40,0.24) 28%, transparent 58%), linear-gradient(180deg, #5a1a1c 0%, #3a0d12 28%, #23090a 62%, #140406 100%)';
+  'radial-gradient(ellipse 120% 90% at 6% -8%, rgba(200,133,78,0.48) 0%, rgba(122,42,40,0.24) 28%, transparent 58%), linear-gradient(180deg, #16325a 0%, #122844 28%, #0b1d36 62%, #0a1628 100%)';
 
 const softHintClass = 'mt-1.5 text-center text-[0.82rem] leading-snug tracking-[0.02em] text-[#e2c4b0]/78';
 
 const inputClass =
-  'sway-field h-12 w-full rounded-[0.45rem] px-4 text-center font-sway text-[1.05rem] outline-none placeholder:text-[#f3e6d4]/35';
+  'sway-field h-12 w-full rounded-[0.45rem] px-4 text-center font-sway text-[1.05rem] outline-none placeholder:text-[#e8eef6]/35';
 
 function softVibrate() {
   try {
@@ -345,7 +345,7 @@ export function SwayIdentity({
 
   return (
     <div
-      className="relative mx-auto h-dvh min-h-[100svh] w-full max-w-md overflow-y-auto px-7 pb-14 text-[#f3e6d4]"
+      className="relative mx-auto h-dvh min-h-[100svh] w-full max-w-md overflow-y-auto px-7 pb-14 text-[#e8eef6]"
       style={{ background: quizBackdrop }}
     >
       <div
@@ -359,11 +359,11 @@ export function SwayIdentity({
       <div className="relative pt-10 text-center" style={{ animation: 'swayRise 420ms ease-out' }}>
         <h1
           className="mx-auto max-w-[18rem] font-sway text-[clamp(1.7rem,6.8vw,2.05rem)] font-medium leading-[1.2] tracking-[0.01em]"
-          style={{ textShadow: '0 0 18px rgba(243,230,212,0.18)' }}
+          style={{ textShadow: '0 0 18px rgba(232,238,246,0.18)' }}
         >
           ¿Cómo quieres que te conozcan?
         </h1>
-        <p className="mt-2.5 text-[0.95rem] text-[#f3e6d4]/72">Esto es lo que verán los demás.</p>
+        <p className="mt-2.5 text-[0.95rem] text-[#e8eef6]/72">Esto es lo que verán los demás.</p>
       </div>
 
       <div className="relative mt-6 space-y-5">
@@ -415,7 +415,7 @@ export function SwayIdentity({
               type="button"
               onClick={() => setShowEmail((on) => !on)}
               aria-label={showEmail ? 'Ocultar correo' : 'Mostrar correo'}
-              className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center text-[#d8c4a8]/70 transition-colors hover:text-[#f3e6d4]"
+              className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center text-[#d8c4a8]/70 transition-colors hover:text-[#e8eef6]"
             >
               {showEmail ? (
                 <svg viewBox="0 0 24 24" className="h-[1.15rem] w-[1.15rem]" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>
@@ -445,7 +445,7 @@ export function SwayIdentity({
                     softVibrate();
                     setShowPartnerEmail(true);
                   }}
-                  className="mx-auto block text-center text-[0.82rem] tracking-[0.06em] text-[#d8c4a8]/70 underline-offset-4 transition-colors hover:text-[#f3e6d4] hover:underline"
+                  className="mx-auto block text-center text-[0.82rem] tracking-[0.06em] text-[#d8c4a8]/70 underline-offset-4 transition-colors hover:text-[#e8eef6] hover:underline"
                 >
                   Añadir correo de pareja (opcional)
                 </button>
@@ -547,7 +547,7 @@ export function SwayIdentity({
                 autoComplete="off"
               />
               {suggestions.length > 0 && (
-                <div className="mt-2 overflow-hidden rounded-[0.45rem] border border-[#cbb7a4]/35 bg-[#120608]/95">
+                <div className="mt-2 overflow-hidden rounded-[0.45rem] border border-[#8aa0bc]/35 bg-[#120608]/95">
                   {suggestions.map((item) => (
                     <button
                       key={`${item.m}-${item.d}-${item.hint || ''}`}
@@ -557,9 +557,9 @@ export function SwayIdentity({
                         setPlace({ m: item.m, d: item.d });
                         setPlaceQuery('');
                       }}
-                      className="block w-full border-b border-[#cbb7a4]/15 px-4 py-3 text-left last:border-b-0"
+                      className="block w-full border-b border-[#8aa0bc]/15 px-4 py-3 text-left last:border-b-0"
                     >
-                      <span className="block font-sway text-[0.98rem] text-[#f3e6d4]">{formatPlace(item)}</span>
+                      <span className="block font-sway text-[0.98rem] text-[#e8eef6]">{formatPlace(item)}</span>
                       {item.hint && (
                         <span className="mt-0.5 block text-xs text-[#d8c4a8]/65">Incluye {item.hint}</span>
                       )}
@@ -572,22 +572,22 @@ export function SwayIdentity({
           <Guide show={Boolean(invite(soft.place))}>{invite(soft.place)}</Guide>
         </div>
 
-        <div className="space-y-3.5 border-t border-[#cbb7a4]/20 pt-5">
+        <div className="space-y-3.5 border-t border-[#8aa0bc]/20 pt-5">
           <p className="text-center text-[0.78rem] tracking-[0.16em] text-[#d8c4a8]/75">CONFIRMACIÓN</p>
-          <div className="space-y-1 text-center font-sway text-[1.05rem] leading-relaxed text-[#f3e6d4]/92">
+          <div className="space-y-1 text-center font-sway text-[1.05rem] leading-relaxed text-[#e8eef6]/92">
             <p>
               {nickReady
                 ? (couple && partnerReady ? `${confirmedNick} & ${confirmedPartner}` : confirmedNick)
                 : '—'}
             </p>
-            <p className="text-[0.95rem] text-[#f3e6d4]/75">
+            <p className="text-[0.95rem] text-[#e8eef6]/75">
               {ageReady
                 ? (couple
                   ? `${ageLabel(ageBand)} · ${ageLabel(partnerAgeBand)}`
                   : ageLabel(ageBand))
                 : '—'}
             </p>
-            <p className="text-[0.95rem] text-[#f3e6d4]/75">{place ? formatPlace(place) : '—'}</p>
+            <p className="text-[0.95rem] text-[#e8eef6]/75">{place ? formatPlace(place) : '—'}</p>
           </div>
 
           {submitHint && <p className={softHintClass}>{submitHint}</p>}

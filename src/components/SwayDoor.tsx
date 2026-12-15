@@ -82,15 +82,15 @@ export const SwayDoor: React.FC<SwayDoorProps> = ({ viewerName, role, city, onCl
               <div className="h-full bg-[radial-gradient(circle_at_15%_20%,rgba(215,176,122,0.28),transparent_42%),radial-gradient(circle_at_85%_10%,rgba(161,90,58,0.28),transparent_40%)]" />
             </div>
             <div className="relative">
-              <button type="button" onClick={onClose} className="mb-4 flex items-center gap-1 text-sm text-[#c4a574]">
+              <button type="button" onClick={onClose} className="mb-4 flex items-center gap-1 text-sm text-[#5b8fe8]">
                 <ChevronLeft className="h-4 w-4" />
                 Volver
               </button>
-              <h1 className="font-sway text-4xl text-[#d06a45]">La puerta</h1>
+              <h1 className="font-sway text-4xl text-[#3d7eff]">La puerta</h1>
               <p className="mt-1 text-sm text-white/65">La fiesta la arma una pareja, una mujer o un grupo. sexosfera guarda la dirección.</p>
               <div className="mt-4 flex gap-2">
-                <button type="button" onClick={() => setOnlyCity(true)} className={`rounded-full border px-3 py-1.5 text-sm ${onlyCity ? 'border-[#d06a45] bg-[#d06a45]/18 text-white' : 'border-white/15 text-white/70'}`}>{city}</button>
-                <button type="button" onClick={() => setOnlyCity(false)} className={`rounded-full border px-3 py-1.5 text-sm ${!onlyCity ? 'border-[#d06a45] bg-[#d06a45]/18 text-white' : 'border-white/15 text-white/70'}`}>Colombia</button>
+                <button type="button" onClick={() => setOnlyCity(true)} className={`rounded-full border px-3 py-1.5 text-sm ${onlyCity ? 'border-[#3d7eff] bg-[#3d7eff]/18 text-white' : 'border-white/15 text-white/70'}`}>{city}</button>
+                <button type="button" onClick={() => setOnlyCity(false)} className={`rounded-full border px-3 py-1.5 text-sm ${!onlyCity ? 'border-[#3d7eff] bg-[#3d7eff]/18 text-white' : 'border-white/15 text-white/70'}`}>Colombia</button>
               </div>
               <div className="mt-4 space-y-3">
                 {visible.length === 0 && (
@@ -100,25 +100,25 @@ export const SwayDoor: React.FC<SwayDoorProps> = ({ viewerName, role, city, onCl
                 )}
                 {visible.map((party) => (
                   <button key={party.id} type="button" onClick={() => setOpenId(party.id)} className="relative w-full overflow-hidden rounded-3xl border border-white/10 bg-white/[0.03] p-4 pl-5 text-left">
-                    <span className={`absolute bottom-3 left-0 top-3 w-px ${party.hostKind === 'pareja' ? 'bg-[#c4a574]' : 'bg-[#d06a45]/70'}`} />
+                    <span className={`absolute bottom-3 left-0 top-3 w-px ${party.hostKind === 'pareja' ? 'bg-[#5b8fe8]' : 'bg-[#3d7eff]/70'}`} />
                     <div className="flex items-start justify-between gap-3">
                       <p className="font-sway text-[1.7rem] leading-none">{party.title}</p>
                       <span className="shrink-0 rounded-full border border-white/15 px-2 py-1 text-[11px] text-white/60">
                         {spotsLeft(party) === 0 ? 'Llena' : `${spotsLeft(party)} lugares`}
                       </span>
                     </div>
-                    <p className={`mt-2 text-sm ${party.hostKind === 'pareja' ? 'text-[#c4a574]' : 'text-white/75'}`}>
+                    <p className={`mt-2 text-sm ${party.hostKind === 'pareja' ? 'text-[#5b8fe8]' : 'text-white/75'}`}>
                       {KIND[party.hostKind]} · {party.hostName}
                     </p>
                     <p className="mt-2 flex items-center gap-1 text-sm text-white/60">
-                      <MapPin className="h-3.5 w-3.5 text-[#c4a574]" />
+                      <MapPin className="h-3.5 w-3.5 text-[#5b8fe8]" />
                       {party.day} · {party.city}
                     </p>
                     <p className="mt-2 text-sm text-white/70">{forLine(party.forWhom)}</p>
                   </button>
                 ))}
               </div>
-              <button type="button" onClick={() => setCreating(true)} className="mt-5 h-12 w-full rounded-2xl border border-[#c4a574]/70">
+              <button type="button" onClick={() => setCreating(true)} className="mt-5 h-12 w-full rounded-2xl border border-[#5b8fe8]/70">
                 Armar una fiesta
               </button>
               <p className="mt-3 text-center text-xs text-white/45">Armarla y pedir un lugar es gratis. sexosfera no vende la entrada.</p>
@@ -163,24 +163,24 @@ function PartyDetail({
 
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-10 pt-4">
-      <button type="button" onClick={onBack} className="mb-4 flex items-center gap-1 text-sm text-[#c4a574]">
+      <button type="button" onClick={onBack} className="mb-4 flex items-center gap-1 text-sm text-[#5b8fe8]">
         <ChevronLeft className="h-4 w-4" />
         La puerta
       </button>
       <h1 className="font-sway text-4xl">{party.title}</h1>
-      <p className={`mt-2 text-sm ${party.hostKind === 'pareja' ? 'text-[#c4a574]' : 'text-white/75'}`}>
+      <p className={`mt-2 text-sm ${party.hostKind === 'pareja' ? 'text-[#5b8fe8]' : 'text-white/75'}`}>
         {KIND[party.hostKind]} · {party.hostName}
       </p>
       <p className="mt-3 flex items-center gap-1 text-sm text-white/70">
-        <MapPin className="h-3.5 w-3.5 text-[#c4a574]" />
+        <MapPin className="h-3.5 w-3.5 text-[#5b8fe8]" />
         {party.day} · {party.city}
       </p>
       <p className="mt-2 text-sm text-white/70">{forLine(party.forWhom)} · {left === 0 ? 'llena' : `${left} lugares`}</p>
       {party.note && <p className="mt-4 text-sm leading-relaxed text-white/75">{party.note}</p>}
 
       {showAddress ? (
-        <section className="mt-5 rounded-3xl border border-[#c4a574]/40 p-4">
-          <p className="text-xs uppercase tracking-[0.16em] text-[#c4a574]">Dirección</p>
+        <section className="mt-5 rounded-3xl border border-[#5b8fe8]/40 p-4">
+          <p className="text-xs uppercase tracking-[0.16em] text-[#5b8fe8]">Dirección</p>
           <p className="mt-2 text-sm">{party.address}</p>
         </section>
       ) : (
@@ -198,9 +198,9 @@ function PartyDetail({
               <div key={item.name} className="flex items-center justify-between rounded-2xl border border-white/10 px-3 py-2">
                 <span className="text-sm">{item.name}</span>
                 {item.status === 'aceptado' ? (
-                  <span className="text-xs text-[#c4a574]">Aceptado</span>
+                  <span className="text-xs text-[#5b8fe8]">Aceptado</span>
                 ) : (
-                  <button type="button" onClick={() => accept(item.name)} className="text-sm text-[#d06a45]">Aceptar</button>
+                  <button type="button" onClick={() => accept(item.name)} className="text-sm text-[#3d7eff]">Aceptar</button>
                 )}
               </div>
             ))}
@@ -209,10 +209,10 @@ function PartyDetail({
       )}
 
       {!mine && ask?.status === 'pedido' && (
-        <p className="mt-5 text-sm text-[#c4a574]">Pedido. El anfitrión decide.</p>
+        <p className="mt-5 text-sm text-[#5b8fe8]">Pedido. El anfitrión decide.</p>
       )}
       {!mine && ask?.status === 'aceptado' && (
-        <p className="mt-5 text-sm text-[#c4a574]">Aceptado. La dirección ya es tuya.</p>
+        <p className="mt-5 text-sm text-[#5b8fe8]">Aceptado. La dirección ya es tuya.</p>
       )}
       {!mine && !ask && !allowed && (
         <p className="mt-5 text-sm text-white/60">{forLine(party.forWhom)}. Esta puerta no es para tu cuenta.</p>
@@ -289,7 +289,7 @@ function CreateParty({
 
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-10 pt-4">
-      <button type="button" onClick={onBack} className="mb-4 flex items-center gap-1 text-sm text-[#c4a574]">
+      <button type="button" onClick={onBack} className="mb-4 flex items-center gap-1 text-sm text-[#5b8fe8]">
         <ChevronLeft className="h-4 w-4" />
         Volver
       </button>
@@ -316,7 +316,7 @@ function CreateParty({
       <p className="mt-4 text-sm text-white/60">Para quién</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {AUDIENCE.map((item) => (
-          <button key={item.id} type="button" onClick={() => toggle(item.id)} className={`rounded-full border px-3 py-1.5 text-sm ${forWhom.includes(item.id) ? 'border-[#d06a45] bg-[#d06a45]/18 text-white' : 'border-white/15 text-white/70'}`}>{item.label}</button>
+          <button key={item.id} type="button" onClick={() => toggle(item.id)} className={`rounded-full border px-3 py-1.5 text-sm ${forWhom.includes(item.id) ? 'border-[#3d7eff] bg-[#3d7eff]/18 text-white' : 'border-white/15 text-white/70'}`}>{item.label}</button>
         ))}
       </div>
       <label className="mt-4 block text-sm text-white/60">Dirección, se queda guardada</label>
@@ -324,7 +324,7 @@ function CreateParty({
       <label className="mt-4 block text-sm text-white/60">Una línea</label>
       <input value={note} onChange={(event) => setNote(event.target.value)} className="sway-field mt-1" />
       <button type="button" onClick={save} className="sway-clay mt-6 h-12 w-full rounded-2xl">Publicar la puerta</button>
-      {error && <p className="mt-3 text-sm text-[#d06a45]">{error}</p>}
+      {error && <p className="mt-3 text-sm text-[#3d7eff]">{error}</p>}
     </div>
   );
 }

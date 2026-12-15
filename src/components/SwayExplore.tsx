@@ -67,21 +67,21 @@ export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = 
   }
 
   return (
-    <div className="relative min-h-full text-[#f3e6d4]">
+    <div className="relative min-h-full text-[#e8eef6]">
       <div className="pointer-events-none absolute inset-0 sway-app-backdrop" />
       <div className="pointer-events-none absolute inset-0 sway-app-texture" />
 
       <div className="relative px-5 pb-28 pt-6">
         <header>
           <SexosferaHeaderBrand />
-          <h1 className="mt-1.5 font-sway text-[1.45rem] font-medium tracking-[0.04em] text-[#f3e6d4]/62">Explorar</h1>
+          <h1 className="mt-1.5 font-sway text-[1.45rem] font-medium tracking-[0.04em] text-[#e8eef6]/62">Explorar</h1>
         </header>
 
-        <p className="mt-2 text-[0.72rem] leading-snug text-[#f3e6d4]/42">
+        <p className="mt-2 text-[0.72rem] leading-snug text-[#e8eef6]/42">
           Descubre por afinidad, ciudad y tipo. La búsqueda por nombre está en Conexiones.
         </p>
         <label className="relative mt-4 block">
-          <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#d4b896]/55" strokeWidth={1.25} />
+          <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6b9eff]/55" strokeWidth={1.25} />
           <input
             className="sway-field sway-field-search"
             placeholder="Buscar ciudad"
@@ -96,14 +96,14 @@ export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = 
           <button
             type="button"
             onClick={() => setOnlyCity(true)}
-            className={`sway-select shrink-0 rounded-full px-3.5 py-1.5 font-sway text-[0.95rem] tracking-[0.03em] ${onlyCity ? 'sway-select-on' : 'border-[#cbb7a4]/18'}`}
+            className={`sway-select shrink-0 rounded-full px-3.5 py-1.5 font-sway text-[0.95rem] tracking-[0.03em] ${onlyCity ? 'sway-select-on' : 'border-[#8aa0bc]/18'}`}
           >
             Bogotá
           </button>
           <button
             type="button"
             onClick={() => setOnlyCity(false)}
-            className={`sway-select shrink-0 rounded-full px-3.5 py-1.5 font-sway text-[0.95rem] tracking-[0.03em] ${!onlyCity ? 'sway-select-on' : 'border-[#cbb7a4]/18'}`}
+            className={`sway-select shrink-0 rounded-full px-3.5 py-1.5 font-sway text-[0.95rem] tracking-[0.03em] ${!onlyCity ? 'sway-select-on' : 'border-[#8aa0bc]/18'}`}
           >
             Todas
           </button>
@@ -114,7 +114,7 @@ export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = 
                 key={f.label}
                 type="button"
                 onClick={() => setRole((current) => (current === f.id ? null : f.id))}
-                className={`sway-select shrink-0 rounded-full px-3.5 py-1.5 font-sway text-[0.95rem] tracking-[0.03em] ${on ? 'sway-select-on' : 'border-[#cbb7a4]/18'}`}
+                className={`sway-select shrink-0 rounded-full px-3.5 py-1.5 font-sway text-[0.95rem] tracking-[0.03em] ${on ? 'sway-select-on' : 'border-[#8aa0bc]/18'}`}
               >
                 {f.label}
               </button>
@@ -124,7 +124,7 @@ export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = 
 
         <div className="mt-7 space-y-7">
           {people.length === 0 && (
-            <p className="sway-card rounded-[1.1rem] px-5 py-10 text-center font-sway text-lg text-[#f3e6d4]/48">
+            <p className="sway-card rounded-[1.1rem] px-5 py-10 text-center font-sway text-lg text-[#e8eef6]/48">
               {onlyCity ? 'Nadie en Bogotá con estos filtros.' : 'Nadie con estos filtros.'}
             </p>
           )}
@@ -171,24 +171,24 @@ function Card({
             className="sway-ring h-[4.75rem] w-[4.75rem] shrink-0 rounded-full object-cover"
           />
         ) : (
-          <span className="sway-ring flex h-[4.75rem] w-[4.75rem] shrink-0 items-center justify-center rounded-full bg-[#3a241c] font-sway text-xl text-[#c4a574]">
+          <span className="sway-ring flex h-[4.75rem] w-[4.75rem] shrink-0 items-center justify-center rounded-full bg-[#1a3358] font-sway text-xl text-[#5b8fe8]">
             {person.alias.slice(0, 1)}
           </span>
         )}
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-3.5">
             <div className="min-w-0 flex-1 pr-1">
-              <p className="sway-name font-sway text-[1.32rem] leading-[1.2] tracking-[0.01em] text-[#f3e6d4]">{person.alias}</p>
+              <p className="sway-name font-sway text-[1.32rem] leading-[1.2] tracking-[0.01em] text-[#e8eef6]">{person.alias}</p>
               {verified && (
                 <span className="sway-verify mt-2">
                   <Check className="sway-verify-check" strokeWidth={1.15} />
                   Verificado
                 </span>
               )}
-              <p className={`mt-3 text-[0.88rem] tracking-[0.02em] ${kind === 'Pareja' ? 'text-[#c4a574]/80' : 'text-[#f3e6d4]/55'}`}>
+              <p className={`mt-3 text-[0.88rem] tracking-[0.02em] ${kind === 'Pareja' ? 'text-[#5b8fe8]/80' : 'text-[#e8eef6]/55'}`}>
                 {kind}
               </p>
-              <p className="mt-2 inline-flex items-center gap-1 text-[0.78rem] tracking-[0.03em] text-[#f3e6d4]/38">
+              <p className="mt-2 inline-flex items-center gap-1 text-[0.78rem] tracking-[0.03em] text-[#e8eef6]/38">
                 <MapPin className="h-3 w-3 shrink-0 opacity-70" strokeWidth={1.25} />
                 {city}
               </p>
@@ -196,7 +196,7 @@ function Card({
             <div className="shrink-0 self-start pt-0.5 text-right">
               <p className="sway-affinity text-[2.55rem] leading-none">{person.affinityPercentage}%</p>
               {showAffinityLabel && (
-                <p className="mt-1.5 text-[0.58rem] tracking-[0.12em] text-[#d4b896]/65">Afinidad</p>
+                <p className="mt-1.5 text-[0.58rem] tracking-[0.12em] text-[#6b9eff]/65">Afinidad</p>
               )}
             </div>
           </div>

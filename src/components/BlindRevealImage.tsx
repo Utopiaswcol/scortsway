@@ -196,7 +196,7 @@ export const BlindRevealImage: React.FC<BlindRevealProps> = ({
   }
 
   return (
-    <div className={`relative overflow-hidden rounded-[24px] bg-[#070709] select-none ${className}`}>
+    <div className={`relative overflow-hidden rounded-[24px] bg-[#08101c] select-none ${className}`}>
       {/* HTML5 Canvas Element */}
       <canvas
         ref={canvasRef}

@@ -242,7 +242,7 @@ function LegacyApp() {
           <SwayJoin onDone={finishJoin} onBack={() => setJoining(false)} />
         )}
         {doorOpen && (
-        <div className="w-full h-dvh bg-[#140406] text-[#f3e6d4] font-sans selection:bg-[#8d3e28] selection:text-[#f3e6d4] flex flex-row overflow-hidden">
+        <div className="w-full h-dvh bg-[#0a1628] text-[#e8eef6] font-sans selection:bg-[#1e4fcc] selection:text-[#e8eef6] flex flex-row overflow-hidden">
           {/* PC Left Desktop Sidebar (Visible on md and above) */}
           {isDevMode && <DesktopSidebar
             activeTab={activeTab}
@@ -519,7 +519,7 @@ function LegacyApp() {
             )}
             {planFor && (
               <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 px-4 pb-8" onClick={() => setPlanFor(null)}>
-                <div className="w-full max-w-md rounded-3xl border border-[#c4a574]/30 bg-[#120e0c] p-5 text-white" onClick={(e) => e.stopPropagation()}>
+                <div className="w-full max-w-md rounded-3xl border border-[#5b8fe8]/30 bg-[#0a1628] p-5 text-white" onClick={(e) => e.stopPropagation()}>
                   <p className="sway-kicker">sexosfera</p>
                   <p className="mt-2 font-sway text-3xl">El plan</p>
                   <p className="mt-2 text-sm leading-relaxed text-white/75">
@@ -528,7 +528,7 @@ function LegacyApp() {
                   <button type="button" className="sway-clay mt-4 h-12 w-full rounded-2xl" onClick={() => activatePlan('mes')}>
                     20.000 al mes
                   </button>
-                  <button type="button" className="mt-2 h-12 w-full rounded-2xl border border-[#c4a574]/70" onClick={() => activatePlan('ano')}>
+                  <button type="button" className="mt-2 h-12 w-full rounded-2xl border border-[#5b8fe8]/70" onClick={() => activatePlan('ano')}>
                     180.000 al año
                   </button>
                 </div>
@@ -536,7 +536,7 @@ function LegacyApp() {
             )}
             {cupoLleno && (
               <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 px-4 pb-8" onClick={() => setCupoLleno(false)}>
-                <div className="w-full max-w-md rounded-3xl border border-[#c4a574]/30 bg-[#120e0c] p-5 text-white" onClick={(e) => e.stopPropagation()}>
+                <div className="w-full max-w-md rounded-3xl border border-[#5b8fe8]/30 bg-[#0a1628] p-5 text-white" onClick={(e) => e.stopPropagation()}>
                   <p className="sway-kicker">sexosfera</p>
                   <p className="mt-2 font-sway text-3xl">Cupo del mes</p>
                   <p className="mt-2 text-sm leading-relaxed text-white/75">
