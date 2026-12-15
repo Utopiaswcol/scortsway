@@ -292,6 +292,7 @@ export const SwayProduct: React.FC = () => {
           onInicio={() => goTab('feed')}
           onHome={() => goTab('explore')}
           onNotify={() => setNotices(true)}
+          doorActive={sheet}
           onPropose={openCompose}
         />
       )}
@@ -837,7 +838,7 @@ function Card({ person, onOpen, showAffinityLabel = false }: { person: SwayPerso
               </p>
             </div>
             <div className="shrink-0 self-start pt-0.5 text-right">
-              <p className="sway-affinity text-[2.55rem] leading-none">{person.affinity}%</p>
+              <p className="sway-affinity text-[2.55rem] leading-none">{affinityPct(person.affinity)}%</p>
               {showAffinityLabel && (
                 <p className="mt-1.5 text-[0.58rem] tracking-[0.12em] text-[#d4b896]/65">Afinidad</p>
               )}
@@ -939,7 +940,7 @@ function ProfileView({
     Boolean(viewer?.verifiedApp) &&
     person.following &&
     !person.vouched &&
-    (person.followsYou || person.affinity >= 70);
+    (person.followsYou || (affinityPct(person.affinity) ?? 0) >= VOUCH_AFFINITY_MIN);
   const galleryTiles = galleryTilesFrom(person, data.posts);
   const tabs = mine
     ? ([['posts', 'Posts'], ['galeria', 'Galería'], ['gusta', 'Me gusta'], ['siguiendo', 'Siguiendo'], ['seguidores', 'Seguidores']] as const)
@@ -972,7 +973,7 @@ function ProfileView({
       {!person.self && (
         <section className="sway-card relative mt-6 rounded-[1.2rem] px-5 py-5">
           <p className="sway-kicker">Afinidad</p>
-          <p className="sway-affinity mt-2 text-[3.6rem] leading-none">{person.affinity}%</p>
+          <p className="sway-affinity mt-2 text-[3.6rem] leading-none">{affinityPct(person.affinity)}%</p>
           {person.because && <p className="mt-3 text-sm leading-relaxed text-[#f3e6d4]/62">{person.because}</p>}
           {person.reason && <AffinityReason text={person.reason} />}
         </section>
@@ -1006,7 +1007,7 @@ function ProfileView({
             Confirmar el trato
           </button>
           <p className="mt-2.5 text-[0.72rem] leading-relaxed text-[#f3e6d4]/48">
-            Das el chulo naranja de la sala: digues que conociste el trato y que esta cuenta merece confianza. Solo aparece tras seguir, con seguimiento mutuo o afinidad alta.
+            Das el chulo naranja de la sala: dices que conociste el trato y que esta cuenta merece confianza. Solo aparece tras seguir, con seguimiento mutuo o afinidad alta.
           </p>
           {vouchNote && <p className="mt-2 text-sm text-[#e7b5a4]">{vouchNote}</p>}
         </div>
@@ -1075,7 +1076,7 @@ function ProfileView({
                     {tile.pinned && (
                       <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-md bg-[#140406]/75 px-1.5 py-0.5 text-[0.55rem] tracking-[0.12em] text-[#d4b896]">
                         <Pin className="h-2.5 w-2.5" strokeWidth={1.6} />
-                        FIJADO
+                        Fijado
                       </span>
                     )}
                   </div>
@@ -1116,11 +1117,12 @@ function ProfileView({
 
 function AffinityReason({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
-  const long = text.length > 110;
-  if (!text) return null;
+  const trimmed = text.trim();
+  const long = trimmed.length > 72;
+  if (!trimmed) return null;
   return (
     <div className="mt-2.5">
-      <p className={`text-sm leading-relaxed text-[#f3e6d4]/48 ${!open && long ? 'line-clamp-2' : ''}`}>{text}</p>
+      <p className={`text-sm leading-relaxed text-[#f3e6d4]/48 ${!open && long ? 'line-clamp-2' : ''}`}>{trimmed}</p>
       {long && (
         <button type="button" className="mt-1.5 text-[0.72rem] tracking-[0.08em] text-[#c4a574]" onClick={() => setOpen((value) => !value)}>
           {open ? 'Ver menos' : 'Ver más'}
@@ -1320,7 +1322,7 @@ function Feed({ mode, onOpen, onCompose }: { mode: Mode; onOpen: (id: number) =>
           <button key={person.id} type="button" onClick={() => onOpen(person.id)} className="sway-card w-[5rem] shrink-0 rounded-[1.15rem] px-2 py-3.5 text-center">
             <Face person={person} size="mx-auto h-14 w-14" />
             <p className="mt-2.5 truncate text-[11px] text-[#f3e6d4]/70">{person.alias.split(' ')[0]}</p>
-            <p className="sway-affinity mt-1 text-[1.35rem] leading-none">{person.affinity}%</p>
+            <p className="sway-affinity mt-1 text-[1.35rem] leading-none">{affinityPct(person.affinity)}%</p>
           </button>
         ))}
       </div>
@@ -1351,17 +1353,16 @@ function Feed({ mode, onOpen, onCompose }: { mode: Mode; onOpen: (id: number) =>
           const full = Boolean(event.full) || remaining <= 0;
           return (
             <article key={event.id} className="sway-card rounded-[1.2rem] p-5">
-              <p className="font-sway text-3xl text-[#f3e6d4]">{event.title}</p>
+              <div className="flex items-start justify-between gap-3">
+                <p className="min-w-0 font-sway text-3xl leading-none text-[#f3e6d4]">{event.title}</p>
+                <span className="shrink-0 rounded-full border border-[#cbb7a4]/28 px-2.5 py-1 text-[0.72rem] tabular-nums tracking-[0.04em] text-[#d4b896]">
+                  {full ? 'Sin cupos' : `${remaining} ${remaining === 1 ? 'cupo' : 'cupos'}`}
+                </span>
+              </div>
               <p className="mt-1.5 text-sm text-[#e7b5a4]">{event.host}</p>
               <p className="mt-2 text-sm text-[#f3e6d4]/62">{event.day} · {event.city}</p>
               <p className="mt-1 text-sm text-[#f3e6d4]/42">
-                {event.audience} · {event.spots} {event.spots === 1 ? 'lugar' : 'lugares'}
-                {!event.mine && (
-                  <span className="text-[#f3e6d4]/55">
-                    {' · '}
-                    {full ? 'Sin cupo libre' : `Quedan ${remaining}`}
-                  </span>
-                )}
+                {event.audience} · <span className="tabular-nums">{Number(event.spots)}</span> {Number(event.spots) === 1 ? 'lugar' : 'lugares'}
               </p>
               {event.mine ? (
                 <p className="mt-3 text-sm text-[#f3e6d4]/62">
@@ -1475,13 +1476,13 @@ function PostCard({
           <Face person={post.author} size="h-10 w-10" />
           <span className="min-w-0">
             <span className="block truncate text-[0.95rem] text-[#f3e6d4]">{post.author.alias}</span>
-            {post.author.affinity !== null && <span className="sway-affinity mt-0.5 block text-[0.78rem] tracking-[0.02em]">{post.author.affinity}%</span>}
+            {affinityPct(post.author.affinity) !== null && <span className="sway-affinity mt-0.5 block text-[0.78rem] tracking-[0.02em]">{affinityPct(post.author.affinity)}%</span>}
           </span>
         </button>
         {post.pinned && (
-          <span className="inline-flex items-center gap-1 rounded-md border border-[#d4b896]/55 bg-[#d4b896]/12 px-2.5 py-1 text-[0.68rem] tracking-[0.14em] text-[#d4b896]">
+          <span className="inline-flex items-center gap-1 rounded-md border border-[#d4b896]/55 bg-[#d4b896]/12 px-2.5 py-1 text-[0.68rem] tracking-[0.1em] text-[#d4b896]">
             <Pin className="h-3.5 w-3.5" strokeWidth={1.7} fill="currentColor" fillOpacity={0.35} />
-            FIJADO
+            Fijado
           </span>
         )}
       </div>
@@ -1489,9 +1490,9 @@ function PostCard({
         <div className="relative mt-4">
           <img src={media[0].url} alt="" className="max-h-[26rem] w-full rounded-[1.05rem] object-cover" />
           {post.pinned && (
-            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-[#140406]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#d4b896]">
+            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-[#140406]/78 px-2 py-1 text-[0.62rem] tracking-[0.1em] text-[#d4b896]">
               <Pin className="h-3 w-3" strokeWidth={1.6} />
-              FIJADO
+              Fijado
             </span>
           )}
         </div>
@@ -1500,9 +1501,9 @@ function PostCard({
         <div className="relative mt-4">
           <video src={media[0].url} controls playsInline preload="metadata" className="max-h-[26rem] w-full rounded-[1.05rem] bg-black" />
           {post.pinned && (
-            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-[#140406]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#d4b896]">
+            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-[#140406]/78 px-2 py-1 text-[0.62rem] tracking-[0.1em] text-[#d4b896]">
               <Pin className="h-3 w-3" strokeWidth={1.6} />
-              FIJADO
+              Fijado
             </span>
           )}
         </div>
@@ -1513,9 +1514,9 @@ function PostCard({
             <img key={`${index}-${item.url.slice(0, 24)}`} src={item.url} alt="" className="h-44 w-full rounded-[1rem] object-cover" />
           ))}
           {post.pinned && (
-            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-[#140406]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#d4b896]">
+            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-[#140406]/78 px-2 py-1 text-[0.62rem] tracking-[0.1em] text-[#d4b896]">
               <Pin className="h-3 w-3" strokeWidth={1.6} />
-              FIJADO
+              Fijado
             </span>
           )}
         </div>
@@ -2332,8 +2333,8 @@ function Notices({ onClose }: { onClose: () => void }) {
             <div className="min-w-0 flex-1 pt-0.5">
               <div className="flex items-baseline justify-between gap-2">
                 <p className="truncate font-sway text-[1.2rem] leading-none text-[#f3e6d4]">{item.alias}</p>
-                {typeof item.affinity === 'number' && item.affinity >= 70 && (
-                  <span className="sway-affinity shrink-0 text-[1.05rem] leading-none">{item.affinity}%</span>
+                {affinityPct(item.affinity) !== null && (affinityPct(item.affinity) as number) >= VOUCH_AFFINITY_MIN && (
+                  <span className="sway-affinity shrink-0 text-[1.05rem] leading-none">{affinityPct(item.affinity)}%</span>
                 )}
               </div>
               <p className="mt-1.5 text-sm leading-snug text-[#f3e6d4]/62">{item.text}</p>
