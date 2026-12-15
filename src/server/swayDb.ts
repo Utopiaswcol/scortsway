@@ -1553,8 +1553,11 @@ export function mountSway(app: Express) {
       const listed = events
         .filter((event) => {
           if (event.hostId === me.id) return true;
-          if ((event.visibility || 'public') !== 'private') return true;
-          return follows(me.id, event.hostId);
+          // Privado: solo en el perfil del anfitrión (no en el feed).
+          if ((event.visibility || 'public') === 'private') return false;
+          const host = rowById(event.hostId);
+          if (!host) return false;
+          return canSeePublicInFeed(host, me);
         })
         .map((event) => {
           const asks = (db().prepare('SELECT COUNT(*) AS n FROM event_requests WHERE event_id = ?').get(event.id) as { n: number }).n;
@@ -1589,10 +1592,12 @@ export function mountSway(app: Express) {
     const followed = new Set((db().prepare('SELECT followed_id FROM follows WHERE follower_id = ?').all(me.id) as { followed_id: number }[]).map((item) => item.followed_id));
     const visible = rows.filter((post) => {
       if ((post.visibility || 'public') === 'private') return false;
-      if (post.author_id === me.id) return tab !== 'seguidos' ? true : false;
-      if (tab === 'seguidos') return followed.has(post.author_id);
+      if (post.author_id === me.id) return tab !== 'seguidos';
       const author = rowById(post.author_id);
       if (!author) return false;
+      // Público: solo perfiles que el autor eligió en «Busco y soy visible para» (+ prefs del viewer).
+      if (!canSeePublicInFeed(author, me)) return false;
+      if (tab === 'seguidos') return followed.has(post.author_id);
       return followed.has(post.author_id) || readAffinity(tasteOf(me), tasteOf(author)).score >= 70;
     });
     res.json({ posts: visible.map((post) => postCard(post, me.id)), canHost });
@@ -2054,6 +2059,37 @@ function canSeePost(post: PostRow, viewerId: number) {
   if (post.author_id === viewerId) return true;
   // Private posts stay on the profile and are only for the author's followers.
   return follows(viewerId, post.author_id);
+}
+
+/** Public feed: author prefs decide who sees the post (same idea as people search). */
+function authorAudienceAllowsViewer(author: ProfileRow, viewer: ProfileRow) {
+  const viewerAudience = seekGenderFromRole(viewer.role);
+  if (!viewerAudience) return true;
+  const visible = parseSeekGenders(author.visible_to);
+  const audience = visible.length > 0 ? visible : parseSeekGenders(author.seek_genders);
+  // Empty audience = legacy open.
+  if (audience.length === 0) return true;
+  return audience.includes(viewerAudience);
+}
+
+function viewerPrefsAllowAuthor(viewer: ProfileRow, author: ProfileRow) {
+  if (viewer.prefs_done) {
+    const myGenders = parseSeekGenders(viewer.seek_genders);
+    if (myGenders.length > 0) {
+      const allowedRoles = new Set(myGenders.map(roleFromSeekGender));
+      if (!allowedRoles.has(author.role)) return false;
+    }
+    const seekAgeMin = viewer.seek_age_min > 0 ? viewer.seek_age_min : 18;
+    const seekAgeMax = viewer.seek_age_max > 0 ? viewer.seek_age_max : 70;
+    if (!(author.age_max >= seekAgeMin && author.age_min <= seekAgeMax)) return false;
+  }
+  return true;
+}
+
+function canSeePublicInFeed(author: ProfileRow, viewer: ProfileRow) {
+  if (!authorAudienceAllowsViewer(author, viewer)) return false;
+  if (!viewerPrefsAllowAuthor(viewer, author)) return false;
+  return true;
 }
 
 function parsePostMedia(post: PostRow): PostMediaItem[] {

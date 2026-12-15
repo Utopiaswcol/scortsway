@@ -1294,19 +1294,11 @@ function Feed({ mode, onOpen, onCompose, onNotify }: { mode: Mode; onOpen: (id: 
   const [posts, setPosts] = useState<SwayPost[]>([]);
   const [events, setEvents] = useState<SwayEvent[]>([]);
   const [strip, setStrip] = useState<SwayPerson[]>([]);
-  const [draft, setDraft] = useState('');
   const [eventNote, setEventNote] = useState<{ id: number; text: string } | null>(null);
   const [askBusy, setAskBusy] = useState<number | null>(null);
   const load = () => swayApi.feed(tab, mode).then((data) => { setPosts(data.posts || []); setEvents(data.events || []); });
   useEffect(() => { load().catch(() => undefined); }, [tab, mode]);
   useEffect(() => { swayApi.strip().then((data) => setStrip(data.people)).catch(() => undefined); }, []);
-  const publish = async () => {
-    if (draft.trim().length < 2) return;
-    await swayApi.post({ body: draft.trim().slice(0, POST_BODY_MAX), visibility: 'public' });
-    setDraft('');
-    if (tab !== 'para-ti') setTab('para-ti');
-    else load();
-  };
   const askInfo = async (event: SwayEvent) => {
     if (askBusy || event.asked || event.mine) return;
     setAskBusy(event.id);
@@ -1353,21 +1345,20 @@ function Feed({ mode, onOpen, onCompose, onNotify }: { mode: Mode; onOpen: (id: 
           <Pill key={id} on={tab === id} onClick={() => setTab(id)}>{label}</Pill>
         ))}
       </div>
-      {tab !== 'eventos' && (
-        <div className="mt-5 space-y-2">
-          <div className="flex gap-2">
-            <input className="sway-field" maxLength={POST_BODY_MAX} placeholder="Un post corto…" value={draft} onChange={(event) => setDraft(event.target.value)} />
-            <button type="button" className="sway-clay rounded-xl px-4 text-sm" onClick={publish}>Publicar</button>
-          </div>
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-[0.7rem] tracking-[0.04em] text-[#f3e6d4]/38">{POST_LIMIT_HINT} · {draft.length}/{POST_BODY_MAX}</p>
-            {onCompose && (
-              <button type="button" className="text-[0.7rem] tracking-[0.06em] text-[#d4b896]/80" onClick={onCompose}>
-                Foto o vídeo →
-              </button>
-            )}
-          </div>
-        </div>
+      {tab !== 'eventos' && onCompose && (
+        <button
+          type="button"
+          onClick={onCompose}
+          className="mt-5 flex w-full items-center gap-3 rounded-[1.15rem] border border-[#cbb7a4]/22 bg-[#2a1014]/45 px-4 py-3.5 text-left transition-colors hover:border-[#d4b896]/35"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block text-[0.95rem] text-[#f3e6d4]/55">Un post corto…</span>
+            <span className="mt-1 block text-[0.68rem] tracking-[0.04em] text-[#f3e6d4]/32">{POST_LIMIT_HINT}</span>
+          </span>
+          <span className="shrink-0 rounded-xl border border-[#d4b896]/40 bg-[#d4b896]/12 px-3 py-2 text-[0.72rem] tracking-[0.08em] text-[#d4b896]">
+            Abrir
+          </span>
+        </button>
       )}
       <div className="mt-5 space-y-4">
         {tab === 'eventos' && events.map((event) => {
@@ -2006,8 +1997,9 @@ function VisibilityPick({
   onChange: (next: 'public' | 'private') => void;
 }) {
   return (
-    <div className="rounded-[1.15rem] border border-[#d4b896]/28 bg-[linear-gradient(180deg,rgba(60,24,28,0.55)_0%,rgba(28,10,14,0.72)_100%)] p-3.5">
-      <p className="text-[0.68rem] tracking-[0.18em] text-[#d4b896]/85">VISIBILIDAD</p>
+    <section className="rounded-[1.15rem] border border-[#d4b896]/32 bg-[linear-gradient(180deg,rgba(60,24,28,0.62)_0%,rgba(28,10,14,0.78)_100%)] p-3.5 shadow-[inset_0_1px_0_rgba(212,184,150,0.08)]">
+      <p className="text-[0.68rem] tracking-[0.18em] text-[#d4b896]/90">VISIBILIDAD</p>
+      <p className="mt-1.5 text-[0.68rem] leading-snug text-[#f3e6d4]/42">Quién puede ver esto — distinto del medio.</p>
       <div className="mt-3 grid grid-cols-2 gap-2.5">
         <button
           type="button"
@@ -2019,7 +2011,7 @@ function VisibilityPick({
           }`}
         >
           <p className="font-sway text-[1.25rem] leading-none text-[#f3e6d4]">Público</p>
-          <p className="mt-2 text-[0.68rem] leading-snug text-[#f3e6d4]/48">Se verá en el feed</p>
+          <p className="mt-2 text-[0.68rem] leading-snug text-[#f3e6d4]/48">Feed solo para quienes coinciden con «Busco y soy visible para»</p>
         </button>
         <button
           type="button"
@@ -2031,10 +2023,10 @@ function VisibilityPick({
           }`}
         >
           <p className="font-sway text-[1.25rem] leading-none text-[#f3e6d4]">Privado</p>
-          <p className="mt-2 text-[0.68rem] leading-snug text-[#f3e6d4]/48">Solo lo verán tus seguidores en tu perfil</p>
+          <p className="mt-2 text-[0.68rem] leading-snug text-[#f3e6d4]/48">Solo en tu perfil, solo seguidores</p>
         </button>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -2192,52 +2184,53 @@ function Compose({ person, mode, onClose, onPosted }: { person: SwayPerson; mode
   };
 
   const mediaPicker = (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between text-[0.7rem] text-[#f3e6d4]/40">
-        <span>{mediaHint}</span>
-        {!event && <span className="tabular-nums">{body.length}/{POST_BODY_MAX}</span>}
-      </div>
-      {media.length === 1 && media[0].kind === 'image' && (
-        <div className="relative">
-          <img src={media[0].url} alt="" className="max-h-56 w-full rounded-[1rem] object-cover" />
-          <button type="button" onClick={clearMedia} className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#f3e6d4]" aria-label="Quitar">
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
-      {media.length === 1 && media[0].kind === 'video' && (
-        <div className="relative">
-          <video src={media[0].url} controls playsInline className="max-h-56 w-full rounded-[1rem] bg-black" />
-          <button type="button" onClick={clearMedia} className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#f3e6d4]" aria-label="Quitar">
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
-      {media.length > 1 && (
-        <div className="grid grid-cols-2 gap-2">
-          {media.map((item, index) => (
-            <div key={`${index}-${item.url.slice(0, 20)}`} className="relative">
-              <img src={item.url} alt="" className="h-36 w-full rounded-[1rem] object-cover" />
-              <button
-                type="button"
-                onClick={() => setMedia((prev) => prev.filter((_, i) => i !== index))}
-                className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#f3e6d4]"
-                aria-label="Quitar foto"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-      <div>
-        <p className="mb-2 text-[0.68rem] tracking-[0.14em] text-[#f3e6d4]/38">
-          {event ? 'PROMO (OPCIONAL)' : 'MEDIO'}
-        </p>
-        {event && (
-          <p className="mb-2 text-[0.72rem] leading-snug text-[#f3e6d4]/45">
-            1–2 fotos o 1 vídeo (máx. 15 s). Misma regla que los posts.
+    <section className="rounded-[1.15rem] border border-[#cbb7a4]/20 bg-[#140608]/55 p-3.5">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-[0.68rem] tracking-[0.18em] text-[#f3e6d4]/55">
+            {event ? 'MEDIO (OPCIONAL)' : 'MEDIO'}
           </p>
+          <p className="mt-1.5 text-[0.68rem] leading-snug text-[#f3e6d4]/40">
+            {event
+              ? '1–2 fotos o 1 vídeo (máx. 15 s). Misma regla que los posts.'
+              : 'Máx. 2 fotos o 1 vídeo ≤15 s. Sin mezclar.'}
+          </p>
+        </div>
+        <span className="shrink-0 text-[0.7rem] tabular-nums text-[#f3e6d4]/40">{mediaHint}</span>
+      </div>
+      <div className="mt-3 space-y-3">
+        {media.length === 1 && media[0].kind === 'image' && (
+          <div className="relative">
+            <img src={media[0].url} alt="" className="max-h-56 w-full rounded-[1rem] object-cover" />
+            <button type="button" onClick={clearMedia} className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#f3e6d4]" aria-label="Quitar">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+        {media.length === 1 && media[0].kind === 'video' && (
+          <div className="relative">
+            <video src={media[0].url} controls playsInline className="max-h-56 w-full rounded-[1rem] bg-black" />
+            <button type="button" onClick={clearMedia} className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#f3e6d4]" aria-label="Quitar">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+        {media.length > 1 && (
+          <div className="grid grid-cols-2 gap-2">
+            {media.map((item, index) => (
+              <div key={`${index}-${item.url.slice(0, 20)}`} className="relative">
+                <img src={item.url} alt="" className="h-36 w-full rounded-[1rem] object-cover" />
+                <button
+                  type="button"
+                  onClick={() => setMedia((prev) => prev.filter((_, i) => i !== index))}
+                  className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#f3e6d4]"
+                  aria-label="Quitar foto"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
         )}
         <div className="flex gap-2">
           <label className={`sway-select flex h-11 flex-1 items-center justify-center font-sway text-[0.98rem] ${hasVideo || photoCount >= 2 ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}>
@@ -2261,9 +2254,9 @@ function Compose({ person, mode, onClose, onPosted }: { person: SwayPerson; mode
             />
           </label>
         </div>
+        {reading && <p className="text-sm text-[#d4b896]/80">Preparando el archivo…</p>}
       </div>
-      {reading && <p className="text-sm text-[#d4b896]/80">Preparando el archivo…</p>}
-    </div>
+    </section>
   );
   return (
     <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col justify-end bg-black/70">
@@ -2276,17 +2269,21 @@ function Compose({ person, mode, onClose, onPosted }: { person: SwayPerson; mode
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#cbb7a4]/28 p-2"><X className="h-4 w-4" /></button>
         </div>
         {!event && (
-          <div className="mt-4 space-y-3">
+          <div className="mt-4 space-y-4">
             <VisibilityPick value={visibility} onChange={setVisibility} />
-            <div className="h-px bg-[#cbb7a4]/14" />
-            <p className="text-[0.72rem] tracking-[0.06em] text-[#f3e6d4]/45">{POST_LIMIT_HINT}</p>
-            <textarea
-              className="sway-field h-24 py-3"
-              maxLength={POST_BODY_MAX}
-              placeholder={hasVideo ? 'Texto corto con el vídeo' : 'Qué quieres dejar en la sala'}
-              value={body}
-              onChange={(event) => setBody(event.target.value.slice(0, POST_BODY_MAX))}
-            />
+            <div>
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <p className="text-[0.68rem] tracking-[0.14em] text-[#f3e6d4]/45">TEXTO</p>
+                <span className="tabular-nums text-[0.7rem] text-[#f3e6d4]/40">{body.length}/{POST_BODY_MAX}</span>
+              </div>
+              <textarea
+                className="sway-field h-24 py-3"
+                maxLength={POST_BODY_MAX}
+                placeholder={hasVideo ? 'Texto corto con el vídeo' : 'Qué quieres dejar en la sala'}
+                value={body}
+                onChange={(event) => setBody(event.target.value.slice(0, POST_BODY_MAX))}
+              />
+            </div>
             {mediaPicker}
             {note && <p className="text-sm text-[#e7b5a4]">{note}</p>}
             <button type="button" className="sway-clay h-12 w-full rounded-2xl" disabled={busy || reading} onClick={publish}>
@@ -2306,7 +2303,7 @@ function Compose({ person, mode, onClose, onPosted }: { person: SwayPerson; mode
           </div>
         )}
         {event && (
-          <div className="mt-4 space-y-3">
+          <div className="mt-4 space-y-4">
             <VisibilityPick value={visibility} onChange={setVisibility} />
             <Field label="Nombre" value={title} onChange={setTitle} />
             <Field label="Día y hora" value={day} onChange={setDay} />
