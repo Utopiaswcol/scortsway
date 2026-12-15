@@ -303,6 +303,8 @@ export const SwayProduct: React.FC = () => {
               onChat={() => setChatId(openId)}
               onOpen={openPerson}
               onOverlayChange={setChildOverlay}
+              onNotify={() => setNotices(true)}
+              noticeUnread={noticeUnread}
             />
           </div>
         )}
@@ -310,7 +312,13 @@ export const SwayProduct: React.FC = () => {
           <Feed mode={mode} onOpen={openPerson} onCompose={() => openCompose('nav')} onNotify={() => setNotices(true)} noticeUnread={noticeUnread} onOverlayChange={setChildOverlay} />
         )}
         {chatId === null && openId === null && tab === 'explore' && (
-          <Explore mode={mode} city={cityName(me?.city || 'Bogotá')} onOpen={openPerson} />
+          <Explore
+            mode={mode}
+            city={cityName(me?.city || 'Bogotá')}
+            onOpen={openPerson}
+            onNotify={() => setNotices(true)}
+            noticeUnread={noticeUnread}
+          />
         )}
         {chatId === null && openId === null && tab === 'chat' && me && (
           <Inbox
@@ -332,6 +340,8 @@ export const SwayProduct: React.FC = () => {
               onOpen={openPerson}
               onCompose={() => openCompose('profile')}
               onOverlayChange={setChildOverlay}
+              onNotify={() => setNotices(true)}
+              noticeUnread={noticeUnread}
             />
           </div>
         )}
@@ -975,7 +985,19 @@ function OwnProfilePhoto({
   );
 }
 
-function Explore({ mode, city, onOpen }: { mode: Mode; city: string; onOpen: (id: number) => void }) {
+function Explore({
+  mode,
+  city,
+  onOpen,
+  onNotify,
+  noticeUnread = 0,
+}: {
+  mode: Mode;
+  city: string;
+  onOpen: (id: number) => void;
+  onNotify?: () => void;
+  noticeUnread?: number;
+}) {
   const mine = cityName(city) || 'Bogotá';
   const [picked, setPicked] = useState(mine);
   const [query, setQuery] = useState(mine);
@@ -1009,8 +1031,13 @@ function Explore({ mode, city, onOpen }: { mode: Mode; city: string; onOpen: (id
   return (
     <div className="relative min-h-full pb-28">
       <div className="relative px-5 pt-5">
-        <SexosferaHeaderBrand />
-        <h1 className="mt-1.5 font-sway text-[1.45rem] font-medium tracking-[0.04em] text-[#e8eef6]/62">Explorar</h1>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <SexosferaHeaderBrand />
+            <h1 className="mt-1.5 font-sway text-[1.45rem] font-medium tracking-[0.04em] text-[#e8eef6]/62">Explorar</h1>
+          </div>
+          {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
+        </div>
         <p className="mt-1 text-[0.72rem] leading-snug text-[#e8eef6]/42">
           Descubre por afinidad, ciudad y tipo. La búsqueda por nombre está en Conexiones.
         </p>
@@ -1540,6 +1567,8 @@ function ProfileView({
   onOpen,
   onCompose,
   onOverlayChange,
+  onNotify,
+  noticeUnread = 0,
 }: {
   id: number;
   mode: Mode;
@@ -1552,6 +1581,8 @@ function ProfileView({
   onOpen?: (id: number) => void;
   onCompose?: () => void;
   onOverlayChange?: (open: boolean) => void;
+  onNotify?: () => void;
+  noticeUnread?: number;
 }) {
   const [data, setData] = useState<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; saved: SwayPost[]; chatOpen: boolean } | null>(null);
   const [panel, setPanel] = useState<'posts' | 'galeria' | 'eventos' | 'gusta' | 'guardados' | 'conexiones' | 'invitaciones'>('posts');
@@ -1756,7 +1787,14 @@ function ProfileView({
     <div className="relative px-5 pb-sway-nav pt-5">
       <div className={`pointer-events-none absolute inset-0 sway-type-${tone}`} />
       <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-48" />
-      {onBack && <button type="button" onClick={onBack} className="relative mb-5 text-sm text-[#5b8fe8]">Volver</button>}
+      <div className="relative mb-5 flex items-start justify-between gap-3">
+        {onBack ? (
+          <button type="button" onClick={onBack} className="text-sm text-[#5b8fe8]">Volver</button>
+        ) : (
+          <span />
+        )}
+        {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
+      </div>
       <div className="relative flex gap-4">
         {mine ? (
           <OwnProfilePhoto
