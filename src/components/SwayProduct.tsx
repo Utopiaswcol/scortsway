@@ -734,7 +734,7 @@ function Face({ person, size = 'h-[4.75rem] w-[4.75rem]' }: { person: { alias: s
 function Explore({ mode, city, onOpen }: { mode: Mode; city: string; onOpen: (id: number) => void }) {
   const mine = cityName(city) || 'Bogotá';
   const [picked, setPicked] = useState(mine);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(mine);
   const [suggesting, setSuggesting] = useState(false);
   const [role, setRole] = useState('');
   const [people, setPeople] = useState<SwayPerson[]>([]);
@@ -757,24 +757,31 @@ function Explore({ mode, city, onOpen }: { mode: Mode; city: string; onOpen: (id
       .catch(() => setPeople([]));
   }, [picked, role, mode]);
   const chooseCity = (name: string) => {
-    setPicked(cityName(name) || name);
-    setQuery('');
+    const next = cityName(name) || name;
+    setPicked(next);
+    setQuery(next);
     setSuggesting(false);
   };
   return (
     <div className="relative min-h-full pb-28">
       <div className="relative px-5 pt-6">
-        <p className="font-sway text-[3.15rem] leading-none tracking-[0.03em] text-[#f3e6d4]">SWAY</p>
-        <h1 className="mt-3 font-sway text-[1.55rem] font-medium tracking-[0.04em] text-[#f3e6d4]/58">Explorar</h1>
-        <label className="relative mt-6 block">
+        <p className="font-sway text-[2.45rem] leading-none tracking-[0.03em] text-[#f3e6d4]">SWAY</p>
+        <h1 className="mt-2 font-sway text-[1.55rem] font-medium tracking-[0.04em] text-[#f3e6d4]/58">Explorar</h1>
+        <label className="relative mt-3 block">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#d4b896]/55" strokeWidth={1.25} />
           <input
             className="sway-field sway-field-search"
-            placeholder="Bogotá"
+            placeholder="Ciudad"
             value={query}
             autoComplete="off"
-            onChange={(event) => { setQuery(event.target.value); setSuggesting(true); }}
+            onChange={(event) => {
+              const value = event.target.value;
+              setQuery(value);
+              setSuggesting(true);
+              if (!value.trim()) setPicked('');
+            }}
             onFocus={() => setSuggesting(true)}
+            onBlur={() => setTimeout(() => setSuggesting(false), 150)}
           />
         </label>
         {suggesting && suggestions.length > 0 && (
@@ -792,9 +799,7 @@ function Explore({ mode, city, onOpen }: { mode: Mode; city: string; onOpen: (id
           </div>
         )}
         <div className="scrollbar-none mt-4 flex gap-2.5 overflow-x-auto pb-1">
-          <Pill on={picked === mine} onClick={() => chooseCity(mine)}>{mine}</Pill>
-          <Pill on={picked === ''} onClick={() => chooseCity('')}>Todas</Pill>
-          {picked !== '' && picked !== mine && <Pill on onClick={() => chooseCity(picked)}>{picked}</Pill>}
+          <Pill on={role === ''} onClick={() => setRole('')}>Todas</Pill>
           <Pill on={role === 'couple'} onClick={() => setRole((value) => (value === 'couple' ? '' : 'couple'))}>Pareja</Pill>
           <Pill on={role === 'solo_female'} onClick={() => setRole((value) => (value === 'solo_female' ? '' : 'solo_female'))}>Mujer</Pill>
           <Pill on={role === 'solo_male'} onClick={() => setRole((value) => (value === 'solo_male' ? '' : 'solo_male'))}>Hombre</Pill>
