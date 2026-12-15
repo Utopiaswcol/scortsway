@@ -1003,10 +1003,10 @@ function Explore({ mode, city, onOpen }: { mode: Mode; city: string; onOpen: (id
   };
   return (
     <div className="relative min-h-full pb-28">
-      <div className="relative px-5 pt-6">
-        <p className="font-sway text-[2.45rem] leading-none tracking-[0.03em] text-[#f3e6d4]">SWAY</p>
-        <h1 className="mt-2 font-sway text-[1.55rem] font-medium tracking-[0.04em] text-[#f3e6d4]/58">Explorar</h1>
-        <p className="mt-1.5 text-[0.72rem] leading-snug text-[#f3e6d4]/42">
+      <div className="relative px-5 pt-5">
+        <p className="font-sway text-[1.2rem] leading-none tracking-[0.14em] text-[#f3e6d4]/48">SWAY</p>
+        <h1 className="mt-1.5 font-sway text-[1.45rem] font-medium tracking-[0.04em] text-[#f3e6d4]/62">Explorar</h1>
+        <p className="mt-1 text-[0.72rem] leading-snug text-[#f3e6d4]/42">
           Descubre por afinidad, ciudad y tipo. La búsqueda por nombre está en Conexiones.
         </p>
         <label className="relative mt-3 block">
@@ -3045,15 +3045,15 @@ function Feed({ mode, onOpen, onCompose, onNotify, noticeUnread = 0, onOverlayCh
     }
   };
   return (
-    <div className="px-5 pb-28 pt-6">
+    <div className="px-5 pb-28 pt-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="font-sway text-[3.15rem] leading-none tracking-[0.03em] text-[#f3e6d4]">SWAY</p>
-          <h1 className="mt-3 font-sway text-[1.55rem] font-medium tracking-[0.04em] text-[#f3e6d4]/58">Inicio</h1>
+          <p className="font-sway text-[1.2rem] leading-none tracking-[0.14em] text-[#f3e6d4]/48">SWAY</p>
+          <h1 className="mt-1.5 font-sway text-[1.45rem] font-medium tracking-[0.04em] text-[#f3e6d4]/62">Inicio</h1>
         </div>
         {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
       </div>
-      <div className="scrollbar-none mt-6 flex gap-3 overflow-x-auto pb-1">
+      <div className="scrollbar-none mt-4 flex gap-3 overflow-x-auto pb-1">
         {strip.map((person) => (
           <button key={person.id} type="button" onClick={() => onOpen(person.id)} className="sway-card w-[5rem] shrink-0 rounded-[1.15rem] px-2 py-3.5 text-center">
             <Face person={person} size="mx-auto h-14 w-14" />
