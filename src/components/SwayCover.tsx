@@ -19,7 +19,18 @@ export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate }) => {
           decoding="async"
           fetchPriority="high"
           className="block h-full w-full object-cover object-[center_22%]"
+          style={{
+            filter: 'brightness(0.72) contrast(1.05) saturate(0.42) hue-rotate(188deg) sepia(0.22)',
+          }}
           draggable={false}
+        />
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: 'rgba(10, 22, 40, 0.42)',
+            mixBlendMode: 'multiply',
+          }}
+          aria-hidden
         />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[28%] bg-gradient-to-b from-transparent via-[#08101c]/45 to-[#08101c]" />
       </div>
