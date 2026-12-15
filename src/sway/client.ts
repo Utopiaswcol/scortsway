@@ -47,6 +47,10 @@ export interface SwayPerson {
   connectionsPeople?: { id: number; alias: string; photo: string }[];
   /** Owner-only count; null when viewing someone else. */
   connectionsCount?: number | null;
+  /** Owner-only: people who sent a pending invite to me. */
+  pendingInvitesPeople?: { id: number; alias: string; photo: string }[];
+  /** Owner-only count; null when viewing someone else. */
+  pendingInvitesCount?: number | null;
   galleryOpen: boolean;
   galleryCount: number;
   gallery: { id: number; url: string }[];

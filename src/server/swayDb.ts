@@ -872,6 +872,15 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
         ORDER BY c.updated_at DESC
       `).all(row.id, row.id, row.id) as { id: number; alias: string; photo: string; at: string }[])
     : [];
+  // Owner-only: people who sent a pending connection request to me.
+  const pendingInvitesPeople = mine
+    ? (db().prepare(`
+        SELECT p.id, p.alias, p.photo, c.created_at AS at FROM connections c
+        JOIN profiles p ON p.id = c.from_id
+        WHERE c.to_id = ? AND c.status = 'pending'
+        ORDER BY c.created_at DESC
+      `).all(row.id) as { id: number; alias: string; photo: string; at: string }[])
+    : [];
   return {
     id: row.id,
     alias: row.alias,
@@ -913,6 +922,8 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     limited: false,
     connectionsPeople,
     connectionsCount: mine ? connectionsPeople.length : null,
+    pendingInvitesPeople,
+    pendingInvitesCount: mine ? pendingInvitesPeople.length : null,
     galleryOpen: open,
     galleryCount,
     gallery
@@ -2048,16 +2059,16 @@ export function mountSway(app: Express) {
       .slice(0, 4)
       .map((item) => ({
         id: `a${item.row.id}`,
+        fromId: item.row.id,
         alias: item.row.alias,
         photo: item.row.photo,
         text: `Alta afinidad · ${item.score}%`,
         at: '',
         affinity: item.score,
         kind: 'affinity',
-        rank: 0
+        rank: 1
       }));
     const packed = [
-      ...affinityHits,
       ...connectRows.map((item) => {
         const affinity = affinityOf(item.id);
         return {
@@ -2071,15 +2082,17 @@ export function mountSway(app: Express) {
           at: item.at,
           affinity,
           kind: 'connect',
-          rank: 1
+          rank: 0
         };
       }),
+      ...affinityHits,
       ...likes.map((item) => {
         const affinity = affinityOf(item.userId);
         const short = (item.postBody || 'tu post').trim();
         const label = short.length > 40 ? `${short.slice(0, 38)}…` : short || 'tu post';
         return {
           id: `l${item.postId}-${item.userId}`,
+          fromId: item.userId,
           alias: item.alias,
           photo: item.photo,
           text: `Le gustó · ${label}`,
@@ -2094,6 +2107,7 @@ export function mountSway(app: Express) {
         const title = item.title.length > 42 ? `${item.title.slice(0, 40)}…` : item.title;
         return {
           id: `e${item.eventId}-${item.userId}`,
+          fromId: item.userId,
           alias: item.alias,
           photo: item.photo,
           text: `Pidió información · ${title}`,
@@ -2108,6 +2122,7 @@ export function mountSway(app: Express) {
         const short = item.body.length > 64 ? `${item.body.slice(0, 62)}…` : item.body;
         return {
           id: `c${item.id}`,
+          fromId: item.authorId,
           alias: item.alias,
           photo: item.photo,
           text: `Comentó · ${short}`,
@@ -2125,11 +2140,12 @@ export function mountSway(app: Express) {
       seen.add(item.id);
       return true;
     });
+    // Connection requests first, then other alerts by rank / recency.
     unique.sort((a, b) => {
+      if (a.rank !== b.rank) return a.rank - b.rank;
       const aHot = (a.affinity ?? 0) >= 70 ? 1 : 0;
       const bHot = (b.affinity ?? 0) >= 70 ? 1 : 0;
-      if (aHot !== bHot) return bHot - aHot;
-      if (a.rank !== b.rank) return a.rank - b.rank;
+      if (a.kind !== 'connect' && b.kind !== 'connect' && aHot !== bHot) return bHot - aHot;
       return String(b.at).localeCompare(String(a.at));
     });
     res.json({ notices: unique.slice(0, 16).map(({ rank: _rank, ...rest }) => rest) });

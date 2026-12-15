@@ -340,7 +340,15 @@ export const SwayProduct: React.FC = () => {
           </div>
         </div>
       )}
-      {notices && <Notices onClose={() => setNotices(false)} />}
+      {notices && (
+        <Notices
+          onClose={() => setNotices(false)}
+          onOpen={(id) => {
+            setNotices(false);
+            openPerson(id);
+          }}
+        />
+      )}
       {sheet && me && !hardLocked && (
         <Compose
           mode={mode}
@@ -938,7 +946,7 @@ function ProfileView({
   onCompose?: () => void;
 }) {
   const [data, setData] = useState<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; chatOpen: boolean } | null>(null);
-  const [panel, setPanel] = useState<'posts' | 'galeria' | 'gusta' | 'conexiones'>('posts');
+  const [panel, setPanel] = useState<'posts' | 'galeria' | 'gusta' | 'conexiones' | 'invitaciones'>('posts');
   const [editing, setEditing] = useState(false);
   const [blocked, setBlocked] = useState('');
   const [connectBusy, setConnectBusy] = useState(false);
@@ -984,6 +992,7 @@ function ProfileView({
   const age = ageRange(person);
   const liked = data.liked || [];
   const connectionsPeople = mine ? (person.connectionsPeople || []) : [];
+  const pendingInvitesPeople = mine ? (person.pendingInvitesPeople || []) : [];
   const status = person.connectionStatus || (person.connected ? 'connected' : 'none');
   const limited = Boolean(!mine && (person.limited || status !== 'connected'));
   const galleryTiles = galleryTilesFrom(person, data.posts);
@@ -991,15 +1000,15 @@ function ProfileView({
   const tabs = mine
     ? ([['posts', 'Posts'], ['galeria', 'Galería'], ['gusta', 'Me gusta'], ['conexiones', 'Conexiones']] as const)
     : ([['posts', 'Posts'], ['galeria', 'Galería']] as const);
-  const connectLabel = status === 'connected' ? 'Conectados' : status === 'pending_out' || status === 'pending_in' ? 'Pendiente' : 'Conectar';
+  const connectLabel = status === 'connected' ? 'Conectados' : status === 'pending_out' ? 'Pendiente' : 'Conectar';
   const connectClass =
     status === 'connected'
       ? 'border-[#6a9e7a]/75 bg-[#1a2a1e]/55 text-[#a8d4b4]'
-      : status === 'pending_out' || status === 'pending_in'
+      : status === 'pending_out'
         ? 'border-[#c4a574]/70 bg-[#2a2214]/55 text-[#e2c89a]'
         : 'sway-outline text-[#f3e6d4]';
   const onConnectTap = async () => {
-    if (connectBusy) return;
+    if (connectBusy || status === 'pending_in') return;
     setConnectBusy(true);
     try {
       if (status === 'none') {
@@ -1009,12 +1018,28 @@ function ProfileView({
       } else if (status === 'pending_out') {
         const next = await swayApi.disconnect(person.id);
         if (next.profile) setData({ ...data, profile: next.profile, posts: [] });
-      } else if (status === 'pending_in') {
-        // Aceptar / Rechazar vive en Notificaciones.
-        return;
       } else if (status === 'connected') {
         const next = await swayApi.disconnect(person.id);
         if (next.profile) setData({ ...data, profile: next.profile, posts: [] });
+      }
+    } catch {
+      /* keep current */
+    } finally {
+      setConnectBusy(false);
+    }
+  };
+  const onInviteRespond = async (action: 'accept' | 'reject') => {
+    if (connectBusy) return;
+    setConnectBusy(true);
+    try {
+      const next = action === 'accept'
+        ? await swayApi.acceptConnect(person.id)
+        : await swayApi.rejectConnect(person.id);
+      if (next.profile) {
+        setData({ ...data, profile: next.profile, posts: next.profile.connected ? data.posts : [] });
+        if (next.profile.connected) await load();
+      } else if (action === 'reject') {
+        await load();
       }
     } catch {
       /* keep current */
@@ -1041,14 +1066,24 @@ function ProfileView({
         </div>
       </div>
       {mine && (
-        <button
-          type="button"
-          onClick={() => setPanel('conexiones')}
-          className={`relative mt-3.5 sway-card w-full rounded-[0.85rem] px-3 py-2 text-left ${panel === 'conexiones' ? 'ring-1 ring-[#d4b896]/40' : ''}`}
-        >
-          <p className="text-[0.58rem] tracking-[0.14em] text-[#f3e6d4]/42">CONEXIONES</p>
-          <p className="mt-0.5 font-sway text-[1.35rem] leading-none text-[#f3e6d4]">{person.connectionsCount ?? connectionsPeople.length}</p>
-        </button>
+        <div className="relative mt-3.5 grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => setPanel('conexiones')}
+            className={`sway-card rounded-[0.85rem] px-3 py-2 text-left ${panel === 'conexiones' ? 'ring-1 ring-[#d4b896]/40' : ''}`}
+          >
+            <p className="text-[0.58rem] tracking-[0.14em] text-[#f3e6d4]/42">CONEXIONES</p>
+            <p className="mt-0.5 font-sway text-[1.35rem] leading-none text-[#f3e6d4]">{person.connectionsCount ?? connectionsPeople.length}</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setPanel('invitaciones')}
+            className={`sway-card rounded-[0.85rem] px-3 py-2 text-left ${panel === 'invitaciones' ? 'ring-1 ring-[#d4b896]/40' : ''}`}
+          >
+            <p className="text-[0.58rem] tracking-[0.12em] text-[#f3e6d4]/42">INVITACIONES PENDIENTES</p>
+            <p className="mt-0.5 font-sway text-[1.35rem] leading-none text-[#f3e6d4]">{person.pendingInvitesCount ?? pendingInvitesPeople.length}</p>
+          </button>
+        </div>
       )}
       {!person.self && (
         <section className="sway-card relative mt-5 rounded-[1.15rem] px-4 py-4">
@@ -1089,7 +1124,31 @@ function ProfileView({
           </button>
         </div>
       )}
-      {!mine && (
+      {!mine && status === 'pending_in' && (
+        <div className="relative mt-4 space-y-2.5">
+          <p className="text-center text-[0.78rem] tracking-[0.04em] text-[#e2c89a]/85">Quiere conectar contigo</p>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              disabled={connectBusy}
+              onClick={() => void onInviteRespond('accept')}
+              className="h-12 rounded-2xl border border-[#6a9e7a]/75 bg-[#1a2a1e]/55 text-[0.92rem] tracking-[0.04em] text-[#a8d4b4] disabled:opacity-50"
+            >
+              {connectBusy ? '…' : 'Aceptar'}
+            </button>
+            <button
+              type="button"
+              disabled={connectBusy}
+              onClick={() => void onInviteRespond('reject')}
+              className="h-12 rounded-2xl border border-[#d06a45]/55 bg-[#2a1014]/45 text-[0.92rem] tracking-[0.04em] text-[#e7b5a4] disabled:opacity-50"
+            >
+              {connectBusy ? '…' : 'Rechazar'}
+            </button>
+          </div>
+          <button type="button" disabled={!data.chatOpen} onClick={onChat} className="sway-outline flex h-11 w-full items-center justify-center gap-2 rounded-2xl disabled:opacity-40"><Pencil className="h-4 w-4" />Mensaje</button>
+        </div>
+      )}
+      {!mine && status !== 'pending_in' && (
         <div className="relative mt-4 grid grid-cols-2 gap-2.5">
           <button type="button" disabled={!data.chatOpen} onClick={onChat} className="sway-outline flex h-12 items-center justify-center gap-2 rounded-2xl disabled:opacity-40"><Pencil className="h-4 w-4" />Mensaje</button>
           <button
@@ -1254,6 +1313,17 @@ function ProfileView({
       )}
       {panel === 'conexiones' && mine && (
         <ConnectionList empty="Todavía no tienes conexiones." people={connectionsPeople} onOpen={(personId) => onOpen?.(personId)} />
+      )}
+      {panel === 'invitaciones' && mine && (
+        <div className="relative mt-5">
+          <p className="mb-3 text-[0.68rem] tracking-[0.1em] text-[#f3e6d4]/38">SOLICITUDES RECIBIDAS</p>
+          <ConnectionList
+            empty="No hay invitaciones pendientes."
+            people={pendingInvitesPeople}
+            onOpen={(personId) => onOpen?.(personId)}
+            className="mt-0"
+          />
+        </div>
       )}
       {galleryAdd && mine && (
         <GalleryAddSheet
@@ -1622,10 +1692,20 @@ function GalleryAddSheet({ onClose, onPosted }: { onClose: () => void; onPosted:
   );
 }
 
-function ConnectionList({ people, empty, onOpen }: { people: { id: number; alias: string; photo: string }[]; empty: string; onOpen: (id: number) => void }) {
-  if (people.length === 0) return <p className="relative mt-5 text-sm text-[#f3e6d4]/42">{empty}</p>;
+function ConnectionList({
+  people,
+  empty,
+  onOpen,
+  className = 'relative mt-5',
+}: {
+  people: { id: number; alias: string; photo: string }[];
+  empty: string;
+  onOpen: (id: number) => void;
+  className?: string;
+}) {
+  if (people.length === 0) return <p className={`${className} text-sm text-[#f3e6d4]/42`}>{empty}</p>;
   return (
-    <div className="relative mt-5 space-y-2.5">
+    <div className={`${className} space-y-2.5`}>
       {people.map((person) => (
         <button key={person.id} type="button" onClick={() => onOpen(person.id)} className="sway-card flex w-full items-center gap-3 rounded-[1.1rem] px-4 py-3 text-left">
           <Face person={person} size="h-11 w-11" />
@@ -3295,7 +3375,7 @@ function Inbox({ onOpen, onNotify }: { onOpen: (id: number) => void; onNotify?: 
   );
 }
 
-function Notices({ onClose }: { onClose: () => void }) {
+function Notices({ onClose, onOpen }: { onClose: () => void; onOpen?: (id: number) => void }) {
   const [items, setItems] = useState<{ id: string; fromId?: number; alias: string; photo: string; text: string; affinity?: number | null; kind?: string }[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const reload = () => swayApi.notices().then((data) => setItems(data.notices)).catch(() => setItems([]));
@@ -3313,6 +3393,10 @@ function Notices({ onClose }: { onClose: () => void }) {
       setBusyId(null);
     }
   };
+  const openProfile = (fromId?: number) => {
+    if (fromId == null || !onOpen) return;
+    onOpen(fromId);
+  };
   return (
     <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col sway-notices-backdrop text-[#f3e6d4]">
       <div className="flex items-center justify-between px-5 pt-5">
@@ -3325,16 +3409,31 @@ function Notices({ onClose }: { onClose: () => void }) {
       <div className="mt-5 space-y-3 overflow-y-auto px-5 pb-10">
         {items.length === 0 && <p className="text-sm text-[#f3e6d4]/48">Todavía no llega nada.</p>}
         {items.map((item) => (
-          <article key={item.id} className="sway-card flex gap-3.5 rounded-[1.15rem] px-3.5 py-3.5">
-            <Face person={item} size="h-12 w-12" />
+          <article key={item.id} className={`sway-card flex gap-3.5 rounded-[1.15rem] px-3.5 py-3.5 ${item.kind === 'connect' ? 'ring-1 ring-[#d4b896]/28' : ''}`}>
+            <button
+              type="button"
+              disabled={item.fromId == null}
+              onClick={() => openProfile(item.fromId)}
+              className="shrink-0 disabled:opacity-100"
+              aria-label={`Abrir perfil de ${item.alias}`}
+            >
+              <Face person={item} size="h-12 w-12" />
+            </button>
             <div className="min-w-0 flex-1 pt-0.5">
               <div className="flex items-baseline justify-between gap-2">
-                <p className="truncate font-sway text-[1.2rem] leading-none text-[#f3e6d4]">{item.alias}</p>
+                <button
+                  type="button"
+                  disabled={item.fromId == null}
+                  onClick={() => openProfile(item.fromId)}
+                  className="min-w-0 truncate text-left font-sway text-[1.2rem] leading-none text-[#f3e6d4] disabled:opacity-100"
+                >
+                  {item.alias}
+                </button>
                 {affinityPct(item.affinity) !== null && (affinityPct(item.affinity) as number) >= AFFINITY_HIGH && (
                   <span className="sway-affinity shrink-0 text-[1.05rem] leading-none">{affinityPct(item.affinity)}%</span>
                 )}
               </div>
-              <p className="mt-1.5 text-sm leading-snug text-[#f3e6d4]/62">{item.text}</p>
+              <p className={`mt-1.5 text-sm leading-snug ${item.kind === 'connect' ? 'text-[#e2c89a]/90' : 'text-[#f3e6d4]/62'}`}>{item.text}</p>
               {item.kind === 'connect' && item.fromId != null && (
                 <div className="mt-3 flex gap-2">
                   <button
