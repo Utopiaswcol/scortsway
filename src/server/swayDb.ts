@@ -318,9 +318,14 @@ function migrate() {
   addMessage('delivery_state', "delivery_state TEXT NOT NULL DEFAULT 'sent'");
   addMessage('media_acceptance', "media_acceptance TEXT NOT NULL DEFAULT ''");
   const eventNames = new Set((db().prepare('PRAGMA table_info(events)').all() as { name: string }[]).map((column) => column.name));
-  if (!eventNames.has('visibility')) {
-    db().exec(`ALTER TABLE events ADD COLUMN visibility TEXT NOT NULL DEFAULT 'public'`);
-  }
+  const addEvent = (name: string, ddl: string) => {
+    if (!eventNames.has(name)) db().exec(`ALTER TABLE events ADD COLUMN ${ddl}`);
+  };
+  addEvent('visibility', "visibility TEXT NOT NULL DEFAULT 'public'");
+  addEvent('media', "media TEXT NOT NULL DEFAULT '[]'");
+  addEvent('media_url', "media_url TEXT NOT NULL DEFAULT ''");
+  addEvent('media_kind', "media_kind TEXT NOT NULL DEFAULT ''");
+  addEvent('whatsapp', "whatsapp TEXT NOT NULL DEFAULT ''");
   db().exec(`
     CREATE TABLE IF NOT EXISTS chat_limits (
       sender_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -1536,10 +1541,14 @@ export function mountSway(app: Express) {
     const canHost = me.role !== 'solo_male' || actingSuper;
     if (tab === 'eventos') {
       const events = db().prepare(`SELECT e.id, e.title, e.day, e.city, e.audience, e.spots, e.host_id AS hostId,
-        COALESCE(e.visibility, 'public') AS visibility, p.alias AS host, p.role AS hostRole, p.photo AS hostPhoto
+        COALESCE(e.visibility, 'public') AS visibility,
+        COALESCE(e.media, '[]') AS media, COALESCE(e.media_url, '') AS media_url, COALESCE(e.media_kind, '') AS media_kind,
+        COALESCE(e.whatsapp, '') AS whatsapp,
+        p.alias AS host, p.role AS hostRole, p.photo AS hostPhoto
         FROM events e JOIN profiles p ON p.id = e.host_id ORDER BY e.id DESC`).all() as {
         id: number; title: string; day: string; city: string; audience: string; spots: number;
-        hostId: number; visibility: string; host: string; hostRole: string; hostPhoto: string;
+        hostId: number; visibility: string; media: string; media_url: string; media_kind: string;
+        whatsapp: string; host: string; hostRole: string; hostPhoto: string;
       }[];
       const listed = events
         .filter((event) => {
@@ -1550,6 +1559,8 @@ export function mountSway(app: Express) {
         .map((event) => {
           const asks = (db().prepare('SELECT COUNT(*) AS n FROM event_requests WHERE event_id = ?').get(event.id) as { n: number }).n;
           const asked = Boolean(db().prepare('SELECT 1 AS ok FROM event_requests WHERE event_id = ? AND user_id = ?').get(event.id, me.id));
+          const media = parseEventMedia(event);
+          const primary = media[0];
           return {
             id: event.id,
             title: event.title,
@@ -1562,6 +1573,10 @@ export function mountSway(app: Express) {
             hostId: event.hostId,
             hostPhoto: event.hostPhoto || '',
             visibility: event.visibility === 'private' ? 'private' : 'public',
+            media,
+            mediaUrl: primary?.url || '',
+            mediaKind: primary?.kind || '',
+            whatsapp: event.whatsapp || '',
             asks,
             asked,
             askStatus: asked ? 'asked' : 'open',
@@ -1595,9 +1610,33 @@ export function mountSway(app: Express) {
     const spots = Math.max(2, Math.min(30, Number(req.body?.spots) || 12));
     const visibility = req.body?.visibility === 'private' ? 'private' : 'public';
     if (title.length < 3 || day.length < 3) return res.status(400).json({ error: 'Escribe el nombre y el día.' });
+    const sanitized = sanitizePostMedia(req.body?.media, req.body?.mediaUrl, req.body?.mediaKind);
+    if (sanitized.ok === false) return res.status(400).json({ error: sanitized.error });
+    const media = sanitized.media;
+    const primary = media[0];
+    const mediaUrl = primary?.url || '';
+    const mediaKind = primary?.kind || '';
+    const whatsappRaw = String(req.body?.whatsapp || '').trim();
+    const whatsapp = normalizeWhatsapp(whatsappRaw);
+    if (whatsappRaw && !whatsapp) {
+      return res.status(400).json({ error: 'El WhatsApp no es válido. Déjalo vacío o escribe solo el número.' });
+    }
     db().prepare(
-      'INSERT INTO events (host_id, title, day, city, audience, spots, visibility) VALUES (?, ?, ?, ?, ?, ?, ?)'
-    ).run(me.id, title, day, me.city || 'Bogotá', audience, spots, visibility);
+      `INSERT INTO events (host_id, title, day, city, audience, spots, visibility, media, media_url, media_kind, whatsapp)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      me.id,
+      title,
+      day,
+      me.city || 'Bogotá',
+      audience,
+      spots,
+      visibility,
+      JSON.stringify(media),
+      mediaUrl,
+      mediaKind,
+      whatsapp
+    );
     res.json({ ok: true });
   });
 
@@ -2038,6 +2077,42 @@ function parsePostMedia(post: PostRow): PostMediaItem[] {
   if (post.media_url) {
     const kind = post.media_kind === 'video' ? 'video' : 'image';
     return [{ url: post.media_url, kind }];
+  }
+  return [];
+}
+
+function normalizeWhatsapp(raw: string) {
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.length < 10 || digits.length > 15) return '';
+  return digits;
+}
+
+function parseEventMedia(event: {
+  media?: string;
+  media_url?: string;
+  media_kind?: string;
+}): PostMediaItem[] {
+  try {
+    const list = JSON.parse(event.media || '[]');
+    if (Array.isArray(list) && list.length > 0) {
+      return list
+        .map((item) => {
+          if (!item || typeof item !== 'object') return null;
+          const kind = (item as { kind?: string }).kind === 'video' ? 'video' : (item as { kind?: string }).kind === 'image' ? 'image' : '';
+          const url = String((item as { url?: string }).url || '').trim();
+          if (!kind || !url) return null;
+          return { url, kind } as PostMediaItem;
+        })
+        .filter((item): item is PostMediaItem => Boolean(item))
+        .slice(0, MAX_POST_PHOTOS);
+    }
+  } catch {
+    /* fall through */
+  }
+  if (event.media_url) {
+    const kind = event.media_kind === 'video' ? 'video' : 'image';
+    return [{ url: event.media_url, kind }];
   }
   return [];
 }

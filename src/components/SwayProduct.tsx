@@ -1370,7 +1370,13 @@ function Feed({ mode, onOpen, onCompose, onNotify }: { mode: Mode; onOpen: (id: 
         </div>
       )}
       <div className="mt-5 space-y-4">
-        {tab === 'eventos' && events.map((event) => (
+        {tab === 'eventos' && events.map((event) => {
+          const eventMedia = event.media && event.media.length > 0
+            ? event.media
+            : event.mediaUrl
+              ? [{ url: event.mediaUrl, kind: (event.mediaKind === 'video' ? 'video' : 'image') as 'image' | 'video' }]
+              : [];
+          return (
           <article key={event.id} className="sway-card rounded-[1.2rem] p-5">
             <div className="flex items-center gap-3">
               <Face person={{ alias: event.host, photo: event.hostPhoto || '' }} size="h-10 w-10" />
@@ -1384,6 +1390,19 @@ function Feed({ mode, onOpen, onCompose, onNotify }: { mode: Mode; onOpen: (id: 
                 <span className="shrink-0 text-[0.62rem] tracking-[0.14em] text-[#f3e6d4]/35">PÚBLICO</span>
               )}
             </div>
+            {eventMedia.length === 1 && eventMedia[0].kind === 'image' && (
+              <img src={eventMedia[0].url} alt="" className="mt-4 max-h-[22rem] w-full rounded-[1.05rem] object-cover" />
+            )}
+            {eventMedia.length === 1 && eventMedia[0].kind === 'video' && (
+              <video src={eventMedia[0].url} controls playsInline preload="metadata" className="mt-4 max-h-[22rem] w-full rounded-[1.05rem] bg-black" />
+            )}
+            {eventMedia.length > 1 && (
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                {eventMedia.map((item, index) => (
+                  <img key={`${index}-${item.url.slice(0, 24)}`} src={item.url} alt="" className="h-40 w-full rounded-[1rem] object-cover" />
+                ))}
+              </div>
+            )}
             <p className="mt-4 font-sway text-[1.85rem] leading-snug text-[#f3e6d4]">{event.title}</p>
             <p className="mt-2 text-sm text-[#f3e6d4]/62">{event.day}</p>
             <p className="mt-1 text-sm text-[#f3e6d4]/42">{event.audience}</p>
@@ -1407,13 +1426,27 @@ function Feed({ mode, onOpen, onCompose, onNotify }: { mode: Mode; onOpen: (id: 
                     {askBusy === event.id ? 'Enviando…' : 'Me interesa'}
                   </button>
                 )}
+                {event.whatsapp && (
+                  <a
+                    href={`https://wa.me/${event.whatsapp}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-2 inline-block text-[0.72rem] tracking-[0.04em] text-[#d4b896]/70"
+                  >
+                    WhatsApp opcional →
+                  </a>
+                )}
                 {eventNote?.id === event.id && (
                   <p className="mt-2 text-[0.78rem] leading-relaxed text-[#d4b896]/80">{eventNote.text}</p>
                 )}
               </div>
             )}
+            {event.mine && event.whatsapp && (
+              <p className="mt-2 text-[0.72rem] text-[#f3e6d4]/40">WhatsApp en la tarjeta: +{event.whatsapp}</p>
+            )}
           </article>
-        ))}
+          );
+        })}
         {tab === 'eventos' && events.length === 0 && (
           <EmptyPublish
             title="Todavía no hay eventos"
@@ -2011,6 +2044,7 @@ function Compose({ person, mode, onClose, onPosted }: { person: SwayPerson; mode
   const [title, setTitle] = useState('');
   const [day, setDay] = useState('');
   const [audience, setAudience] = useState('Todos');
+  const [whatsapp, setWhatsapp] = useState('');
   const [note, setNote] = useState('');
   const [body, setBody] = useState('');
   const [visibility, setVisibility] = useState<'public' | 'private'>('public');
@@ -2019,6 +2053,15 @@ function Compose({ person, mode, onClose, onPosted }: { person: SwayPerson; mode
   const [reading, setReading] = useState(false);
   const hasVideo = media.some((item) => item.kind === 'video');
   const photoCount = media.filter((item) => item.kind === 'image').length;
+  const mediaHint = reading
+    ? 'Cargando archivo…'
+    : hasVideo
+      ? '1 vídeo · máx. 15 s'
+      : photoCount > 0
+        ? `${photoCount}/2 fotos`
+        : event
+          ? 'Sin medio · opcional'
+          : 'Sin medio';
 
   const takeFile = async (file: File | undefined, kind: 'image' | 'video') => {
     setNote('');
@@ -2113,17 +2156,115 @@ function Compose({ person, mode, onClose, onPosted }: { person: SwayPerson; mode
     }
   };
   const create = async () => {
-    if (busy) return;
+    if (busy || reading) return;
+    if (!title.trim() || !day.trim()) {
+      setNote('Escribe el nombre y el día.');
+      return;
+    }
+    if (hasVideo && photoCount > 0) {
+      setNote('Fotos o vídeo, no los dos.');
+      return;
+    }
+    if (hasVideo && media.length !== 1) {
+      setNote('Exactamente 1 vídeo por evento.');
+      return;
+    }
+    if (photoCount > 2) {
+      setNote('Máximo 2 fotos por evento.');
+      return;
+    }
     setBusy(true);
     setNote('');
     try {
-      await swayApi.createEvent({ title, day, audience, visibility }, mode);
+      await swayApi.createEvent({
+        title: title.trim(),
+        day: day.trim(),
+        audience,
+        visibility,
+        media,
+        whatsapp: whatsapp.trim(),
+      }, mode);
       onPosted();
     } catch (err) {
       setNote(err instanceof Error ? err.message : 'No se pudo crear.');
       setBusy(false);
     }
   };
+
+  const mediaPicker = (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between text-[0.7rem] text-[#f3e6d4]/40">
+        <span>{mediaHint}</span>
+        {!event && <span className="tabular-nums">{body.length}/{POST_BODY_MAX}</span>}
+      </div>
+      {media.length === 1 && media[0].kind === 'image' && (
+        <div className="relative">
+          <img src={media[0].url} alt="" className="max-h-56 w-full rounded-[1rem] object-cover" />
+          <button type="button" onClick={clearMedia} className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#f3e6d4]" aria-label="Quitar">
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+      {media.length === 1 && media[0].kind === 'video' && (
+        <div className="relative">
+          <video src={media[0].url} controls playsInline className="max-h-56 w-full rounded-[1rem] bg-black" />
+          <button type="button" onClick={clearMedia} className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#f3e6d4]" aria-label="Quitar">
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+      {media.length > 1 && (
+        <div className="grid grid-cols-2 gap-2">
+          {media.map((item, index) => (
+            <div key={`${index}-${item.url.slice(0, 20)}`} className="relative">
+              <img src={item.url} alt="" className="h-36 w-full rounded-[1rem] object-cover" />
+              <button
+                type="button"
+                onClick={() => setMedia((prev) => prev.filter((_, i) => i !== index))}
+                className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#f3e6d4]"
+                aria-label="Quitar foto"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      <div>
+        <p className="mb-2 text-[0.68rem] tracking-[0.14em] text-[#f3e6d4]/38">
+          {event ? 'PROMO (OPCIONAL)' : 'MEDIO'}
+        </p>
+        {event && (
+          <p className="mb-2 text-[0.72rem] leading-snug text-[#f3e6d4]/45">
+            1–2 fotos o 1 vídeo (máx. 15 s). Misma regla que los posts.
+          </p>
+        )}
+        <div className="flex gap-2">
+          <label className={`sway-select flex h-11 flex-1 items-center justify-center font-sway text-[0.98rem] ${hasVideo || photoCount >= 2 ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}>
+            {photoCount > 0 ? `Foto ${photoCount}/2` : 'Fotos'}
+            <input
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              disabled={hasVideo || photoCount >= 2}
+              onChange={(event) => { void takeFile(event.target.files?.[0], 'image'); event.target.value = ''; }}
+            />
+          </label>
+          <label className={`sway-select flex h-11 flex-1 items-center justify-center font-sway text-[0.98rem] ${photoCount > 0 ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}>
+            Vídeo
+            <input
+              type="file"
+              accept="video/*"
+              className="sr-only"
+              disabled={photoCount > 0}
+              onChange={(event) => { void takeFile(event.target.files?.[0], 'video'); event.target.value = ''; }}
+            />
+          </label>
+        </div>
+      </div>
+      {reading && <p className="text-sm text-[#d4b896]/80">Preparando el archivo…</p>}
+    </div>
+  );
   return (
     <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col justify-end bg-black/70">
       <div className="max-h-[88dvh] overflow-y-auto rounded-t-3xl border border-[#cbb7a4]/20 bg-[#1a090c] px-5 pb-8 pt-5">
@@ -2146,83 +2287,17 @@ function Compose({ person, mode, onClose, onPosted }: { person: SwayPerson; mode
               value={body}
               onChange={(event) => setBody(event.target.value.slice(0, POST_BODY_MAX))}
             />
-            <div className="flex items-center justify-between text-[0.7rem] text-[#f3e6d4]/40">
-              <span>
-                {reading
-                  ? 'Cargando archivo…'
-                  : hasVideo
-                    ? '1 vídeo · máx. 15 s'
-                    : photoCount > 0
-                      ? `${photoCount}/2 fotos`
-                      : 'Sin medio'}
-              </span>
-              <span className="tabular-nums">{body.length}/{POST_BODY_MAX}</span>
-            </div>
-            {media.length === 1 && media[0].kind === 'image' && (
-              <div className="relative">
-                <img src={media[0].url} alt="" className="max-h-56 w-full rounded-[1rem] object-cover" />
-                <button type="button" onClick={clearMedia} className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#f3e6d4]" aria-label="Quitar">
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
-            {media.length === 1 && media[0].kind === 'video' && (
-              <div className="relative">
-                <video src={media[0].url} controls playsInline className="max-h-56 w-full rounded-[1rem] bg-black" />
-                <button type="button" onClick={clearMedia} className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#f3e6d4]" aria-label="Quitar">
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
-            {media.length > 1 && (
-              <div className="grid grid-cols-2 gap-2">
-                {media.map((item, index) => (
-                  <div key={`${index}-${item.url.slice(0, 20)}`} className="relative">
-                    <img src={item.url} alt="" className="h-36 w-full rounded-[1rem] object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => setMedia((prev) => prev.filter((_, i) => i !== index))}
-                      className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#f3e6d4]"
-                      aria-label="Quitar foto"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-            <div>
-              <p className="mb-2 text-[0.68rem] tracking-[0.14em] text-[#f3e6d4]/38">MEDIO</p>
-              <div className="flex gap-2">
-                <label className={`sway-select flex h-11 flex-1 items-center justify-center font-sway text-[0.98rem] ${hasVideo || photoCount >= 2 ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}>
-                  {photoCount > 0 ? `Foto ${photoCount}/2` : 'Fotos'}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="sr-only"
-                    disabled={hasVideo || photoCount >= 2}
-                    onChange={(event) => { void takeFile(event.target.files?.[0], 'image'); event.target.value = ''; }}
-                  />
-                </label>
-                <label className={`sway-select flex h-11 flex-1 items-center justify-center font-sway text-[0.98rem] ${photoCount > 0 ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}>
-                  Vídeo
-                  <input
-                    type="file"
-                    accept="video/*"
-                    className="sr-only"
-                    disabled={photoCount > 0}
-                    onChange={(event) => { void takeFile(event.target.files?.[0], 'video'); event.target.value = ''; }}
-                  />
-                </label>
-              </div>
-            </div>
-            {reading && <p className="text-sm text-[#d4b896]/80">Preparando el archivo…</p>}
+            {mediaPicker}
             {note && <p className="text-sm text-[#e7b5a4]">{note}</p>}
             <button type="button" className="sway-clay h-12 w-full rounded-2xl" disabled={busy || reading} onClick={publish}>
               {busy ? 'Publicando…' : reading ? 'Espera…' : 'Publicar'}
             </button>
             {canHost ? (
-              <button type="button" className="sway-outline h-12 w-full rounded-2xl" onClick={() => { setNote(''); setEvent(true); }}>
+              <button
+                type="button"
+                className="sway-outline h-12 w-full rounded-2xl"
+                onClick={() => { setNote(''); setMedia([]); setWhatsapp(''); setEvent(true); }}
+              >
                 Crear un evento
               </button>
             ) : (
@@ -2236,14 +2311,33 @@ function Compose({ person, mode, onClose, onPosted }: { person: SwayPerson; mode
             <Field label="Nombre" value={title} onChange={setTitle} />
             <Field label="Día y hora" value={day} onChange={setDay} />
             <Choice title="Quién puede llegar" options={['Parejas', 'Mujeres', 'Todos']} selected={[audience]} onToggle={setAudience} />
+            {mediaPicker}
+            <div>
+              <Field
+                label="WhatsApp (opcional)"
+                value={whatsapp}
+                onChange={setWhatsapp}
+                inputMode="numeric"
+                autoComplete="tel"
+              />
+              <p className="mt-1.5 text-[0.72rem] leading-snug text-[#f3e6d4]/42">
+                No es obligatorio. El contacto principal sigue siendo «Me interesa» en la app.
+              </p>
+            </div>
             <p className="text-xs leading-relaxed text-white/45">
               La dirección no se publica. Quien diga «Me interesa» te pide información; tú respondes cuando quieras.
             </p>
-            {note && <p className="text-sm text-[#d06a45]">{note}</p>}
-            <button type="button" className="sway-clay h-12 w-full rounded-2xl disabled:opacity-50" disabled={busy} onClick={create}>
-              {busy ? 'Publicando…' : 'Publicar evento'}
+            {note && <p className="text-sm text-[#e7b5a4]">{note}</p>}
+            <button type="button" className="sway-clay h-12 w-full rounded-2xl disabled:opacity-50" disabled={busy || reading} onClick={create}>
+              {busy ? 'Publicando…' : reading ? 'Espera…' : 'Publicar evento'}
             </button>
-            <button type="button" className="text-sm text-[#f3e6d4]/50" onClick={() => { setEvent(false); setNote(''); }}>Volver al post</button>
+            <button
+              type="button"
+              className="text-sm text-[#f3e6d4]/50"
+              onClick={() => { setEvent(false); setNote(''); setMedia([]); setWhatsapp(''); }}
+            >
+              Volver al post
+            </button>
           </div>
         )}
       </div>

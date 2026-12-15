@@ -90,6 +90,11 @@ export interface SwayEvent {
   hostId?: number;
   hostPhoto?: string;
   visibility?: 'public' | 'private';
+  media?: SwayPostMedia[];
+  mediaUrl?: string;
+  mediaKind?: '' | 'image' | 'video';
+  /** Optional digits-only WhatsApp; empty when not set. */
+  whatsapp?: string;
   asks: number;
   asked: boolean;
   remaining?: number;
@@ -219,8 +224,18 @@ export const swayApi = {
   vouch: (id: number) => call<{ profile: SwayPerson }>(`/api/sway/vouch/${id}`, { method: 'POST' }),
   unfollow: (id: number) => call<{ profile: SwayPerson }>(`/api/sway/follow/${id}`, { method: 'DELETE' }),
   feed: (tab: string, mode?: 'user' | 'super') => call<{ posts?: SwayPost[]; events?: SwayEvent[]; canHost?: boolean }>(`/api/sway/feed?tab=${tab}`, {}, mode),
-  createEvent: (body: { title: string; day: string; audience: string; spots?: number; visibility?: 'public' | 'private' }, mode?: 'user' | 'super') =>
-    call('/api/sway/events', { method: 'POST', body: JSON.stringify(body) }, mode),
+  createEvent: (
+    body: {
+      title: string;
+      day: string;
+      audience: string;
+      spots?: number;
+      visibility?: 'public' | 'private';
+      media?: SwayPostMedia[];
+      whatsapp?: string;
+    },
+    mode?: 'user' | 'super'
+  ) => call('/api/sway/events', { method: 'POST', body: JSON.stringify(body) }, mode),
   askEvent: (id: number) =>
     call<{ ok: boolean; status: string; remaining: number; spots: number; asks: number; message: string }>(
       `/api/sway/events/${id}/ask`,
