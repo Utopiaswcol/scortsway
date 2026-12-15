@@ -1450,6 +1450,8 @@ type GalleryTile = {
   postId?: number;
   album?: boolean;
   items?: SwayPostMedia[];
+  /** Optional caption from the gallery post (≤140). */
+  body?: string;
 };
 
 function galleryTilesFrom(person: SwayPerson, posts: SwayPost[]): GalleryTile[] {
@@ -1467,6 +1469,7 @@ function galleryTilesFrom(person: SwayPerson, posts: SwayPost[]): GalleryTile[] 
     const list = postMediaList(post);
     const hasVideo = list.some((item) => item.kind === 'video');
     const images = list.filter((item) => item.kind === 'image').slice(0, 2);
+    const caption = (post.body || '').trim();
     if (!hasVideo && Boolean(post.album) && images.length >= 2) {
       push({
         key: `album-${post.id}`,
@@ -1476,6 +1479,7 @@ function galleryTilesFrom(person: SwayPerson, posts: SwayPost[]): GalleryTile[] 
         postId: post.id,
         album: true,
         items: images,
+        body: caption || undefined,
       });
       continue;
     }
@@ -1490,6 +1494,7 @@ function galleryTilesFrom(person: SwayPerson, posts: SwayPost[]): GalleryTile[] 
         pinned: Boolean(post.pinned),
         postId: post.id,
         items: [item],
+        body: caption || undefined,
       });
     }
   }
@@ -1586,6 +1591,9 @@ function GalleryLightbox({
           ))}
         </div>
       )}
+      {tile.body && (
+        <p className="px-5 pb-3 text-sm leading-relaxed text-[#f3e6d4]/72">{tile.body}</p>
+      )}
       <div className="flex flex-wrap items-center gap-3 border-t border-[#cbb7a4]/15 px-4 py-4">
         {onOpenPost && (
           <button type="button" onClick={onOpenPost} className="text-[0.78rem] tracking-[0.06em] text-[#d4b896]">
@@ -1615,6 +1623,7 @@ function GalleryLightbox({
 function GalleryAddSheet({ onClose, onPosted }: { onClose: () => void; onPosted: () => void }) {
   const [note, setNote] = useState('');
   const [okNote, setOkNote] = useState('');
+  const [body, setBody] = useState('');
   const [media, setMedia] = useState<SwayPostMedia[]>([]);
   const [asAlbum, setAsAlbum] = useState(false);
   const [visibility, setVisibility] = useState<'public' | 'private'>('public');
@@ -1662,11 +1671,21 @@ function GalleryAddSheet({ onClose, onPosted }: { onClose: () => void; onPosted:
       setNote('Un álbum necesita exactamente 2 fotos.');
       return;
     }
+    const text = body.trim();
+    if (text.length > POST_BODY_MAX) {
+      setNote(`El texto puede tener hasta ${POST_BODY_MAX} caracteres.`);
+      return;
+    }
     setBusy(true);
     setNote('');
     setOkNote('Publicando en tu galería…');
     try {
-      await swayApi.post({ body: '', media, visibility, album: asAlbum && canAlbum });
+      await swayApi.post({
+        body: text.slice(0, POST_BODY_MAX),
+        media,
+        visibility,
+        album: asAlbum && canAlbum,
+      });
       setOkNote(asAlbum ? 'Álbum añadido.' : 'Medio añadido a la galería.');
       onPosted();
     } catch (err) {
@@ -1699,6 +1718,20 @@ function GalleryAddSheet({ onClose, onPosted }: { onClose: () => void; onPosted:
           </div>
 
           <MediaSlots media={media} setMedia={setMedia} reading={reading} setReading={setReading} setNote={setNote} />
+
+          <div>
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <p className="text-[0.68rem] tracking-[0.14em] text-[#f3e6d4]/45">TEXTO · OPCIONAL</p>
+              <span className="tabular-nums text-[0.7rem] text-[#f3e6d4]/40">{body.length}/{POST_BODY_MAX}</span>
+            </div>
+            <textarea
+              className="sway-field h-20 py-3"
+              maxLength={POST_BODY_MAX}
+              placeholder={hasVideo ? 'Una línea con el vídeo' : 'Una línea con la foto'}
+              value={body}
+              onChange={(event) => setBody(event.target.value.slice(0, POST_BODY_MAX))}
+            />
+          </div>
 
           <VisibilityPick value={visibility} onChange={setVisibility} context="gallery" />
 
