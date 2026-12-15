@@ -813,19 +813,21 @@ function Face({
   person,
   size = 'h-[4.75rem] w-[4.75rem]',
   onOpen,
+  ringClass = 'sway-ring',
 }: {
   person: { alias: string; photo: string };
   size?: string;
   onOpen?: () => void;
+  ringClass?: string;
 }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     setFailed(false);
   }, [person.photo]);
   const face = person.photo && !failed ? (
-    <img src={person.photo} alt="" onError={() => setFailed(true)} className={`sway-ring ${size} shrink-0 rounded-full object-cover`} />
+    <img src={person.photo} alt="" onError={() => setFailed(true)} className={`${ringClass} ${size} shrink-0 rounded-full object-cover`} />
   ) : (
-    <span className={`sway-ring flex ${size} shrink-0 items-center justify-center rounded-full bg-[#3a241c] font-sway text-xl text-[#c4a574]`}>{person.alias.slice(0, 1) || '?'}</span>
+    <span className={`${ringClass} flex ${size} shrink-0 items-center justify-center rounded-full bg-[#3a241c] font-sway text-xl text-[#c4a574]`}>{person.alias.slice(0, 1) || '?'}</span>
   );
   if (!onOpen) return face;
   return (
@@ -1047,8 +1049,8 @@ function Explore({ mode, city, onOpen }: { mode: Mode; city: string; onOpen: (id
               {picked ? `Nadie en ${picked} con estos filtros.` : 'Nadie con estos filtros.'}
             </p>
           )}
-          {people.map((person, index) => (
-            <Card key={person.id} person={person} showAffinityLabel={index === 0} onOpen={() => onOpen(person.id)} />
+          {people.map((person) => (
+            <Card key={person.id} person={person} onOpen={() => onOpen(person.id)} />
           ))}
         </div>
       </div>
@@ -1068,48 +1070,72 @@ function Pill({ on, onClick, children }: { on: boolean; onClick: () => void; chi
   );
 }
 
-function Card({ person, onOpen, showAffinityLabel = false }: { person: SwayPerson; onOpen: () => void; showAffinityLabel?: boolean }) {
+function Card({ person, onOpen }: { person: SwayPerson; onOpen: () => void; showAffinityLabel?: boolean }) {
   const kind = typeLabel(person);
   const tone = typeKey(person);
-  const tint = `sway-card-${tone}`;
   const pct = affinityPct(person.affinity);
   const topBars = [...(person.bars || [])]
     .sort((a, b) => b.value - a.value)
     .slice(0, 2)
     .map((bar) => {
-      const label = bar.label === 'Estilo' ? 'Prácticas' : bar.label;
       const value = affinityPct(bar.value);
-      return value == null ? '' : `${label} ${value}%`;
+      if (value == null) return null;
+      return {
+        key: bar.label,
+        label: bar.label === 'Estilo' ? 'Prácticas' : bar.label,
+        value,
+      };
     })
-    .filter(Boolean)
-    .join(' · ');
+    .filter((item): item is { key: string; label: string; value: number } => item != null);
   return (
-    <button type="button" onClick={onOpen} className={`sway-card sway-explore-card ${tint} w-full rounded-[1.15rem] px-4 py-4 text-left`}>
+    <button
+      type="button"
+      onClick={onOpen}
+      className={`sway-explore-card sway-explore-card--${tone} w-full rounded-[1.25rem] px-[0.95rem] py-[0.95rem] text-left`}
+    >
       <div className="flex items-start gap-3.5">
-        <Face person={person} />
+        <Face person={person} ringClass={`sway-ring sway-ring-${tone}`} size="h-[4.55rem] w-[4.55rem]" />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1 pt-0.5">
-              <p className="sway-name font-sway text-[1.28rem] leading-[1.15] tracking-[0.01em] text-[#f3e6d4]">{person.alias}</p>
-              <Checks person={person} />
-              <p className={`mt-2 text-[0.82rem] tracking-[0.02em] ${kind === 'Pareja' ? 'text-[#c4a574]/80' : 'text-[#f3e6d4]/55'}`}>{kind}</p>
-              <p className="mt-1.5 inline-flex items-center gap-1 text-[0.74rem] tracking-[0.03em] text-[#f3e6d4]/38">
-                <MapPin className="h-3 w-3 shrink-0 opacity-70" strokeWidth={1.25} />
+              <p className="sway-name font-sway text-[1.3rem] leading-[1.12] tracking-[0.01em] text-[#f3e6d4]">
+                {person.alias}
+              </p>
+              <Checks person={person} compact />
+              <p
+                className={`mt-2 text-[0.8rem] tracking-[0.03em] ${
+                  kind === 'Pareja' ? 'text-[#d4b896]/85' : 'text-[#f3e6d4]/58'
+                }`}
+              >
+                {kind}
+              </p>
+              <p className="mt-1.5 inline-flex items-center gap-1 text-[0.72rem] tracking-[0.03em] text-[#f3e6d4]/42">
+                <MapPin className="h-3 w-3 shrink-0 opacity-75" strokeWidth={1.25} />
                 {person.city}
               </p>
             </div>
-            <div className="shrink-0 self-start text-right">
-              {pct != null && <p className="sway-affinity text-[2.35rem] leading-none">{pct}%</p>}
-              {showAffinityLabel && (
-                <p className="mt-1 text-[0.55rem] tracking-[0.12em] text-[#d4b896]/65">Afinidad</p>
+            <div className="shrink-0 self-start pt-0.5 text-right">
+              {pct != null && (
+                <p className="sway-affinity text-[2.4rem] leading-none tracking-tight">{pct}%</p>
               )}
-              {topBars && (
-                <p className="mt-1.5 max-w-[8.2rem] text-[0.58rem] leading-snug tracking-[0.02em] text-[#f3e6d4]/48">
-                  {topBars}
-                </p>
-              )}
+              <p className="mt-1 text-[0.52rem] tracking-[0.14em] text-[#d4b896]/70">AFINIDAD</p>
             </div>
           </div>
+          {topBars.length > 0 && (
+            <div className="mt-3 space-y-2 border-t border-[#cbb7a4]/12 pt-2.5">
+              {topBars.map((bar) => (
+                <div key={bar.key}>
+                  <div className="mb-1 flex items-baseline justify-between gap-2">
+                    <span className="text-[0.62rem] tracking-[0.04em] text-[#f3e6d4]/58">{bar.label}</span>
+                    <span className="tabular-nums text-[0.62rem] text-[#d4b896]/88">{bar.value}%</span>
+                  </div>
+                  <div className="sway-explore-bar-track" aria-hidden>
+                    <div className="sway-explore-bar-fill" style={{ width: `${Math.max(4, Math.min(100, bar.value))}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </button>
@@ -1274,11 +1300,13 @@ function PlanSeekControl({
 
 function Checks({
   person,
+  compact = false,
 }: {
   person: Pick<
     SwayPerson,
     'verifiedApp' | 'verifiedUsers' | 'verificationStatus' | 'communityCount' | 'planSeeking' | 'planLabel'
   >;
+  compact?: boolean;
 }) {
   const community = person.verifiedUsers || (person.communityCount || 0) > 0;
   const pending = !person.verifiedApp && person.verificationStatus === 'pending';
@@ -1288,7 +1316,7 @@ function Checks({
       : '';
   if (!person.verifiedApp && !community && !pending && !plan) return null;
   return (
-    <span className="mt-2 inline-flex flex-wrap items-center gap-2">
+    <span className={`inline-flex flex-wrap items-center gap-x-2 gap-y-1 ${compact ? 'mt-1.5' : 'mt-2'}`}>
       {person.verifiedApp && (
         <span className="sway-verify sway-verify-official" title="Verificación oficial de SWAY">
           <BadgeCheck className="sway-verify-check" strokeWidth={1.35} />
@@ -1311,8 +1339,8 @@ function Checks({
           title="Afirmación de otros usuarios, no es verificación oficial"
         >
           <Users className="sway-verify-check" strokeWidth={1.35} />
-          Conocido por la comunidad
-          {(person.communityCount || 0) > 1 ? ` · ${person.communityCount}` : ''}
+          {compact ? 'Comunidad' : 'Conocido por la comunidad'}
+          {!compact && (person.communityCount || 0) > 1 ? ` · ${person.communityCount}` : ''}
         </span>
       )}
     </span>
