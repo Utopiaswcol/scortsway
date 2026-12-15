@@ -1479,6 +1479,18 @@ function ProfileView({
     node?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     setScrollSection(null);
   }, [panel, scrollSection]);
+  const loadEvents = () => {
+    setEventsLoading(true);
+    swayApi
+      .profileEvents(id)
+      .then((next) => setMyEvents(next.events || []))
+      .catch(() => setMyEvents([]))
+      .finally(() => setEventsLoading(false));
+  };
+  useEffect(() => {
+    if (panel !== 'eventos') return;
+    loadEvents();
+  }, [panel, id]);
   if (blocked) {
     return (
       <div className="px-6 pb-sway-nav pt-10">
@@ -1505,20 +1517,6 @@ function ProfileView({
   const tabs = mine
     ? ([['posts', 'Posts'], ['galeria', 'Galería'], ['eventos', 'Mis eventos'], ['gusta', 'Me gusta'], ['guardados', 'Guardados'], ['conexiones', 'Conexiones']] as const)
     : ([['posts', 'Posts'], ['galeria', 'Galería'], ['eventos', 'Eventos']] as const);
-
-  const loadEvents = () => {
-    setEventsLoading(true);
-    swayApi
-      .profileEvents(id)
-      .then((data) => setMyEvents(data.events || []))
-      .catch(() => setMyEvents([]))
-      .finally(() => setEventsLoading(false));
-  };
-
-  useEffect(() => {
-    if (panel !== 'eventos') return;
-    loadEvents();
-  }, [panel, id]);
   const connectLabel = status === 'connected' ? 'Conectados' : status === 'pending_out' ? 'Pendiente' : 'Conectar';
   const connectClass =
     status === 'connected'

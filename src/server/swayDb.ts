@@ -1146,23 +1146,35 @@ function planUntilFor(mode: PlanMode) {
 }
 
 function activePlanMode(row: Pick<ProfileRow, 'id' | 'plan_seeking' | 'plan_until'>): PlanMode | null {
-  const mode = row.plan_seeking === 'hoy' || row.plan_seeking === 'semana' ? row.plan_seeking : null;
-  const until = String(row.plan_until || '').trim();
-  if (!mode || !until) return null;
-  if (Number.isNaN(Date.parse(until)) || Date.parse(until) < Date.now()) {
-    db().prepare(`UPDATE profiles SET plan_seeking = '', plan_until = '' WHERE id = ?`).run(row.id);
+  try {
+    const mode = row.plan_seeking === 'hoy' || row.plan_seeking === 'semana' ? row.plan_seeking : null;
+    const until = String(row.plan_until || '').trim();
+    if (!mode || !until) return null;
+    if (Number.isNaN(Date.parse(until)) || Date.parse(until) < Date.now()) {
+      try {
+        db().prepare(`UPDATE profiles SET plan_seeking = '', plan_until = '' WHERE id = ?`).run(row.id);
+      } catch {
+        /* columnas plan ausentes en DB vieja */
+      }
+      return null;
+    }
+    return mode;
+  } catch {
     return null;
   }
-  return mode;
 }
 
 function planFieldsOf(row: Pick<ProfileRow, 'id' | 'plan_seeking' | 'plan_until'>) {
-  const mode = activePlanMode(row);
-  return {
-    planSeeking: mode,
-    planLabel: mode === 'hoy' ? 'Busca plan · Hoy' : mode === 'semana' ? 'Busca plan · Esta semana' : '',
-    planUntil: mode ? String(row.plan_until || '') : '',
-  };
+  try {
+    const mode = activePlanMode(row);
+    return {
+      planSeeking: mode,
+      planLabel: mode === 'hoy' ? 'Busca plan · Hoy' : mode === 'semana' ? 'Busca plan · Esta semana' : '',
+      planUntil: mode ? String(row.plan_until || '') : '',
+    };
+  } catch {
+    return { planSeeking: null as PlanMode | null, planLabel: '', planUntil: '' };
+  }
 }
 
 /** Full profile view: hide sensitive parts until mutual connection. */
