@@ -13,3 +13,4 @@ services:
         value: "22.14.0"
       - key: NODE_ENV
         value: production
+      # Prefer npm over Bun so package-lock.json is the source of truth.
