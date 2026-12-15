@@ -129,7 +129,7 @@ export default defineConfig(() => {
               urlPattern: ({ request }) => request.mode === 'navigate',
               handler: 'NetworkFirst',
               options: {
-                cacheName: 'sway-pages-128',
+                cacheName: 'sway-pages-130',
                 networkTimeoutSeconds: 3,
               },
             },
@@ -137,7 +137,7 @@ export default defineConfig(() => {
               urlPattern: ({ request }) => request.destination === 'script' || request.destination === 'style',
               handler: 'NetworkFirst',
               options: {
-                cacheName: 'sway-assets-128',
+                cacheName: 'sway-assets-130',
               },
             },
           ],

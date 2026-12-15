@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Check, CheckCheck, MapPin, MessageCircle, Paperclip, Pencil, Pin, Play, Search, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
+import { Bell, Check, CheckCheck, ChevronLeft, ChevronRight, Images, MapPin, MessageCircle, Paperclip, Pencil, Pin, Play, Plus, Search, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
 import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
 import { SwayIdentity } from './SwayIdentity';
@@ -1170,38 +1170,53 @@ function ProfileView({
       {panel === 'galeria' && (
         <div className="relative mt-5">
           <div className="mb-3 flex items-end justify-between gap-3">
-            <p className="text-[0.68rem] tracking-[0.1em] text-[#f3e6d4]/38">GALERÍA · MEDIOS</p>
+            <div>
+              <p className="text-[0.68rem] tracking-[0.1em] text-[#f3e6d4]/38">GALERÍA · MEDIOS</p>
+              {galleryTiles.length > 0 && (
+                <p className="mt-1 text-[0.68rem] text-[#f3e6d4]/32">
+                  {galleryTiles.length} {galleryTiles.length === 1 ? 'pieza' : 'piezas'}
+                  {galleryTiles.some((tile) => tile.album) ? ' · incluye álbumes' : ''}
+                </p>
+              )}
+            </div>
           </div>
           {mine && (
             <button
               type="button"
               onClick={() => setGalleryAdd(true)}
-              className="sway-clay mb-4 flex h-11 w-full items-center justify-center rounded-2xl text-sm tracking-[0.04em]"
+              className="sway-clay mb-4 flex h-11 w-full items-center justify-center gap-2 rounded-2xl text-sm tracking-[0.04em]"
             >
+              <Plus className="h-4 w-4" strokeWidth={1.6} />
               Añadir a galería
             </button>
           )}
           {person.galleryOpen || mine ? (
             galleryTiles.length > 0 ? (
-              <div className="grid grid-cols-3 gap-[0.4rem]">
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                 {galleryTiles.map((tile) => (
                   <button
                     key={tile.key}
                     type="button"
                     onClick={() => setLightbox(tile)}
-                    className="group relative aspect-square overflow-hidden rounded-[0.7rem] bg-[#1a090c] ring-1 ring-[#cbb7a4]/12"
+                    className="group relative aspect-square overflow-hidden rounded-[0.85rem] bg-[#1a090c] shadow-[0_10px_24px_rgba(0,0,0,0.28)] ring-1 ring-[#d4b896]/16 transition-[transform,box-shadow] duration-300 hover:ring-[#d4b896]/35"
                   >
                     {tile.kind === 'video' ? (
                       <>
                         <video src={tile.url} muted playsInline preload="metadata" className="h-full w-full object-cover" />
-                        <span className="absolute inset-0 flex items-center justify-center bg-[#140406]/28">
-                          <span className="rounded-full border border-[#d4b896]/40 bg-[#140406]/55 p-2 text-[#d4b896]">
+                        <span className="absolute inset-0 flex items-center justify-center bg-[#140406]/32">
+                          <span className="rounded-full border border-[#d4b896]/45 bg-[#140406]/6 p-2 text-[#d4b896] shadow-[0_8px_18px_rgba(0,0,0,0.35)]">
                             <Play className="h-3.5 w-3.5" fill="currentColor" strokeWidth={1.2} />
                           </span>
                         </span>
                       </>
                     ) : (
-                      <img src={tile.url} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+                      <img src={tile.url} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
+                    )}
+                    {tile.album && (
+                      <span className="absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 rounded-md border border-[#d4b896]/35 bg-[#140406]/82 px-1.5 py-0.5 text-[0.58rem] tracking-[0.08em] text-[#d4b896] shadow-[0_6px_14px_rgba(0,0,0,0.35)]">
+                        <Images className="h-3 w-3" strokeWidth={1.7} />
+                        {tile.items?.length || 2}
+                      </span>
                     )}
                     {tile.pinned && (
                       <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-md bg-[#140406]/78 px-1.5 py-0.5 text-[0.52rem] tracking-[0.14em] text-[#d4b896]">
@@ -1209,13 +1224,14 @@ function ProfileView({
                         FIJADO
                       </span>
                     )}
+                    <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#140406]/35 via-transparent to-transparent opacity-80" />
                   </button>
                 ))}
               </div>
             ) : (
               <EmptyPublish
                 title="La galería está vacía"
-                hint={mine ? 'Sube fotos o un vídeo con «Añadir a galería». También aparecen los medios de tus posts.' : 'Aún no hay medios abiertos.'}
+                hint={mine ? 'Sube fotos o un vídeo. Con 2 fotos puedes marcar Álbum para que queden juntas.' : 'Aún no hay medios abiertos.'}
                 cta={mine ? 'Añadir a galería' : undefined}
                 onCta={mine ? () => setGalleryAdd(true) : undefined}
                 foot={mine ? 'Máx. 2 fotos o 1 vídeo ≤15 s' : ''}
@@ -1315,6 +1331,8 @@ type GalleryTile = {
   kind: 'image' | 'video';
   pinned: boolean;
   postId?: number;
+  album?: boolean;
+  items?: SwayPostMedia[];
 };
 
 function galleryTilesFrom(person: SwayPerson, posts: SwayPost[]): GalleryTile[] {
@@ -1323,14 +1341,30 @@ function galleryTilesFrom(person: SwayPerson, posts: SwayPost[]): GalleryTile[] 
   const push = (tile: GalleryTile) => {
     if (!tile.url || seen.has(tile.url)) return;
     seen.add(tile.url);
+    if (tile.items) {
+      for (const item of tile.items) seen.add(item.url);
+    }
     tiles.push(tile);
   };
   for (const post of [...posts].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)))) {
     const list = postMediaList(post);
     const hasVideo = list.some((item) => item.kind === 'video');
+    const images = list.filter((item) => item.kind === 'image').slice(0, 2);
+    if (!hasVideo && Boolean(post.album) && images.length >= 2) {
+      push({
+        key: `album-${post.id}`,
+        url: images[0].url,
+        kind: 'image',
+        pinned: Boolean(post.pinned),
+        postId: post.id,
+        album: true,
+        items: images,
+      });
+      continue;
+    }
     const media = hasVideo
       ? list.filter((item) => item.kind === 'video').slice(0, 1)
-      : list.filter((item) => item.kind === 'image').slice(0, 2);
+      : images;
     for (const item of media) {
       push({
         key: `post-${post.id}-${item.kind}-${item.url.slice(0, 28)}`,
@@ -1338,11 +1372,12 @@ function galleryTilesFrom(person: SwayPerson, posts: SwayPost[]): GalleryTile[] 
         kind: item.kind,
         pinned: Boolean(post.pinned),
         postId: post.id,
+        items: [item],
       });
     }
   }
   for (const item of person.gallery || []) {
-    push({ key: `gal-${item.id}`, url: item.url, kind: 'image', pinned: false });
+    push({ key: `gal-${item.id}`, url: item.url, kind: 'image', pinned: false, items: [{ url: item.url, kind: 'image' }] });
   }
   tiles.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
   return tiles;
@@ -1364,19 +1399,33 @@ function GalleryLightbox({
   onPin?: () => Promise<void> | void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [index, setIndex] = useState(0);
+  const items = tile.items && tile.items.length > 0 ? tile.items : [{ url: tile.url, kind: tile.kind }];
+  const current = items[Math.min(index, items.length - 1)] || items[0];
+  const album = Boolean(tile.album && items.length > 1);
+
+  useEffect(() => {
+    setIndex(0);
+  }, [tile.key]);
+
   return (
-    <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col bg-black/88" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col bg-black/90" role="dialog" aria-modal="true">
       <div className="flex items-center justify-between px-4 pb-2 pt-4">
-        <p className="text-[0.68rem] tracking-[0.14em] text-[#d4b896]/75">GALERÍA</p>
+        <div>
+          <p className="text-[0.68rem] tracking-[0.14em] text-[#d4b896]/75">{album ? 'ÁLBUM' : 'GALERÍA'}</p>
+          {album && (
+            <p className="mt-1 text-[0.68rem] text-[#f3e6d4]/42">{index + 1} / {items.length}</p>
+          )}
+        </div>
         <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#cbb7a4]/28 p-2">
           <X className="h-4 w-4" />
         </button>
       </div>
       <div className="relative flex min-h-0 flex-1 items-center justify-center px-3 pb-4">
-        {tile.kind === 'video' ? (
-          <video src={tile.url} controls playsInline autoPlay className="max-h-full max-w-full rounded-[0.9rem] bg-black" />
+        {current.kind === 'video' ? (
+          <video key={current.url} src={current.url} controls playsInline autoPlay className="max-h-full max-w-full rounded-[0.9rem] bg-black" />
         ) : (
-          <img src={tile.url} alt="" className="max-h-full max-w-full rounded-[0.9rem] object-contain" />
+          <img key={current.url} src={current.url} alt="" className="max-h-full max-w-full rounded-[0.9rem] object-contain" />
         )}
         {pinned && (
           <span className="absolute left-5 top-3 inline-flex items-center gap-1 rounded-md bg-[#140406]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#d4b896]">
@@ -1384,7 +1433,42 @@ function GalleryLightbox({
             FIJADO
           </span>
         )}
+        {album && (
+          <>
+            <button
+              type="button"
+              aria-label="Anterior"
+              disabled={index <= 0}
+              onClick={() => setIndex((value) => Math.max(0, value - 1))}
+              className="absolute left-2 rounded-full border border-[#cbb7a4]/28 bg-[#140406]/7 p-2 text-[#f3e6d4] disabled:opacity-30"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              aria-label="Siguiente"
+              disabled={index >= items.length - 1}
+              onClick={() => setIndex((value) => Math.min(items.length - 1, value + 1))}
+              className="absolute right-2 rounded-full border border-[#cbb7a4]/28 bg-[#140406]/7 p-2 text-[#f3e6d4] disabled:opacity-30"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </>
+        )}
       </div>
+      {album && (
+        <div className="flex justify-center gap-1.5 px-4 pb-2">
+          {items.map((item, itemIndex) => (
+            <button
+              key={`${item.url.slice(0, 24)}-${itemIndex}`}
+              type="button"
+              aria-label={`Foto ${itemIndex + 1}`}
+              onClick={() => setIndex(itemIndex)}
+              className={`h-1.5 rounded-full transition-all ${itemIndex === index ? 'w-5 bg-[#d4b896]' : 'w-1.5 bg-[#f3e6d4]/28'}`}
+            />
+          ))}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-3 border-t border-[#cbb7a4]/15 px-4 py-4">
         {onOpenPost && (
           <button type="button" onClick={onOpenPost} className="text-[0.78rem] tracking-[0.06em] text-[#d4b896]">
@@ -1413,16 +1497,35 @@ function GalleryLightbox({
 
 function GalleryAddSheet({ onClose, onPosted }: { onClose: () => void; onPosted: () => void }) {
   const [note, setNote] = useState('');
+  const [okNote, setOkNote] = useState('');
   const [media, setMedia] = useState<SwayPostMedia[]>([]);
+  const [asAlbum, setAsAlbum] = useState(false);
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
   const hasVideo = media.some((item) => item.kind === 'video');
   const photoCount = media.filter((item) => item.kind === 'image').length;
+  const canAlbum = !hasVideo && photoCount === 2;
+  const statusLabel = reading
+    ? 'Leyendo archivo…'
+    : hasVideo
+      ? 'Listo · 1 vídeo'
+      : photoCount === 0
+        ? 'Elige fotos o un vídeo'
+        : photoCount === 1
+          ? '1 foto · puedes añadir otra o publicar'
+          : asAlbum
+            ? '2 fotos · se publicarán como álbum'
+            : '2 fotos · sueltas o álbum';
+
+  useEffect(() => {
+    if (!canAlbum && asAlbum) setAsAlbum(false);
+  }, [canAlbum, asAlbum]);
 
   const publish = async () => {
     if (busy || reading) return;
     if (media.length === 0) {
       setNote('Elige hasta 2 fotos o 1 vídeo ≤15 s.');
+      setOkNote('');
       return;
     }
     if (hasVideo && photoCount > 0) {
@@ -1437,35 +1540,81 @@ function GalleryAddSheet({ onClose, onPosted }: { onClose: () => void; onPosted:
       setNote('Máximo 2 fotos.');
       return;
     }
+    if (asAlbum && photoCount !== 2) {
+      setNote('Un álbum necesita exactamente 2 fotos.');
+      return;
+    }
     setBusy(true);
     setNote('');
+    setOkNote('Publicando en tu galería…');
     try {
-      await swayApi.post({ body: '', media, visibility: 'public' });
+      await swayApi.post({ body: '', media, visibility: 'public', album: asAlbum && canAlbum });
+      setOkNote(asAlbum ? 'Álbum añadido.' : 'Medio añadido a la galería.');
       onPosted();
     } catch (err) {
+      setOkNote('');
       setNote(err instanceof Error ? err.message : 'No se pudo añadir.');
       setBusy(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col justify-end bg-black/70">
-      <div className="max-h-[88dvh] overflow-y-auto rounded-t-3xl border border-[#cbb7a4]/20 bg-[#1a090c] px-5 pb-8 pt-5">
-        <div className="flex items-center justify-between">
+    <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col justify-end bg-black/75">
+      <div className="max-h-[90dvh] overflow-y-auto rounded-t-[1.55rem] border border-[#d4b896]/22 bg-[linear-gradient(180deg,#241014_0%,#16080a_48%,#120506_100%)] px-5 pb-8 pt-5">
+        <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-[0.68rem] tracking-[0.14em] text-[#d4b896]/70">GALERÍA</p>
-            <h2 className="font-sway text-3xl text-[#f3e6d4]">Añadir medios</h2>
-            <p className="mt-1.5 text-[0.72rem] text-[#f3e6d4]/42">Crea un post solo con foto o vídeo. También aparece en Posts.</p>
+            <p className="text-[0.62rem] tracking-[0.2em] text-[#d4b896]/85">GALERÍA</p>
+            <h2 className="mt-1 font-sway text-[2.35rem] leading-none text-[#f3e6d4]">Añadir medios</h2>
+            <p className="mt-2 max-w-[17rem] text-[0.72rem] leading-snug text-[#f3e6d4]/45">
+              Máx. 2 fotos o 1 vídeo ≤15 s. Con dos fotos puedes marcar Álbum para que se vean juntas.
+            </p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#cbb7a4]/28 p-2">
             <X className="h-4 w-4" />
           </button>
         </div>
+
         <div className="mt-4 space-y-4">
+          <div className="rounded-[1.05rem] border border-[#d4b896]/22 bg-[#d4b896]/08 px-3.5 py-3">
+            <p className="text-[0.58rem] tracking-[0.16em] text-[#d4b896]/85">ESTADO</p>
+            <p className="mt-1 text-[0.86rem] text-[#f3e6d4]/78">{statusLabel}</p>
+          </div>
+
           <MediaSlots media={media} setMedia={setMedia} reading={reading} setReading={setReading} setNote={setNote} />
-          {note && <p className="text-sm text-[#e7b5a4]">{note}</p>}
-          <button type="button" className="sway-clay h-12 w-full rounded-2xl" disabled={busy || reading || media.length === 0} onClick={() => void publish()}>
-            {busy ? 'Publicando…' : reading ? 'Espera…' : 'Añadir a galería'}
+
+          {canAlbum && (
+            <button
+              type="button"
+              onClick={() => setAsAlbum((value) => !value)}
+              className={`flex w-full items-center gap-3 rounded-[1.15rem] border px-3.5 py-3.5 text-left transition-colors ${
+                asAlbum
+                  ? 'border-[#d4b896]/55 bg-[#d4b896]/12'
+                  : 'border-[#cbb7a4]/18 bg-black/25'
+              }`}
+            >
+              <span className={`flex h-10 w-10 items-center justify-center rounded-xl border ${asAlbum ? 'border-[#d4b896]/45 text-[#d4b896]' : 'border-[#cbb7a4]/22 text-[#f3e6d4]/45'}`}>
+                <Images className="h-4 w-4" strokeWidth={1.6} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-sway text-[1.2rem] leading-none text-[#f3e6d4]">Álbum</span>
+                <span className="mt-1.5 block text-[0.72rem] leading-snug text-[#f3e6d4]/45">
+                  Las dos fotos quedan juntas en la cuadrícula y se abren como un set.
+                </span>
+              </span>
+              <span className={`h-5 w-5 shrink-0 rounded-full border ${asAlbum ? 'border-[#d4b896] bg-[#d4b896]' : 'border-[#cbb7a4]/35'}`} />
+            </button>
+          )}
+
+          {note && <p className="rounded-xl border border-[#e7b5a4]/25 bg-[#e7b5a4]/08 px-3 py-2 text-sm text-[#e7b5a4]">{note}</p>}
+          {okNote && !note && <p className="rounded-xl border border-[#d4b896]/25 bg-[#d4b896]/08 px-3 py-2 text-sm text-[#d4b896]/9">{okNote}</p>}
+
+          <button
+            type="button"
+            className="sway-clay h-12 w-full rounded-2xl disabled:opacity-45"
+            disabled={busy || reading || media.length === 0}
+            onClick={() => void publish()}
+          >
+            {busy ? 'Publicando…' : reading ? 'Espera…' : asAlbum ? 'Publicar álbum' : 'Añadir a galería'}
           </button>
         </div>
       </div>
@@ -1685,9 +1834,9 @@ function Feed({ mode, onOpen, onCompose, onNotify }: { mode: Mode; onOpen: (id: 
       )}
       {tab === 'eventos' && (
         <div className="mt-5 space-y-3">
-          <div className="rounded-[1.2rem] border border-[#d4b896]/28 bg-[linear-gradient(165deg,rgba(68,28,32,0.55)_0%,rgba(22,8,10,0.88)_100%)] px-4 py-4">
+          <div className="rounded-[1.25rem] border border-[#d4b896]/32 bg-[linear-gradient(165deg,rgba(68,28,32,0.62)_0%,rgba(22,8,10,0.92)_100%)] px-4 py-4 shadow-[0_16px_36px_rgba(0,0,0,0.28)]">
             <p className="text-[0.62rem] tracking-[0.2em] text-[#d4b896]/85">EVENTOS</p>
-            <p className="mt-1.5 font-sway text-[1.55rem] leading-none text-[#f3e6d4]">Casas y encuentros</p>
+            <p className="mt-1.5 font-sway text-[1.65rem] leading-none text-[#f3e6d4]">Casas y encuentros</p>
             <p className="mt-2 text-[0.72rem] leading-snug text-[#f3e6d4]/45">
               La dirección no se publica. «Me interesa» pide info; el anfitrión decide a quién responde.
             </p>
@@ -1697,15 +1846,16 @@ function Feed({ mode, onOpen, onCompose, onNotify }: { mode: Mode; onOpen: (id: 
               </p>
             )}
           </div>
-          {canHost && (
+          {canHost ? (
             <button
               type="button"
               onClick={() => setEventSheet(true)}
-              className="sway-clay flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[0.95rem] tracking-[0.04em]"
+              className="sway-clay flex h-[3.35rem] w-full items-center justify-center gap-2 rounded-2xl text-[1rem] tracking-[0.05em] shadow-[0_14px_30px_rgba(0,0,0,0.35)]"
             >
+              <Plus className="h-4 w-4" strokeWidth={1.8} />
               Crear evento
             </button>
-          )}
+          ) : null}
         </div>
       )}
       <div className="mt-5 space-y-4">
@@ -1722,15 +1872,36 @@ function Feed({ mode, onOpen, onCompose, onNotify }: { mode: Mode; onOpen: (id: 
           />
         ))}
         {tab === 'eventos' && events.length === 0 && (
-          <EmptyPublish
-            title="Todavía no hay eventos"
-            hint={canHost
-              ? 'Usa «Crear evento» arriba. El modal Publicar ya no crea eventos.'
-              : 'Cuando alguien abra una casa, aparece aquí.'}
-            cta={canHost ? 'Abrir casa' : undefined}
-            onCta={canHost ? () => setEventSheet(true) : undefined}
-            foot="Fecha, hora e interés — no la dirección."
-          />
+          <>
+            <div className="rounded-[1.15rem] border border-dashed border-[#d4b896]/28 bg-[#2a1014]/35 px-4 py-3">
+              <p className="text-[0.62rem] tracking-[0.18em] text-[#d4b896]/80">EJEMPLOS</p>
+              <p className="mt-1.5 text-[0.78rem] leading-snug text-[#f3e6d4]/48">
+                Así se ven los eventos publicados. Desaparecen cuando haya eventos reales.
+              </p>
+              {canHost && (
+                <button
+                  type="button"
+                  onClick={() => setEventSheet(true)}
+                  className="mt-3 text-[0.78rem] tracking-[0.06em] text-[#d4b896]"
+                >
+                  Crear el tuyo →
+                </button>
+              )}
+            </div>
+            {EXAMPLE_EVENTS.map((event) => (
+              <EventCard
+                key={event.id}
+                event={event}
+                example
+                note={null}
+                askBusy={false}
+                closeBusy={false}
+                onAsk={() => undefined}
+                onToggleClose={() => undefined}
+                onOpenHost={() => undefined}
+              />
+            ))}
+          </>
         )}
         {tab !== 'eventos' && posts.map((post) => (
           <PostCard
@@ -2335,6 +2506,48 @@ function eventMediaList(event: SwayEvent): SwayPostMedia[] {
   return [];
 }
 
+const EXAMPLE_EVENT_COVERS = [
+  'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560"><defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3a1820"/><stop offset="45%" stop-color="#1a0a0e"/><stop offset="100%" stop-color="#2c1610"/></linearGradient><radialGradient id="b" cx="70%" cy="30%" r="55%"><stop offset="0%" stop-color="#d4b896" stop-opacity="0.28"/><stop offset="100%" stop-color="#d4b896" stop-opacity="0"/></radialGradient></defs><rect width="900" height="560" fill="url(#a)"/><rect width="900" height="560" fill="url(#b)"/><circle cx="220" cy="360" r="120" fill="#4a2030" opacity="0.35"/><text x="48" y="500" fill="#d4b896" font-family="Georgia, serif" font-size="42" opacity="0.55">SWAY</text></svg>`),
+  'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560"><defs><linearGradient id="a" x1="1" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2a1218"/><stop offset="50%" stop-color="#120608"/><stop offset="100%" stop-color="#3a2418"/></linearGradient><radialGradient id="b" cx="25%" cy="25%" r="60%"><stop offset="0%" stop-color="#e7b5a4" stop-opacity="0.22"/><stop offset="100%" stop-color="#e7b5a4" stop-opacity="0"/></radialGradient></defs><rect width="900" height="560" fill="url(#a)"/><rect width="900" height="560" fill="url(#b)"/><rect x="520" y="90" width="280" height="360" rx="28" fill="#d4b896" opacity="0.08"/><text x="48" y="500" fill="#f3e6d4" font-family="Georgia, serif" font-size="42" opacity="0.4">Sala</text></svg>`),
+];
+
+const EXAMPLE_EVENTS: SwayEvent[] = [
+  {
+    id: -101,
+    title: 'Noche baja luces',
+    day: 'Sábado 21 · 9:30 pm',
+    city: 'Bogotá',
+    audience: 'Parejas',
+    spots: 8,
+    host: 'Casa ejemplo',
+    hostRole: 'couple',
+    hostPhoto: '',
+    visibility: 'public',
+    description: 'Ambiente lento, conversación y música baja. Sin dirección pública.',
+    media: [{ url: EXAMPLE_EVENT_COVERS[0], kind: 'image' }],
+    asks: 3,
+    asked: false,
+    mine: false,
+  },
+  {
+    id: -102,
+    title: 'After de viernes',
+    day: 'Viernes 28 · 10 pm',
+    city: 'Bogotá',
+    audience: 'Todos',
+    spots: 12,
+    host: 'Anfitrión demo',
+    hostRole: 'couple',
+    hostPhoto: '',
+    visibility: 'private',
+    description: 'Cupos cortos. Pide info con «Me interesa» y el anfitrión responde.',
+    media: [{ url: EXAMPLE_EVENT_COVERS[1], kind: 'image' }],
+    asks: 1,
+    asked: false,
+    mine: false,
+  },
+];
+
 function EventCard({
   event,
   note,
@@ -2343,6 +2556,7 @@ function EventCard({
   onAsk,
   onToggleClose,
   onOpenHost,
+  example = false,
 }: {
   event: SwayEvent;
   note: string | null;
@@ -2351,13 +2565,14 @@ function EventCard({
   onAsk: () => void;
   onToggleClose: () => void;
   onOpenHost: () => void;
+  example?: boolean;
 }) {
   const media = eventMediaList(event);
   const locked = Boolean(event.closed || event.full);
   return (
-    <article className="overflow-hidden rounded-[1.35rem] border border-[#d4b896]/22 bg-[linear-gradient(180deg,rgba(42,16,20,0.92)_0%,rgba(18,6,8,0.96)_100%)] shadow-[0_18px_40px_rgba(0,0,0,0.28)]">
+    <article className={`overflow-hidden rounded-[1.35rem] border bg-[linear-gradient(180deg,rgba(42,16,20,0.92)_0%,rgba(18,6,8,0.96)_100%)] shadow-[0_18px_40px_rgba(0,0,0,0.28)] ${example ? 'border-dashed border-[#d4b896]/35' : 'border-[#d4b896]/22'}`}>
       <div className="flex items-center justify-between gap-3 border-b border-[#d4b896]/12 px-4 py-3">
-        <button type="button" onClick={onOpenHost} className="flex min-w-0 items-center gap-3 text-left">
+        <button type="button" onClick={onOpenHost} className="flex min-w-0 items-center gap-3 text-left" disabled={example}>
           <Face person={{ alias: event.host, photo: event.hostPhoto || '' }} size="h-9 w-9" />
           <span className="min-w-0">
             <span className="block truncate text-[0.9rem] text-[#f3e6d4]">{event.host}</span>
@@ -2365,9 +2580,15 @@ function EventCard({
           </span>
         </button>
         <div className="flex shrink-0 items-center gap-2">
-          <span className="rounded-md border border-[#d4b896]/40 bg-[#d4b896]/10 px-2 py-1 text-[0.58rem] tracking-[0.16em] text-[#d4b896]">
-            EVENTO
-          </span>
+          {example ? (
+            <span className="rounded-md border border-[#e7b5a4]/45 bg-[#e7b5a4]/12 px-2 py-1 text-[0.58rem] tracking-[0.16em] text-[#e7b5a4]">
+              EJEMPLO
+            </span>
+          ) : (
+            <span className="rounded-md border border-[#d4b896]/40 bg-[#d4b896]/10 px-2 py-1 text-[0.58rem] tracking-[0.16em] text-[#d4b896]">
+              EVENTO
+            </span>
+          )}
           {event.visibility === 'private' ? (
             <span className="text-[0.58rem] tracking-[0.14em] text-[#d4b896]/75">PRIVADO</span>
           ) : (
@@ -2406,13 +2627,27 @@ function EventCard({
           <p className="mt-2 text-[0.72rem] text-[#f3e6d4]/45">Quién puede llegar · {event.audience}</p>
         </div>
 
-        {locked && (
+        {locked && !example && (
           <p className="mt-3 text-[0.78rem] tracking-[0.06em] text-[#e7b5a4]/85">
             {event.closed ? 'Cerrado' : 'Lleno'}
           </p>
         )}
 
-        {event.mine ? (
+        {example ? (
+          <div className="mt-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" disabled className="sway-clay h-11 rounded-2xl px-5 text-sm opacity-55">
+                Me interesa
+              </button>
+              <span className="text-[0.68rem] tracking-[0.04em] text-[#f3e6d4]/35">
+                {event.asks} {event.asks === 1 ? 'interesado' : 'interesados'} · demo
+              </span>
+            </div>
+            <p className="mt-2 text-[0.72rem] leading-relaxed text-[#f3e6d4]/40">
+              Ejemplo visual. No envía nada real.
+            </p>
+          </div>
+        ) : event.mine ? (
           <div className="mt-4 space-y-3">
             <p className="text-sm text-[#f3e6d4]/62">
               {event.asks === 0

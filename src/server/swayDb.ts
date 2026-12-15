@@ -68,6 +68,7 @@ interface PostRow {
   media: string;
   visibility: string;
   pinned: number;
+  album: number;
 }
 
 const POST_BODY_MAX = 140;
@@ -313,6 +314,7 @@ function migrate() {
   addPost('media', "media TEXT NOT NULL DEFAULT '[]'");
   addPost('visibility', "visibility TEXT NOT NULL DEFAULT 'public'");
   addPost('pinned', 'pinned INTEGER NOT NULL DEFAULT 0');
+  addPost('album', 'album INTEGER NOT NULL DEFAULT 0');
   const legacyMedia = db().prepare(`SELECT id, media_url, media_kind, media FROM posts
     WHERE (media IS NULL OR media = '' OR media = '[]') AND media_url != ''`).all() as { id: number; media_url: string; media_kind: string; media: string }[];
   const fillMedia = db().prepare('UPDATE posts SET media = ? WHERE id = ?');
@@ -1818,12 +1820,19 @@ export function mountSway(app: Express) {
     if (media.length === 0 && body.length < 2) {
       return res.status(400).json({ error: 'Escribe el post o añade foto o video.' });
     }
+    const wantAlbum = Boolean(req.body?.album);
+    const photoCount = media.filter((item) => item.kind === 'image').length;
+    const hasVideo = media.some((item) => item.kind === 'video');
+    if (wantAlbum && (hasVideo || photoCount !== 2)) {
+      return res.status(400).json({ error: 'Un álbum necesita exactamente 2 fotos.' });
+    }
+    const album = wantAlbum ? 1 : 0;
     const primary = media[0];
     const mediaUrl = primary?.url || '';
     const mediaKind = primary?.kind || '';
     const result = db().prepare(
-      'INSERT INTO posts (author_id, body, media_url, media_kind, media, visibility, pinned) VALUES (?, ?, ?, ?, ?, ?, 0)'
-    ).run(me.id, body, mediaUrl, mediaKind, JSON.stringify(media), visibility);
+      'INSERT INTO posts (author_id, body, media_url, media_kind, media, visibility, pinned, album) VALUES (?, ?, ?, ?, ?, ?, 0, ?)'
+    ).run(me.id, body, mediaUrl, mediaKind, JSON.stringify(media), visibility, album);
     const post = db().prepare('SELECT * FROM posts WHERE id = ?').get(Number(result.lastInsertRowid)) as PostRow;
     res.json({ post: postCard(post, me.id) });
   });
@@ -2439,5 +2448,6 @@ function postCard(post: PostRow, viewerId: number) {
     mediaUrl: primary?.url || '',
     mediaKind: primary?.kind || '',
     visibility: post.visibility === 'private' ? 'private' : 'public',
+    album: Boolean(post.album) && media.filter((item) => item.kind === 'image').length >= 2,
   };
 }

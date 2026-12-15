@@ -75,6 +75,8 @@ export interface SwayPost {
   mediaUrl?: string;
   mediaKind?: '' | 'image' | 'video';
   visibility?: 'public' | 'private';
+  /** True when two photos are grouped as one gallery album. */
+  album?: boolean;
 }
 
 export interface SwayEvent {
@@ -258,6 +260,7 @@ export const swayApi = {
     mediaUrl?: string;
     mediaKind?: '' | 'image' | 'video';
     visibility?: 'public' | 'private';
+    album?: boolean;
   }) => call<{ post: SwayPost }>('/api/sway/posts', { method: 'POST', body: JSON.stringify(body) }),
   deletePost: (id: number) =>
     call<{ ok: boolean; id: number }>(`/api/sway/posts/${id}`, { method: 'DELETE' }),
