@@ -74,6 +74,8 @@ export interface SwayPost {
   /** Author-only; null for everyone else. */
   dislikes: number | null;
   mine: 'like' | 'dislike' | null;
+  /** True when the viewer saved this post. */
+  saved?: boolean;
   comments: { id: number; body: string; alias: string }[];
   media?: SwayPostMedia[];
   mediaUrl?: string;
@@ -227,7 +229,7 @@ export const swayApi = {
     if (query.usePrefs !== false) params.set('prefs', '1');
     return call<{ people: SwayPerson[] }>(`/api/sway/people?${params}`, {}, mode);
   },
-  profile: (id: number) => call<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; chatOpen: boolean; viewer?: SwayPerson }>(`/api/sway/profiles/${id}`),
+  profile: (id: number) => call<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; saved: SwayPost[]; chatOpen: boolean; viewer?: SwayPerson }>(`/api/sway/profiles/${id}`),
   saveProfile: (id: number, body: Record<string, unknown>) =>
     call<{ profile: SwayPerson }>(`/api/sway/profiles/${id}`, { method: 'PATCH', body: JSON.stringify(body) }, 'super'),
   connect: (id: number) => call<{ profile: SwayPerson }>(`/api/sway/connect/${id}`, { method: 'POST' }),
@@ -277,6 +279,9 @@ export const swayApi = {
     }),
   react: (id: number, kind: 'like' | 'dislike') =>
     call<{ post: SwayPost }>(`/api/sway/posts/${id}/react`, { method: 'POST', body: JSON.stringify({ kind }) }),
+  saved: () => call<{ posts: SwayPost[] }>('/api/sway/saved'),
+  savePost: (id: number) => call<{ post: SwayPost }>(`/api/sway/posts/${id}/save`, { method: 'POST', body: '{}' }),
+  unsavePost: (id: number) => call<{ post: SwayPost }>(`/api/sway/posts/${id}/save`, { method: 'DELETE' }),
   comment: (id: number, body: string) =>
     call<{ post: SwayPost }>(`/api/sway/posts/${id}/comments`, { method: 'POST', body: JSON.stringify({ body }) }),
   messages: (id: number) =>

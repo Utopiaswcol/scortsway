@@ -199,6 +199,13 @@ function db() {
       kind TEXT NOT NULL CHECK (kind IN ('like','dislike')),
       PRIMARY KEY (post_id, user_id)
     );
+    CREATE TABLE IF NOT EXISTS saved_posts (
+      user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (user_id, post_id)
+    );
+    CREATE INDEX IF NOT EXISTS saved_posts_user_idx ON saved_posts (user_id, created_at DESC);
     CREATE TABLE IF NOT EXISTS comments (
       id INTEGER PRIMARY KEY,
       post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
@@ -388,6 +395,13 @@ function migrate() {
       warned INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (sender_id, recipient_id)
     );
+    CREATE TABLE IF NOT EXISTS saved_posts (
+      user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (user_id, post_id)
+    );
+    CREATE INDEX IF NOT EXISTS saved_posts_user_idx ON saved_posts (user_id, created_at DESC);
   `);
   migrateFollowsToConnections();
   // Legacy follows → connections; keep table shell, clear orphan rows.
@@ -1617,6 +1631,7 @@ export function mountSway(app: Express) {
       profile,
       posts,
       liked: likedBy(row.id, me.id),
+      saved: savedBy(row.id, me.id),
       chatOpen: mine || canWrite(me, row),
       viewer: publicProfile(me, me.id),
     });
@@ -1989,6 +2004,33 @@ export function mountSway(app: Express) {
     const current = db().prepare('SELECT kind FROM reactions WHERE post_id = ? AND user_id = ?').get(id, me.id) as { kind: string } | undefined;
     if (current?.kind === kind) db().prepare('DELETE FROM reactions WHERE post_id = ? AND user_id = ?').run(id, me.id);
     else db().prepare('INSERT INTO reactions (post_id, user_id, kind) VALUES (?, ?, ?) ON CONFLICT(post_id, user_id) DO UPDATE SET kind = excluded.kind').run(id, me.id, kind);
+    const next = db().prepare('SELECT * FROM posts WHERE id = ?').get(id) as PostRow;
+    res.json({ post: postCard(next, me.id) });
+  });
+
+  app.get('/api/sway/saved', auth, (req, res) => {
+    const me = viewer(req);
+    res.json({ posts: savedBy(me.id, me.id) });
+  });
+
+  app.post('/api/sway/posts/:id/save', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    const post = db().prepare('SELECT * FROM posts WHERE id = ?').get(id) as PostRow | undefined;
+    if (!post || !canSeePost(post, me.id)) return res.status(404).json({ error: 'Ese post no está.' });
+    db().prepare(
+      'INSERT INTO saved_posts (user_id, post_id) VALUES (?, ?) ON CONFLICT(user_id, post_id) DO NOTHING'
+    ).run(me.id, id);
+    const next = db().prepare('SELECT * FROM posts WHERE id = ?').get(id) as PostRow;
+    res.json({ post: postCard(next, me.id) });
+  });
+
+  app.delete('/api/sway/posts/:id/save', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    const post = db().prepare('SELECT * FROM posts WHERE id = ?').get(id) as PostRow | undefined;
+    if (!post || !canSeePost(post, me.id)) return res.status(404).json({ error: 'Ese post no está.' });
+    db().prepare('DELETE FROM saved_posts WHERE user_id = ? AND post_id = ?').run(me.id, id);
     const next = db().prepare('SELECT * FROM posts WHERE id = ?').get(id) as PostRow;
     res.json({ post: postCard(next, me.id) });
   });
@@ -2536,12 +2578,23 @@ function likedBy(authorId: number, viewerId: number) {
   return rows.filter((post) => canSeePost(post, viewerId)).map((post) => postCard(post, viewerId));
 }
 
+function savedBy(userId: number, viewerId: number) {
+  if (userId !== viewerId) return [];
+  const rows = db().prepare(
+    `SELECT p.* FROM posts p
+     JOIN saved_posts s ON s.post_id = p.id AND s.user_id = ?
+     ORDER BY s.created_at DESC`
+  ).all(userId) as PostRow[];
+  return rows.filter((post) => canSeePost(post, viewerId)).map((post) => postCard(post, viewerId));
+}
+
 function postCard(post: PostRow, viewerId: number) {
   const author = rowById(post.author_id)!;
   const isAuthor = post.author_id === viewerId;
   const likes = db().prepare("SELECT COUNT(*) AS n FROM reactions WHERE post_id = ? AND kind = 'like'").get(post.id) as { n: number };
   const dislikes = db().prepare("SELECT COUNT(*) AS n FROM reactions WHERE post_id = ? AND kind = 'dislike'").get(post.id) as { n: number };
   const mine = db().prepare('SELECT kind FROM reactions WHERE post_id = ? AND user_id = ?').get(post.id, viewerId) as { kind: string } | undefined;
+  const savedRow = db().prepare('SELECT 1 AS ok FROM saved_posts WHERE post_id = ? AND user_id = ?').get(post.id, viewerId) as { ok: number } | undefined;
   const comments = db().prepare(`SELECT c.id, c.body, p.alias FROM comments c JOIN profiles p ON p.id = c.author_id WHERE c.post_id = ? ORDER BY c.id`).all(post.id) as { id: number; body: string; alias: string }[];
   const media = parsePostMedia(post);
   const primary = media[0];
@@ -2561,6 +2614,7 @@ function postCard(post: PostRow, viewerId: number) {
     likes: isAuthor ? likes.n : null,
     dislikes: isAuthor ? dislikes.n : null,
     mine: (mine?.kind === 'like' || mine?.kind === 'dislike') ? mine.kind : null,
+    saved: Boolean(savedRow?.ok),
     comments,
     media,
     mediaUrl: primary?.url || '',

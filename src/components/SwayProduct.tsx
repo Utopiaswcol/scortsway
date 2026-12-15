@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Check, CheckCheck, ChevronLeft, ChevronRight, Images, MapPin, MessageCircle, Paperclip, Pencil, Pin, Play, Plus, Search, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
+import { Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Images, MapPin, MessageCircle, Paperclip, Pencil, Pin, Play, Plus, Search, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
 import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
 import { SwayIdentity } from './SwayIdentity';
@@ -987,8 +987,8 @@ function ProfileView({
   onCompose?: () => void;
   onOverlayChange?: (open: boolean) => void;
 }) {
-  const [data, setData] = useState<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; chatOpen: boolean } | null>(null);
-  const [panel, setPanel] = useState<'posts' | 'galeria' | 'gusta' | 'conexiones' | 'invitaciones'>('posts');
+  const [data, setData] = useState<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; saved: SwayPost[]; chatOpen: boolean } | null>(null);
+  const [panel, setPanel] = useState<'posts' | 'galeria' | 'gusta' | 'guardados' | 'conexiones' | 'invitaciones'>('posts');
   const [editing, setEditing] = useState(false);
   const [blocked, setBlocked] = useState('');
   const [connectBusy, setConnectBusy] = useState(false);
@@ -1050,6 +1050,7 @@ function ProfileView({
   const kind = typeLabel(person);
   const age = ageRange(person);
   const liked = data.liked || [];
+  const savedPosts = data.saved || [];
   const connectionsPeople = mine ? (person.connectionsPeople || []) : [];
   const pendingInvitesPeople = mine ? (person.pendingInvitesPeople || []) : [];
   const status = person.connectionStatus || (person.connected ? 'connected' : 'none');
@@ -1057,7 +1058,7 @@ function ProfileView({
   const galleryTiles = galleryTilesFrom(person, data.posts);
   const topBars = [...(person.bars || [])].sort((a, b) => b.value - a.value).slice(0, 2);
   const tabs = mine
-    ? ([['posts', 'Posts'], ['galeria', 'Galería'], ['gusta', 'Me gusta'], ['conexiones', 'Conexiones']] as const)
+    ? ([['posts', 'Posts'], ['galeria', 'Galería'], ['gusta', 'Me gusta'], ['guardados', 'Guardados'], ['conexiones', 'Conexiones']] as const)
     : ([['posts', 'Posts'], ['galeria', 'Galería']] as const);
   const connectLabel = status === 'connected' ? 'Conectados' : status === 'pending_out' ? 'Pendiente' : 'Conectar';
   const connectClass =
@@ -1109,7 +1110,17 @@ function ProfileView({
   const applyPostChange = (next: SwayPost) => {
     const list = data.posts.map((item) => (item.id === next.id ? next : { ...item, pinned: next.pinned && item.id !== next.id ? false : item.pinned }));
     list.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
-    setData({ ...data, posts: list });
+    let saved = savedPosts.map((item) => (item.id === next.id ? next : item));
+    if (!next.saved) saved = saved.filter((item) => item.id !== next.id);
+    else if (!savedPosts.some((item) => item.id === next.id)) saved = [next, ...saved];
+    setData({ ...data, posts: list, saved });
+  };
+  const applySavedChange = (next: SwayPost) => {
+    const posts = data.posts.map((item) => (item.id === next.id ? next : item));
+    let saved = savedPosts.map((item) => (item.id === next.id ? next : item));
+    if (!next.saved) saved = saved.filter((item) => item.id !== next.id);
+    else if (!savedPosts.some((item) => item.id === next.id)) saved = [next, ...saved];
+    setData({ ...data, posts, saved });
   };
   const tone = typeKey(person);
   return (
@@ -1380,6 +1391,25 @@ function ProfileView({
         <div className="relative mt-5 space-y-3">
           {liked.map((post) => <p key={post.id} className="text-sm leading-relaxed text-[#f3e6d4]/68">{post.body || 'Foto o video'}</p>)}
           {liked.length === 0 && <p className="text-sm text-[#f3e6d4]/42">Todavía no marcaste me gusta.</p>}
+        </div>
+      )}
+      {panel === 'guardados' && mine && (
+        <div className="relative mt-5 space-y-4">
+          <div>
+            <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3e6d4]">Guardados</h2>
+            <p className="mt-1 text-[0.72rem] leading-snug text-[#f3e6d4]/42">Posts que guardaste para ver después</p>
+          </div>
+          {savedPosts.map((post) => (
+            <PostCard
+              key={post.id}
+              post={post}
+              onChange={applySavedChange}
+              onOpen={() => onOpen?.(post.author.id)}
+            />
+          ))}
+          {savedPosts.length === 0 && (
+            <p className="text-sm text-[#f3e6d4]/42">Aún no guardaste ningún post. Usa Guardar en el feed.</p>
+          )}
         </div>
       )}
       {panel === 'conexiones' && mine && (
@@ -2316,6 +2346,10 @@ function PostCard({
   const own = Boolean(post.own);
   const media = postMediaList(post);
   const react = (kind: 'like' | 'dislike') => swayApi.react(post.id, kind).then((data) => onChange(data.post));
+  const toggleSave = () => {
+    const call = post.saved ? swayApi.unsavePost(post.id) : swayApi.savePost(post.id);
+    return call.then((data) => onChange(data.post));
+  };
   const send = async () => {
     if (!text.trim()) return;
     const data = await swayApi.comment(post.id, text.trim());
@@ -2409,6 +2443,22 @@ function PostCard({
           <MessageCircle className="mr-1 inline h-4 w-4" strokeWidth={1.4} />
           {post.comments.length}
         </button>
+        {!own && (
+          <button
+            type="button"
+            onClick={() => void toggleSave()}
+            className={post.saved ? 'text-[#d4b896]' : ''}
+            aria-pressed={Boolean(post.saved)}
+          >
+            <Bookmark
+              className="mr-1 inline h-4 w-4"
+              strokeWidth={1.4}
+              fill={post.saved ? 'currentColor' : 'none'}
+              fillOpacity={post.saved ? 0.35 : undefined}
+            />
+            {post.saved ? 'Guardado' : 'Guardar'}
+          </button>
+        )}
         {own && (
           <>
             <button type="button" disabled={busy} onClick={pin} className={post.pinned ? 'text-[#d4b896]' : ''}>
