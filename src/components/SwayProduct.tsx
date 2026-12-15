@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Images, MapPin, MessageCircle, Paperclip, Pencil, Pin, Play, Plus, Search, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
+import { BadgeCheck, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Images, MapPin, MessageCircle, Paperclip, Pencil, Pin, Play, Plus, Search, ThumbsDown, ThumbsUp, Trash2, Users, X } from 'lucide-react';
 import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
 import { SwayIdentity } from './SwayIdentity';
@@ -937,23 +937,203 @@ function Card({ person, onOpen, showAffinityLabel = false }: { person: SwayPerso
   );
 }
 
-function Checks({ person }: { person: Pick<SwayPerson, 'verifiedApp' | 'verifiedUsers'> }) {
-  if (!person.verifiedApp && !person.verifiedUsers) return null;
+function Checks({
+  person,
+}: {
+  person: Pick<SwayPerson, 'verifiedApp' | 'verifiedUsers' | 'verificationStatus' | 'communityCount'>;
+}) {
+  const community = person.verifiedUsers || (person.communityCount || 0) > 0;
+  const pending = !person.verifiedApp && person.verificationStatus === 'pending';
+  if (!person.verifiedApp && !community && !pending) return null;
   return (
-    <span className="mt-2 inline-flex flex-wrap gap-2">
+    <span className="mt-2 inline-flex flex-wrap items-center gap-2">
       {person.verifiedApp && (
-        <span className="sway-verify">
-          <Check className="sway-verify-check" strokeWidth={1.15} />
+        <span className="sway-verify sway-verify-official" title="Verificación oficial de SWAY">
+          <BadgeCheck className="sway-verify-check" strokeWidth={1.35} />
           Verificado
         </span>
       )}
-      {person.verifiedUsers && (
-        <span className="sway-verify" style={{ color: 'rgba(224, 138, 98, 0.55)' }}>
-          <Check className="sway-verify-check" strokeWidth={1.15} />
-          Sala
+      {pending && (
+        <span className="sway-verify sway-verify-pending" title="Pedido en revisión">
+          En revisión
+        </span>
+      )}
+      {community && (
+        <span
+          className="sway-verify sway-verify-community"
+          title="Afirmación de otros usuarios, no es verificación oficial"
+        >
+          <Users className="sway-verify-check" strokeWidth={1.35} />
+          Conocido por la comunidad
+          {(person.communityCount || 0) > 1 ? ` · ${person.communityCount}` : ''}
         </span>
       )}
     </span>
+  );
+}
+
+const COMMUNITY_CLAUSE =
+  'Usted afirma conocer a esta persona en persona y haber tenido algún tipo de interacción.';
+
+function VerifyRequestSheet({
+  person,
+  onClose,
+  onDone,
+}: {
+  person: SwayPerson;
+  onClose: () => void;
+  onDone: (profile: SwayPerson) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const pick = (file: File | null) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => setPreview(String(reader.result || ''));
+    reader.readAsDataURL(file);
+  };
+  const submit = async () => {
+    if (!preview || busy) return;
+    setBusy(true);
+    setNote('');
+    try {
+      const result = await swayApi.requestVerify(preview);
+      onDone(result.profile);
+      setNote(
+        result.status === 'approved'
+          ? 'Listo. Ya tienes el ✅ Verificado.'
+          : result.status === 'pending'
+            ? 'Pedido enviado. Queda en revisión asistida.'
+            : 'No pasó la revisión. Prueba otra foto más clara.'
+      );
+      if (result.status === 'approved') setTimeout(onClose, 900);
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo enviar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col bg-black/94" role="dialog" aria-modal="true">
+      <div className="flex items-center justify-between px-4 pb-2 pt-4">
+        <div>
+          <p className="text-[0.68rem] tracking-[0.14em] text-[#d4b896]/75">VERIFICACIÓN OFICIAL</p>
+          <p className="mt-1 font-sway text-[1.35rem] leading-none text-[#f3e6d4]">Pedir ✅ Verificado</p>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#cbb7a4]/28 p-2">
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+        <p className="text-sm leading-relaxed text-[#f3e6d4]/68">
+          Sube una foto donde se vea claramente tu nick <span className="text-[#d4b896]">{person.alias}</span> escrito
+          (papel o similar) junto a tu rostro. Solo con esa foto SWAY otorga el ✅ oficial.
+        </p>
+        <div className="mt-4 flex min-h-[12rem] items-center justify-center overflow-hidden rounded-[1.1rem] border border-[#cbb7a4]/22 bg-[#14080a]">
+          {preview ? (
+            <img src={preview} alt="" className="max-h-72 w-full object-contain" />
+          ) : (
+            <p className="px-6 text-center text-sm text-[#f3e6d4]/40">Vista previa de tu foto de verificación</p>
+          )}
+        </div>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="hidden"
+          onChange={(event) => pick(event.target.files?.[0] || null)}
+        />
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          className="sway-outline mt-4 flex h-11 w-full items-center justify-center rounded-2xl text-sm"
+        >
+          {preview ? 'Cambiar foto' : 'Elegir foto'}
+        </button>
+        <button
+          type="button"
+          disabled={!preview || busy}
+          onClick={() => void submit()}
+          className="sway-clay mt-2.5 flex h-12 w-full items-center justify-center rounded-2xl text-[0.95rem] tracking-[0.04em] disabled:opacity-45"
+        >
+          {busy ? 'Enviando…' : 'Enviar a revisión'}
+        </button>
+        {note && (
+          <p className={`mt-3 text-center text-[0.8rem] ${note.includes('Listo') || note.includes('Pedido') ? 'text-[#a8d4b4]' : 'text-[#e7b5a4]'}`}>
+            {note}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function KnowPersonSheet({
+  person,
+  onClose,
+  onDone,
+}: {
+  person: SwayPerson;
+  onClose: () => void;
+  onDone: (profile: SwayPerson) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [agreed, setAgreed] = useState(false);
+  const [note, setNote] = useState('');
+  const confirm = async () => {
+    if (!agreed || busy) return;
+    setBusy(true);
+    setNote('');
+    try {
+      const result = await swayApi.knowPerson(person.id, true);
+      onDone(result.profile);
+      onClose();
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo confirmar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="fixed inset-0 z-50 mx-auto flex max-w-md items-end bg-black/70" role="dialog" aria-modal="true">
+      <div className="sway-card w-full rounded-t-[1.35rem] border border-[#cbb7a4]/22 px-5 pb-8 pt-5">
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[0.68rem] tracking-[0.12em] text-[#e08a62]/80">COMUNIDAD</p>
+            <p className="mt-1 font-sway text-[1.35rem] leading-none text-[#f3e6d4]">Conozco a {person.alias}</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#cbb7a4]/28 p-2">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <p className="rounded-2xl border border-[#e08a62]/35 bg-[#2a1410]/55 px-3.5 py-3 text-sm leading-relaxed text-[#f3e6d4]/82">
+          {COMMUNITY_CLAUSE}
+        </p>
+        <p className="mt-3 text-[0.72rem] leading-relaxed text-[#f3e6d4]/45">
+          Esto no es el ✅ oficial. Es una afirmación tuya visible como «Conocido por la comunidad».
+        </p>
+        <label className="mt-4 flex items-start gap-2.5 text-sm text-[#f3e6d4]/78">
+          <input
+            type="checkbox"
+            className="mt-1 accent-[#d4b896]"
+            checked={agreed}
+            onChange={(event) => setAgreed(event.target.checked)}
+          />
+          <span>He leído la cláusula y confirmo que es cierta.</span>
+        </label>
+        <button
+          type="button"
+          disabled={!agreed || busy}
+          onClick={() => void confirm()}
+          className="sway-clay mt-4 flex h-12 w-full items-center justify-center rounded-2xl disabled:opacity-45"
+        >
+          {busy ? 'Guardando…' : 'Confirmar'}
+        </button>
+        {note && <p className="mt-2 text-center text-[0.78rem] text-[#e7b5a4]">{note}</p>}
+      </div>
+    </div>
   );
 }
 
@@ -995,6 +1175,9 @@ function ProfileView({
   const [galleryAdd, setGalleryAdd] = useState(false);
   const [lightbox, setLightbox] = useState<GalleryTile | null>(null);
   const [faceOpen, setFaceOpen] = useState(false);
+  const [verifyOpen, setVerifyOpen] = useState(false);
+  const [knowOpen, setKnowOpen] = useState(false);
+  const [knowBusy, setKnowBusy] = useState(false);
   const [focusPostId, setFocusPostId] = useState<number | null>(null);
   const [scrollSection, setScrollSection] = useState<'conexiones' | 'invitaciones' | null>(null);
   const conexionesRef = useRef<HTMLDivElement>(null);
@@ -1011,6 +1194,9 @@ function ProfileView({
     setGalleryAdd(false);
     setLightbox(null);
     setFaceOpen(false);
+    setVerifyOpen(false);
+    setKnowOpen(false);
+    setKnowBusy(false);
     setFocusPostId(null);
     setScrollSection(null);
     onOverlayChange?.(false);
@@ -1020,9 +1206,9 @@ function ProfileView({
     });
   }, [id]);
   useEffect(() => {
-    onOverlayChange?.(galleryAdd || lightbox != null || faceOpen);
+    onOverlayChange?.(galleryAdd || lightbox != null || faceOpen || verifyOpen || knowOpen);
     return () => onOverlayChange?.(false);
-  }, [galleryAdd, lightbox, faceOpen, onOverlayChange]);
+  }, [galleryAdd, lightbox, faceOpen, verifyOpen, knowOpen, onOverlayChange]);
   useEffect(() => {
     if (panel !== 'posts' || focusPostId == null) return;
     const node = document.getElementById(`sway-post-${focusPostId}`);
@@ -1137,6 +1323,66 @@ function ProfileView({
           <Checks person={person} />
         </div>
       </div>
+      {mine && !person.verifiedApp && (
+        <div className="sway-card relative mt-4 rounded-[1.05rem] px-4 py-3.5">
+          <p className="text-[0.68rem] tracking-[0.12em] text-[#d4b896]/70">VERIFICACIÓN OFICIAL</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-[#f3e6d4]/68">
+            {person.verificationStatus === 'pending'
+              ? 'Tu foto está en revisión. El ✅ aparece cuando SWAY la aprueba.'
+              : person.verificationStatus === 'rejected'
+                ? 'El último pedido no pasó. Puedes enviar otra foto con tu nick escrito junto al rostro.'
+                : 'Pide el ✅ oficial con una foto donde se lea tu nick junto a tu rostro.'}
+          </p>
+          {person.verificationStatus !== 'pending' && (
+            <button
+              type="button"
+              onClick={() => setVerifyOpen(true)}
+              className="sway-outline mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-2xl text-sm tracking-[0.04em]"
+            >
+              <BadgeCheck className="h-3.5 w-3.5" strokeWidth={1.4} />
+              {person.verificationStatus === 'rejected' ? 'Enviar otra foto' : 'Pedir verificación'}
+            </button>
+          )}
+        </div>
+      )}
+      {mine && person.verifiedApp && person.verificationNote && (
+        <p className="relative mt-3 text-[0.72rem] leading-relaxed text-[#d4b896]/65">{person.verificationNote}</p>
+      )}
+      {!mine && (
+        <div className="relative mt-3.5 space-y-2">
+          {(person.communityCount || 0) > 0 && (
+            <p className="text-[0.72rem] leading-relaxed text-[#e08a62]/75">
+              {(person.communityNames || []).slice(0, 3).join(', ')}
+              {(person.communityCount || 0) > 3 ? ` y ${(person.communityCount || 0) - 3} más` : ''}
+              {' '}afirman conocer a esta persona en persona. No es el ✅ oficial.
+            </p>
+          )}
+          {person.iKnowThem ? (
+            <button
+              type="button"
+              disabled={knowBusy}
+              onClick={() => {
+                setKnowBusy(true);
+                void swayApi.unknowPerson(person.id)
+                  .then((next) => setData({ ...data, profile: next.profile }))
+                  .finally(() => setKnowBusy(false));
+              }}
+              className="text-[0.72rem] tracking-[0.04em] text-[#f3e6d4]/45 underline-offset-2 hover:underline"
+            >
+              Quitar mi afirmación de comunidad
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setKnowOpen(true)}
+              className="sway-outline flex h-10 w-full items-center justify-center gap-2 rounded-2xl text-[0.82rem] tracking-[0.04em]"
+            >
+              <Users className="h-3.5 w-3.5" strokeWidth={1.4} />
+              Conozco a esta persona
+            </button>
+          )}
+        </div>
+      )}
       {mine && (
         <div className="relative mt-3.5 grid grid-cols-2 gap-2.5">
           <button
@@ -1472,6 +1718,23 @@ function ProfileView({
             setData({ ...data, profile: next });
             onSelf?.(next);
           }}
+        />
+      )}
+      {verifyOpen && mine && (
+        <VerifyRequestSheet
+          person={person}
+          onClose={() => setVerifyOpen(false)}
+          onDone={(next) => {
+            setData({ ...data, profile: next });
+            onSelf?.(next);
+          }}
+        />
+      )}
+      {knowOpen && !mine && (
+        <KnowPersonSheet
+          person={person}
+          onClose={() => setKnowOpen(false)}
+          onDone={(next) => setData({ ...data, profile: next })}
         />
       )}
     </div>

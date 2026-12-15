@@ -299,7 +299,8 @@ export function buildDemoSpecs(): DemoSpec[] {
         photo,
         taste,
         phrases: phrasesFor(taste),
-        verifiedApp: variant % 5 === 0 ? 0 : 1,
+        // Buckets: 0–5 approved ✅ · 6–7 pending · 8 rejected · 9 none
+        verifiedApp: (variant % 10) < 6 ? 1 : 0,
         verifiedUsers: variant % 3 === 0 ? 1 : 0,
       });
     }
@@ -405,10 +406,70 @@ export function furnishDemoProfiles(handle: DatabaseSync, hooks: DemoSeedHooks) 
     `INSERT INTO verifications (subject_id, author_id, kind) SELECT ?, NULL, 'app'
      WHERE NOT EXISTS (SELECT 1 FROM verifications WHERE subject_id = ? AND kind = 'app')`
   );
-  for (const spec of specs) {
+  const clearApp = handle.prepare(`DELETE FROM verifications WHERE subject_id = ? AND kind = 'app'`);
+  const ensureReq = handle.prepare(
+    `INSERT INTO verification_requests (user_id, photo, status, note, reviewed_at)
+     SELECT ?, ?, ?, ?, ?
+     WHERE NOT EXISTS (SELECT 1 FROM verification_requests WHERE user_id = ? AND status = ?)`
+  );
+  const markUser = handle.prepare(
+    `INSERT INTO verifications (subject_id, author_id, kind) SELECT ?, ?, 'user'
+     WHERE NOT EXISTS (SELECT 1 FROM verifications WHERE subject_id = ? AND author_id = ? AND kind = 'user')`
+  );
+  for (let idx = 0; idx < specs.length; idx++) {
+    const spec = specs[idx];
     const id = idByEmail.get(spec.email);
-    if (!id || !spec.verifiedApp) continue;
-    markApp.run(id, id);
+    if (!id) continue;
+    if (spec.verifiedApp) {
+      markApp.run(id, id);
+      handle.prepare(`DELETE FROM verification_requests WHERE user_id = ? AND status IN ('pending','rejected')`).run(id);
+      ensureReq.run(
+        id, spec.photo, 'approved', 'Aprobado: foto con nick legible junto al rostro.', '',
+        id, 'approved'
+      );
+      handle.prepare(
+        `UPDATE verification_requests SET reviewed_at = datetime('now'), note = 'Aprobado: foto con nick legible junto al rostro.'
+         WHERE user_id = ? AND status = 'approved'`
+      ).run(id);
+    } else {
+      clearApp.run(id);
+      handle.prepare('UPDATE profiles SET verified_app = 0 WHERE id = ?').run(id);
+      handle.prepare(`DELETE FROM verification_requests WHERE user_id = ? AND status = 'approved'`).run(id);
+      const bucket = idx % 10;
+      if (bucket === 6 || bucket === 7) {
+        handle.prepare(`DELETE FROM verification_requests WHERE user_id = ? AND status = 'rejected'`).run(id);
+        ensureReq.run(
+          id, spec.photo, 'pending', 'En revisión asistida. Asegúrate de que el nick se lea bien.', '',
+          id, 'pending'
+        );
+      } else if (bucket === 8) {
+        handle.prepare(`DELETE FROM verification_requests WHERE user_id = ? AND status = 'pending'`).run(id);
+        ensureReq.run(
+          id, spec.photo, 'rejected', 'No se pudo leer el nick en la foto. Envía otra más clara.', '',
+          id, 'rejected'
+        );
+        handle.prepare(
+          `UPDATE verification_requests SET reviewed_at = datetime('now') WHERE user_id = ? AND status = 'rejected'`
+        ).run(id);
+      } else {
+        // bucket 9: no official request yet
+        handle.prepare(`DELETE FROM verification_requests WHERE user_id = ?`).run(id);
+      }
+    }
+  }
+
+  // Community “conozco en persona” vouchers — discrete from official ✅
+  for (let i = 0; i < allIds.length; i += 4) {
+    const subject = allIds[i];
+    const a = allIds[(i + 1) % allIds.length];
+    const b = allIds[(i + 2) % allIds.length];
+    if (!subject || !a || subject === a) continue;
+    markUser.run(subject, a, subject, a);
+    if (b && b !== subject && i % 8 === 0) markUser.run(subject, b, subject, b);
+    const userCount = handle.prepare(
+      `SELECT COUNT(*) AS n FROM verifications WHERE subject_id = ? AND kind = 'user'`
+    ).get(subject) as { n: number };
+    handle.prepare('UPDATE profiles SET verified_users = ? WHERE id = ?').run(userCount.n > 0 ? 1 : 0, subject);
   }
 
   for (let idx = 0; idx < specs.length; idx++) {

@@ -36,6 +36,13 @@ export interface SwayPerson {
   self: boolean;
   verifiedApp: boolean;
   verifiedUsers: boolean;
+  /** Official ✅ request pipeline: none | pending | approved | rejected */
+  verificationStatus?: 'none' | 'pending' | 'approved' | 'rejected';
+  /** How many people affirmed knowing them in person */
+  communityCount?: number;
+  communityNames?: string[];
+  /** Viewer already affirmed knowing this person */
+  iKnowThem?: boolean;
   verificationNote: string;
   active: boolean;
   /** none | pending_out | pending_in | connected */
@@ -212,6 +219,44 @@ export const swayApi = {
     call<{ profile: SwayPerson }>('/api/sway/bio', { method: 'POST', body: JSON.stringify({ bio }) }),
   savePhoto: (photo: string) =>
     call<{ profile: SwayPerson }>('/api/sway/photo', { method: 'POST', body: JSON.stringify({ photo }) }),
+  requestVerify: (photo: string) =>
+    call<{ ok: boolean; status: string; requestId?: number; profile: SwayPerson }>('/api/sway/verify/request', {
+      method: 'POST',
+      body: JSON.stringify({ photo }),
+    }),
+  verifyStatus: () =>
+    call<{
+      verifiedApp: boolean;
+      status: string;
+      note: string;
+      request: { id: number; status: string; note: string; at: string; reviewedAt: string } | null;
+      profile: SwayPerson;
+    }>('/api/sway/verify/status'),
+  knowPerson: (id: number, affirm: boolean) =>
+    call<{ ok: boolean; clause: string; profile: SwayPerson }>(`/api/sway/verify/know/${id}`, {
+      method: 'POST',
+      body: JSON.stringify({ affirm }),
+    }),
+  unknowPerson: (id: number) =>
+    call<{ ok: boolean; profile: SwayPerson }>(`/api/sway/verify/know/${id}`, { method: 'DELETE' }),
+  reviewVerify: (id: number, decision: 'approved' | 'rejected', note?: string) =>
+    call<{ ok: boolean; status: string; profile: SwayPerson }>(`/api/sway/verify/review/${id}`, {
+      method: 'POST',
+      body: JSON.stringify({ decision, note }),
+    }, 'super'),
+  verifyQueue: () =>
+    call<{
+      requests: {
+        id: number;
+        userId: number;
+        status: string;
+        note: string;
+        at: string;
+        photo: string;
+        alias: string;
+        profilePhoto: string;
+      }[];
+    }>('/api/sway/verify/queue', {}, 'super'),
   savePrefs: (body: {
     seekGenders: SwaySeekGender[];
     visibleTo?: SwaySeekGender[];

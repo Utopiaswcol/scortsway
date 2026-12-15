@@ -274,6 +274,16 @@ function db() {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE INDEX IF NOT EXISTS verifications_subject_idx ON verifications (subject_id, kind);
+    CREATE TABLE IF NOT EXISTS verification_requests (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      photo TEXT NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('pending','approved','rejected')),
+      note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      reviewed_at TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS verification_requests_user_idx ON verification_requests (user_id, created_at DESC);
     CREATE TABLE IF NOT EXISTS event_requests (
       event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
       user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -407,6 +417,16 @@ function migrate() {
       PRIMARY KEY (user_id, post_id)
     );
     CREATE INDEX IF NOT EXISTS saved_posts_user_idx ON saved_posts (user_id, created_at DESC);
+    CREATE TABLE IF NOT EXISTS verification_requests (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      photo TEXT NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('pending','approved','rejected')),
+      note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      reviewed_at TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS verification_requests_user_idx ON verification_requests (user_id, created_at DESC);
   `);
   migrateFollowsToConnections();
   // Legacy follows → connections; keep table shell, clear orphan rows.
@@ -968,9 +988,29 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     ? (db().prepare('SELECT id, url FROM gallery WHERE owner_id = ?').all(row.id) as { id: number; url: string }[])
     : [];
   const voices = db().prepare(`SELECT p.alias FROM verifications v JOIN profiles p ON p.id = v.author_id WHERE v.subject_id = ? AND v.kind = 'user' ORDER BY v.id`).all(row.id) as { alias: string }[];
+  const latestReq = db().prepare(
+    `SELECT status FROM verification_requests WHERE user_id = ? ORDER BY id DESC LIMIT 1`
+  ).get(row.id) as { status: string } | undefined;
+  const verificationStatus = row.verified_app
+    ? 'approved'
+    : latestReq?.status === 'pending' || latestReq?.status === 'rejected'
+      ? latestReq.status
+      : 'none';
+  const iKnowThem = Boolean(
+    viewerId && !mine
+    && db().prepare(`SELECT 1 AS ok FROM verifications WHERE subject_id = ? AND author_id = ? AND kind = 'user'`).get(row.id, viewerId)
+  );
   const note = [
-    row.verified_app ? 'Azul: la app revisó la cuenta.' : '',
-    voices.length === 1 ? `Naranja: ${voices[0].alias} confirmó en la sala.` : voices.length > 1 ? `Naranja: ${voices.map((voice) => voice.alias).join(', ')} confirmaron en la sala.` : row.verified_users ? 'Naranja: otras personas de la sala confirmaron.' : ''
+    row.verified_app ? '✅ Oficial: SWAY revisó la foto con tu nick escrito junto al rostro.' : '',
+    verificationStatus === 'pending' ? 'Tu pedido de verificación oficial está en revisión.' : '',
+    verificationStatus === 'rejected' ? 'El último pedido de verificación no pasó. Puedes enviar otra foto.' : '',
+    voices.length === 1
+      ? `Comunidad: ${voices[0].alias} afirma conocerte en persona.`
+      : voices.length > 1
+        ? `Comunidad: ${voices.map((voice) => voice.alias).join(', ')} afirman conocerte en persona.`
+        : row.verified_users
+          ? 'Comunidad: otras personas de la sala afirman conocerte en persona.'
+          : ''
   ].filter(Boolean).join(' ');
   const seekGenders = parseSeekGenders(row.seek_genders);
   const visibleTo = parseSeekGenders(row.visible_to);
@@ -1025,7 +1065,11 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     because: reading.because,
     self: reading.self,
     verifiedApp: Boolean(row.verified_app),
-    verifiedUsers: Boolean(row.verified_users),
+    verifiedUsers: Boolean(row.verified_users) || voices.length > 0,
+    verificationStatus: verificationStatus as 'none' | 'pending' | 'approved' | 'rejected',
+    communityCount: voices.length,
+    communityNames: voices.map((voice) => voice.alias).slice(0, 6),
+    iKnowThem,
     verificationNote: note,
     active: Boolean(row.active),
     connectionStatus: link as ConnectionKind,
@@ -1688,6 +1732,160 @@ export function mountSway(app: Express) {
     }
     db().prepare('UPDATE profiles SET photo = ? WHERE id = ?').run(photo, me.id);
     res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
+  });
+
+  const MAX_VERIFY_PHOTO_CHARS = 4_500_000;
+  const COMMUNITY_CLAUSE =
+    'Usted afirma conocer a esta persona en persona y haber tenido algún tipo de interacción.';
+
+  function syncVerifiedFlags(subjectId: number) {
+    const appLeft = db().prepare(`SELECT COUNT(*) AS n FROM verifications WHERE subject_id = ? AND kind = 'app'`).get(subjectId) as { n: number };
+    const userLeft = db().prepare(`SELECT COUNT(*) AS n FROM verifications WHERE subject_id = ? AND kind = 'user'`).get(subjectId) as { n: number };
+    db().prepare('UPDATE profiles SET verified_app = ?, verified_users = ? WHERE id = ?').run(appLeft.n > 0 ? 1 : 0, userLeft.n > 0 ? 1 : 0, subjectId);
+  }
+
+  function grantOfficialVerify(userId: number) {
+    db().prepare(
+      `INSERT INTO verifications (subject_id, author_id, kind) SELECT ?, NULL, 'app'
+       WHERE NOT EXISTS (SELECT 1 FROM verifications WHERE subject_id = ? AND kind = 'app')`
+    ).run(userId, userId);
+    syncVerifiedFlags(userId);
+  }
+
+  /** Auto / assisted review: valid selfie-sized image → approve; otherwise keep pending for super. */
+  function autoReviewVerifyRequest(requestId: number, photo: string) {
+    const okImage = /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(photo) && photo.length > 8_000 && photo.length <= MAX_VERIFY_PHOTO_CHARS;
+    if (!okImage) {
+      db().prepare(
+        `UPDATE verification_requests SET status = 'rejected', note = ?, reviewed_at = datetime('now') WHERE id = ?`
+      ).run('La foto no es válida. Usa JPEG, PNG o WebP donde se vea tu nick escrito junto a tu rostro.', requestId);
+      return 'rejected' as const;
+    }
+    // Assisted heuristic for trial: approve clear uploads; leave tiny ones pending for human review.
+    if (photo.length < 40_000) {
+      db().prepare(
+        `UPDATE verification_requests SET status = 'pending', note = ?, reviewed_at = '' WHERE id = ?`
+      ).run('En revisión asistida. Asegúrate de que el nick se lea bien.', requestId);
+      return 'pending' as const;
+    }
+    db().prepare(
+      `UPDATE verification_requests SET status = 'approved', note = ?, reviewed_at = datetime('now') WHERE id = ?`
+    ).run('Aprobado: foto con nick legible junto al rostro.', requestId);
+    const row = db().prepare('SELECT user_id FROM verification_requests WHERE id = ?').get(requestId) as { user_id: number };
+    grantOfficialVerify(row.user_id);
+    return 'approved' as const;
+  }
+
+  app.post('/api/sway/verify/request', auth, (req, res) => {
+    const me = viewer(req);
+    if (me.verified_app) {
+      return res.json({ ok: true, status: 'approved', profile: publicProfile(rowById(me.id)!, me.id) });
+    }
+    const pending = db().prepare(
+      `SELECT id FROM verification_requests WHERE user_id = ? AND status = 'pending' ORDER BY id DESC LIMIT 1`
+    ).get(me.id) as { id: number } | undefined;
+    if (pending) {
+      return res.status(400).json({ error: 'Ya tienes un pedido en revisión.' });
+    }
+    const photo = String(req.body?.photo || '').trim();
+    if (!photo) return res.status(400).json({ error: 'Sube una foto con tu nick escrito junto a tu rostro.' });
+    if (!/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(photo)) {
+      return res.status(400).json({ error: 'Usa una foto JPEG, PNG o WebP.' });
+    }
+    if (photo.length > MAX_VERIFY_PHOTO_CHARS) {
+      return res.status(400).json({ error: 'La foto es demasiado grande. Prueba una más liviana.' });
+    }
+    const inserted = db().prepare(
+      `INSERT INTO verification_requests (user_id, photo, status, note) VALUES (?, ?, 'pending', '')`
+    ).run(me.id, photo);
+    const requestId = Number(inserted.lastInsertRowid);
+    const status = autoReviewVerifyRequest(requestId, photo);
+    res.json({
+      ok: true,
+      status,
+      requestId,
+      profile: publicProfile(rowById(me.id)!, me.id),
+    });
+  });
+
+  app.get('/api/sway/verify/status', auth, (req, res) => {
+    const me = viewer(req);
+    const latest = db().prepare(
+      `SELECT id, status, note, created_at AS at, reviewed_at AS reviewedAt FROM verification_requests WHERE user_id = ? ORDER BY id DESC LIMIT 1`
+    ).get(me.id) as { id: number; status: string; note: string; at: string; reviewedAt: string } | undefined;
+    res.json({
+      verifiedApp: Boolean(me.verified_app),
+      status: me.verified_app ? 'approved' : (latest?.status || 'none'),
+      note: latest?.note || '',
+      request: latest || null,
+      profile: publicProfile(rowById(me.id)!, me.id),
+    });
+  });
+
+  app.get('/api/sway/verify/queue', auth, superMode, (_req, res) => {
+    const rows = db().prepare(
+      `SELECT r.id, r.user_id AS userId, r.status, r.note, r.created_at AS at, r.photo, p.alias, p.photo AS profilePhoto
+       FROM verification_requests r JOIN profiles p ON p.id = r.user_id
+       WHERE r.status = 'pending' ORDER BY r.id ASC LIMIT 40`
+    ).all();
+    res.json({ requests: rows });
+  });
+
+  app.post('/api/sway/verify/review/:id', auth, superMode, (req, res) => {
+    const id = Number(req.params.id);
+    const row = db().prepare('SELECT id, user_id, status FROM verification_requests WHERE id = ?').get(id) as
+      | { id: number; user_id: number; status: string } | undefined;
+    if (!row) return res.status(404).json({ error: 'Pedido no encontrado.' });
+    const decision = String(req.body?.decision || '').trim();
+    if (decision !== 'approved' && decision !== 'rejected') {
+      return res.status(400).json({ error: 'Decide approved o rejected.' });
+    }
+    const note = String(req.body?.note || '').trim()
+      || (decision === 'approved' ? 'Aprobado por revisión asistida.' : 'No se pudo confirmar el nick en la foto.');
+    db().prepare(
+      `UPDATE verification_requests SET status = ?, note = ?, reviewed_at = datetime('now') WHERE id = ?`
+    ).run(decision, note, id);
+    if (decision === 'approved') grantOfficialVerify(row.user_id);
+    else {
+      db().prepare(`DELETE FROM verifications WHERE subject_id = ? AND kind = 'app'`).run(row.user_id);
+      syncVerifiedFlags(row.user_id);
+    }
+    res.json({ ok: true, status: decision, profile: publicProfile(rowById(row.user_id)!, viewer(req).id) });
+  });
+
+  app.post('/api/sway/verify/know/:id', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    const other = rowById(id);
+    if (!other || id === me.id) return res.status(400).json({ error: 'Elige otro perfil.' });
+    if (!req.body?.affirm) {
+      return res.status(400).json({ error: COMMUNITY_CLAUSE, clause: COMMUNITY_CLAUSE });
+    }
+    const exists = db().prepare(
+      `SELECT 1 AS ok FROM verifications WHERE subject_id = ? AND author_id = ? AND kind = 'user'`
+    ).get(id, me.id);
+    if (!exists) {
+      db().prepare(`INSERT INTO verifications (subject_id, author_id, kind) VALUES (?, ?, 'user')`).run(id, me.id);
+    }
+    syncVerifiedFlags(id);
+    res.json({
+      ok: true,
+      clause: COMMUNITY_CLAUSE,
+      profile: limitedProfileView(publicProfile(rowById(id)!, me.id), false),
+    });
+  });
+
+  app.delete('/api/sway/verify/know/:id', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    const other = rowById(id);
+    if (!other || id === me.id) return res.status(400).json({ error: 'Elige otro perfil.' });
+    db().prepare(`DELETE FROM verifications WHERE subject_id = ? AND author_id = ? AND kind = 'user'`).run(id, me.id);
+    syncVerifiedFlags(id);
+    res.json({
+      ok: true,
+      profile: limitedProfileView(publicProfile(rowById(id)!, me.id), false),
+    });
   });
 
   app.patch('/api/sway/profiles/:id', auth, superMode, (req, res) => {

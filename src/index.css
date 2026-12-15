@@ -76,6 +76,18 @@
     opacity: 0.78;
   }
 
+  .sway-verify-official {
+    color: rgba(212, 184, 150, 0.88);
+  }
+
+  .sway-verify-community {
+    color: rgba(224, 138, 98, 0.72);
+  }
+
+  .sway-verify-pending {
+    color: rgba(243, 230, 212, 0.45);
+  }
+
   .sway-name {
     display: -webkit-box;
     -webkit-box-orient: vertical;
