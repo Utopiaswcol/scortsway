@@ -954,6 +954,9 @@ function ProfileView({
   const [galleryAdd, setGalleryAdd] = useState(false);
   const [lightbox, setLightbox] = useState<GalleryTile | null>(null);
   const [focusPostId, setFocusPostId] = useState<number | null>(null);
+  const [scrollSection, setScrollSection] = useState<'conexiones' | 'invitaciones' | null>(null);
+  const conexionesRef = useRef<HTMLDivElement>(null);
+  const invitacionesRef = useRef<HTMLDivElement>(null);
   const load = () => swayApi.profile(id).then((next) => {
     setData(next);
     if (next.viewer) onViewer?.(next.viewer);
@@ -966,6 +969,7 @@ function ProfileView({
     setGalleryAdd(false);
     setLightbox(null);
     setFocusPostId(null);
+    setScrollSection(null);
     load().catch((err) => {
       setData(null);
       setBlocked(err instanceof Error ? err.message : 'Completa tu perfil para seguir explorando.');
@@ -976,6 +980,12 @@ function ProfileView({
     const node = document.getElementById(`sway-post-${focusPostId}`);
     node?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [panel, focusPostId, data?.posts.length]);
+  useEffect(() => {
+    if (!scrollSection || panel !== scrollSection) return;
+    const node = scrollSection === 'conexiones' ? conexionesRef.current : invitacionesRef.current;
+    node?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setScrollSection(null);
+  }, [panel, scrollSection]);
   if (blocked) {
     return (
       <div className="px-6 pb-sway-nav pt-10">
@@ -1070,7 +1080,10 @@ function ProfileView({
         <div className="relative mt-3.5 grid grid-cols-2 gap-2.5">
           <button
             type="button"
-            onClick={() => setPanel('conexiones')}
+            onClick={() => {
+              setPanel('conexiones');
+              setScrollSection('conexiones');
+            }}
             className={`sway-card rounded-[0.85rem] px-3 py-2 text-left ${panel === 'conexiones' ? 'ring-1 ring-[#d4b896]/40' : ''}`}
           >
             <p className="text-[0.58rem] tracking-[0.14em] text-[#f3e6d4]/42">CONEXIONES</p>
@@ -1078,7 +1091,10 @@ function ProfileView({
           </button>
           <button
             type="button"
-            onClick={() => setPanel('invitaciones')}
+            onClick={() => {
+              setPanel('invitaciones');
+              setScrollSection('invitaciones');
+            }}
             className={`sway-card rounded-[0.85rem] px-3 py-2 text-left ${panel === 'invitaciones' ? 'ring-1 ring-[#d4b896]/40' : ''}`}
           >
             <p className="text-[0.58rem] tracking-[0.12em] text-[#f3e6d4]/42">INVITACIONES PENDIENTES</p>
@@ -1317,10 +1333,12 @@ function ProfileView({
         </div>
       )}
       {panel === 'conexiones' && mine && (
-        <ConnectionList empty="Todavía no tienes conexiones." people={connectionsPeople} onOpen={(personId) => onOpen?.(personId)} />
+        <div ref={conexionesRef}>
+          <ConnectionList empty="Todavía no tienes conexiones." people={connectionsPeople} onOpen={(personId) => onOpen?.(personId)} />
+        </div>
       )}
       {panel === 'invitaciones' && mine && (
-        <div className="relative mt-5">
+        <div ref={invitacionesRef} className="relative mt-5">
           <div className="mb-3">
             <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3e6d4]">Invitaciones</h2>
             <p className="mt-1 text-[0.72rem] leading-snug text-[#f3e6d4]/42">Acepta, rechaza o mira el perfil limitado</p>
