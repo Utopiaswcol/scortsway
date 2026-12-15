@@ -1724,6 +1724,30 @@ export function mountSway(app: Express) {
     res.json({ token: sign(user.id), profile: publicProfile(row, user.id), canSuper: Boolean(user.is_super) });
   });
 
+  /** Recover account with email + profile nick (no SMTP): set a new password. */
+  app.post('/api/sway/recover', (req, res) => {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const nick = String(req.body?.nick || '').trim();
+    const password = String(req.body?.password || '');
+    if (!email || !email.includes('@')) {
+      return res.status(400).json({ error: 'Escribe el correo de tu cuenta.', field: 'email' });
+    }
+    if (!nick) {
+      return res.status(400).json({ error: 'Escribe el nick de tu perfil.', field: 'nick' });
+    }
+    const passwordShape = validatePassword(password);
+    if (!passwordShape.ok) {
+      return res.status(400).json({ error: passwordShape.message, field: 'password' });
+    }
+    const user = db().prepare('SELECT id FROM users WHERE email = ?').get(email) as { id: number } | undefined;
+    const row = user ? rowById(user.id) : undefined;
+    if (!row || row.alias.trim().toLowerCase() !== nick.toLowerCase()) {
+      return res.status(400).json({ error: 'No encontramos una cuenta con esos datos.' });
+    }
+    db().prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(password), row.id);
+    res.json({ ok: true });
+  });
+
   app.get('/api/sway/me', auth, (req, res) => {
     const row = viewer(req);
     res.json({ profile: publicProfile(row, row.id), canSuper: Boolean(row.is_super) });

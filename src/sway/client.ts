@@ -205,6 +205,8 @@ async function call<T>(path: string, options: RequestInit = {}, mode?: 'user' | 
 export const swayApi = {
   login: (email: string, password: string) =>
     call<SwaySession>('/api/sway/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  recover: (body: { email: string; nick: string; password: string }) =>
+    call<{ ok: boolean }>('/api/sway/recover', { method: 'POST', body: JSON.stringify(body) }),
   checkNick: (nick: string) =>
     call<{ available: boolean; reason?: string; message?: string }>(`/api/sway/nick?q=${encodeURIComponent(nick)}`),
   checkEmail: (email: string) =>

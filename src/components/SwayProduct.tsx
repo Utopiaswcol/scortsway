@@ -452,17 +452,130 @@ export const SwayProduct: React.FC = () => {
 };
 
 function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { token: string; profile: SwayPerson; canSuper: boolean }) => void }) {
+  const [mode, setMode] = useState<'login' | 'recover'>('login');
   const [email, setEmail] = useState('');
+  const [nick, setNick] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordConfirm, setPasswordConfirm] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
-  const submit = async () => {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const goLogin = () => {
+    setMode('login');
+    setError('');
+    setNote('');
+    setNick('');
+    setPassword('');
+    setPasswordConfirm('');
+    setShowPassword(false);
+  };
+
+  const goRecover = () => {
+    setMode('recover');
+    setError('');
+    setNote('');
+    setPassword('');
+    setPasswordConfirm('');
+    setShowPassword(false);
+  };
+
+  const submitLogin = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError('');
     try {
       onDone(await swayApi.login(email, password));
     } catch (err) {
+      setBusy(false);
       setError(err instanceof Error ? err.message : 'No se pudo entrar.');
     }
   };
+
+  const submitRecover = async () => {
+    if (busy) return;
+    setError('');
+    setNote('');
+    if (password !== passwordConfirm) {
+      setError('Las claves deben coincidir.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await swayApi.recover({ email, nick, password });
+      setBusy(false);
+      setNote('Clave actualizada. Ya puedes entrar.');
+      setMode('login');
+      setPassword('');
+      setPasswordConfirm('');
+      setNick('');
+    } catch (err) {
+      setBusy(false);
+      setError(err instanceof Error ? err.message : 'No se pudo recuperar la cuenta.');
+    }
+  };
+
+  if (mode === 'recover') {
+    return (
+      <div className="relative flex h-dvh flex-col overflow-y-auto bg-black px-6 py-8 text-white">
+        <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-56" />
+        <button type="button" onClick={goLogin} className="relative text-sm text-[#5b8fe8]">Volver a entrar</button>
+        <h1 className="relative mt-8 font-sway text-5xl">Recuperar</h1>
+        <p className="relative mt-2 text-sm text-white/60">
+          Usa el correo y el nick de tu perfil para crear una clave nueva.
+        </p>
+        <label className="relative mt-8 text-sm text-white/60">Correo</label>
+        <input
+          className="sway-field mt-1"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          autoComplete="username"
+          inputMode="email"
+        />
+        <label className="relative mt-4 text-sm text-white/60">Nick del perfil</label>
+        <input
+          className="sway-field mt-1"
+          value={nick}
+          onChange={(event) => setNick(event.target.value)}
+          autoComplete="nickname"
+        />
+        <label className="relative mt-4 text-sm text-white/60">Nueva clave</label>
+        <input
+          className="sway-field mt-1"
+          type={showPassword ? 'text' : 'password'}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          autoComplete="new-password"
+        />
+        <label className="relative mt-4 text-sm text-white/60">Confirma la clave</label>
+        <input
+          className="sway-field mt-1"
+          type={showPassword ? 'text' : 'password'}
+          value={passwordConfirm}
+          onChange={(event) => setPasswordConfirm(event.target.value)}
+          autoComplete="new-password"
+        />
+        <button
+          type="button"
+          onClick={() => setShowPassword((on) => !on)}
+          className="relative mt-2 self-start text-[0.78rem] tracking-[0.08em] text-[#5b8fe8]/75 transition-colors hover:text-[#5b8fe8]"
+        >
+          {showPassword ? 'Ocultar clave' : 'Ver clave'}
+        </button>
+        {error && <p className="relative mt-3 text-sm text-[#3d7eff]">{error}</p>}
+        <button
+          type="button"
+          disabled={busy}
+          className="sway-select relative mt-8 flex h-14 w-full items-center justify-center font-sway text-lg disabled:opacity-50"
+          onClick={() => void submitRecover()}
+        >
+          {busy ? '…' : 'Restablecer clave'}
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="relative flex h-dvh flex-col bg-black px-6 py-8 text-white">
       <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-56" />
@@ -480,8 +593,23 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
       >
         {showPassword ? 'Ocultar clave' : 'Ver clave'}
       </button>
+      <button
+        type="button"
+        onClick={goRecover}
+        className="relative mt-3 self-start text-[0.82rem] tracking-[0.04em] text-[#5b8fe8] transition-colors hover:text-[#8eb6ff]"
+      >
+        ¿Olvidaste tu clave? Recuperar cuenta
+      </button>
+      {note && <p className="relative mt-3 text-sm text-[#a8d4b4]">{note}</p>}
       {error && <p className="relative mt-3 text-sm text-[#3d7eff]">{error}</p>}
-      <button type="button" className="sway-select relative mt-8 flex h-14 w-full items-center justify-center font-sway text-lg" onClick={submit}>Entrar</button>
+      <button
+        type="button"
+        disabled={busy}
+        className="sway-select relative mt-8 flex h-14 w-full items-center justify-center font-sway text-lg disabled:opacity-50"
+        onClick={() => void submitLogin()}
+      >
+        {busy ? '…' : 'Entrar'}
+      </button>
     </div>
   );
 }
