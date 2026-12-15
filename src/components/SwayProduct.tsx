@@ -1787,14 +1787,12 @@ function ProfileView({
     <div className="relative px-5 pb-sway-nav pt-5">
       <div className={`pointer-events-none absolute inset-0 sway-type-${tone}`} />
       <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-48" />
-      <div className="relative mb-5 flex items-start justify-between gap-3">
-        {onBack ? (
-          <button type="button" onClick={onBack} className="text-sm text-[#5b8fe8]">Volver</button>
-        ) : (
-          <span />
-        )}
-        {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
-      </div>
+      {onNotify && (
+        <div className="absolute right-5 top-5 z-20">
+          <NotifyBell unread={noticeUnread} onClick={onNotify} />
+        </div>
+      )}
+      {onBack && <button type="button" onClick={onBack} className="relative mb-5 text-sm text-[#5b8fe8]">Volver</button>}
       <div className="relative flex gap-4">
         {mine ? (
           <OwnProfilePhoto
