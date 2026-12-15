@@ -3,6 +3,7 @@ import { Check, MapPin, Search } from 'lucide-react';
 import { SYSTEM_10_ADDITIONAL_CANDIDATES, type SystemCandidate } from '../data/profilesData';
 import { cityName } from '../sway/cityName';
 import { SwayProfile } from './SwayProfile';
+import { SexosferaHeaderBrand } from './SexosferaBrand';
 
 type RoleFilter = 'pareja' | 'hombre' | 'mujer' | null;
 
@@ -72,7 +73,7 @@ export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = 
 
       <div className="relative px-5 pb-28 pt-6">
         <header>
-          <p className="font-sway text-[1.2rem] leading-none tracking-[0.14em] text-[#f3e6d4]/48">SWAY</p>
+          <SexosferaHeaderBrand />
           <h1 className="mt-1.5 font-sway text-[1.45rem] font-medium tracking-[0.04em] text-[#f3e6d4]/62">Explorar</h1>
         </header>
 

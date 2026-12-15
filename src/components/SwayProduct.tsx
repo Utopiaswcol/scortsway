@@ -10,6 +10,7 @@ import { questionsFor } from '../sway/questions';
 import { questionsForAdaptive } from '../sway/adaptive';
 import { cityName } from '../sway/cityName';
 import { searchColombiaPlaces } from '../sway/colombiaPlaces';
+import { SexosferaHeaderBrand } from './SexosferaBrand';
 
 const POST_BODY_MAX = 140;
 const POST_LIMIT_HINT = 'Máx. 2 fotos o 1 vídeo · 140 caracteres';
@@ -254,7 +255,7 @@ export const SwayProduct: React.FC = () => {
     return (
       <div className="relative flex h-dvh flex-col justify-end overflow-hidden bg-black px-6 pb-12 text-white">
         <div className="pointer-events-none absolute inset-0"><SwayMural className="h-full w-full" /><div className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/55 to-black" /></div>
-        <p className="relative font-sway text-5xl">{me?.alias || 'SWAY'}</p>
+        <p className="relative font-sway text-5xl">{me?.alias || 'sexosfera'}</p>
         <p className="relative mt-2 text-sm text-white/65">Esta cuenta puede entrar de las dos maneras.</p>
         <button type="button" className="sway-select relative mt-8 flex h-14 w-full items-center justify-center font-sway text-lg" onClick={() => { setMode('user'); setGate('app'); }}>Entrar como usuario</button>
         <button type="button" className="sway-select relative mt-3 flex h-14 w-full items-center justify-center font-sway text-lg" onClick={() => { setMode('super'); setGate('app'); }}>Entrar como super usuario</button>
@@ -1004,7 +1005,7 @@ function Explore({ mode, city, onOpen }: { mode: Mode; city: string; onOpen: (id
   return (
     <div className="relative min-h-full pb-28">
       <div className="relative px-5 pt-5">
-        <p className="font-sway text-[1.2rem] leading-none tracking-[0.14em] text-[#f3e6d4]/48">SWAY</p>
+        <SexosferaHeaderBrand />
         <h1 className="mt-1.5 font-sway text-[1.45rem] font-medium tracking-[0.04em] text-[#f3e6d4]/62">Explorar</h1>
         <p className="mt-1 text-[0.72rem] leading-snug text-[#f3e6d4]/42">
           Descubre por afinidad, ciudad y tipo. La búsqueda por nombre está en Conexiones.
@@ -1324,7 +1325,7 @@ function Checks({
   return (
     <span className={`inline-flex flex-wrap items-center gap-x-2 gap-y-1 ${compact ? 'mt-1.5' : 'mt-2'}`}>
       {person.verifiedApp && (
-        <span className="sway-verify sway-verify-official" title="Verificación oficial de SWAY">
+        <span className="sway-verify sway-verify-official" title="Verificación oficial de sexosfera">
           <BadgeCheck className="sway-verify-check" strokeWidth={1.35} />
           Verificado
         </span>
@@ -1410,7 +1411,7 @@ function VerifyRequestSheet({
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         <p className="text-sm leading-relaxed text-[#f3e6d4]/68">
           Sube una foto donde se vea claramente tu nick <span className="text-[#d4b896]">{person.alias}</span> escrito
-          (papel o similar) junto a tu rostro. Solo con esa foto SWAY otorga el ✅ oficial.
+          (papel o similar) junto a tu rostro. Solo con esa foto sexosfera otorga el ✅ oficial.
         </p>
         <div className="mt-4 flex min-h-[12rem] items-center justify-center overflow-hidden rounded-[1.1rem] border border-[#cbb7a4]/22 bg-[#14080a]">
           {preview ? (
@@ -1844,7 +1845,7 @@ function ProfileView({
           <p className="text-[0.68rem] tracking-[0.12em] text-[#d4b896]/70">VERIFICACIÓN OFICIAL</p>
           <p className="mt-1.5 text-sm leading-relaxed text-[#f3e6d4]/68">
             {person.verificationStatus === 'pending'
-              ? 'Tu foto está en revisión. El ✅ aparece cuando SWAY la aprueba.'
+              ? 'Tu foto está en revisión. El ✅ aparece cuando sexosfera la aprueba.'
               : person.verificationStatus === 'rejected'
                 ? 'El último pedido no pasó. Puedes enviar otra foto con tu nick escrito junto al rostro.'
                 : 'Pide el ✅ oficial con una foto donde se lea tu nick junto a tu rostro.'}
@@ -3048,7 +3049,7 @@ function Feed({ mode, onOpen, onCompose, onNotify, noticeUnread = 0, onOverlayCh
     <div className="px-5 pb-28 pt-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="font-sway text-[1.2rem] leading-none tracking-[0.14em] text-[#f3e6d4]/48">SWAY</p>
+          <SexosferaHeaderBrand />
           <h1 className="mt-1.5 font-sway text-[1.45rem] font-medium tracking-[0.04em] text-[#f3e6d4]/62">Inicio</h1>
         </div>
         {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}

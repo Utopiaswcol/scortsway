@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Delete, Eye, EyeOff, Lock } from 'lucide-react';
 import { haptics } from '../services/hapticsService';
+import { SexosferaWordmark } from './SexosferaBrand';
 
 interface PinLockCurtainProps {
   children: React.ReactNode;
@@ -134,7 +135,10 @@ export const PinLockCurtain: React.FC<PinLockCurtainProps> = ({
             <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#c4a574]/70">
               <Lock className="h-6 w-6 text-[#c4a574]" strokeWidth={1.6} />
             </span>
-            <h2 className="mt-5 font-sway text-5xl tracking-[0.08em]">SWAY</h2>
+            <h2 className="sr-only">sexosfera</h2>
+            <div className="mt-5 flex justify-center">
+              <SexosferaWordmark size="lg" />
+            </div>
             <span className="mt-3 h-px w-16 bg-gradient-to-r from-transparent via-[#c4a574] to-transparent" />
             <p className="mt-3 text-sm text-white/60">Cuatro dígitos.</p>
 

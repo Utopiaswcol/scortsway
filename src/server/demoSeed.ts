@@ -591,7 +591,7 @@ export function furnishDemoProfiles(handle: DatabaseSync, hooks: DemoSeedHooks) 
     const mediaUrl = pick(LIFESTYLE, ei + 2);
     ensureEvent(
       hostId, ev.city, ev.title, ev.day, ev.audience, ev.spots, mediaUrl,
-      `Plan en ${ev.city}: ambiente SWAY, poca gente, acuerdo claro. Sin dirección pública.`
+      `Plan en ${ev.city}: ambiente sexosfera, poca gente, acuerdo claro. Sin dirección pública.`
     );
   }
 

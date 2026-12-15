@@ -1017,7 +1017,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     && db().prepare(`SELECT 1 AS ok FROM verifications WHERE subject_id = ? AND author_id = ? AND kind = 'user'`).get(row.id, viewerId)
   );
   const note = [
-    row.verified_app ? '✅ Oficial: SWAY revisó la foto con tu nick escrito junto al rostro.' : '',
+    row.verified_app ? '✅ Oficial: sexosfera revisó la foto con tu nick escrito junto al rostro.' : '',
     verificationStatus === 'pending' ? 'Tu pedido de verificación oficial está en revisión.' : '',
     verificationStatus === 'rejected' ? 'El último pedido de verificación no pasó. Puedes enviar otra foto.' : '',
     voices.length === 1

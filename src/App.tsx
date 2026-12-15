@@ -520,7 +520,7 @@ function LegacyApp() {
             {planFor && (
               <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 px-4 pb-8" onClick={() => setPlanFor(null)}>
                 <div className="w-full max-w-md rounded-3xl border border-[#c4a574]/30 bg-[#120e0c] p-5 text-white" onClick={(e) => e.stopPropagation()}>
-                  <p className="sway-kicker">SWAY</p>
+                  <p className="sway-kicker">sexosfera</p>
                   <p className="mt-2 font-sway text-3xl">El plan</p>
                   <p className="mt-2 text-sm leading-relaxed text-white/75">
                     Escribirle a {planFor.alias} abre el plan. Quince conversaciones nuevas al mes. Contestar no se cobra. El cobro real entra con Wompi al publicar. Aquí el plan queda activo en este teléfono.
@@ -537,7 +537,7 @@ function LegacyApp() {
             {cupoLleno && (
               <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 px-4 pb-8" onClick={() => setCupoLleno(false)}>
                 <div className="w-full max-w-md rounded-3xl border border-[#c4a574]/30 bg-[#120e0c] p-5 text-white" onClick={(e) => e.stopPropagation()}>
-                  <p className="sway-kicker">SWAY</p>
+                  <p className="sway-kicker">sexosfera</p>
                   <p className="mt-2 font-sway text-3xl">Cupo del mes</p>
                   <p className="mt-2 text-sm leading-relaxed text-white/75">
                     Ya usaste las quince conversaciones nuevas. Se renuevan con el mes. Las que ya abriste siguen abiertas, y contestar no se cobra.

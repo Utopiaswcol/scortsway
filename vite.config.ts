@@ -90,8 +90,8 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: {
           id: '/',
-          name: 'SWAY',
-          short_name: 'SWAY',
+          name: 'sexosfera',
+          short_name: 'sexosfera',
           description: 'Privado. Claro. Deseado.',
           theme_color: '#140406',
           background_color: '#140406',

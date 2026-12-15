@@ -127,7 +127,7 @@ export function parseAge(value: unknown) {
   if (!String(value ?? '').trim()) return { error: 'Escribe la edad.' };
   if (!raw || !/^\d{1,2}$/.test(raw)) return { error: 'La edad va en números, por ejemplo 34.' };
   const years = Number(raw);
-  if (years < 18) return { error: 'En SWAY se entra desde los 18.' };
+  if (years < 18) return { error: 'En sexosfera se entra desde los 18.' };
   if (years > 80) return { error: 'Escribe una edad entre 18 y 80.' };
   return { years };
 }

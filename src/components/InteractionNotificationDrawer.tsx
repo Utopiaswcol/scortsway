@@ -59,7 +59,7 @@ export const InteractionNotificationDrawer: React.FC<InteractionNotificationDraw
         <div className="flex items-start justify-between px-4 pb-3 pt-4">
           <div>
             <h2 className="font-sway text-4xl text-[#d06a45]">Avisos</h2>
-            <p className="mt-1 text-sm text-white/60">Lo que llega se queda dentro de SWAY.</p>
+            <p className="mt-1 text-sm text-white/60">Lo que llega se queda dentro de sexosfera.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-white/15 p-2 text-[#c4a574]">
             <X className="h-4 w-4" />

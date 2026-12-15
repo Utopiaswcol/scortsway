@@ -87,7 +87,7 @@ export const SwayDoor: React.FC<SwayDoorProps> = ({ viewerName, role, city, onCl
                 Volver
               </button>
               <h1 className="font-sway text-4xl text-[#d06a45]">La puerta</h1>
-              <p className="mt-1 text-sm text-white/65">La fiesta la arma una pareja, una mujer o un grupo. SWAY guarda la dirección.</p>
+              <p className="mt-1 text-sm text-white/65">La fiesta la arma una pareja, una mujer o un grupo. sexosfera guarda la dirección.</p>
               <div className="mt-4 flex gap-2">
                 <button type="button" onClick={() => setOnlyCity(true)} className={`rounded-full border px-3 py-1.5 text-sm ${onlyCity ? 'border-[#d06a45] bg-[#d06a45]/18 text-white' : 'border-white/15 text-white/70'}`}>{city}</button>
                 <button type="button" onClick={() => setOnlyCity(false)} className={`rounded-full border px-3 py-1.5 text-sm ${!onlyCity ? 'border-[#d06a45] bg-[#d06a45]/18 text-white' : 'border-white/15 text-white/70'}`}>Colombia</button>
@@ -121,7 +121,7 @@ export const SwayDoor: React.FC<SwayDoorProps> = ({ viewerName, role, city, onCl
               <button type="button" onClick={() => setCreating(true)} className="mt-5 h-12 w-full rounded-2xl border border-[#c4a574]/70">
                 Armar una fiesta
               </button>
-              <p className="mt-3 text-center text-xs text-white/45">Armarla y pedir un lugar es gratis. SWAY no vende la entrada.</p>
+              <p className="mt-3 text-center text-xs text-white/45">Armarla y pedir un lugar es gratis. sexosfera no vende la entrada.</p>
             </div>
           </div>
         )}

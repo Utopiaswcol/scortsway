@@ -1,5 +1,6 @@
 import React from 'react';
 import { Lock } from 'lucide-react';
+import { SexosferaLockup } from './SexosferaBrand';
 
 interface SwayCoverProps {
   onEnter: () => void;
@@ -24,16 +25,8 @@ export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate }) => {
       </div>
 
       <div className="relative z-10 -mt-[5%] flex min-h-0 flex-1 flex-col items-center px-[10.8%] pb-[max(1.4rem,env(safe-area-inset-bottom))]">
-        <h1
-          className="font-sway text-[clamp(3.75rem,15.4vw,4.7rem)] font-semibold leading-none tracking-[0.13em] text-[#f3e2c8]"
-          style={{
-            textShadow:
-              '0 0 10px rgba(243, 226, 200, 0.68), 0 0 28px rgba(218, 193, 162, 0.4), 0 0 54px rgba(218, 193, 162, 0.18)',
-            WebkitTextStroke: '0.35px rgba(243, 226, 200, 0.35)',
-          }}
-        >
-          SWAY
-        </h1>
+        <h1 className="sr-only">sexosfera</h1>
+        <SexosferaLockup markSize="xl" wordSize="lg" className="mt-1" />
 
         <p className="mt-[7%] font-sway text-[clamp(0.95rem,4.1vw,1.08rem)] font-medium leading-none tracking-[0.02em] text-[#e5d6c8]">
           Privado. Claro. Deseado.

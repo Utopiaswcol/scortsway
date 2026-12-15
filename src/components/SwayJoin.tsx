@@ -150,7 +150,7 @@ export const SwayJoin: React.FC<SwayJoinProps> = ({ onDone, onBack }) => {
             <input type="file" accept="image/*" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) readPhoto(file); }} />
           </label>
           {photo && <img src={photo} alt="" className="mt-3 h-20 w-20 rounded-full object-cover" />}
-          <button type="button" onClick={finish} className="sway-clay mt-8 h-12 w-full rounded-2xl">Entrar a SWAY</button>
+          <button type="button" onClick={finish} className="sway-clay mt-8 h-12 w-full rounded-2xl">Entrar a sexosfera</button>
           {error && <p className="mt-3 text-sm text-[#d06a45]">{error}</p>}
         </>
       )}
