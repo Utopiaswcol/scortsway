@@ -9,6 +9,7 @@ import { applyAdaptive, normalizeAdaptive, phrasesFrom, type AdaptiveAnswers } f
 import { cityName, sameCity } from '../sway/cityName';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
+import { furnishDemoProfiles } from './demoSeed';
 
 type ProfileType = 'hombre' | 'mujer' | 'pareja' | '';
 
@@ -155,6 +156,7 @@ function db() {
       email TEXT NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
       is_super INTEGER NOT NULL DEFAULT 0,
+      demo_seed INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE TABLE IF NOT EXISTS profiles (
@@ -264,7 +266,6 @@ function db() {
       closed INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
-    CREATE INDEX IF NOT EXISTS events_created_idx ON events (created_at DESC, id DESC);
     CREATE TABLE IF NOT EXISTS verifications (
       id INTEGER PRIMARY KEY,
       subject_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -377,6 +378,10 @@ function migrate() {
     fillEventMedia.run(JSON.stringify([{ url: row.media_url, kind }]), row.id);
   }
   db().exec(`CREATE INDEX IF NOT EXISTS events_created_idx ON events (created_at DESC, id DESC)`);
+  const userNames = new Set((db().prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((column) => column.name));
+  if (!userNames.has('demo_seed')) {
+    db().exec('ALTER TABLE users ADD COLUMN demo_seed INTEGER NOT NULL DEFAULT 0');
+  }
   db().exec(`
     CREATE TABLE IF NOT EXISTS connections (
       from_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -502,9 +507,9 @@ function readToken(header?: string) {
   return payload.id;
 }
 
-function insertUser(email: string, passwordHash: string, isSuper: number, profile: Omit<ProfileRow, 'id' | 'email' | 'is_super'>) {
+function insertUser(email: string, passwordHash: string, isSuper: number, profile: Omit<ProfileRow, 'id' | 'email' | 'is_super'>, demoSeed = 0) {
   const handle = db();
-  const user = handle.prepare('INSERT INTO users (email, password_hash, is_super) VALUES (?, ?, ?)').run(email, passwordHash, isSuper);
+  const user = handle.prepare('INSERT INTO users (email, password_hash, is_super, demo_seed) VALUES (?, ?, ?, ?)').run(email, passwordHash, isSuper, demoSeed);
   const id = Number(user.lastInsertRowid);
   handle.prepare(`INSERT INTO profiles
     (id, alias, role, profile_type, city, age_min, age_max, seeks, seek_genders, visible_to, seek_age_min, seek_age_max, prefs_done, styles, bio, photo, affinity, axes, bond, limits, interests, taste_version, verified_app, verified_users, active)
@@ -874,17 +879,19 @@ function furnish() {
   );
   db().prepare('INSERT INTO messages (sender_id, recipient_id, body) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM messages WHERE sender_id = ? AND recipient_id = ? AND body = ?)').run(valentina, javier, 'Vi tu perfil. Si quieres, empezamos por una cena.', valentina, javier, 'Vi tu perfil. Si quieres, empezamos por una cena.');
   const marks = db().prepare('SELECT COUNT(*) AS n FROM verifications').get() as { n: number };
-  if (marks.n > 0) return;
-  const mark = db().prepare('INSERT INTO verifications (subject_id, author_id, kind) VALUES (?, ?, ?)');
-  for (const subject of [javier, felipe, valentina, camila, laura]) mark.run(subject, null, 'app');
-  mark.run(javier, valentina, 'user');
-  mark.run(javier, camila, 'user');
-  mark.run(valentina, felipe, 'user');
-  mark.run(valentina, laura, 'user');
-  mark.run(felipe, valentina, 'user');
-  mark.run(laura, javier, 'user');
-  const andres = idOf('andres@sway.local');
-  if (andres) mark.run(andres, felipe, 'user');
+  if (marks.n === 0) {
+    const mark = db().prepare('INSERT INTO verifications (subject_id, author_id, kind) VALUES (?, ?, ?)');
+    for (const subject of [javier, felipe, valentina, camila, laura]) mark.run(subject, null, 'app');
+    mark.run(javier, valentina, 'user');
+    mark.run(javier, camila, 'user');
+    mark.run(valentina, felipe, 'user');
+    mark.run(valentina, laura, 'user');
+    mark.run(felipe, valentina, 'user');
+    mark.run(laura, javier, 'user');
+    const andres = idOf('andres@sway.local');
+    if (andres) mark.run(andres, felipe, 'user');
+  }
+  furnishDemoProfiles(db(), { insertUser, person, upsertConnection });
 }
 
 function person(

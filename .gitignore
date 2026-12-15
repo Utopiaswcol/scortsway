@@ -9,3 +9,4 @@ coverage/
 !.env.example
 __pycache__/
 *.pyc
+scripts/.tmp-verify-seed/
