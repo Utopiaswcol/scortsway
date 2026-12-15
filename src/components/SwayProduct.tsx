@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BadgeCheck, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Images, MapPin, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, ThumbsDown, ThumbsUp, Trash2, Users, X } from 'lucide-react';
 import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
@@ -920,53 +921,56 @@ function OwnProfilePhoto({
         </p>
       )}
 
-      {previewOpen && (
-        <div
-          className="fixed inset-0 z-50 mx-auto flex max-w-md items-center justify-center bg-[#0a1628]/55 px-5 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => !busy && setPreviewOpen(false)}
-        >
+      {previewOpen &&
+        createPortal(
           <div
-            className="sway-card w-full max-w-[22rem] rounded-[1.35rem] border border-[#8aa0bc]/30 px-5 py-5"
-            style={{ background: 'linear-gradient(180deg, #3a1a1c 0%, #102038 100%)' }}
-            onClick={(event) => event.stopPropagation()}
+            className="fixed inset-0 z-[80] flex items-center justify-center px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]"
+            role="dialog"
+            aria-modal="true"
+            onClick={() => !busy && setPreviewOpen(false)}
           >
-            <div className="mb-4 flex items-center justify-between">
-              <p className="font-sway text-[1.25rem] text-[#e8eef6]">Tu foto</p>
+            <div className="absolute inset-0 bg-[#0a1628]/62 backdrop-blur-[2px]" aria-hidden />
+            <div
+              className="sway-card relative z-10 w-full max-w-[22rem] rounded-[1.35rem] border border-[#8aa0bc]/30 px-5 py-5"
+              style={{ background: 'linear-gradient(180deg, #122844 0%, #0a1628 100%)' }}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="mb-4 flex items-center justify-between">
+                <p className="font-sway text-[1.25rem] text-[#e8eef6]">Tu foto</p>
+                <button
+                  type="button"
+                  onClick={() => setPreviewOpen(false)}
+                  aria-label="Cerrar"
+                  className="rounded-full border border-[#8aa0bc]/35 p-2 text-[#e8eef6]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="mx-auto flex h-56 w-56 items-center justify-center overflow-hidden rounded-full border border-[#6b9eff]/30 bg-[#1a3358]">
+                {person.photo && !failed ? (
+                  <img src={person.photo} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <span className="font-sway text-6xl text-[#5b8fe8]">{person.alias.slice(0, 1) || '?'}</span>
+                )}
+              </div>
               <button
                 type="button"
-                onClick={() => setPreviewOpen(false)}
-                aria-label="Cerrar"
-                className="rounded-full border border-[#8aa0bc]/35 p-2 text-[#e8eef6]"
+                disabled={busy}
+                onClick={() => inputRef.current?.click()}
+                className="sway-clay mt-5 flex h-12 w-full items-center justify-center rounded-2xl text-[0.95rem] tracking-[0.04em] disabled:opacity-50"
               >
-                <X className="h-4 w-4" />
+                {busy ? 'Guardando…' : 'Cambiar foto'}
               </button>
-            </div>
-            <div className="mx-auto flex h-56 w-56 items-center justify-center overflow-hidden rounded-full border border-[#6b9eff]/30 bg-[#2a1814]">
-              {person.photo && !failed ? (
-                <img src={person.photo} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <span className="font-sway text-6xl text-[#5b8fe8]">{person.alias.slice(0, 1) || '?'}</span>
+              <p className="mt-2.5 text-center text-[0.7rem] text-[#e8eef6]/50">Elige una imagen de la galería · JPEG o PNG</p>
+              {note && (
+                <p className={`mt-2 text-center text-[0.78rem] ${note.includes('actualizada') ? 'text-[#a8d4b4]' : 'text-[#a8c0e0]'}`}>
+                  {note}
+                </p>
               )}
             </div>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => inputRef.current?.click()}
-              className="sway-clay mt-5 flex h-12 w-full items-center justify-center rounded-2xl text-[0.95rem] tracking-[0.04em] disabled:opacity-50"
-            >
-              {busy ? 'Guardando…' : 'Cambiar foto'}
-            </button>
-            <p className="mt-2.5 text-center text-[0.7rem] text-[#e8eef6]/50">Elige una imagen de la galería · JPEG o PNG</p>
-            {note && (
-              <p className={`mt-2 text-center text-[0.78rem] ${note.includes('actualizada') ? 'text-[#a8d4b4]' : 'text-[#a8c0e0]'}`}>
-                {note}
-              </p>
-            )}
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
@@ -3201,12 +3205,49 @@ function PostCard({
   const [open, setOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuNote, setMenuNote] = useState('');
+  const [menuPos, setMenuPos] = useState<{ top: number; right: number } | null>(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [following, setFollowing] = useState(Boolean(post.author.following));
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
   const own = Boolean(post.own);
   const media = postMediaList(post);
   const community = Boolean(post.author.verifiedUsers) || (post.author.communityCount || 0) > 0;
+
+  const openMenu = () => {
+    const node = menuBtnRef.current;
+    if (!node) {
+      setMenuOpen(true);
+      return;
+    }
+    const rect = node.getBoundingClientRect();
+    const width = 216;
+    const estimatedHeight = 220;
+    const right = Math.max(8, window.innerWidth - rect.right);
+    let top = rect.bottom + 6;
+    if (top + estimatedHeight > window.innerHeight - 12) {
+      top = Math.max(12, rect.top - estimatedHeight - 6);
+    }
+    setMenuPos({ top, right });
+    setMenuNote('');
+    setMenuOpen(true);
+  };
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = () => setMenuOpen(false);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close();
+    };
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
   const react = (kind: 'like' | 'dislike') => swayApi.react(post.id, kind).then((data) => onChange(data.post));
   const toggleSave = () => {
     const call = post.saved ? swayApi.unsavePost(post.id) : swayApi.savePost(post.id);
@@ -3316,12 +3357,13 @@ function PostCard({
           )}
           {!own && (
             <button
+              ref={menuBtnRef}
               type="button"
               aria-label="Más opciones"
               aria-expanded={menuOpen}
               onClick={() => {
-                setMenuOpen((value) => !value);
-                setMenuNote('');
+                if (menuOpen) setMenuOpen(false);
+                else openMenu();
               }}
               className="rounded-full p-1.5 text-[#e8eef6]/55 hover:bg-white/5 hover:text-[#e8eef6]/85"
             >
@@ -3330,43 +3372,59 @@ function PostCard({
           )}
         </div>
       </div>
-      {menuOpen && !own && (
-        <div className="absolute right-3 top-12 z-20 w-[13.5rem] overflow-hidden rounded-[0.95rem] border border-[#8aa0bc]/25 bg-[#0b1d36] shadow-[0_12px_28px_rgba(2,8,20,0.45)]">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void runMenu('hide')}
-            className="block w-full border-b border-[#8aa0bc]/12 px-3.5 py-2.5 text-left text-[0.78rem] text-[#e8eef6]/88 disabled:opacity-50"
-          >
-            No me interesa este post
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void runMenu('follow')}
-            className="block w-full border-b border-[#8aa0bc]/12 px-3.5 py-2.5 text-left text-[0.78rem] text-[#e8eef6]/88 disabled:opacity-50"
-          >
-            {following ? 'Dejar de seguir' : 'Seguir'}
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void runMenu('block')}
-            className="block w-full border-b border-[#8aa0bc]/12 px-3.5 py-2.5 text-left text-[0.78rem] text-[#e8eef6]/88 disabled:opacity-50"
-          >
-            Bloquear
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void runMenu('report')}
-            className="block w-full px-3.5 py-2.5 text-left text-[0.78rem] text-[#a8c0e0] disabled:opacity-50"
-          >
-            Denunciar post
-          </button>
-          {menuNote && <p className="border-t border-[#8aa0bc]/12 px-3.5 py-2 text-[0.68rem] text-[#9bb6e8]">{menuNote}</p>}
-        </div>
-      )}
+      {menuOpen &&
+        !own &&
+        menuPos &&
+        createPortal(
+          <>
+            <button
+              type="button"
+              aria-label="Cerrar menú"
+              className="fixed inset-0 z-[70] cursor-default bg-transparent"
+              onClick={() => setMenuOpen(false)}
+            />
+            <div
+              className="fixed z-[71] w-[13.5rem] overflow-hidden rounded-[0.95rem] border border-[#8aa0bc]/25 bg-[#0b1d36] shadow-[0_12px_28px_rgba(2,8,20,0.45)]"
+              style={{ top: menuPos.top, right: menuPos.right }}
+              role="menu"
+            >
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void runMenu('hide')}
+                className="block w-full border-b border-[#8aa0bc]/12 px-3.5 py-2.5 text-left text-[0.78rem] text-[#e8eef6]/88 disabled:opacity-50"
+              >
+                No me interesa este post
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void runMenu('follow')}
+                className="block w-full border-b border-[#8aa0bc]/12 px-3.5 py-2.5 text-left text-[0.78rem] text-[#e8eef6]/88 disabled:opacity-50"
+              >
+                {following ? 'Dejar de seguir' : 'Seguir'}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void runMenu('block')}
+                className="block w-full border-b border-[#8aa0bc]/12 px-3.5 py-2.5 text-left text-[0.78rem] text-[#e8eef6]/88 disabled:opacity-50"
+              >
+                Bloquear
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void runMenu('report')}
+                className="block w-full px-3.5 py-2.5 text-left text-[0.78rem] text-[#a8c0e0] disabled:opacity-50"
+              >
+                Denunciar post
+              </button>
+              {menuNote && <p className="border-t border-[#8aa0bc]/12 px-3.5 py-2 text-[0.68rem] text-[#9bb6e8]">{menuNote}</p>}
+            </div>
+          </>,
+          document.body
+        )}
       {media.length === 1 && media[0].kind === 'image' && (
         <div className="relative mt-3 px-1">
           <img src={media[0].url} alt="" className="max-h-[28rem] w-full rounded-[0.85rem] object-cover" />
