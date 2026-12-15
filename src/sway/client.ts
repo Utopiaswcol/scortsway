@@ -37,17 +37,16 @@ export interface SwayPerson {
   verifiedApp: boolean;
   verifiedUsers: boolean;
   verificationNote: string;
-  vouched: boolean;
   active: boolean;
-  following: boolean;
-  followsYou: boolean;
-  /** Owner-only: people this account follows. Empty for other viewers. */
-  followingPeople?: { id: number; alias: string; photo: string }[];
-  /** Owner-only: people who follow this account. Empty for other viewers. */
-  followersPeople?: { id: number; alias: string; photo: string }[];
-  /** Owner-only counts; null when viewing someone else. */
-  followingCount?: number | null;
-  followersCount?: number | null;
+  /** none | pending_out | pending_in | connected */
+  connectionStatus: 'none' | 'pending_out' | 'pending_in' | 'connected';
+  connected: boolean;
+  /** True when viewer is not connected — sensitive fields redacted. */
+  limited?: boolean;
+  /** Owner-only: mutually accepted connections. Empty for other viewers. */
+  connectionsPeople?: { id: number; alias: string; photo: string }[];
+  /** Owner-only count; null when viewing someone else. */
+  connectionsCount?: number | null;
   galleryOpen: boolean;
   galleryCount: number;
   gallery: { id: number; url: string }[];
@@ -223,9 +222,10 @@ export const swayApi = {
   profile: (id: number) => call<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; chatOpen: boolean; viewer?: SwayPerson }>(`/api/sway/profiles/${id}`),
   saveProfile: (id: number, body: Record<string, unknown>) =>
     call<{ profile: SwayPerson }>(`/api/sway/profiles/${id}`, { method: 'PATCH', body: JSON.stringify(body) }, 'super'),
-  follow: (id: number) => call<{ profile: SwayPerson }>(`/api/sway/follow/${id}`, { method: 'POST' }),
-  vouch: (id: number) => call<{ profile: SwayPerson }>(`/api/sway/vouch/${id}`, { method: 'POST' }),
-  unfollow: (id: number) => call<{ profile: SwayPerson }>(`/api/sway/follow/${id}`, { method: 'DELETE' }),
+  connect: (id: number) => call<{ profile: SwayPerson }>(`/api/sway/connect/${id}`, { method: 'POST' }),
+  acceptConnect: (id: number) => call<{ profile: SwayPerson; ok: boolean }>(`/api/sway/connect/${id}/accept`, { method: 'POST' }),
+  rejectConnect: (id: number) => call<{ profile: SwayPerson | null; ok: boolean }>(`/api/sway/connect/${id}/reject`, { method: 'POST' }),
+  disconnect: (id: number) => call<{ profile: SwayPerson | null; ok: boolean }>(`/api/sway/connect/${id}`, { method: 'DELETE' }),
   feed: (tab: string, mode?: 'user' | 'super') => call<{ posts?: SwayPost[]; events?: SwayEvent[]; canHost?: boolean }>(`/api/sway/feed?tab=${tab}`, {}, mode),
   createEvent: (
     body: {
@@ -290,6 +290,18 @@ export const swayApi = {
     call<{ ok: boolean; message: SwayMessage }>(`/api/sway/messages/${peerId}/media/${messageId}/accept`, { method: 'POST', body: '{}' }),
   rejectMedia: (peerId: number, messageId: number) =>
     call<{ ok: boolean; message: SwayMessage }>(`/api/sway/messages/${peerId}/media/${messageId}/reject`, { method: 'POST', body: '{}' }),
-  notices: () => call<{ notices: { id: string; alias: string; photo: string; text: string; at: string; affinity?: number | null; kind?: string }[] }>('/api/sway/notices'),
+  notices: () =>
+    call<{
+      notices: {
+        id: string;
+        fromId?: number;
+        alias: string;
+        photo: string;
+        text: string;
+        at: string;
+        affinity?: number | null;
+        kind?: string;
+      }[];
+    }>('/api/sway/notices'),
   strip: () => call<{ people: SwayPerson[] }>('/api/sway/strip')
 };

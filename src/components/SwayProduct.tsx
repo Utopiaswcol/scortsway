@@ -13,7 +13,7 @@ import { searchColombiaPlaces } from '../sway/colombiaPlaces';
 
 const POST_BODY_MAX = 140;
 const POST_LIMIT_HINT = 'Máx. 2 fotos o 1 vídeo · 140 caracteres';
-const VOUCH_AFFINITY_MIN = 70;
+const AFFINITY_HIGH = 70;
 
 type Gate = 'cover' | 'login' | 'identity' | 'who' | 'taste' | 'prefs' | 'choose' | 'app';
 type Mode = 'user' | 'super';
@@ -938,10 +938,10 @@ function ProfileView({
   onCompose?: () => void;
 }) {
   const [data, setData] = useState<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; chatOpen: boolean } | null>(null);
-  const [panel, setPanel] = useState<'posts' | 'galeria' | 'gusta' | 'siguiendo' | 'seguidores'>('posts');
+  const [panel, setPanel] = useState<'posts' | 'galeria' | 'gusta' | 'conexiones'>('posts');
   const [editing, setEditing] = useState(false);
   const [blocked, setBlocked] = useState('');
-  const [vouchNote, setVouchNote] = useState('');
+  const [connectBusy, setConnectBusy] = useState(false);
   const [galleryAdd, setGalleryAdd] = useState(false);
   const [lightbox, setLightbox] = useState<GalleryTile | null>(null);
   const [focusPostId, setFocusPostId] = useState<number | null>(null);
@@ -953,7 +953,7 @@ function ProfileView({
     setBlocked('');
     setPanel('posts');
     setEditing(false);
-    setVouchNote('');
+    setConnectBusy(false);
     setGalleryAdd(false);
     setLightbox(null);
     setFocusPostId(null);
@@ -983,19 +983,45 @@ function ProfileView({
   const kind = typeLabel(person);
   const age = ageRange(person);
   const liked = data.liked || [];
-  const followingPeople = mine ? (person.followingPeople || []) : [];
-  const followersPeople = mine ? (person.followersPeople || []) : [];
-  const canVouch =
-    !mine &&
-    Boolean(viewer?.verifiedApp) &&
-    person.following &&
-    !person.vouched &&
-    (person.followsYou || (affinityPct(person.affinity) ?? 0) >= VOUCH_AFFINITY_MIN);
+  const connectionsPeople = mine ? (person.connectionsPeople || []) : [];
+  const status = person.connectionStatus || (person.connected ? 'connected' : 'none');
+  const limited = Boolean(!mine && (person.limited || status !== 'connected'));
   const galleryTiles = galleryTilesFrom(person, data.posts);
   const topBars = [...(person.bars || [])].sort((a, b) => b.value - a.value).slice(0, 2);
   const tabs = mine
-    ? ([['posts', 'Posts'], ['galeria', 'Galería'], ['gusta', 'Me gusta'], ['siguiendo', 'Siguiendo'], ['seguidores', 'Seguidores']] as const)
+    ? ([['posts', 'Posts'], ['galeria', 'Galería'], ['gusta', 'Me gusta'], ['conexiones', 'Conexiones']] as const)
     : ([['posts', 'Posts'], ['galeria', 'Galería']] as const);
+  const connectLabel = status === 'connected' ? 'Conectados' : status === 'pending_out' || status === 'pending_in' ? 'Pendiente' : 'Conectar';
+  const connectClass =
+    status === 'connected'
+      ? 'border-[#6a9e7a]/75 bg-[#1a2a1e]/55 text-[#a8d4b4]'
+      : status === 'pending_out' || status === 'pending_in'
+        ? 'border-[#c4a574]/70 bg-[#2a2214]/55 text-[#e2c89a]'
+        : 'sway-outline text-[#f3e6d4]';
+  const onConnectTap = async () => {
+    if (connectBusy) return;
+    setConnectBusy(true);
+    try {
+      if (status === 'none') {
+        const next = await swayApi.connect(person.id);
+        setData({ ...data, profile: next.profile, posts: next.profile.connected ? data.posts : [] });
+        if (next.profile.connected) await load();
+      } else if (status === 'pending_out') {
+        const next = await swayApi.disconnect(person.id);
+        if (next.profile) setData({ ...data, profile: next.profile, posts: [] });
+      } else if (status === 'pending_in') {
+        // Aceptar / Rechazar vive en Notificaciones.
+        return;
+      } else if (status === 'connected') {
+        const next = await swayApi.disconnect(person.id);
+        if (next.profile) setData({ ...data, profile: next.profile, posts: [] });
+      }
+    } catch {
+      /* keep current */
+    } finally {
+      setConnectBusy(false);
+    }
+  };
   const applyPostChange = (next: SwayPost) => {
     const list = data.posts.map((item) => (item.id === next.id ? next : { ...item, pinned: next.pinned && item.id !== next.id ? false : item.pinned }));
     list.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
@@ -1015,16 +1041,14 @@ function ProfileView({
         </div>
       </div>
       {mine && (
-        <div className="relative mt-3.5 grid grid-cols-2 gap-2">
-          <button type="button" onClick={() => setPanel('siguiendo')} className={`sway-card rounded-[0.85rem] px-3 py-2 text-left ${panel === 'siguiendo' ? 'ring-1 ring-[#d4b896]/40' : ''}`}>
-            <p className="text-[0.58rem] tracking-[0.14em] text-[#f3e6d4]/42">SIGUIENDO</p>
-            <p className="mt-0.5 font-sway text-[1.35rem] leading-none text-[#f3e6d4]">{person.followingCount ?? followingPeople.length}</p>
-          </button>
-          <button type="button" onClick={() => setPanel('seguidores')} className={`sway-card rounded-[0.85rem] px-3 py-2 text-left ${panel === 'seguidores' ? 'ring-1 ring-[#d4b896]/40' : ''}`}>
-            <p className="text-[0.58rem] tracking-[0.14em] text-[#f3e6d4]/42">SEGUIDORES</p>
-            <p className="mt-0.5 font-sway text-[1.35rem] leading-none text-[#f3e6d4]">{person.followersCount ?? followersPeople.length}</p>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setPanel('conexiones')}
+          className={`relative mt-3.5 sway-card w-full rounded-[0.85rem] px-3 py-2 text-left ${panel === 'conexiones' ? 'ring-1 ring-[#d4b896]/40' : ''}`}
+        >
+          <p className="text-[0.58rem] tracking-[0.14em] text-[#f3e6d4]/42">CONEXIONES</p>
+          <p className="mt-0.5 font-sway text-[1.35rem] leading-none text-[#f3e6d4]">{person.connectionsCount ?? connectionsPeople.length}</p>
+        </button>
       )}
       {!person.self && (
         <section className="sway-card relative mt-5 rounded-[1.15rem] px-4 py-4">
@@ -1043,11 +1067,21 @@ function ProfileView({
               ))}
             </div>
           )}
-          {person.because && <p className="mt-3 text-sm leading-relaxed text-[#f3e6d4]/62">{person.because}</p>}
-          {person.reason && <AffinityReason text={person.reason} />}
+          {!limited && person.because && <p className="mt-3 text-sm leading-relaxed text-[#f3e6d4]/62">{person.because}</p>}
+          {!limited && person.reason && <AffinityReason text={person.reason} />}
         </section>
       )}
-      <TasteTags person={person} showInterests={Boolean(mine)} />
+      {!limited && <TasteTags person={person} showInterests={Boolean(mine)} />}
+      {limited && (
+        <div className="sway-card relative mt-5 rounded-[1.15rem] px-4 py-4 text-center">
+          <p className="font-sway text-[1.45rem] text-[#f3e6d4]/90">Perfil limitado</p>
+          <p className="mt-2 text-sm leading-relaxed text-[#f3e6d4]/52">
+            {status === 'pending_out' || status === 'pending_in'
+              ? 'La solicitud está pendiente. Gustos, bio y posts completos se abren al conectar.'
+              : 'Conecta para ver gustos, bio, posts y galería completa.'}
+          </p>
+        </div>
+      )}
       {mine && (
         <div className="relative mt-3">
           <button type="button" className="text-[0.78rem] tracking-[0.08em] text-[#c4a574]" onClick={() => setEditing((value) => !value)}>
@@ -1058,31 +1092,15 @@ function ProfileView({
       {!mine && (
         <div className="relative mt-4 grid grid-cols-2 gap-2.5">
           <button type="button" disabled={!data.chatOpen} onClick={onChat} className="sway-outline flex h-12 items-center justify-center gap-2 rounded-2xl disabled:opacity-40"><Pencil className="h-4 w-4" />Mensaje</button>
-          <button type="button" onClick={() => (person.following ? swayApi.unfollow(person.id) : swayApi.follow(person.id)).then((next) => setData({ ...data, profile: next.profile }))} className={`h-12 rounded-2xl border ${person.following ? 'border-[#d06a45]/70 text-[#e7b5a4]' : 'sway-outline'}`}>{person.following ? 'Siguiendo' : 'Seguir'}</button>
-        </div>
-      )}
-      {canVouch && (
-        <div className="relative mt-4 rounded-[1.1rem] border border-[#cbb7a4]/18 bg-[#2a1014]/45 px-4 py-3.5">
           <button
             type="button"
-            className="sway-outline h-10 w-full rounded-2xl px-4 text-sm"
-            onClick={() => {
-              setVouchNote('');
-              swayApi.vouch(person.id)
-                .then((next) => setData({ ...data, profile: next.profile }))
-                .catch((err) => setVouchNote(err instanceof Error ? err.message : 'No se pudo confirmar.'));
-            }}
+            disabled={connectBusy}
+            onClick={() => void onConnectTap()}
+            className={`h-12 rounded-2xl border ${connectClass} disabled:opacity-50`}
           >
-            Confirmar el trato
+            {connectBusy ? '…' : connectLabel}
           </button>
-          <p className="mt-2.5 text-[0.72rem] leading-relaxed text-[#f3e6d4]/48">
-            Cuándo: después de seguir, si hay seguimiento mutuo o afinidad alta (≥{VOUCH_AFFINITY_MIN}%). Por qué: das el chulo naranja de la sala — conociste el trato y esta cuenta merece confianza.
-          </p>
-          {vouchNote && <p className="mt-2 text-sm text-[#e7b5a4]">{vouchNote}</p>}
         </div>
-      )}
-      {!mine && person.vouched && (
-        <p className="relative mt-3 text-[0.72rem] tracking-[0.04em] text-[#e08a62]/70">Ya confirmaste el trato con esta cuenta.</p>
       )}
       {!mine && !data.chatOpen && <p className="relative mt-3 text-xs text-[#f3e6d4]/40">El chat espera perfiles activos y verificación azul.</p>}
       {mode === 'super' && !mine && <button type="button" className="relative mt-3 text-sm text-[#d06a45]" onClick={() => setEditing((value) => !value)}>Editar este perfil</button>}
@@ -1100,7 +1118,7 @@ function ProfileView({
         {mine ? (
           <BioLine bio={person.bio} onSaved={(next) => { setData({ ...data, profile: next }); onSelf?.(next); }} />
         ) : (
-          person.bio && <p className="text-sm leading-relaxed text-[#f3e6d4]/70">{person.bio}</p>
+          !limited && person.bio && <p className="text-sm leading-relaxed text-[#f3e6d4]/70">{person.bio}</p>
         )}
       </div>
       <div className="relative -mx-5 mt-7 overflow-x-auto border-b border-[#cbb7a4]/18 text-sm scrollbar-none">
@@ -1135,10 +1153,16 @@ function ProfileView({
           ))}
           {data.posts.length === 0 && (
             <EmptyPublish
-              title="Todavía no hay posts"
-              hint={mine ? 'Deja una nota corta en la sala.' : 'Cuando publiquen, aparece aquí.'}
-              cta={mine ? 'Publicar' : undefined}
-              onCta={mine ? onCompose : undefined}
+              title={limited ? 'Perfil limitado' : 'Todavía no hay posts'}
+              hint={
+                limited
+                  ? 'Los posts completos se abren cuando hay conexión mutua.'
+                  : mine
+                    ? 'Deja una nota corta en la sala.'
+                    : 'Cuando publiquen, aparece aquí.'
+              }
+              cta={mine && !limited ? 'Publicar' : undefined}
+              onCta={mine && !limited ? onCompose : undefined}
             />
           )}
         </div>
@@ -1200,7 +1224,7 @@ function ProfileView({
           ) : (
             <div className="sway-card rounded-[1.2rem] px-4 py-8 text-center">
               <p className="font-sway text-3xl text-[#f3e6d4]/85">Galería privada</p>
-              <p className="mt-2 text-sm text-[#f3e6d4]/48">Se abre cuando los dos se siguen.</p>
+              <p className="mt-2 text-sm text-[#f3e6d4]/48">Se abre cuando hay conexión mutua.</p>
               {person.galleryCount > 0 && <p className="mt-2 text-sm text-[#d4b896]">{person.galleryCount} fotos esperando.</p>}
             </div>
           )}
@@ -1212,11 +1236,8 @@ function ProfileView({
           {liked.length === 0 && <p className="text-sm text-[#f3e6d4]/42">Todavía no marcaste me gusta.</p>}
         </div>
       )}
-      {panel === 'siguiendo' && mine && (
-        <FollowList empty="Todavía no sigues a nadie." people={followingPeople} onOpen={(personId) => onOpen?.(personId)} />
-      )}
-      {panel === 'seguidores' && mine && (
-        <FollowList empty="Todavía no tienes seguidores." people={followersPeople} onOpen={(personId) => onOpen?.(personId)} />
+      {panel === 'conexiones' && mine && (
+        <ConnectionList empty="Todavía no tienes conexiones." people={connectionsPeople} onOpen={(personId) => onOpen?.(personId)} />
       )}
       {galleryAdd && mine && (
         <GalleryAddSheet
@@ -1452,7 +1473,7 @@ function GalleryAddSheet({ onClose, onPosted }: { onClose: () => void; onPosted:
   );
 }
 
-function FollowList({ people, empty, onOpen }: { people: { id: number; alias: string; photo: string }[]; empty: string; onOpen: (id: number) => void }) {
+function ConnectionList({ people, empty, onOpen }: { people: { id: number; alias: string; photo: string }[]; empty: string; onOpen: (id: number) => void }) {
   if (people.length === 0) return <p className="relative mt-5 text-sm text-[#f3e6d4]/42">{empty}</p>;
   return (
     <div className="relative mt-5 space-y-2.5">
@@ -1568,7 +1589,7 @@ function Editor({ person, viewer, onSaved }: { person: SwayPerson; viewer: SwayP
 }
 
 function Feed({ mode, onOpen, onCompose, onNotify }: { mode: Mode; onOpen: (id: number) => void; onCompose?: () => void; onNotify?: () => void }) {
-  const [tab, setTab] = useState<'para-ti' | 'seguidos' | 'eventos'>('para-ti');
+  const [tab, setTab] = useState<'para-ti' | 'conexiones' | 'eventos'>('para-ti');
   const [posts, setPosts] = useState<SwayPost[]>([]);
   const [events, setEvents] = useState<SwayEvent[]>([]);
   const [canHost, setCanHost] = useState(false);
@@ -1643,7 +1664,7 @@ function Feed({ mode, onOpen, onCompose, onNotify }: { mode: Mode; onOpen: (id: 
         ))}
       </div>
       <div className="mt-5 flex gap-2.5">
-        {([['para-ti', 'Para ti'], ['seguidos', 'Seguidos'], ['eventos', 'Eventos']] as const).map(([id, label]) => (
+        {([['para-ti', 'Para ti'], ['conexiones', 'Conexiones'], ['eventos', 'Eventos']] as const).map(([id, label]) => (
           <Pill key={id} on={tab === id} onClick={() => setTab(id)}>{label}</Pill>
         ))}
       </div>
@@ -1723,7 +1744,7 @@ function Feed({ mode, onOpen, onCompose, onNotify }: { mode: Mode; onOpen: (id: 
         {tab !== 'eventos' && posts.length === 0 && (
           <EmptyPublish
             title="Todavía no hay posts"
-            hint={tab === 'seguidos' ? 'Cuando sigas a alguien, sus posts llegan aquí.' : 'Sé el primero en dejar algo en la sala.'}
+            hint={tab === 'conexiones' ? 'Cuando conectes con alguien, sus posts llegan aquí.' : 'Sé el primero en dejar algo en la sala.'}
             cta="Publicar"
             onCta={onCompose}
           />
@@ -2299,7 +2320,7 @@ function VisibilityPick({
           }`}
         >
           <p className="font-sway text-[1.25rem] leading-none text-[#f3e6d4]">Privado</p>
-          <p className="mt-2 text-[0.68rem] leading-snug text-[#f3e6d4]/48">Solo en tu perfil, solo seguidores</p>
+          <p className="mt-2 text-[0.68rem] leading-snug text-[#f3e6d4]/48">Solo en tu perfil, solo conexiones</p>
         </button>
       </div>
     </section>
@@ -3040,8 +3061,23 @@ function Inbox({ onOpen, onNotify }: { onOpen: (id: number) => void; onNotify?: 
 }
 
 function Notices({ onClose }: { onClose: () => void }) {
-  const [items, setItems] = useState<{ id: string; alias: string; photo: string; text: string; affinity?: number | null; kind?: string }[]>([]);
-  useEffect(() => { swayApi.notices().then((data) => setItems(data.notices)).catch(() => setItems([])); }, []);
+  const [items, setItems] = useState<{ id: string; fromId?: number; alias: string; photo: string; text: string; affinity?: number | null; kind?: string }[]>([]);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const reload = () => swayApi.notices().then((data) => setItems(data.notices)).catch(() => setItems([]));
+  useEffect(() => { void reload(); }, []);
+  const respond = async (fromId: number, noticeId: string, action: 'accept' | 'reject') => {
+    if (busyId) return;
+    setBusyId(noticeId);
+    try {
+      if (action === 'accept') await swayApi.acceptConnect(fromId);
+      else await swayApi.rejectConnect(fromId);
+      await reload();
+    } catch {
+      /* keep list */
+    } finally {
+      setBusyId(null);
+    }
+  };
   return (
     <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col sway-notices-backdrop text-[#f3e6d4]">
       <div className="flex items-center justify-between px-5 pt-5">
@@ -3059,11 +3095,31 @@ function Notices({ onClose }: { onClose: () => void }) {
             <div className="min-w-0 flex-1 pt-0.5">
               <div className="flex items-baseline justify-between gap-2">
                 <p className="truncate font-sway text-[1.2rem] leading-none text-[#f3e6d4]">{item.alias}</p>
-                {affinityPct(item.affinity) !== null && (affinityPct(item.affinity) as number) >= VOUCH_AFFINITY_MIN && (
+                {affinityPct(item.affinity) !== null && (affinityPct(item.affinity) as number) >= AFFINITY_HIGH && (
                   <span className="sway-affinity shrink-0 text-[1.05rem] leading-none">{affinityPct(item.affinity)}%</span>
                 )}
               </div>
               <p className="mt-1.5 text-sm leading-snug text-[#f3e6d4]/62">{item.text}</p>
+              {item.kind === 'connect' && item.fromId != null && (
+                <div className="mt-3 flex gap-2">
+                  <button
+                    type="button"
+                    disabled={busyId === item.id}
+                    onClick={() => void respond(item.fromId!, item.id, 'accept')}
+                    className="h-9 flex-1 rounded-xl border border-[#6a9e7a]/70 bg-[#1a2a1e]/55 text-[0.78rem] tracking-[0.04em] text-[#a8d4b4] disabled:opacity-50"
+                  >
+                    Aceptar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyId === item.id}
+                    onClick={() => void respond(item.fromId!, item.id, 'reject')}
+                    className="h-9 flex-1 rounded-xl border border-[#d06a45]/55 bg-[#2a1014]/45 text-[0.78rem] tracking-[0.04em] text-[#e7b5a4] disabled:opacity-50"
+                  >
+                    Rechazar
+                  </button>
+                </div>
+              )}
             </div>
           </article>
         ))}

@@ -206,6 +206,16 @@ function db() {
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       PRIMARY KEY (follower_id, followed_id)
     );
+    CREATE TABLE IF NOT EXISTS connections (
+      from_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      to_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      status TEXT NOT NULL CHECK (status IN ('pending','accepted','rejected')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (from_id, to_id)
+    );
+    CREATE INDEX IF NOT EXISTS connections_to_idx ON connections (to_id, status);
+    CREATE INDEX IF NOT EXISTS connections_from_idx ON connections (from_id, status);
     CREATE TABLE IF NOT EXISTS messages (
       id INTEGER PRIMARY KEY,
       sender_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -329,6 +339,16 @@ function migrate() {
   addEvent('description', "description TEXT NOT NULL DEFAULT ''");
   addEvent('closed', 'closed INTEGER NOT NULL DEFAULT 0');
   db().exec(`
+    CREATE TABLE IF NOT EXISTS connections (
+      from_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      to_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      status TEXT NOT NULL CHECK (status IN ('pending','accepted','rejected')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (from_id, to_id)
+    );
+    CREATE INDEX IF NOT EXISTS connections_to_idx ON connections (to_id, status);
+    CREATE INDEX IF NOT EXISTS connections_from_idx ON connections (from_id, status);
     CREATE TABLE IF NOT EXISTS chat_limits (
       sender_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
       recipient_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -337,6 +357,7 @@ function migrate() {
       PRIMARY KEY (sender_id, recipient_id)
     );
   `);
+  migrateFollowsToConnections();
   db().prepare(`UPDATE profiles SET profile_type = CASE role
     WHEN 'solo_male' THEN 'hombre'
     WHEN 'solo_female' THEN 'mujer'
@@ -472,6 +493,66 @@ function tasteByAlias(alias: string) {
   return ROOM.find((item) => item.alias === alias)?.taste;
 }
 
+type ConnectionKind = 'none' | 'pending_out' | 'pending_in' | 'connected';
+
+function connectionState(viewerId: number, otherId: number): ConnectionKind {
+  if (!viewerId || !otherId || viewerId === otherId) return 'none';
+  const out = db().prepare(`SELECT status FROM connections WHERE from_id = ? AND to_id = ?`).get(viewerId, otherId) as { status: string } | undefined;
+  const inn = db().prepare(`SELECT status FROM connections WHERE from_id = ? AND to_id = ?`).get(otherId, viewerId) as { status: string } | undefined;
+  if (out?.status === 'accepted' || inn?.status === 'accepted') return 'connected';
+  if (out?.status === 'pending') return 'pending_out';
+  if (inn?.status === 'pending') return 'pending_in';
+  return 'none';
+}
+
+function isConnected(a: number, b: number) {
+  return connectionState(a, b) === 'connected';
+}
+
+function clearConnectionPair(a: number, b: number) {
+  db().prepare('DELETE FROM connections WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)').run(a, b, b, a);
+}
+
+function upsertConnection(fromId: number, toId: number, status: 'pending' | 'accepted' | 'rejected') {
+  db().prepare(
+    `INSERT INTO connections (from_id, to_id, status, created_at, updated_at) VALUES (?, ?, ?, datetime('now'), datetime('now'))
+     ON CONFLICT(from_id, to_id) DO UPDATE SET status = excluded.status, updated_at = datetime('now')`
+  ).run(fromId, toId, status);
+}
+
+/** One-time / ongoing: mutual follows → accepted; one-way → pending. */
+function migrateFollowsToConnections() {
+  const follows = db().prepare('SELECT follower_id, followed_id, created_at FROM follows').all() as {
+    follower_id: number;
+    followed_id: number;
+    created_at: string;
+  }[];
+  if (follows.length === 0) return;
+  const seen = new Set<string>();
+  for (const row of follows) {
+    const a = row.follower_id;
+    const b = row.followed_id;
+    const key = a < b ? `${a}:${b}` : `${b}:${a}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (isConnected(a, b)) continue;
+    const reverse = follows.some((item) => item.follower_id === b && item.followed_id === a);
+    if (reverse) {
+      clearConnectionPair(a, b);
+      upsertConnection(a, b, 'accepted');
+    } else {
+      const state = connectionState(a, b);
+      if (state === 'none') upsertConnection(a, b, 'pending');
+    }
+  }
+}
+
+function ensureAcceptedConnection(a: number, b: number) {
+  if (isConnected(a, b)) return;
+  clearConnectionPair(a, b);
+  upsertConnection(a, b, 'accepted');
+}
+
 function seed() {
   const count = db().prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number };
   if (count.n === 0) {
@@ -488,9 +569,8 @@ function seed() {
     post.run(ids.Valentina, 'Busco una cena corta en Chapinero. Sin prisa y con el acuerdo encima de la mesa.');
     post.run(ids.Camila, 'El domingo hay tarde en La Candelaria. Quedan pocos lugares.');
     post.run(ids.Javier, 'Llegué a la sala. Prefiero escribir poco y claro.');
-    handle.prepare('INSERT INTO follows (follower_id, followed_id) VALUES (?, ?)').run(ids.Javier, ids.Valentina);
-    handle.prepare('INSERT INTO follows (follower_id, followed_id) VALUES (?, ?)').run(ids.Valentina, ids.Javier);
-    handle.prepare('INSERT INTO follows (follower_id, followed_id) VALUES (?, ?)').run(ids.Javier, ids['Felipe & Juliana']);
+    handle.prepare(`INSERT INTO connections (from_id, to_id, status) VALUES (?, ?, 'accepted')`).run(ids.Javier, ids.Valentina);
+    handle.prepare(`INSERT INTO connections (from_id, to_id, status) VALUES (?, ?, 'pending')`).run(ids.Javier, ids['Felipe & Juliana']);
     handle.prepare('INSERT INTO events (host_id, title, day, city, audience, spots) VALUES (?, ?, ?, ?, ?, ?)').run(ids['Laura & Andrés'], 'Cena en casa', 'Sábado, 8 pm', 'Bogotá', 'Parejas y mujeres', 8);
     handle.prepare('INSERT INTO events (host_id, title, day, city, audience, spots) VALUES (?, ?, ?, ?, ?, ?)').run(ids.Camila, 'Tarde en La Candelaria', 'Domingo, 4 pm', 'Bogotá', 'Todos', 12);
     handle.prepare('INSERT INTO messages (sender_id, recipient_id, body) VALUES (?, ?, ?)').run(ids.Valentina, ids.Javier, 'Vi tu perfil. Si quieres, empezamos por una cena.');
@@ -679,21 +759,13 @@ function furnish() {
   react(laura, 'Busco pareja con calma', 'like');
   react(valentina, 'Busco pareja con calma', 'like');
   react(camila, 'Busco pareja con calma', 'dislike');
-  const follow = (a: number, b: number) => {
-    db().prepare(
-      'INSERT INTO follows (follower_id, followed_id) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM follows WHERE follower_id = ? AND followed_id = ?)'
-    ).run(a, b, a, b);
-  };
-  follow(javier, valentina);
-  follow(valentina, javier);
-  follow(javier, felipe);
-  follow(felipe, javier);
-  follow(javier, camila);
-  follow(javier, laura);
-  follow(camila, javier);
-  follow(laura, javier);
+  ensureAcceptedConnection(javier, valentina);
+  ensureAcceptedConnection(javier, felipe);
+  ensureAcceptedConnection(javier, camila);
+  ensureAcceptedConnection(javier, laura);
   const sofia = idOf('sofia@sway.local');
-  if (sofia) follow(sofia, javier);
+  if (sofia && connectionState(sofia, javier) === 'none') upsertConnection(sofia, javier, 'pending');
+  migrateFollowsToConnections();
   db().prepare('INSERT INTO messages (sender_id, recipient_id, body) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM messages WHERE sender_id = ? AND recipient_id = ? AND body = ?)').run(valentina, javier, 'Vi tu perfil. Si quieres, empezamos por una cena.', valentina, javier, 'Vi tu perfil. Si quieres, empezamos por una cena.');
   const marks = db().prepare('SELECT COUNT(*) AS n FROM verifications').get() as { n: number };
   if (marks.n > 0) return;
@@ -775,28 +847,28 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
   const mine = viewerId === row.id;
   const viewer = viewerId && !mine ? rowById(viewerId) : undefined;
   const reading = viewer ? readAffinity(tasteOf(viewer), taste) : readSelf();
-  const mutual = viewerId ? isMutual(viewerId, row.id) : false;
-  const open = mutual || mine;
+  const connected = viewerId ? isConnected(viewerId, row.id) : false;
+  const link = viewerId && !mine ? connectionState(viewerId, row.id) : 'none';
+  const open = connected || mine;
   const galleryCount = (db().prepare('SELECT COUNT(*) AS n FROM gallery WHERE owner_id = ?').get(row.id) as { n: number }).n;
   const gallery = open
     ? (db().prepare('SELECT id, url FROM gallery WHERE owner_id = ?').all(row.id) as { id: number; url: string }[])
     : [];
   const voices = db().prepare(`SELECT p.alias FROM verifications v JOIN profiles p ON p.id = v.author_id WHERE v.subject_id = ? AND v.kind = 'user' ORDER BY v.id`).all(row.id) as { alias: string }[];
-  const vouched = Boolean(viewerId && db().prepare(`SELECT 1 AS ok FROM verifications WHERE subject_id = ? AND author_id = ? AND kind = 'user'`).get(row.id, viewerId));
   const note = [
     row.verified_app ? 'Azul: la app revisó la cuenta.' : '',
-    voices.length === 1 ? `Naranja: ${voices[0].alias} confirmó el trato.` : voices.length > 1 ? `Naranja: ${voices.map((voice) => voice.alias).join(', ')} confirmaron el trato.` : row.verified_users ? 'Naranja: otras personas de la sala confirmaron el trato.' : ''
+    voices.length === 1 ? `Naranja: ${voices[0].alias} confirmó en la sala.` : voices.length > 1 ? `Naranja: ${voices.map((voice) => voice.alias).join(', ')} confirmaron en la sala.` : row.verified_users ? 'Naranja: otras personas de la sala confirmaron.' : ''
   ].filter(Boolean).join(' ');
   const seekGenders = parseSeekGenders(row.seek_genders);
   const visibleTo = parseSeekGenders(row.visible_to);
-  // Privacy: Siguiendo / Seguidores lists and counts only for the account owner.
-  const followingPeople = mine
-    ? (db().prepare(`SELECT p.id, p.alias, p.photo FROM follows f JOIN profiles p ON p.id = f.followed_id
-        WHERE f.follower_id = ? ORDER BY f.created_at DESC`).all(row.id) as { id: number; alias: string; photo: string }[])
-    : [];
-  const followersPeople = mine
-    ? (db().prepare(`SELECT p.id, p.alias, p.photo FROM follows f JOIN profiles p ON p.id = f.follower_id
-        WHERE f.followed_id = ? ORDER BY f.created_at DESC`).all(row.id) as { id: number; alias: string; photo: string }[])
+  // Privacy: Conexiones list and count only for the account owner (mutual accepted only).
+  const connectionsPeople = mine
+    ? (db().prepare(`
+        SELECT p.id, p.alias, p.photo, c.updated_at AS at FROM connections c
+        JOIN profiles p ON p.id = CASE WHEN c.from_id = ? THEN c.to_id ELSE c.from_id END
+        WHERE c.status = 'accepted' AND (c.from_id = ? OR c.to_id = ?)
+        ORDER BY c.updated_at DESC
+      `).all(row.id, row.id, row.id) as { id: number; alias: string; photo: string; at: string }[])
     : [];
   return {
     id: row.id,
@@ -833,17 +905,36 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     verifiedApp: Boolean(row.verified_app),
     verifiedUsers: Boolean(row.verified_users),
     verificationNote: note,
-    vouched,
     active: Boolean(row.active),
-    following: viewerId ? Boolean(db().prepare('SELECT 1 AS ok FROM follows WHERE follower_id = ? AND followed_id = ?').get(viewerId, row.id)) : false,
-    followsYou: viewerId ? Boolean(db().prepare('SELECT 1 AS ok FROM follows WHERE follower_id = ? AND followed_id = ?').get(row.id, viewerId)) : false,
-    followingPeople,
-    followersPeople,
-    followingCount: mine ? followingPeople.length : null,
-    followersCount: mine ? followersPeople.length : null,
+    connectionStatus: link as ConnectionKind,
+    connected,
+    limited: false,
+    connectionsPeople,
+    connectionsCount: mine ? connectionsPeople.length : null,
     galleryOpen: open,
     galleryCount,
     gallery
+  };
+}
+
+/** Full profile view: hide sensitive parts until mutual connection. */
+function limitedProfileView(profile: ReturnType<typeof publicProfile>, mine: boolean) {
+  if (mine || profile.connected) return { ...profile, limited: false };
+  return {
+    ...profile,
+    limited: true,
+    stylePhrases: [] as string[],
+    seeks: [] as string[],
+    styles: [] as string[],
+    bond: '',
+    limits: [] as string[],
+    interests: [] as string[],
+    bio: '',
+    reason: '',
+    because: '',
+    bars: profile.bars.slice(0, 2),
+    gallery: [] as { id: number; url: string }[],
+    galleryOpen: false,
   };
 }
 
@@ -853,16 +944,6 @@ function previewIdsOf(row: Pick<ProfileRow, 'preview_ids' | 'preview_profile_id'
     .filter((n) => Number.isFinite(n) && n > 0);
   if (row.preview_profile_id > 0 && !ids.includes(row.preview_profile_id)) ids.push(row.preview_profile_id);
   return ids;
-}
-
-function follows(followerId: number, followedId: number) {
-  return Boolean(db().prepare('SELECT 1 AS ok FROM follows WHERE follower_id = ? AND followed_id = ?').get(followerId, followedId));
-}
-
-function isMutual(a: number, b: number) {
-  const one = db().prepare('SELECT 1 AS ok FROM follows WHERE follower_id = ? AND followed_id = ?').get(a, b);
-  const two = db().prepare('SELECT 1 AS ok FROM follows WHERE follower_id = ? AND followed_id = ?').get(b, a);
-  return Boolean(one && two);
 }
 
 function canWrite(a: ProfileRow, b: ProfileRow) {
@@ -1425,12 +1506,15 @@ export function mountSway(app: Express) {
         });
       }
     }
-    const posts = postsOf(row.id, me.id);
+    const mine = row.id === me.id;
+    const profile = limitedProfileView(publicProfile(row, me.id), mine);
+    // Limited profile until mutual connection: no full posts feed.
+    const posts = mine || isConnected(me.id, row.id) ? postsOf(row.id, me.id) : [];
     res.json({
-      profile: publicProfile(row, me.id),
+      profile,
       posts,
       liked: likedBy(row.id, me.id),
-      chatOpen: row.id === me.id || canWrite(me, row),
+      chatOpen: mine || canWrite(me, row),
       viewer: publicProfile(me, me.id),
     });
   });
@@ -1501,39 +1585,57 @@ export function mountSway(app: Express) {
     res.json({ profile: publicProfile(rowById(row.id)!, viewer(req).id) });
   });
 
-  app.post('/api/sway/follow/:id', auth, (req, res) => {
-    const me = viewer(req);
-    const id = Number(req.params.id);
-    if (id === me.id) return res.status(400).json({ error: 'No te sigues a ti.' });
-    db().prepare('INSERT OR IGNORE INTO follows (follower_id, followed_id) VALUES (?, ?)').run(me.id, id);
-    res.json({ profile: publicProfile(rowById(id)!, me.id) });
-  });
+  const packPeerProfile = (peerId: number, viewerId: number) => {
+    const peer = rowById(peerId);
+    if (!peer) return null;
+    return limitedProfileView(publicProfile(peer, viewerId), peerId === viewerId);
+  };
 
-  app.post('/api/sway/vouch/:id', auth, (req, res) => {
+  app.post('/api/sway/connect/:id', auth, (req, res) => {
     const me = viewer(req);
     const id = Number(req.params.id);
     const other = rowById(id);
-    if (!other || id === me.id) return res.status(400).json({ error: 'No puedes confirmarte a ti.' });
-    if (!me.verified_app) return res.status(403).json({ error: 'El chulo naranja lo dan las cuentas que la app ya revisó.' });
-    const follows = db().prepare('SELECT 1 AS ok FROM follows WHERE follower_id = ? AND followed_id = ?').get(me.id, id);
-    if (!follows) return res.status(403).json({ error: 'Primero sigue el perfil. Así la confirmación tiene peso.' });
-    const mutual = isMutual(me.id, id);
-    const affinity = readAffinity(tasteOf(me), tasteOf(other)).score;
-    if (!mutual && affinity < 70) {
-      return res.status(403).json({
-        error: 'Confirma el trato cuando hay seguimiento mutuo o afinidad alta (70%+). Así no queda suelto.',
-      });
+    if (!other || id === me.id) return res.status(400).json({ error: 'No puedes conectar contigo.' });
+    const state = connectionState(me.id, id);
+    if (state === 'connected' || state === 'pending_out') {
+      return res.json({ profile: packPeerProfile(id, me.id) });
     }
-    db().prepare(`INSERT INTO verifications (subject_id, author_id, kind) SELECT ?, ?, 'user' WHERE NOT EXISTS (SELECT 1 FROM verifications WHERE subject_id = ? AND author_id = ? AND kind = 'user')`).run(id, me.id, id, me.id);
-    db().prepare('UPDATE profiles SET verified_users = 1 WHERE id = ?').run(id);
-    res.json({ profile: publicProfile(rowById(id)!, me.id) });
+    if (state === 'pending_in') {
+      clearConnectionPair(me.id, id);
+      upsertConnection(id, me.id, 'accepted');
+      return res.json({ profile: packPeerProfile(id, me.id) });
+    }
+    clearConnectionPair(me.id, id);
+    upsertConnection(me.id, id, 'pending');
+    res.json({ profile: packPeerProfile(id, me.id) });
   });
 
-  app.delete('/api/sway/follow/:id', auth, (req, res) => {
+  app.post('/api/sway/connect/:id/accept', auth, (req, res) => {
     const me = viewer(req);
     const id = Number(req.params.id);
-    db().prepare('DELETE FROM follows WHERE follower_id = ? AND followed_id = ?').run(me.id, id);
-    res.json({ profile: publicProfile(rowById(id)!, me.id) });
+    const other = rowById(id);
+    if (!other || id === me.id) return res.status(400).json({ error: 'Solicitud no válida.' });
+    if (connectionState(me.id, id) !== 'pending_in') {
+      return res.status(400).json({ error: 'No hay solicitud pendiente.' });
+    }
+    clearConnectionPair(me.id, id);
+    upsertConnection(id, me.id, 'accepted');
+    res.json({ profile: packPeerProfile(id, me.id), ok: true });
+  });
+
+  app.post('/api/sway/connect/:id/reject', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    if (!rowById(id) || id === me.id) return res.status(400).json({ error: 'Solicitud no válida.' });
+    clearConnectionPair(me.id, id);
+    res.json({ profile: packPeerProfile(id, me.id), ok: true });
+  });
+
+  app.delete('/api/sway/connect/:id', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    clearConnectionPair(me.id, id);
+    res.json({ profile: packPeerProfile(id, me.id), ok: true });
   });
 
   app.get('/api/sway/feed', auth, (req, res) => {
@@ -1567,16 +1669,21 @@ export function mountSway(app: Express) {
       return res.json({ events: listed, canHost });
     }
     const rows = db().prepare('SELECT * FROM posts ORDER BY created_at DESC').all() as PostRow[];
-    const followed = new Set((db().prepare('SELECT followed_id FROM follows WHERE follower_id = ?').all(me.id) as { followed_id: number }[]).map((item) => item.followed_id));
+    const connectedIds = new Set(
+      (db().prepare(`
+        SELECT CASE WHEN from_id = ? THEN to_id ELSE from_id END AS peer_id
+        FROM connections WHERE status = 'accepted' AND (from_id = ? OR to_id = ?)
+      `).all(me.id, me.id, me.id) as { peer_id: number }[]).map((item) => item.peer_id)
+    );
     const visible = rows.filter((post) => {
       if ((post.visibility || 'public') === 'private') return false;
-      if (post.author_id === me.id) return tab !== 'seguidos';
+      if (post.author_id === me.id) return tab !== 'conexiones' && tab !== 'seguidos';
       const author = rowById(post.author_id);
       if (!author) return false;
       // Público: solo perfiles que el autor eligió en «Busco y soy visible para» (+ prefs del viewer).
       if (!canSeePublicInFeed(author, me)) return false;
-      if (tab === 'seguidos') return followed.has(post.author_id);
-      return followed.has(post.author_id) || readAffinity(tasteOf(me), tasteOf(author)).score >= 70;
+      if (tab === 'conexiones' || tab === 'seguidos') return connectedIds.has(post.author_id);
+      return connectedIds.has(post.author_id) || readAffinity(tasteOf(me), tasteOf(author)).score >= 70;
     });
     res.json({ posts: visible.map((post) => postCard(post, me.id)), canHost });
   });
@@ -1649,8 +1756,8 @@ export function mountSway(app: Express) {
     ).get(id) as { id: number; host_id: number; title: string; spots: number; visibility: string; closed: number } | undefined;
     if (!event) return res.status(404).json({ error: 'Ese evento ya no está.' });
     if (event.host_id === me.id) return res.status(400).json({ error: 'Es tu casa.' });
-    if (event.visibility === 'private' && !follows(me.id, event.host_id)) {
-      return res.status(403).json({ error: 'Este evento es privado.' });
+    if (event.visibility === 'private' && !isConnected(me.id, event.host_id)) {
+      return res.status(403).json({ error: 'Este evento es privado. Solo conexiones.' });
     }
     if (event.closed) {
       return res.status(400).json({ error: 'Este evento ya está cerrado.' });
@@ -1903,8 +2010,9 @@ export function mountSway(app: Express) {
       const row = rowById(profileId);
       return row ? readAffinity(myTaste, tasteOf(row)).score : null;
     };
-    const followRows = db().prepare(`SELECT f.follower_id AS id, p.alias, p.photo, f.created_at AS at
-      FROM follows f JOIN profiles p ON p.id = f.follower_id WHERE f.followed_id = ? ORDER BY f.created_at DESC LIMIT 10`).all(me.id) as { id: number; alias: string; photo: string; at: string }[];
+    const connectRows = db().prepare(`SELECT c.from_id AS id, p.alias, p.photo, c.created_at AS at
+      FROM connections c JOIN profiles p ON p.id = c.from_id
+      WHERE c.to_id = ? AND c.status = 'pending' ORDER BY c.created_at DESC LIMIT 20`).all(me.id) as { id: number; alias: string; photo: string; at: string }[];
     const comments = db().prepare(`SELECT c.id, c.author_id AS authorId, p.alias, p.photo, c.body, c.created_at AS at
       FROM comments c
       JOIN posts po ON po.id = c.post_id
@@ -1941,16 +2049,19 @@ export function mountSway(app: Express) {
       }));
     const packed = [
       ...affinityHits,
-      ...followRows.map((item) => {
+      ...connectRows.map((item) => {
         const affinity = affinityOf(item.id);
         return {
-          id: `f${item.id}`,
+          id: `c${item.id}`,
+          fromId: item.id,
           alias: item.alias,
           photo: item.photo,
-          text: affinity !== null && affinity >= 70 ? `Te sigue · ${affinity}% afinidad` : 'Te sigue',
+          text: affinity !== null && affinity >= 70
+            ? `quiere conectar contigo · ${affinity}% afinidad`
+            : 'quiere conectar contigo',
           at: item.at,
           affinity,
-          kind: 'follow',
+          kind: 'connect',
           rank: 1
         };
       }),
@@ -2074,8 +2185,8 @@ export function mountSway(app: Express) {
 function canSeePost(post: PostRow, viewerId: number) {
   if ((post.visibility || 'public') !== 'private') return true;
   if (post.author_id === viewerId) return true;
-  // Private posts stay on the profile and are only for the author's followers.
-  return follows(viewerId, post.author_id);
+  // Private posts stay on the profile and are only for mutual connections.
+  return isConnected(viewerId, post.author_id);
 }
 
 /** Public feed: author prefs decide who sees the post (same idea as people search). */
