@@ -1922,7 +1922,6 @@ function Feed({ mode, onOpen, onCompose, onNotify }: { mode: Mode; onOpen: (id: 
   const [tab, setTab] = useState<'para-ti' | 'conexiones' | 'eventos'>('para-ti');
   const [posts, setPosts] = useState<SwayPost[]>([]);
   const [events, setEvents] = useState<SwayEvent[]>([]);
-  const [canHost, setCanHost] = useState(false);
   const [strip, setStrip] = useState<SwayPerson[]>([]);
   const [eventNote, setEventNote] = useState<{ id: number; text: string } | null>(null);
   const [askBusy, setAskBusy] = useState<number | null>(null);
@@ -1932,7 +1931,6 @@ function Feed({ mode, onOpen, onCompose, onNotify }: { mode: Mode; onOpen: (id: 
     swayApi.feed(tab, mode).then((data) => {
       setPosts(data.posts || []);
       setEvents(data.events || []);
-      setCanHost(Boolean(data.canHost));
     });
   useEffect(() => { load().catch(() => undefined); }, [tab, mode]);
   useEffect(() => { swayApi.strip().then((data) => setStrip(data.people)).catch(() => undefined); }, []);
@@ -2021,22 +2019,15 @@ function Feed({ mode, onOpen, onCompose, onNotify }: { mode: Mode; onOpen: (id: 
             <p className="mt-2 text-[0.72rem] leading-snug text-[#f3e6d4]/45">
               La dirección no se publica. «Me interesa» pide info; el anfitrión decide a quién responde.
             </p>
-            {!canHost && (
-              <p className="mt-3 text-[0.72rem] leading-snug text-[#f3e6d4]/40">
-                Puedes pedir información; abrir casa es para perfiles que pueden anfitrionar.
-              </p>
-            )}
           </div>
-          {canHost ? (
-            <button
-              type="button"
-              onClick={() => setEventSheet(true)}
-              className="sway-clay flex h-[3.35rem] w-full items-center justify-center gap-2 rounded-2xl text-[1rem] tracking-[0.05em] shadow-[0_14px_30px_rgba(0,0,0,0.35)]"
-            >
-              <Plus className="h-4 w-4" strokeWidth={1.8} />
-              Crear evento
-            </button>
-          ) : null}
+          <button
+            type="button"
+            onClick={() => setEventSheet(true)}
+            className="sway-clay flex h-[3.35rem] w-full items-center justify-center gap-2 rounded-2xl text-[1rem] tracking-[0.05em] shadow-[0_14px_30px_rgba(0,0,0,0.35)]"
+          >
+            <Plus className="h-4 w-4" strokeWidth={1.8} />
+            Crear evento
+          </button>
         </div>
       )}
       <div className="mt-5 space-y-4">
@@ -2054,20 +2045,11 @@ function Feed({ mode, onOpen, onCompose, onNotify }: { mode: Mode; onOpen: (id: 
         ))}
         {tab === 'eventos' && events.length === 0 && (
           <>
-            <div className="rounded-[1.15rem] border border-dashed border-[#d4b896]/28 bg-[#2a1014]/35 px-4 py-3">
+            <div className="rounded-[1.15rem] border border-[#d4b896]/22 bg-[#2a1014]/40 px-4 py-3">
               <p className="text-[0.62rem] tracking-[0.18em] text-[#d4b896]/80">EJEMPLOS</p>
               <p className="mt-1.5 text-[0.78rem] leading-snug text-[#f3e6d4]/48">
-                Así se ven los eventos publicados. Desaparecen cuando haya eventos reales.
+                Así se ven publicados. Desaparecen cuando haya eventos reales.
               </p>
-              {canHost && (
-                <button
-                  type="button"
-                  onClick={() => setEventSheet(true)}
-                  className="mt-3 text-[0.78rem] tracking-[0.06em] text-[#d4b896]"
-                >
-                  Crear el tuyo →
-                </button>
-              )}
             </div>
             {EXAMPLE_EVENTS.map((event) => (
               <EventCard
@@ -2696,11 +2678,6 @@ function eventMediaList(event: SwayEvent): SwayPostMedia[] {
   return [];
 }
 
-const EXAMPLE_EVENT_COVERS = [
-  'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560"><defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3a1820"/><stop offset="45%" stop-color="#1a0a0e"/><stop offset="100%" stop-color="#2c1610"/></linearGradient><radialGradient id="b" cx="70%" cy="30%" r="55%"><stop offset="0%" stop-color="#d4b896" stop-opacity="0.28"/><stop offset="100%" stop-color="#d4b896" stop-opacity="0"/></radialGradient></defs><rect width="900" height="560" fill="url(#a)"/><rect width="900" height="560" fill="url(#b)"/><circle cx="220" cy="360" r="120" fill="#4a2030" opacity="0.35"/><text x="48" y="500" fill="#d4b896" font-family="Georgia, serif" font-size="42" opacity="0.55">SWAY</text></svg>`),
-  'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560"><defs><linearGradient id="a" x1="1" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2a1218"/><stop offset="50%" stop-color="#120608"/><stop offset="100%" stop-color="#3a2418"/></linearGradient><radialGradient id="b" cx="25%" cy="25%" r="60%"><stop offset="0%" stop-color="#e7b5a4" stop-opacity="0.22"/><stop offset="100%" stop-color="#e7b5a4" stop-opacity="0"/></radialGradient></defs><rect width="900" height="560" fill="url(#a)"/><rect width="900" height="560" fill="url(#b)"/><rect x="520" y="90" width="280" height="360" rx="28" fill="#d4b896" opacity="0.08"/><text x="48" y="500" fill="#f3e6d4" font-family="Georgia, serif" font-size="42" opacity="0.4">Sala</text></svg>`),
-];
-
 const EXAMPLE_EVENTS: SwayEvent[] = [
   {
     id: -101,
@@ -2709,14 +2686,20 @@ const EXAMPLE_EVENTS: SwayEvent[] = [
     city: 'Bogotá',
     audience: 'Parejas',
     spots: 8,
-    host: 'Casa ejemplo',
+    host: 'Laura & Andrés',
     hostRole: 'couple',
-    hostPhoto: '',
+    hostPhoto: 'https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=800&q=80',
     visibility: 'public',
     description: 'Ambiente lento, conversación y música baja. Sin dirección pública.',
-    media: [{ url: EXAMPLE_EVENT_COVERS[0], kind: 'image' }],
+    media: [{
+      url: 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=1200&q=80',
+      kind: 'image',
+    }],
     asks: 3,
     asked: false,
+    remaining: 5,
+    full: false,
+    closed: false,
     mine: false,
   },
   {
@@ -2726,14 +2709,20 @@ const EXAMPLE_EVENTS: SwayEvent[] = [
     city: 'Bogotá',
     audience: 'Todos',
     spots: 12,
-    host: 'Anfitrión demo',
-    hostRole: 'couple',
-    hostPhoto: '',
-    visibility: 'private',
+    host: 'Camila',
+    hostRole: 'solo_female',
+    hostPhoto: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=800&q=80',
+    visibility: 'public',
     description: 'Cupos cortos. Pide info con «Me interesa» y el anfitrión responde.',
-    media: [{ url: EXAMPLE_EVENT_COVERS[1], kind: 'image' }],
+    media: [{
+      url: 'https://images.unsplash.com/photo-1519710164239-da123dc03ef4?auto=format&fit=crop&w=1200&q=80',
+      kind: 'image',
+    }],
     asks: 1,
     asked: false,
+    remaining: 11,
+    full: false,
+    closed: false,
     mine: false,
   },
 ];
@@ -2760,7 +2749,7 @@ function EventCard({
   const media = eventMediaList(event);
   const locked = Boolean(event.closed || event.full);
   return (
-    <article className={`overflow-hidden rounded-[1.35rem] border bg-[linear-gradient(180deg,rgba(42,16,20,0.92)_0%,rgba(18,6,8,0.96)_100%)] shadow-[0_18px_40px_rgba(0,0,0,0.28)] ${example ? 'border-dashed border-[#d4b896]/35' : 'border-[#d4b896]/22'}`}>
+    <article className="overflow-hidden rounded-[1.35rem] border border-[#d4b896]/22 bg-[linear-gradient(180deg,rgba(42,16,20,0.92)_0%,rgba(18,6,8,0.96)_100%)] shadow-[0_18px_40px_rgba(0,0,0,0.28)]">
       <div className="flex items-center justify-between gap-3 border-b border-[#d4b896]/12 px-4 py-3">
         <button type="button" onClick={onOpenHost} className="flex min-w-0 items-center gap-3 text-left" disabled={example}>
           <Face person={{ alias: event.host, photo: event.hostPhoto || '' }} size="h-9 w-9" />
@@ -2771,7 +2760,7 @@ function EventCard({
         </button>
         <div className="flex shrink-0 items-center gap-2">
           {example ? (
-            <span className="rounded-md border border-[#e7b5a4]/45 bg-[#e7b5a4]/12 px-2 py-1 text-[0.58rem] tracking-[0.16em] text-[#e7b5a4]">
+            <span className="rounded-md border border-[#e7b5a4]/50 bg-[#e7b5a4]/14 px-2 py-1 text-[0.58rem] tracking-[0.16em] text-[#e7b5a4]">
               EJEMPLO
             </span>
           ) : (
@@ -2826,16 +2815,13 @@ function EventCard({
         {example ? (
           <div className="mt-4">
             <div className="flex flex-wrap items-center gap-3">
-              <button type="button" disabled className="sway-clay h-11 rounded-2xl px-5 text-sm opacity-55">
+              <button type="button" disabled className="sway-clay h-11 rounded-2xl px-5 text-sm">
                 Me interesa
               </button>
               <span className="text-[0.68rem] tracking-[0.04em] text-[#f3e6d4]/35">
-                {event.asks} {event.asks === 1 ? 'interesado' : 'interesados'} · demo
+                {event.asks} {event.asks === 1 ? 'interesado' : 'interesados'}
               </span>
             </div>
-            <p className="mt-2 text-[0.72rem] leading-relaxed text-[#f3e6d4]/40">
-              Ejemplo visual. No envía nada real.
-            </p>
           </div>
         ) : event.mine ? (
           <div className="mt-4 space-y-3">

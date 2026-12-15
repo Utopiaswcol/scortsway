@@ -184,6 +184,12 @@ function db() {
       id INTEGER PRIMARY KEY,
       author_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
       body TEXT NOT NULL,
+      media_url TEXT NOT NULL DEFAULT '',
+      media_kind TEXT NOT NULL DEFAULT '',
+      media TEXT NOT NULL DEFAULT '[]',
+      visibility TEXT NOT NULL DEFAULT 'public',
+      pinned INTEGER NOT NULL DEFAULT 0,
+      album INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE INDEX IF NOT EXISTS posts_created_idx ON posts (created_at DESC);
@@ -201,6 +207,7 @@ function db() {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE INDEX IF NOT EXISTS comments_post_idx ON comments (post_id, created_at);
+    -- Legacy follows (pre-conexiones). Kept empty after migrateFollowsToConnections.
     CREATE TABLE IF NOT EXISTS follows (
       follower_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
       followed_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -222,6 +229,9 @@ function db() {
       sender_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
       recipient_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
       body TEXT NOT NULL,
+      media TEXT NOT NULL DEFAULT '[]',
+      delivery_state TEXT NOT NULL DEFAULT 'sent',
+      media_acceptance TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE INDEX IF NOT EXISTS messages_pair_idx ON messages (sender_id, recipient_id, created_at);
@@ -237,8 +247,17 @@ function db() {
       day TEXT NOT NULL,
       city TEXT NOT NULL,
       audience TEXT NOT NULL,
-      spots INTEGER NOT NULL
+      spots INTEGER NOT NULL,
+      visibility TEXT NOT NULL DEFAULT 'public',
+      media TEXT NOT NULL DEFAULT '[]',
+      media_url TEXT NOT NULL DEFAULT '',
+      media_kind TEXT NOT NULL DEFAULT '',
+      whatsapp TEXT NOT NULL DEFAULT '',
+      description TEXT NOT NULL DEFAULT '',
+      closed INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+    CREATE INDEX IF NOT EXISTS events_created_idx ON events (created_at DESC, id DESC);
     CREATE TABLE IF NOT EXISTS verifications (
       id INTEGER PRIMARY KEY,
       subject_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -329,6 +348,7 @@ function migrate() {
   addMessage('media', "media TEXT NOT NULL DEFAULT '[]'");
   addMessage('delivery_state', "delivery_state TEXT NOT NULL DEFAULT 'sent'");
   addMessage('media_acceptance', "media_acceptance TEXT NOT NULL DEFAULT ''");
+  // Events: visibility / media / contact — keep ADD COLUMN for existing DBs.
   const eventNames = new Set((db().prepare('PRAGMA table_info(events)').all() as { name: string }[]).map((column) => column.name));
   const addEvent = (name: string, ddl: string) => {
     if (!eventNames.has(name)) db().exec(`ALTER TABLE events ADD COLUMN ${ddl}`);
@@ -340,6 +360,16 @@ function migrate() {
   addEvent('whatsapp', "whatsapp TEXT NOT NULL DEFAULT ''");
   addEvent('description', "description TEXT NOT NULL DEFAULT ''");
   addEvent('closed', 'closed INTEGER NOT NULL DEFAULT 0');
+  addEvent('created_at', "created_at TEXT NOT NULL DEFAULT ''");
+  db().prepare(`UPDATE events SET created_at = datetime('now') WHERE created_at IS NULL OR created_at = ''`).run();
+  const legacyEventMedia = db().prepare(`SELECT id, media_url, media_kind, media FROM events
+    WHERE (media IS NULL OR media = '' OR media = '[]') AND media_url != ''`).all() as { id: number; media_url: string; media_kind: string; media: string }[];
+  const fillEventMedia = db().prepare('UPDATE events SET media = ? WHERE id = ?');
+  for (const row of legacyEventMedia) {
+    const kind = row.media_kind === 'video' ? 'video' : 'image';
+    fillEventMedia.run(JSON.stringify([{ url: row.media_url, kind }]), row.id);
+  }
+  db().exec(`CREATE INDEX IF NOT EXISTS events_created_idx ON events (created_at DESC, id DESC)`);
   db().exec(`
     CREATE TABLE IF NOT EXISTS connections (
       from_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -360,6 +390,8 @@ function migrate() {
     );
   `);
   migrateFollowsToConnections();
+  // Legacy follows → connections; keep table shell, clear orphan rows.
+  db().exec('DELETE FROM follows');
   db().prepare(`UPDATE profiles SET profile_type = CASE role
     WHEN 'solo_male' THEN 'hombre'
     WHEN 'solo_female' THEN 'mujer'
@@ -573,8 +605,30 @@ function seed() {
     post.run(ids.Javier, 'Llegué a la sala. Prefiero escribir poco y claro.');
     handle.prepare(`INSERT INTO connections (from_id, to_id, status) VALUES (?, ?, 'accepted')`).run(ids.Javier, ids.Valentina);
     handle.prepare(`INSERT INTO connections (from_id, to_id, status) VALUES (?, ?, 'pending')`).run(ids.Javier, ids['Felipe & Juliana']);
-    handle.prepare('INSERT INTO events (host_id, title, day, city, audience, spots) VALUES (?, ?, ?, ?, ?, ?)').run(ids['Laura & Andrés'], 'Cena en casa', 'Sábado, 8 pm', 'Bogotá', 'Parejas y mujeres', 8);
-    handle.prepare('INSERT INTO events (host_id, title, day, city, audience, spots) VALUES (?, ?, ?, ?, ?, ?)').run(ids.Camila, 'Tarde en La Candelaria', 'Domingo, 4 pm', 'Bogotá', 'Todos', 12);
+    const dinnerMedia = JSON.stringify([{
+      url: 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=1200&q=80',
+      kind: 'image',
+    }]);
+    const afternoonMedia = JSON.stringify([{
+      url: 'https://images.unsplash.com/photo-1519710164239-da123dc03ef4?auto=format&fit=crop&w=1200&q=80',
+      kind: 'image',
+    }]);
+    handle.prepare(
+      `INSERT INTO events (host_id, title, day, city, audience, spots, visibility, media, media_url, media_kind, description, closed, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'public', ?, ?, 'image', ?, 0, datetime('now'))`
+    ).run(
+      ids['Laura & Andrés'], 'Cena en casa', 'Sábado, 8 pm', 'Bogotá', 'Parejas', 8,
+      dinnerMedia, 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=1200&q=80',
+      'Ambiente lento, vino y conversación. Sin dirección pública.'
+    );
+    handle.prepare(
+      `INSERT INTO events (host_id, title, day, city, audience, spots, visibility, media, media_url, media_kind, description, closed, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'public', ?, ?, 'image', ?, 0, datetime('now'))`
+    ).run(
+      ids.Camila, 'Tarde en La Candelaria', 'Domingo, 4 pm', 'Bogotá', 'Todos', 12,
+      afternoonMedia, 'https://images.unsplash.com/photo-1519710164239-da123dc03ef4?auto=format&fit=crop&w=1200&q=80',
+      'Tarde pequeña, poca gente, luz baja. Pide info con «Me interesa».'
+    );
     handle.prepare('INSERT INTO messages (sender_id, recipient_id, body) VALUES (?, ?, ?)').run(ids.Valentina, ids.Javier, 'Vi tu perfil. Si quieres, empezamos por una cena.');
   }
   paintRoom();
@@ -768,6 +822,42 @@ function furnish() {
   const sofia = idOf('sofia@sway.local');
   if (sofia && connectionState(sofia, javier) === 'none') upsertConnection(sofia, javier, 'pending');
   migrateFollowsToConnections();
+  db().exec('DELETE FROM follows');
+  // Keep demo events coherent with media + description (safe upsert by title+host).
+  const ensureEvent = (
+    hostId: number,
+    title: string,
+    day: string,
+    audience: string,
+    spots: number,
+    mediaUrl: string,
+    description: string
+  ) => {
+    const mediaJson = JSON.stringify([{ url: mediaUrl, kind: 'image' }]);
+    const existing = db().prepare('SELECT id FROM events WHERE host_id = ? AND title = ?').get(hostId, title) as { id: number } | undefined;
+    if (existing) {
+      db().prepare(
+        `UPDATE events SET day = ?, audience = ?, spots = ?, visibility = 'public',
+          media = ?, media_url = ?, media_kind = 'image', description = ?, closed = 0
+         WHERE id = ?`
+      ).run(day, audience, spots, mediaJson, mediaUrl, description, existing.id);
+      return;
+    }
+    db().prepare(
+      `INSERT INTO events (host_id, title, day, city, audience, spots, visibility, media, media_url, media_kind, description, closed, created_at)
+       VALUES (?, ?, ?, 'Bogotá', ?, ?, 'public', ?, ?, 'image', ?, 0, datetime('now'))`
+    ).run(hostId, title, day, audience, spots, mediaJson, mediaUrl, description);
+  };
+  ensureEvent(
+    laura, 'Cena en casa', 'Sábado, 8 pm', 'Parejas', 8,
+    'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=1200&q=80',
+    'Ambiente lento, vino y conversación. Sin dirección pública.'
+  );
+  ensureEvent(
+    camila, 'Tarde en La Candelaria', 'Domingo, 4 pm', 'Todos', 12,
+    'https://images.unsplash.com/photo-1519710164239-da123dc03ef4?auto=format&fit=crop&w=1200&q=80',
+    'Tarde pequeña, poca gente, luz baja. Pide info con «Me interesa».'
+  );
   db().prepare('INSERT INTO messages (sender_id, recipient_id, body) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM messages WHERE sender_id = ? AND recipient_id = ? AND body = ?)').run(valentina, javier, 'Vi tu perfil. Si quieres, empezamos por una cena.', valentina, javier, 'Vi tu perfil. Si quieres, empezamos por una cena.');
   const marks = db().prepare('SELECT COUNT(*) AS n FROM verifications').get() as { n: number };
   if (marks.n > 0) return;
@@ -1654,8 +1744,8 @@ export function mountSway(app: Express) {
   app.get('/api/sway/feed', auth, (req, res) => {
     const me = viewer(req);
     const tab = String(req.query.tab || 'para-ti');
-    const actingSuper = Boolean(me.is_super) && req.header('x-sway-mode') === 'super';
-    const canHost = me.role !== 'solo_male' || actingSuper;
+    // Cualquier rol puede crear eventos públicos desde Eventos.
+    const canHost = true;
     if (tab === 'eventos') {
       const events = db().prepare(`SELECT e.id, e.title, e.day, e.city, e.audience, e.spots, e.host_id AS hostId,
         COALESCE(e.visibility, 'public') AS visibility,
@@ -1664,7 +1754,8 @@ export function mountSway(app: Express) {
         COALESCE(e.description, '') AS description,
         COALESCE(e.closed, 0) AS closed,
         p.alias AS host, p.role AS hostRole, p.photo AS hostPhoto
-        FROM events e JOIN profiles p ON p.id = e.host_id ORDER BY e.id DESC`).all() as {
+        FROM events e JOIN profiles p ON p.id = e.host_id
+        ORDER BY COALESCE(NULLIF(e.created_at, ''), datetime('now')) DESC, e.id DESC`).all() as {
         id: number; title: string; day: string; city: string; audience: string; spots: number;
         hostId: number; visibility: string; media: string; media_url: string; media_kind: string;
         whatsapp: string; description: string; closed: number; host: string; hostRole: string; hostPhoto: string;
@@ -1703,10 +1794,6 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/events', auth, (req, res) => {
     const me = viewer(req);
-    const actingSuper = Boolean(me.is_super) && req.header('x-sway-mode') === 'super';
-    if (me.role === 'solo_male' && !actingSuper) {
-      return res.status(403).json({ error: 'Un hombre solo no abre la casa. Puede pedir información en un evento.' });
-    }
     const title = String(req.body?.title || '').trim();
     const day = String(req.body?.day || '').trim();
     const description = String(req.body?.description || '').trim().slice(0, 280);
@@ -1726,8 +1813,8 @@ export function mountSway(app: Express) {
       return res.status(400).json({ error: 'El WhatsApp no es válido. Déjalo vacío o escribe solo el número.' });
     }
     const result = db().prepare(
-      `INSERT INTO events (host_id, title, day, city, audience, spots, visibility, media, media_url, media_kind, whatsapp, description, closed)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`
+      `INSERT INTO events (host_id, title, day, city, audience, spots, visibility, media, media_url, media_kind, whatsapp, description, closed, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, datetime('now'))`
     ).run(
       me.id,
       title,
