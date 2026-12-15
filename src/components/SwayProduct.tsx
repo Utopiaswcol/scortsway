@@ -452,9 +452,10 @@ export const SwayProduct: React.FC = () => {
 };
 
 function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { token: string; profile: SwayPerson; canSuper: boolean }) => void }) {
-  const [mode, setMode] = useState<'login' | 'recover'>('login');
+  const [mode, setMode] = useState<'login' | 'recover' | 'recover-code'>('login');
   const [email, setEmail] = useState('');
   const [nick, setNick] = useState('');
+  const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -467,6 +468,7 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
     setError('');
     setNote('');
     setNick('');
+    setCode('');
     setPassword('');
     setPasswordConfirm('');
     setShowPassword(false);
@@ -476,6 +478,7 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
     setMode('recover');
     setError('');
     setNote('');
+    setCode('');
     setPassword('');
     setPasswordConfirm('');
     setShowPassword(false);
@@ -493,84 +496,120 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
     }
   };
 
-  const submitRecover = async () => {
+  const submitRecoverRequest = async () => {
     if (busy) return;
     setError('');
     setNote('');
+    setBusy(true);
+    try {
+      await swayApi.recover({ email, nick });
+      setBusy(false);
+      setMode('recover-code');
+      setNote('Enviamos instrucciones a tu correo. Usa el código de 6 dígitos.');
+    } catch (err) {
+      setBusy(false);
+      setError(err instanceof Error ? err.message : 'No se pudo enviar la recuperación.');
+    }
+  };
+
+  const submitRecoverConfirm = async () => {
+    if (busy) return;
+    setError('');
     if (password !== passwordConfirm) {
       setError('Las claves deben coincidir.');
       return;
     }
     setBusy(true);
     try {
-      await swayApi.recover({ email, nick, password });
+      await swayApi.recoverConfirm({ email, code, password });
       setBusy(false);
       setNote('Clave actualizada. Ya puedes entrar.');
       setMode('login');
+      setCode('');
       setPassword('');
       setPasswordConfirm('');
       setNick('');
     } catch (err) {
       setBusy(false);
-      setError(err instanceof Error ? err.message : 'No se pudo recuperar la cuenta.');
+      setError(err instanceof Error ? err.message : 'No se pudo restablecer la clave.');
     }
   };
 
-  if (mode === 'recover') {
+  if (mode === 'recover' || mode === 'recover-code') {
     return (
       <div className="relative flex h-dvh flex-col overflow-y-auto bg-black px-6 py-8 text-white">
         <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-56" />
         <button type="button" onClick={goLogin} className="relative text-sm text-[#5b8fe8]">Volver a entrar</button>
         <h1 className="relative mt-8 font-sway text-5xl">Recuperar</h1>
         <p className="relative mt-2 text-sm text-white/60">
-          Usa el correo y el nick de tu perfil para crear una clave nueva.
+          {mode === 'recover'
+            ? 'Correo electrónico y nick del perfil. Te enviamos instrucciones a tu correo.'
+            : 'Revisa tu correo, escribe el código y elige una clave nueva.'}
         </p>
-        <label className="relative mt-8 text-sm text-white/60">Correo</label>
+        <label className="relative mt-8 text-sm text-white/60">Correo electrónico</label>
         <input
           className="sway-field mt-1"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           autoComplete="username"
           inputMode="email"
+          disabled={mode === 'recover-code'}
         />
-        <label className="relative mt-4 text-sm text-white/60">Nick del perfil</label>
-        <input
-          className="sway-field mt-1"
-          value={nick}
-          onChange={(event) => setNick(event.target.value)}
-          autoComplete="nickname"
-        />
-        <label className="relative mt-4 text-sm text-white/60">Nueva clave</label>
-        <input
-          className="sway-field mt-1"
-          type={showPassword ? 'text' : 'password'}
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          autoComplete="new-password"
-        />
-        <label className="relative mt-4 text-sm text-white/60">Confirma la clave</label>
-        <input
-          className="sway-field mt-1"
-          type={showPassword ? 'text' : 'password'}
-          value={passwordConfirm}
-          onChange={(event) => setPasswordConfirm(event.target.value)}
-          autoComplete="new-password"
-        />
-        <button
-          type="button"
-          onClick={() => setShowPassword((on) => !on)}
-          className="relative mt-2 self-start text-[0.78rem] tracking-[0.08em] text-[#5b8fe8]/75 transition-colors hover:text-[#5b8fe8]"
-        >
-          {showPassword ? 'Ocultar clave' : 'Ver clave'}
-        </button>
+        {mode === 'recover' ? (
+          <>
+            <label className="relative mt-4 text-sm text-white/60">Nick del perfil</label>
+            <input
+              className="sway-field mt-1"
+              value={nick}
+              onChange={(event) => setNick(event.target.value)}
+              autoComplete="nickname"
+            />
+          </>
+        ) : (
+          <>
+            <label className="relative mt-4 text-sm text-white/60">Código del correo</label>
+            <input
+              className="sway-field mt-1"
+              value={code}
+              onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              placeholder="6 dígitos"
+            />
+            <label className="relative mt-4 text-sm text-white/60">Nueva clave</label>
+            <input
+              className="sway-field mt-1"
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete="new-password"
+            />
+            <label className="relative mt-4 text-sm text-white/60">Confirma la clave</label>
+            <input
+              className="sway-field mt-1"
+              type={showPassword ? 'text' : 'password'}
+              value={passwordConfirm}
+              onChange={(event) => setPasswordConfirm(event.target.value)}
+              autoComplete="new-password"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((on) => !on)}
+              className="relative mt-2 self-start text-[0.78rem] tracking-[0.08em] text-[#5b8fe8]/75 transition-colors hover:text-[#5b8fe8]"
+            >
+              {showPassword ? 'Ocultar clave' : 'Ver clave'}
+            </button>
+          </>
+        )}
+        {note && <p className="relative mt-3 text-sm text-[#a8d4b4]">{note}</p>}
         {error && <p className="relative mt-3 text-sm text-[#3d7eff]">{error}</p>}
         <button
           type="button"
           disabled={busy}
           className="sway-select relative mt-8 flex h-14 w-full items-center justify-center font-sway text-lg disabled:opacity-50"
-          onClick={() => void submitRecover()}
+          onClick={() => void (mode === 'recover' ? submitRecoverRequest() : submitRecoverConfirm())}
         >
-          {busy ? '…' : 'Restablecer clave'}
+          {busy ? '…' : mode === 'recover' ? 'Enviar instrucciones' : 'Restablecer clave'}
         </button>
       </div>
     );
@@ -635,64 +674,68 @@ function WhoAreYou({ onBack: _onBack, onPick }: { onBack: () => void; onPick: (t
       setError(err instanceof Error ? err.message : 'No se pudo continuar.');
     }
   };
-  const hits: { id: ProfilePick; top: string; label: string }[] = [
-    { id: 'hombre', top: '47.4%', label: 'Hombre' },
-    { id: 'mujer', top: '56.5%', label: 'Mujer' },
-    { id: 'pareja', top: '65.6%', label: 'Pareja' },
+  const options: { id: ProfilePick; label: string }[] = [
+    { id: 'hombre', label: 'Hombre' },
+    { id: 'mujer', label: 'Mujer' },
+    { id: 'pareja', label: 'Pareja' },
   ];
   return (
-    <div className="relative mx-auto h-dvh min-h-[100svh] w-full max-w-md overflow-hidden bg-[#200308]">
-      <img
-        src="/sway-who-ref.jpg"
-        alt=""
-        width={576}
-        height={1024}
-        decoding="async"
-        fetchPriority="high"
-        draggable={false}
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
-      />
+    <div
+      className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-hidden px-8 text-[#e8eef6]"
+      style={{
+        background:
+          'radial-gradient(ellipse 120% 90% at 8% -10%, rgba(46,111,255,0.34) 0%, rgba(18,40,68,0.2) 34%, transparent 60%), linear-gradient(180deg, #16325a 0%, #122844 28%, #0b1d36 62%, #0a1628 100%)',
+      }}
+    >
       <div
-        className="pointer-events-none absolute inset-0 opacity-[0.22] mix-blend-overlay"
+        className="pointer-events-none absolute inset-0 opacity-[0.2] mix-blend-overlay"
         style={{
           backgroundImage:
             "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.7'/%3E%3C/svg%3E\")",
         }}
       />
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_85%_70%_at_8%_-4%,rgba(199,129,77,0.22)_0%,transparent_52%),radial-gradient(ellipse_90%_80%_at_50%_100%,rgba(0,0,0,0.35)_0%,transparent_55%)]" />
-      {hits.map((hit) => {
-        const on = picked === hit.id;
-        return (
-          <button
-            key={hit.id}
-            type="button"
-            aria-label={hit.label}
-            disabled={busy}
-            onClick={() => choose(hit.id)}
-            className={`absolute left-[25.5%] h-[6.8%] w-[49%] rounded-[0.35rem] transition-[box-shadow,border-color,background-color] duration-200 ${
-              on
-                ? 'border border-[#d4af37]/92 bg-black/20 shadow-[0_0_0_1px_rgba(212,175,55,0.28),0_0_18px_rgba(212,175,55,0.4)]'
-                : 'border border-[#8aa0bc]/40 bg-black/10 shadow-[inset_0_0_0_1px_rgba(138,160,188,0.1)]'
-            }`}
-            style={{ top: hit.top }}
-          />
-        );
-      })}
-      {picked && (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={confirm}
-          className="sway-select absolute bottom-[11%] left-1/2 z-10 flex h-12 w-[56%] max-w-[16.5rem] -translate-x-1/2 items-center justify-center font-sway text-[1.05rem]"
-          style={{ animation: 'swayRise 340ms ease-out' }}
+      <div className="relative flex flex-1 flex-col items-center justify-center pb-10 pt-8">
+        <h1
+          className="text-center font-sway text-[clamp(2.1rem,8vw,2.75rem)] font-medium leading-none tracking-[0.01em] text-[#e8eef6]"
+          style={{ textShadow: '0 0 18px rgba(107,158,255,0.22)' }}
         >
-          Continuar
-        </button>
-      )}
-      {error && (
-        <p className="absolute inset-x-8 bottom-[5%] z-10 text-center text-sm text-[#a8c0e0]">{error}</p>
-      )}
-      <style>{`@keyframes swayRise{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}`}</style>
+          ¿Qué eres?
+        </h1>
+        <div className="mt-10 flex w-full max-w-[18.5rem] flex-col gap-3.5">
+          {options.map((item) => {
+            const on = picked === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                disabled={busy}
+                onClick={() => choose(item.id)}
+                className={`sway-select flex min-h-[3.25rem] w-full items-center justify-center font-sway text-[1.08rem] ${
+                  on ? 'sway-select-on' : ''
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+        {picked && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void confirm()}
+            className="sway-select sway-select-on mt-10 flex h-12 w-full max-w-[18.5rem] items-center justify-center font-sway text-[1.05rem] disabled:opacity-50"
+            style={{ animation: 'swayRise 340ms ease-out' }}
+          >
+            {busy ? '…' : 'Continuar'}
+          </button>
+        )}
+        {error && <p className="mt-4 text-center text-sm text-[#a8c0e0]">{error}</p>}
+      </div>
+      <p className="relative pb-8 text-center text-[0.72rem] tracking-[0.06em] text-[#e8eef6]/42">
+        Esto define tu experiencia
+      </p>
+      <style>{`@keyframes swayRise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}`}</style>
     </div>
   );
 }
@@ -716,7 +759,7 @@ function markHonestySeen() {
 }
 
 const quizBackdrop =
-  'radial-gradient(ellipse 120% 90% at 6% -8%, rgba(200,133,78,0.48) 0%, rgba(122,42,40,0.24) 28%, transparent 58%), linear-gradient(180deg, #16325a 0%, #122844 28%, #0b1d36 62%, #0a1628 100%)';
+  'radial-gradient(ellipse 120% 90% at 8% -10%, rgba(46,111,255,0.34) 0%, rgba(18,40,68,0.2) 34%, transparent 60%), linear-gradient(180deg, #16325a 0%, #122844 28%, #0b1d36 62%, #0a1628 100%)';
 
 function AffinityQuiz({ guestType, onDone, onGuestDone }: {
   guestType?: ProfilePick;
@@ -822,7 +865,7 @@ function AffinityQuiz({ guestType, onDone, onGuestDone }: {
 
   if (loading) {
     return (
-      <div className="flex h-dvh items-center justify-center bg-[#200308] font-sway text-[#e8eef6]/70">
+      <div className="flex h-dvh items-center justify-center bg-[#0a1628] font-sway text-[#e8eef6]/70">
         Cargando…
       </div>
     );

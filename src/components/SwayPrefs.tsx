@@ -57,7 +57,7 @@ const DEFAULT_AGE_LO = 28;
 const DEFAULT_AGE_HI = 42;
 
 const quizBackdrop =
-  'radial-gradient(ellipse 120% 90% at 6% -8%, rgba(200,133,78,0.48) 0%, rgba(122,42,40,0.24) 28%, transparent 58%), linear-gradient(180deg, #16325a 0%, #122844 28%, #0b1d36 62%, #0a1628 100%)';
+  'radial-gradient(ellipse 120% 90% at 8% -10%, rgba(46,111,255,0.34) 0%, rgba(18,40,68,0.2) 34%, transparent 60%), linear-gradient(180deg, #16325a 0%, #122844 28%, #0b1d36 62%, #0a1628 100%)';
 
 function softVibrate() {
   try {

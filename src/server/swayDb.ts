@@ -10,6 +10,7 @@ import { cityName, sameCity } from '../sway/cityName';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
 import { furnishDemoProfiles } from './demoSeed';
+import { sendRecoveryEmail } from './swayMail';
 
 type ProfileType = 'hombre' | 'mujer' | 'pareja' | '';
 
@@ -307,6 +308,15 @@ function db() {
       option_label TEXT NOT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       PRIMARY KEY (user_id, block, q_index)
+    );
+    CREATE TABLE IF NOT EXISTS password_resets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      email TEXT NOT NULL,
+      code_hash TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      used INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
   migrate();
@@ -1724,27 +1734,64 @@ export function mountSway(app: Express) {
     res.json({ token: sign(user.id), profile: publicProfile(row, user.id), canSuper: Boolean(user.is_super) });
   });
 
-  /** Recover account with email + profile nick (no SMTP): set a new password. */
-  app.post('/api/sway/recover', (req, res) => {
+  /** Step 1: email + nick → send recovery instructions to that inbox. */
+  app.post('/api/sway/recover', async (req, res) => {
     const email = String(req.body?.email || '').trim().toLowerCase();
     const nick = String(req.body?.nick || '').trim();
-    const password = String(req.body?.password || '');
     if (!email || !email.includes('@')) {
       return res.status(400).json({ error: 'Escribe el correo de tu cuenta.', field: 'email' });
     }
     if (!nick) {
       return res.status(400).json({ error: 'Escribe el nick de tu perfil.', field: 'nick' });
     }
-    const passwordShape = validatePassword(password);
-    if (!passwordShape.ok) {
-      return res.status(400).json({ error: passwordShape.message, field: 'password' });
-    }
     const user = db().prepare('SELECT id FROM users WHERE email = ?').get(email) as { id: number } | undefined;
     const row = user ? rowById(user.id) : undefined;
     if (!row || row.alias.trim().toLowerCase() !== nick.toLowerCase()) {
       return res.status(400).json({ error: 'No encontramos una cuenta con esos datos.' });
     }
-    db().prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(password), row.id);
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const codeHash = hashPassword(code);
+    const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+    db().prepare('UPDATE password_resets SET used = 1 WHERE user_id = ? AND used = 0').run(row.id);
+    db().prepare(
+      'INSERT INTO password_resets (user_id, email, code_hash, expires_at) VALUES (?, ?, ?, ?)'
+    ).run(row.id, email, codeHash, expiresAt);
+    const mailed = await sendRecoveryEmail(email, code);
+    if (!mailed.ok) {
+      return res.status(503).json({ error: mailed.reason || 'No pudimos enviar el correo. Intenta más tarde.' });
+    }
+    res.json({ ok: true, sent: true });
+  });
+
+  /** Step 2: email + code from inbox + new password. */
+  app.post('/api/sway/recover/confirm', (req, res) => {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const code = String(req.body?.code || '').trim();
+    const password = String(req.body?.password || '');
+    if (!email || !email.includes('@')) {
+      return res.status(400).json({ error: 'Escribe el correo de tu cuenta.', field: 'email' });
+    }
+    if (!/^\d{6}$/.test(code)) {
+      return res.status(400).json({ error: 'Escribe el código de 6 dígitos del correo.', field: 'code' });
+    }
+    const passwordShape = validatePassword(password);
+    if (!passwordShape.ok) {
+      return res.status(400).json({ error: passwordShape.message, field: 'password' });
+    }
+    const rows = db().prepare(
+      `SELECT id, user_id, code_hash, expires_at FROM password_resets
+       WHERE email = ? AND used = 0 ORDER BY id DESC LIMIT 5`
+    ).all(email) as { id: number; user_id: number; code_hash: string; expires_at: string }[];
+    const match = rows.find((row) => checkPassword(code, row.code_hash));
+    if (!match) {
+      return res.status(400).json({ error: 'Código inválido o vencido.' });
+    }
+    if (Date.parse(match.expires_at) < Date.now()) {
+      db().prepare('UPDATE password_resets SET used = 1 WHERE id = ?').run(match.id);
+      return res.status(400).json({ error: 'Código inválido o vencido.' });
+    }
+    db().prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(password), match.user_id);
+    db().prepare('UPDATE password_resets SET used = 1 WHERE user_id = ?').run(match.user_id);
     res.json({ ok: true });
   });
 
