@@ -3232,8 +3232,8 @@ function PostCard({
     }
   };
   return (
-    <article className="sway-card rounded-[1.2rem] px-5 py-5">
-      <div className="flex items-start gap-3">
+    <article className="sway-card overflow-hidden rounded-[1.2rem] pb-2.5 pt-4">
+      <div className="flex items-start gap-3 px-4">
         <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
           <Face person={post.author} size="h-10 w-10" />
           <span className="min-w-0">
@@ -3254,10 +3254,10 @@ function PostCard({
         )}
       </div>
       {media.length === 1 && media[0].kind === 'image' && (
-        <div className="relative mt-4">
-          <img src={media[0].url} alt="" className="max-h-[26rem] w-full rounded-[1.05rem] object-cover" />
+        <div className="relative mt-3 px-1">
+          <img src={media[0].url} alt="" className="max-h-[28rem] w-full rounded-[0.85rem] object-cover" />
           {post.pinned && (
-            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-[#0a1628]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#6b9eff]">
+            <span className="absolute left-3 top-2.5 inline-flex items-center gap-1 rounded-md bg-[#0a1628]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#6b9eff]">
               <Pin className="h-3 w-3" strokeWidth={1.6} />
               FIJADO
             </span>
@@ -3265,10 +3265,10 @@ function PostCard({
         </div>
       )}
       {media.length === 1 && media[0].kind === 'video' && (
-        <div className="relative mt-4">
-          <video src={media[0].url} controls playsInline preload="metadata" className="max-h-[26rem] w-full rounded-[1.05rem] bg-black" />
+        <div className="relative mt-3 px-1">
+          <video src={media[0].url} controls playsInline preload="metadata" className="max-h-[28rem] w-full rounded-[0.85rem] bg-black" />
           {post.pinned && (
-            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-[#0a1628]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#6b9eff]">
+            <span className="absolute left-3 top-2.5 inline-flex items-center gap-1 rounded-md bg-[#0a1628]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#6b9eff]">
               <Pin className="h-3 w-3" strokeWidth={1.6} />
               FIJADO
             </span>
@@ -3276,42 +3276,50 @@ function PostCard({
         </div>
       )}
       {media.length > 1 && (
-        <div className="relative mt-4 grid grid-cols-2 gap-2">
+        <div className="relative mt-3 grid grid-cols-2 gap-1 px-1">
           {media.map((item, index) => (
-            <img key={`${index}-${item.url.slice(0, 24)}`} src={item.url} alt="" className="h-44 w-full rounded-[1rem] object-cover" />
+            <img key={`${index}-${item.url.slice(0, 24)}`} src={item.url} alt="" className="h-44 w-full rounded-[0.75rem] object-cover" />
           ))}
           {post.pinned && (
-            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-[#0a1628]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#6b9eff]">
+            <span className="absolute left-3 top-2.5 inline-flex items-center gap-1 rounded-md bg-[#0a1628]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#6b9eff]">
               <Pin className="h-3 w-3" strokeWidth={1.6} />
               FIJADO
             </span>
           )}
         </div>
       )}
-      {post.body && <p className="mt-4 text-sm leading-relaxed text-[#e8eef6]/74">{post.body}</p>}
-      {post.visibility === 'private' && <p className="mt-3 text-[0.72rem] tracking-[0.14em] text-[#6b9eff]/80">PRIVADO</p>}
-      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[#e8eef6]/52">
-        <button type="button" onClick={() => react('like')} className={post.mine === 'like' ? 'text-[#6b9eff]' : ''}>
-          <ThumbsUp className="mr-1 inline h-4 w-4" strokeWidth={1.4} />
+      {post.body && <p className="mt-2.5 px-4 text-sm leading-relaxed text-[#e8eef6]/74">{post.body}</p>}
+      {post.visibility === 'private' && <p className="mt-1.5 px-4 text-[0.72rem] tracking-[0.14em] text-[#6b9eff]/80">PRIVADO</p>}
+      <div className="mt-2 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-3 text-[0.72rem] leading-none text-[#e8eef6]/55 scrollbar-none">
+        <button
+          type="button"
+          onClick={() => react('like')}
+          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 ${post.mine === 'like' ? 'text-[#6b9eff]' : ''}`}
+        >
+          <ThumbsUp className="h-3.5 w-3.5" strokeWidth={1.4} />
           Me gusta{own && typeof post.likes === 'number' ? ` · ${post.likes}` : ''}
         </button>
-        <button type="button" onClick={() => react('dislike')} className={post.mine === 'dislike' ? 'text-[#a8c0e0]' : ''}>
-          <ThumbsDown className="mr-1 inline h-4 w-4" strokeWidth={1.4} />
+        <button
+          type="button"
+          onClick={() => react('dislike')}
+          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 ${post.mine === 'dislike' ? 'text-[#a8c0e0]' : ''}`}
+        >
+          <ThumbsDown className="h-3.5 w-3.5" strokeWidth={1.4} />
           No me gusta{own && typeof post.dislikes === 'number' ? ` · ${post.dislikes}` : ''}
         </button>
-        <button type="button" onClick={() => setOpen((value) => !value)}>
-          <MessageCircle className="mr-1 inline h-4 w-4" strokeWidth={1.4} />
+        <button type="button" onClick={() => setOpen((value) => !value)} className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5">
+          <MessageCircle className="h-3.5 w-3.5" strokeWidth={1.4} />
           {post.comments.length}
         </button>
         {!own && (
           <button
             type="button"
             onClick={() => void toggleSave()}
-            className={post.saved ? 'text-[#6b9eff]' : ''}
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 ${post.saved ? 'text-[#6b9eff]' : ''}`}
             aria-pressed={Boolean(post.saved)}
           >
             <Bookmark
-              className="mr-1 inline h-4 w-4"
+              className="h-3.5 w-3.5"
               strokeWidth={1.4}
               fill={post.saved ? 'currentColor' : 'none'}
               fillOpacity={post.saved ? 0.35 : undefined}
@@ -3321,19 +3329,29 @@ function PostCard({
         )}
         {own && (
           <>
-            <button type="button" disabled={busy} onClick={pin} className={post.pinned ? 'text-[#6b9eff]' : ''}>
-              <Pin className="mr-1 inline h-4 w-4" strokeWidth={1.4} />
-              {post.pinned ? 'Quitar fijado' : 'Fijar'}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={pin}
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 ${post.pinned ? 'text-[#6b9eff]' : ''}`}
+            >
+              <Pin className="h-3.5 w-3.5" strokeWidth={1.4} />
+              {post.pinned ? 'Quitar' : 'Fijar'}
             </button>
-            <button type="button" disabled={busy} onClick={remove} className="text-[#a8c0e0]/80">
-              <Trash2 className="mr-1 inline h-4 w-4" strokeWidth={1.4} />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={remove}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 text-[#a8c0e0]/80"
+            >
+              <Trash2 className="h-3.5 w-3.5" strokeWidth={1.4} />
               Borrar
             </button>
           </>
         )}
       </div>
       {open && (
-        <div className="mt-3.5 space-y-2.5">
+        <div className="mt-2 space-y-2 px-4">
           {post.comments.map((comment) => <p key={comment.id} className="text-sm text-[#e8eef6]/62"><span className="text-[#e8eef6]">{comment.alias}. </span>{comment.body}</p>)}
           <div className="flex gap-2">
             <input className="sway-field" value={text} onChange={(event) => setText(event.target.value)} placeholder="Comentario" />
