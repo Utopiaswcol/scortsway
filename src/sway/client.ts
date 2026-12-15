@@ -87,12 +87,25 @@ export interface SwayEvent {
   spots: number;
   host: string;
   hostRole: string;
+  hostId?: number;
+  hostPhoto?: string;
+  visibility?: 'public' | 'private';
   asks: number;
   asked: boolean;
   remaining?: number;
   full?: boolean;
   askStatus?: 'open' | 'asked' | 'waitlist' | 'full' | 'ok';
   mine: boolean;
+}
+
+export interface SwayInboxThread {
+  id: number;
+  alias: string;
+  photo: string;
+  preview: string;
+  at: string;
+  unread: boolean;
+  affinity: number | null;
 }
 
 export interface SwaySession {
@@ -206,13 +219,14 @@ export const swayApi = {
   vouch: (id: number) => call<{ profile: SwayPerson }>(`/api/sway/vouch/${id}`, { method: 'POST' }),
   unfollow: (id: number) => call<{ profile: SwayPerson }>(`/api/sway/follow/${id}`, { method: 'DELETE' }),
   feed: (tab: string, mode?: 'user' | 'super') => call<{ posts?: SwayPost[]; events?: SwayEvent[]; canHost?: boolean }>(`/api/sway/feed?tab=${tab}`, {}, mode),
-  createEvent: (body: { title: string; day: string; audience: string; spots: number }, mode?: 'user' | 'super') =>
+  createEvent: (body: { title: string; day: string; audience: string; spots?: number; visibility?: 'public' | 'private' }, mode?: 'user' | 'super') =>
     call('/api/sway/events', { method: 'POST', body: JSON.stringify(body) }, mode),
   askEvent: (id: number) =>
     call<{ ok: boolean; status: string; remaining: number; spots: number; asks: number; message: string }>(
       `/api/sway/events/${id}/ask`,
       { method: 'POST' }
     ),
+  inbox: () => call<{ threads: SwayInboxThread[] }>('/api/sway/inbox'),
   post: (body: {
     body?: string;
     media?: SwayPostMedia[];

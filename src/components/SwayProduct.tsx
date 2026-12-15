@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, CheckCheck, MapPin, MessageCircle, Paperclip, Pencil, Pin, Search, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
+import { Bell, Check, CheckCheck, MapPin, MessageCircle, Paperclip, Pencil, Pin, Search, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
 import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
 import { SwayIdentity } from './SwayIdentity';
 import { SwayPrefs } from './SwayPrefs';
-import { loadToken, saveToken, swayApi, type SwayEvent, type SwayMessage, type SwayMessageMedia, type SwayPerson, type SwayPost, type SwayPostMedia, type SwayProfileType } from '../sway/client';
+import { loadToken, saveToken, swayApi, type SwayEvent, type SwayInboxThread, type SwayMessage, type SwayMessageMedia, type SwayPerson, type SwayPost, type SwayPostMedia, type SwayProfileType } from '../sway/client';
 import { BONDS, INTERESTS, LIMITS, PRACTICES, bondLabel, readAffinity, type Taste } from '../sway/affinity';
 import { questionsFor } from '../sway/questions';
 import { questionsForAdaptive } from '../sway/adaptive';
@@ -274,10 +274,16 @@ export const SwayProduct: React.FC = () => {
           </div>
         )}
         {chatId === null && openId === null && tab === 'feed' && (
-          <Feed mode={mode} onOpen={openPerson} onCompose={openCompose} />
+          <Feed mode={mode} onOpen={openPerson} onCompose={openCompose} onNotify={() => setNotices(true)} />
         )}
         {chatId === null && openId === null && tab === 'explore' && (
           <Explore mode={mode} city={cityName(me?.city || 'Bogotá')} onOpen={openPerson} />
+        )}
+        {chatId === null && openId === null && tab === 'chat' && me && (
+          <Inbox
+            onOpen={(id) => setChatId(id)}
+            onNotify={() => setNotices(true)}
+          />
         )}
         {chatId === null && openId === null && tab === 'dual_profile' && me && (
           <div className="sway-profile-enter">
@@ -1007,7 +1013,7 @@ function ProfileView({
             Confirmar el trato
           </button>
           <p className="mt-2.5 text-[0.72rem] leading-relaxed text-[#f3e6d4]/48">
-            Das el chulo naranja de la sala: dices que conociste el trato y que esta cuenta merece confianza. Solo aparece tras seguir, con seguimiento mutuo o afinidad alta.
+            Cuándo: después de seguir, si hay seguimiento mutuo o afinidad alta (≥{VOUCH_AFFINITY_MIN}%). Por qué: das el chulo naranja de la sala — conociste el trato y esta cuenta merece confianza.
           </p>
           {vouchNote && <p className="mt-2 text-sm text-[#e7b5a4]">{vouchNote}</p>}
         </div>
@@ -1034,10 +1040,12 @@ function ProfileView({
           person.bio && <p className="text-sm leading-relaxed text-[#f3e6d4]/70">{person.bio}</p>
         )}
       </div>
-      <div className="relative mt-7 flex gap-5 overflow-x-auto border-b border-[#cbb7a4]/18 text-sm scrollbar-none">
-        {tabs.map(([tabId, label]) => (
-          <button key={tabId} type="button" onClick={() => setPanel(tabId)} className={`shrink-0 pb-2.5 tracking-[0.03em] ${panel === tabId ? 'border-b border-[#d4b896] text-[#f3e6d4]' : 'text-[#f3e6d4]/40'}`}>{label}</button>
-        ))}
+      <div className="relative -mx-5 mt-7 overflow-x-auto border-b border-[#cbb7a4]/18 text-sm scrollbar-none">
+        <div className="flex min-w-max gap-5 px-5 pr-8">
+          {tabs.map(([tabId, label]) => (
+            <button key={tabId} type="button" onClick={() => setPanel(tabId)} className={`shrink-0 pb-2.5 tracking-[0.03em] ${panel === tabId ? 'border-b border-[#d4b896] text-[#f3e6d4]' : 'text-[#f3e6d4]/40'}`}>{label}</button>
+          ))}
+        </div>
       </div>
       {panel === 'posts' && (
         <div className="relative mt-5 space-y-4">
@@ -1074,9 +1082,9 @@ function ProfileView({
                   <div key={tile.key} className="relative overflow-hidden rounded-[0.85rem]">
                     <img src={tile.url} alt="" className="aspect-square h-full w-full object-cover" />
                     {tile.pinned && (
-                      <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-md bg-[#140406]/75 px-1.5 py-0.5 text-[0.55rem] tracking-[0.12em] text-[#d4b896]">
+                      <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-md bg-[#140406]/75 px-1.5 py-0.5 text-[0.55rem] tracking-[0.14em] text-[#d4b896]">
                         <Pin className="h-2.5 w-2.5" strokeWidth={1.6} />
-                        Fijado
+                        FIJADO
                       </span>
                     )}
                   </div>
@@ -1281,7 +1289,7 @@ function Editor({ person, viewer, onSaved }: { person: SwayPerson; viewer: SwayP
   );
 }
 
-function Feed({ mode, onOpen, onCompose }: { mode: Mode; onOpen: (id: number) => void; onCompose?: () => void }) {
+function Feed({ mode, onOpen, onCompose, onNotify }: { mode: Mode; onOpen: (id: number) => void; onCompose?: () => void; onNotify?: () => void }) {
   const [tab, setTab] = useState<'para-ti' | 'seguidos' | 'eventos'>('para-ti');
   const [posts, setPosts] = useState<SwayPost[]>([]);
   const [events, setEvents] = useState<SwayEvent[]>([]);
@@ -1294,12 +1302,12 @@ function Feed({ mode, onOpen, onCompose }: { mode: Mode; onOpen: (id: number) =>
   useEffect(() => { swayApi.strip().then((data) => setStrip(data.people)).catch(() => undefined); }, []);
   const publish = async () => {
     if (draft.trim().length < 2) return;
-    await swayApi.post({ body: draft.trim().slice(0, POST_BODY_MAX) });
+    await swayApi.post({ body: draft.trim().slice(0, POST_BODY_MAX), visibility: 'public' });
     setDraft('');
     if (tab !== 'para-ti') setTab('para-ti');
     else load();
   };
-  const askPlace = async (event: SwayEvent) => {
+  const askInfo = async (event: SwayEvent) => {
     if (askBusy || event.asked || event.mine) return;
     setAskBusy(event.id);
     setEventNote(null);
@@ -1308,15 +1316,29 @@ function Feed({ mode, onOpen, onCompose }: { mode: Mode; onOpen: (id: number) =>
       setEventNote({ id: event.id, text: result.message });
       await load();
     } catch (err) {
-      setEventNote({ id: event.id, text: err instanceof Error ? err.message : 'No se pudo pedir lugar.' });
+      setEventNote({ id: event.id, text: err instanceof Error ? err.message : 'No se pudo pedir información.' });
     } finally {
       setAskBusy(null);
     }
   };
   return (
     <div className="px-5 pb-28 pt-6">
-      <p className="font-sway text-[3.15rem] leading-none tracking-[0.03em] text-[#f3e6d4]">SWAY</p>
-      <h1 className="mt-3 font-sway text-[1.55rem] font-medium tracking-[0.04em] text-[#f3e6d4]/58">Inicio</h1>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="font-sway text-[3.15rem] leading-none tracking-[0.03em] text-[#f3e6d4]">SWAY</p>
+          <h1 className="mt-3 font-sway text-[1.55rem] font-medium tracking-[0.04em] text-[#f3e6d4]/58">Inicio</h1>
+        </div>
+        {onNotify && (
+          <button
+            type="button"
+            onClick={onNotify}
+            aria-label="Notificaciones"
+            className="mt-2 flex h-11 w-11 items-center justify-center rounded-full border border-[#cbb7a4]/28 bg-[#2a1014]/55 text-[#f3e6d4]/75"
+          >
+            <Bell className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.3} />
+          </button>
+        )}
+      </div>
       <div className="scrollbar-none mt-6 flex gap-3 overflow-x-auto pb-1">
         {strip.map((person) => (
           <button key={person.id} type="button" onClick={() => onOpen(person.id)} className="sway-card w-[5rem] shrink-0 rounded-[1.15rem] px-2 py-3.5 text-center">
@@ -1348,54 +1370,58 @@ function Feed({ mode, onOpen, onCompose }: { mode: Mode; onOpen: (id: number) =>
         </div>
       )}
       <div className="mt-5 space-y-4">
-        {tab === 'eventos' && events.map((event) => {
-          const remaining = typeof event.remaining === 'number' ? event.remaining : Math.max(0, event.spots - event.asks);
-          const full = Boolean(event.full) || remaining <= 0;
-          return (
-            <article key={event.id} className="sway-card rounded-[1.2rem] p-5">
-              <div className="flex items-start justify-between gap-3">
-                <p className="min-w-0 font-sway text-3xl leading-none text-[#f3e6d4]">{event.title}</p>
-                <span className="shrink-0 rounded-full border border-[#cbb7a4]/28 px-2.5 py-1 text-[0.72rem] tabular-nums tracking-[0.04em] text-[#d4b896]">
-                  {full ? 'Sin cupos' : `${remaining} ${remaining === 1 ? 'cupo' : 'cupos'}`}
-                </span>
+        {tab === 'eventos' && events.map((event) => (
+          <article key={event.id} className="sway-card rounded-[1.2rem] p-5">
+            <div className="flex items-center gap-3">
+              <Face person={{ alias: event.host, photo: event.hostPhoto || '' }} size="h-10 w-10" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[0.95rem] text-[#f3e6d4]">{event.host}</p>
+                <p className="mt-0.5 text-[0.72rem] tracking-[0.04em] text-[#f3e6d4]/45">Evento · {event.city}</p>
               </div>
-              <p className="mt-1.5 text-sm text-[#e7b5a4]">{event.host}</p>
-              <p className="mt-2 text-sm text-[#f3e6d4]/62">{event.day} · {event.city}</p>
-              <p className="mt-1 text-sm text-[#f3e6d4]/42">
-                {event.audience} · <span className="tabular-nums">{Number(event.spots)}</span> {Number(event.spots) === 1 ? 'lugar' : 'lugares'}
-              </p>
-              {event.mine ? (
-                <p className="mt-3 text-sm text-[#f3e6d4]/62">
-                  {event.asks} {event.asks === 1 ? 'persona pidió' : 'personas pidieron'} lugar
-                  {event.asks > event.spots ? ` · ${event.asks - event.spots} en espera` : ''}.
-                </p>
+              {event.visibility === 'private' ? (
+                <span className="shrink-0 text-[0.62rem] tracking-[0.14em] text-[#d4b896]/80">PRIVADO</span>
               ) : (
-                <div className="mt-3">
-                  {event.asked ? (
-                    <p className="text-sm text-[#d4b896]/85">
-                      {event.askStatus === 'waitlist' || (full && event.asks > event.spots)
-                        ? 'En lista de espera'
-                        : 'Lugar pedido'}
-                    </p>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={askBusy === event.id}
-                      className="sway-outline h-10 rounded-2xl px-4 text-sm disabled:opacity-50"
-                      onClick={() => void askPlace(event)}
-                    >
-                      {askBusy === event.id ? 'Pidiendo…' : full ? 'Entrar a lista de espera' : 'Pedir lugar'}
-                    </button>
-                  )}
-                  {eventNote?.id === event.id && (
-                    <p className="mt-2 text-[0.78rem] leading-relaxed text-[#d4b896]/80">{eventNote.text}</p>
-                  )}
-                </div>
+                <span className="shrink-0 text-[0.62rem] tracking-[0.14em] text-[#f3e6d4]/35">PÚBLICO</span>
               )}
-            </article>
-          );
-        })}
-        {tab === 'eventos' && events.length === 0 && <p className="text-sm text-[#f3e6d4]/42">Todavía no hay casa abierta.</p>}
+            </div>
+            <p className="mt-4 font-sway text-[1.85rem] leading-snug text-[#f3e6d4]">{event.title}</p>
+            <p className="mt-2 text-sm text-[#f3e6d4]/62">{event.day}</p>
+            <p className="mt-1 text-sm text-[#f3e6d4]/42">{event.audience}</p>
+            {event.mine ? (
+              <p className="mt-3 text-sm text-[#f3e6d4]/62">
+                {event.asks === 0
+                  ? 'Todavía nadie pidió información.'
+                  : `${event.asks} ${event.asks === 1 ? 'persona pidió' : 'personas pidieron'} información.`}
+              </p>
+            ) : (
+              <div className="mt-4">
+                {event.asked ? (
+                  <p className="text-sm text-[#d4b896]/85">Pediste información</p>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={askBusy === event.id}
+                    className="sway-outline h-10 rounded-2xl px-4 text-sm disabled:opacity-50"
+                    onClick={() => void askInfo(event)}
+                  >
+                    {askBusy === event.id ? 'Enviando…' : 'Me interesa'}
+                  </button>
+                )}
+                {eventNote?.id === event.id && (
+                  <p className="mt-2 text-[0.78rem] leading-relaxed text-[#d4b896]/80">{eventNote.text}</p>
+                )}
+              </div>
+            )}
+          </article>
+        ))}
+        {tab === 'eventos' && events.length === 0 && (
+          <EmptyPublish
+            title="Todavía no hay eventos"
+            hint="Cuando alguien abra una casa, aparece aquí como una tarjeta."
+            cta="Publicar"
+            onCta={onCompose}
+          />
+        )}
         {tab !== 'eventos' && posts.map((post) => (
           <PostCard
             key={post.id}
@@ -1480,9 +1506,9 @@ function PostCard({
           </span>
         </button>
         {post.pinned && (
-          <span className="inline-flex items-center gap-1 rounded-md border border-[#d4b896]/55 bg-[#d4b896]/12 px-2.5 py-1 text-[0.68rem] tracking-[0.1em] text-[#d4b896]">
+          <span className="inline-flex items-center gap-1 rounded-md border border-[#d4b896]/55 bg-[#d4b896]/12 px-2.5 py-1 text-[0.68rem] tracking-[0.14em] text-[#d4b896]">
             <Pin className="h-3.5 w-3.5" strokeWidth={1.7} fill="currentColor" fillOpacity={0.35} />
-            Fijado
+            FIJADO
           </span>
         )}
       </div>
@@ -1490,9 +1516,9 @@ function PostCard({
         <div className="relative mt-4">
           <img src={media[0].url} alt="" className="max-h-[26rem] w-full rounded-[1.05rem] object-cover" />
           {post.pinned && (
-            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-[#140406]/78 px-2 py-1 text-[0.62rem] tracking-[0.1em] text-[#d4b896]">
+            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-[#140406]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#d4b896]">
               <Pin className="h-3 w-3" strokeWidth={1.6} />
-              Fijado
+              FIJADO
             </span>
           )}
         </div>
@@ -1501,9 +1527,9 @@ function PostCard({
         <div className="relative mt-4">
           <video src={media[0].url} controls playsInline preload="metadata" className="max-h-[26rem] w-full rounded-[1.05rem] bg-black" />
           {post.pinned && (
-            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-[#140406]/78 px-2 py-1 text-[0.62rem] tracking-[0.1em] text-[#d4b896]">
+            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-[#140406]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#d4b896]">
               <Pin className="h-3 w-3" strokeWidth={1.6} />
-              Fijado
+              FIJADO
             </span>
           )}
         </div>
@@ -1514,9 +1540,9 @@ function PostCard({
             <img key={`${index}-${item.url.slice(0, 24)}`} src={item.url} alt="" className="h-44 w-full rounded-[1rem] object-cover" />
           ))}
           {post.pinned && (
-            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-[#140406]/78 px-2 py-1 text-[0.62rem] tracking-[0.1em] text-[#d4b896]">
+            <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-[#140406]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#d4b896]">
               <Pin className="h-3 w-3" strokeWidth={1.6} />
-              Fijado
+              FIJADO
             </span>
           )}
         </div>
@@ -1939,13 +1965,52 @@ function BioLine({ bio, onSaved }: { bio: string; onSaved: (person: SwayPerson) 
   );
 }
 
+function VisibilityPick({
+  value,
+  onChange,
+}: {
+  value: 'public' | 'private';
+  onChange: (next: 'public' | 'private') => void;
+}) {
+  return (
+    <div className="rounded-[1.15rem] border border-[#d4b896]/28 bg-[linear-gradient(180deg,rgba(60,24,28,0.55)_0%,rgba(28,10,14,0.72)_100%)] p-3.5">
+      <p className="text-[0.68rem] tracking-[0.18em] text-[#d4b896]/85">VISIBILIDAD</p>
+      <div className="mt-3 grid grid-cols-2 gap-2.5">
+        <button
+          type="button"
+          onClick={() => onChange('public')}
+          className={`rounded-[0.95rem] px-3 py-3 text-left transition-shadow ${
+            value === 'public'
+              ? 'border border-[#d4b896]/85 bg-[#d4b896]/14 shadow-[0_0_0_1px_rgba(212,184,150,0.2)]'
+              : 'border border-[#cbb7a4]/18 bg-black/25'
+          }`}
+        >
+          <p className="font-sway text-[1.25rem] leading-none text-[#f3e6d4]">Público</p>
+          <p className="mt-2 text-[0.68rem] leading-snug text-[#f3e6d4]/48">Se verá en el feed</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => onChange('private')}
+          className={`rounded-[0.95rem] px-3 py-3 text-left transition-shadow ${
+            value === 'private'
+              ? 'border border-[#e7b5a4]/70 bg-[#e7b5a4]/10 shadow-[0_0_0_1px_rgba(231,181,164,0.18)]'
+              : 'border border-[#cbb7a4]/18 bg-black/25'
+          }`}
+        >
+          <p className="font-sway text-[1.25rem] leading-none text-[#f3e6d4]">Privado</p>
+          <p className="mt-2 text-[0.68rem] leading-snug text-[#f3e6d4]/48">Solo lo verán tus seguidores en tu perfil</p>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function Compose({ person, mode, onClose, onPosted }: { person: SwayPerson; mode: Mode; onClose: () => void; onPosted: () => void }) {
   const canHost = person.role !== 'solo_male' || mode === 'super';
   const [event, setEvent] = useState(false);
   const [title, setTitle] = useState('');
   const [day, setDay] = useState('');
   const [audience, setAudience] = useState('Todos');
-  const [spots, setSpots] = useState('8');
   const [note, setNote] = useState('');
   const [body, setBody] = useState('');
   const [visibility, setVisibility] = useState<'public' | 'private'>('public');
@@ -2048,11 +2113,15 @@ function Compose({ person, mode, onClose, onPosted }: { person: SwayPerson; mode
     }
   };
   const create = async () => {
+    if (busy) return;
+    setBusy(true);
+    setNote('');
     try {
-      await swayApi.createEvent({ title, day, audience, spots: Number(spots) || 8 }, mode);
+      await swayApi.createEvent({ title, day, audience, visibility }, mode);
       onPosted();
     } catch (err) {
       setNote(err instanceof Error ? err.message : 'No se pudo crear.');
+      setBusy(false);
     }
   };
   return (
@@ -2061,13 +2130,15 @@ function Compose({ person, mode, onClose, onPosted }: { person: SwayPerson; mode
         <div className="flex items-center justify-between">
           <div>
             <p className="text-[0.68rem] tracking-[0.14em] text-[#d4b896]/70">LA PUERTA</p>
-            <h2 className="font-sway text-4xl text-[#f3e6d4]">{event ? 'La casa' : 'Publicar'}</h2>
+            <h2 className="font-sway text-4xl text-[#f3e6d4]">{event ? 'Evento' : 'Publicar'}</h2>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#cbb7a4]/28 p-2"><X className="h-4 w-4" /></button>
         </div>
         {!event && (
           <div className="mt-4 space-y-3">
-            <p className="text-[0.72rem] tracking-[0.06em] text-[#d4b896]/75">{POST_LIMIT_HINT}</p>
+            <VisibilityPick value={visibility} onChange={setVisibility} />
+            <div className="h-px bg-[#cbb7a4]/14" />
+            <p className="text-[0.72rem] tracking-[0.06em] text-[#f3e6d4]/45">{POST_LIMIT_HINT}</p>
             <textarea
               className="sway-field h-24 py-3"
               maxLength={POST_BODY_MAX}
@@ -2120,54 +2191,59 @@ function Compose({ person, mode, onClose, onPosted }: { person: SwayPerson; mode
                 ))}
               </div>
             )}
-            <div className="flex gap-2">
-              <label className={`sway-select flex h-11 flex-1 items-center justify-center font-sway text-[0.98rem] ${hasVideo || photoCount >= 2 ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}>
-                {photoCount > 0 ? `Foto ${photoCount}/2` : 'Fotos'}
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="sr-only"
-                  disabled={hasVideo || photoCount >= 2}
-                  onChange={(event) => { void takeFile(event.target.files?.[0], 'image'); event.target.value = ''; }}
-                />
-              </label>
-              <label className={`sway-select flex h-11 flex-1 items-center justify-center font-sway text-[0.98rem] ${photoCount > 0 ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}>
-                Vídeo
-                <input
-                  type="file"
-                  accept="video/*"
-                  className="sr-only"
-                  disabled={photoCount > 0}
-                  onChange={(event) => { void takeFile(event.target.files?.[0], 'video'); event.target.value = ''; }}
-                />
-              </label>
+            <div>
+              <p className="mb-2 text-[0.68rem] tracking-[0.14em] text-[#f3e6d4]/38">MEDIO</p>
+              <div className="flex gap-2">
+                <label className={`sway-select flex h-11 flex-1 items-center justify-center font-sway text-[0.98rem] ${hasVideo || photoCount >= 2 ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}>
+                  {photoCount > 0 ? `Foto ${photoCount}/2` : 'Fotos'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="sr-only"
+                    disabled={hasVideo || photoCount >= 2}
+                    onChange={(event) => { void takeFile(event.target.files?.[0], 'image'); event.target.value = ''; }}
+                  />
+                </label>
+                <label className={`sway-select flex h-11 flex-1 items-center justify-center font-sway text-[0.98rem] ${photoCount > 0 ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}>
+                  Vídeo
+                  <input
+                    type="file"
+                    accept="video/*"
+                    className="sr-only"
+                    disabled={photoCount > 0}
+                    onChange={(event) => { void takeFile(event.target.files?.[0], 'video'); event.target.value = ''; }}
+                  />
+                </label>
+              </div>
             </div>
-            <div className="flex gap-2">
-              <button type="button" className={`sway-select h-11 flex-1 font-sway ${visibility === 'public' ? 'sway-select-on' : ''}`} onClick={() => setVisibility('public')}>Público</button>
-              <button type="button" className={`sway-select h-11 flex-1 font-sway ${visibility === 'private' ? 'sway-select-on' : ''}`} onClick={() => setVisibility('private')}>Privado</button>
-            </div>
-            <p className="text-xs leading-relaxed text-[#f3e6d4]/45">
-              {visibility === 'public' ? 'Se ve en Inicio y en tu perfil.' : 'Solo tú, y quien ya se sigue contigo.'} Hasta 2 fotos o 1 vídeo (máx. 15 s), sin mezclar.
-            </p>
             {reading && <p className="text-sm text-[#d4b896]/80">Preparando el archivo…</p>}
             {note && <p className="text-sm text-[#e7b5a4]">{note}</p>}
             <button type="button" className="sway-clay h-12 w-full rounded-2xl" disabled={busy || reading} onClick={publish}>
               {busy ? 'Publicando…' : reading ? 'Espera…' : 'Publicar'}
             </button>
-            {canHost ? <button type="button" className="sway-outline h-12 w-full rounded-2xl" onClick={() => { setNote(''); setEvent(true); }}>Crear un evento</button> : <p className="text-sm text-white/55">Un hombre solo no abre la casa. Puede pedir lugar en un evento.</p>}
+            {canHost ? (
+              <button type="button" className="sway-outline h-12 w-full rounded-2xl" onClick={() => { setNote(''); setEvent(true); }}>
+                Crear un evento
+              </button>
+            ) : (
+              <p className="text-sm text-white/55">Un hombre solo no abre la casa. Puede pedir información en un evento.</p>
+            )}
           </div>
         )}
         {event && (
           <div className="mt-4 space-y-3">
+            <VisibilityPick value={visibility} onChange={setVisibility} />
             <Field label="Nombre" value={title} onChange={setTitle} />
             <Field label="Día y hora" value={day} onChange={setDay} />
             <Choice title="Quién puede llegar" options={['Parejas', 'Mujeres', 'Todos']} selected={[audience]} onToggle={setAudience} />
-            <Field label="Lugares" value={spots} onChange={setSpots} inputMode="numeric" />
-            <p className="text-xs text-white/45">
-              Cupos claros (p. ej. 8 o 12 lugares). La dirección no se publica. Quien pide lugar espera tu respuesta; si se llenan, entra a lista de espera.
+            <p className="text-xs leading-relaxed text-white/45">
+              La dirección no se publica. Quien diga «Me interesa» te pide información; tú respondes cuando quieras.
             </p>
             {note && <p className="text-sm text-[#d06a45]">{note}</p>}
-            <button type="button" className="sway-clay h-12 w-full rounded-2xl" onClick={create}>Abrir la casa</button>
+            <button type="button" className="sway-clay h-12 w-full rounded-2xl disabled:opacity-50" disabled={busy} onClick={create}>
+              {busy ? 'Publicando…' : 'Publicar evento'}
+            </button>
+            <button type="button" className="text-sm text-[#f3e6d4]/50" onClick={() => { setEvent(false); setNote(''); }}>Volver al post</button>
           </div>
         )}
       </div>
@@ -2316,13 +2392,75 @@ function AdaptiveFlow({ type, onDone }: { type: ProfilePick; onDone: (profile: S
   );
 }
 
+function Inbox({ onOpen, onNotify }: { onOpen: (id: number) => void; onNotify?: () => void }) {
+  const [threads, setThreads] = useState<SwayInboxThread[]>([]);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    setLoading(true);
+    swayApi.inbox()
+      .then((data) => setThreads(data.threads || []))
+      .catch(() => setThreads([]))
+      .finally(() => setLoading(false));
+  }, []);
+  return (
+    <div className="px-5 pb-28 pt-6">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[0.68rem] tracking-[0.14em] text-[#d4b896]/70">CONVERSACIONES</p>
+          <h1 className="mt-2 font-sway text-[2.55rem] leading-none tracking-[0.02em] text-[#f3e6d4]">Mensajes</h1>
+          <p className="mt-2 text-sm text-[#f3e6d4]/48">Solo chats. Las alertas viven en Notificaciones.</p>
+        </div>
+        {onNotify && (
+          <button
+            type="button"
+            onClick={onNotify}
+            aria-label="Notificaciones"
+            className="mt-1 flex h-11 w-11 items-center justify-center rounded-full border border-[#cbb7a4]/28 bg-[#2a1014]/55 text-[#f3e6d4]/75"
+          >
+            <Bell className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.3} />
+          </button>
+        )}
+      </div>
+      <div className="mt-6 space-y-2.5">
+        {loading && <p className="text-sm text-[#f3e6d4]/42">Cargando.</p>}
+        {!loading && threads.length === 0 && (
+          <div className="sway-card rounded-[1.2rem] px-5 py-9 text-center">
+            <p className="font-sway text-[1.65rem] leading-snug text-[#f3e6d4]/88">Sin conversaciones</p>
+            <p className="mt-2 text-sm leading-relaxed text-[#f3e6d4]/48">Cuando alguien te escriba, el hilo aparece aquí.</p>
+          </div>
+        )}
+        {threads.map((thread) => (
+          <button
+            key={thread.id}
+            type="button"
+            onClick={() => onOpen(thread.id)}
+            className="sway-card flex w-full items-center gap-3.5 rounded-[1.15rem] px-3.5 py-3.5 text-left"
+          >
+            <Face person={thread} size="h-12 w-12" />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="truncate font-sway text-[1.2rem] leading-none text-[#f3e6d4]">{thread.alias}</p>
+                {thread.unread && <span className="h-2 w-2 shrink-0 rounded-full bg-[#d4b896]" />}
+              </div>
+              <p className="mt-1.5 truncate text-sm text-[#f3e6d4]/55">{thread.preview}</p>
+            </div>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Notices({ onClose }: { onClose: () => void }) {
   const [items, setItems] = useState<{ id: string; alias: string; photo: string; text: string; affinity?: number | null; kind?: string }[]>([]);
   useEffect(() => { swayApi.notices().then((data) => setItems(data.notices)).catch(() => setItems([])); }, []);
   return (
     <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col sway-notices-backdrop text-[#f3e6d4]">
       <div className="flex items-center justify-between px-5 pt-5">
-        <h2 className="font-sway text-[2.4rem] leading-none tracking-[0.02em] text-[#f3e6d4]">Notificaciones</h2>
+        <div>
+          <h2 className="font-sway text-[2.4rem] leading-none tracking-[0.02em] text-[#f3e6d4]">Notificaciones</h2>
+          <p className="mt-2 text-sm text-[#f3e6d4]/48">Alertas de la sala. Los chats están en Mensajes.</p>
+        </div>
         <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#cbb7a4]/28 p-2"><X className="h-4 w-4" /></button>
       </div>
       <div className="mt-5 space-y-3 overflow-y-auto px-5 pb-10">

@@ -317,6 +317,10 @@ function migrate() {
   addMessage('media', "media TEXT NOT NULL DEFAULT '[]'");
   addMessage('delivery_state', "delivery_state TEXT NOT NULL DEFAULT 'sent'");
   addMessage('media_acceptance', "media_acceptance TEXT NOT NULL DEFAULT ''");
+  const eventNames = new Set((db().prepare('PRAGMA table_info(events)').all() as { name: string }[]).map((column) => column.name));
+  if (!eventNames.has('visibility')) {
+    db().exec(`ALTER TABLE events ADD COLUMN visibility TEXT NOT NULL DEFAULT 'public'`);
+  }
   db().exec(`
     CREATE TABLE IF NOT EXISTS chat_limits (
       sender_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -842,6 +846,10 @@ function previewIdsOf(row: Pick<ProfileRow, 'preview_ids' | 'preview_profile_id'
     .filter((n) => Number.isFinite(n) && n > 0);
   if (row.preview_profile_id > 0 && !ids.includes(row.preview_profile_id)) ids.push(row.preview_profile_id);
   return ids;
+}
+
+function follows(followerId: number, followedId: number) {
+  return Boolean(db().prepare('SELECT 1 AS ok FROM follows WHERE follower_id = ? AND followed_id = ?').get(followerId, followedId));
 }
 
 function isMutual(a: number, b: number) {
@@ -1527,24 +1535,39 @@ export function mountSway(app: Express) {
     const actingSuper = Boolean(me.is_super) && req.header('x-sway-mode') === 'super';
     const canHost = me.role !== 'solo_male' || actingSuper;
     if (tab === 'eventos') {
-      const events = db().prepare(`SELECT e.id, e.title, e.day, e.city, e.audience, e.spots, e.host_id AS hostId, p.alias AS host, p.role AS hostRole
-        FROM events e JOIN profiles p ON p.id = e.host_id ORDER BY e.id DESC`).all() as { id: number; title: string; day: string; city: string; audience: string; spots: number; hostId: number; host: string; hostRole: string }[];
-      const listed = events.map((event) => {
-        const asks = (db().prepare('SELECT COUNT(*) AS n FROM event_requests WHERE event_id = ?').get(event.id) as { n: number }).n;
-        const asked = Boolean(db().prepare('SELECT 1 AS ok FROM event_requests WHERE event_id = ? AND user_id = ?').get(event.id, me.id));
-        const remaining = Math.max(0, event.spots - asks);
-        const full = asks >= event.spots;
-        const askStatus = asked ? (asks > event.spots ? 'waitlist' : 'asked') : full ? 'full' : 'open';
-        return {
-          ...event,
-          asks,
-          asked,
-          remaining,
-          full,
-          askStatus,
-          mine: event.hostId === me.id,
-        };
-      });
+      const events = db().prepare(`SELECT e.id, e.title, e.day, e.city, e.audience, e.spots, e.host_id AS hostId,
+        COALESCE(e.visibility, 'public') AS visibility, p.alias AS host, p.role AS hostRole, p.photo AS hostPhoto
+        FROM events e JOIN profiles p ON p.id = e.host_id ORDER BY e.id DESC`).all() as {
+        id: number; title: string; day: string; city: string; audience: string; spots: number;
+        hostId: number; visibility: string; host: string; hostRole: string; hostPhoto: string;
+      }[];
+      const listed = events
+        .filter((event) => {
+          if (event.hostId === me.id) return true;
+          if ((event.visibility || 'public') !== 'private') return true;
+          return follows(me.id, event.hostId);
+        })
+        .map((event) => {
+          const asks = (db().prepare('SELECT COUNT(*) AS n FROM event_requests WHERE event_id = ?').get(event.id) as { n: number }).n;
+          const asked = Boolean(db().prepare('SELECT 1 AS ok FROM event_requests WHERE event_id = ? AND user_id = ?').get(event.id, me.id));
+          return {
+            id: event.id,
+            title: event.title,
+            day: event.day,
+            city: event.city,
+            audience: event.audience,
+            spots: event.spots,
+            host: event.host,
+            hostRole: event.hostRole,
+            hostId: event.hostId,
+            hostPhoto: event.hostPhoto || '',
+            visibility: event.visibility === 'private' ? 'private' : 'public',
+            asks,
+            asked,
+            askStatus: asked ? 'asked' : 'open',
+            mine: event.hostId === me.id,
+          };
+        });
       return res.json({ events: listed, canHost });
     }
     const rows = db().prepare('SELECT * FROM posts ORDER BY created_at DESC').all() as PostRow[];
@@ -1563,48 +1586,54 @@ export function mountSway(app: Express) {
   app.post('/api/sway/events', auth, (req, res) => {
     const me = viewer(req);
     const actingSuper = Boolean(me.is_super) && req.header('x-sway-mode') === 'super';
-    if (me.role === 'solo_male' && !actingSuper) return res.status(403).json({ error: 'Un hombre solo no abre la casa. Puede pedir lugar en un evento.' });
+    if (me.role === 'solo_male' && !actingSuper) {
+      return res.status(403).json({ error: 'Un hombre solo no abre la casa. Puede pedir información en un evento.' });
+    }
     const title = String(req.body?.title || '').trim();
     const day = String(req.body?.day || '').trim();
     const audience = ['Parejas', 'Mujeres', 'Todos'].includes(req.body?.audience) ? req.body.audience : 'Todos';
-    const spots = Math.max(2, Math.min(30, Number(req.body?.spots) || 8));
+    const spots = Math.max(2, Math.min(30, Number(req.body?.spots) || 12));
+    const visibility = req.body?.visibility === 'private' ? 'private' : 'public';
     if (title.length < 3 || day.length < 3) return res.status(400).json({ error: 'Escribe el nombre y el día.' });
-    db().prepare('INSERT INTO events (host_id, title, day, city, audience, spots) VALUES (?, ?, ?, ?, ?, ?)').run(me.id, title, day, me.city || 'Bogotá', audience, spots);
+    db().prepare(
+      'INSERT INTO events (host_id, title, day, city, audience, spots, visibility) VALUES (?, ?, ?, ?, ?, ?, ?)'
+    ).run(me.id, title, day, me.city || 'Bogotá', audience, spots, visibility);
     res.json({ ok: true });
   });
 
   app.post('/api/sway/events/:id/ask', auth, (req, res) => {
     const me = viewer(req);
     const id = Number(req.params.id);
-    const event = db().prepare('SELECT host_id, spots FROM events WHERE id = ?').get(id) as { host_id: number; spots: number } | undefined;
+    const event = db().prepare(
+      `SELECT host_id, spots, COALESCE(visibility, 'public') AS visibility FROM events WHERE id = ?`
+    ).get(id) as { host_id: number; spots: number; visibility: string } | undefined;
     if (!event) return res.status(404).json({ error: 'Ese evento ya no está.' });
     if (event.host_id === me.id) return res.status(400).json({ error: 'Es tu casa.' });
+    if (event.visibility === 'private' && !follows(me.id, event.host_id)) {
+      return res.status(403).json({ error: 'Este evento es privado.' });
+    }
     const already = Boolean(db().prepare('SELECT 1 AS ok FROM event_requests WHERE event_id = ? AND user_id = ?').get(id, me.id));
     if (already) {
       const asks = (db().prepare('SELECT COUNT(*) AS n FROM event_requests WHERE event_id = ?').get(id) as { n: number }).n;
-      const remaining = Math.max(0, event.spots - asks);
-      const status = asks > event.spots ? 'waitlist' : 'asked';
       return res.json({
         ok: true,
-        status,
-        remaining,
+        status: 'asked',
+        remaining: Math.max(0, event.spots - asks),
         spots: event.spots,
         asks,
-        message: status === 'waitlist' ? 'Ya estás en lista de espera.' : 'Ya pediste lugar.',
+        message: 'Ya pediste información.',
       });
     }
-    const asksBefore = (db().prepare('SELECT COUNT(*) AS n FROM event_requests WHERE event_id = ?').get(id) as { n: number }).n;
     db().prepare('INSERT OR IGNORE INTO event_requests (event_id, user_id) VALUES (?, ?)').run(id, me.id);
     const asks = (db().prepare('SELECT COUNT(*) AS n FROM event_requests WHERE event_id = ?').get(id) as { n: number }).n;
-    const remaining = Math.max(0, event.spots - asks);
-    const status = asksBefore >= event.spots ? 'waitlist' : 'ok';
-    const message =
-      status === 'waitlist'
-        ? 'La casa está llena. Entraste a lista de espera.'
-        : remaining === 0
-          ? 'Lugar pedido. Era el último cupo.'
-          : `Lugar pedido. Quedan ${remaining} ${remaining === 1 ? 'lugar' : 'lugares'}.`;
-    res.json({ ok: true, status, remaining, spots: event.spots, asks, message });
+    res.json({
+      ok: true,
+      status: 'ok',
+      remaining: Math.max(0, event.spots - asks),
+      spots: event.spots,
+      asks,
+      message: 'Pediste información. El anfitrión te responderá.',
+    });
   });
 
   app.post('/api/sway/posts', auth, (req, res) => {
@@ -1809,18 +1838,11 @@ export function mountSway(app: Express) {
   app.get('/api/sway/notices', auth, (req, res) => {
     const me = viewer(req);
     const myTaste = tasteOf(me);
-    const affinityOf = (alias: string, photo: string, profileId?: number) => {
-      if (!profileId) {
-        const row = db().prepare('SELECT * FROM profiles WHERE alias = ? AND photo = ? LIMIT 1').get(alias, photo) as ProfileRow | undefined;
-        if (!row) return null;
-        return readAffinity(myTaste, tasteOf(row)).score;
-      }
+    const affinityOf = (profileId: number) => {
       const row = rowById(profileId);
       return row ? readAffinity(myTaste, tasteOf(row)).score : null;
     };
-    const messages = db().prepare(`SELECT m.id, m.sender_id AS senderId, p.alias, p.photo, m.body, m.created_at AS at
-      FROM messages m JOIN profiles p ON p.id = m.sender_id WHERE m.recipient_id = ? ORDER BY m.id DESC LIMIT 10`).all(me.id) as { id: number; senderId: number; alias: string; photo: string; body: string; at: string }[];
-    const follows = db().prepare(`SELECT f.follower_id AS id, p.alias, p.photo, f.created_at AS at
+    const followRows = db().prepare(`SELECT f.follower_id AS id, p.alias, p.photo, f.created_at AS at
       FROM follows f JOIN profiles p ON p.id = f.follower_id WHERE f.followed_id = ? ORDER BY f.created_at DESC LIMIT 10`).all(me.id) as { id: number; alias: string; photo: string; at: string }[];
     const comments = db().prepare(`SELECT c.id, c.author_id AS authorId, p.alias, p.photo, c.body, c.created_at AS at
       FROM comments c
@@ -1828,6 +1850,18 @@ export function mountSway(app: Express) {
       JOIN profiles p ON p.id = c.author_id
       WHERE po.author_id = ? AND c.author_id != ?
       ORDER BY c.id DESC LIMIT 10`).all(me.id, me.id) as { id: number; authorId: number; alias: string; photo: string; body: string; at: string }[];
+    const likes = db().prepare(`SELECT r.post_id AS postId, r.user_id AS userId, p.alias, p.photo, po.body AS postBody
+      FROM reactions r
+      JOIN posts po ON po.id = r.post_id
+      JOIN profiles p ON p.id = r.user_id
+      WHERE po.author_id = ? AND r.user_id != ? AND r.kind = 'like'
+      ORDER BY r.post_id DESC LIMIT 10`).all(me.id, me.id) as { postId: number; userId: number; alias: string; photo: string; postBody: string }[];
+    const eventAsks = db().prepare(`SELECT er.event_id AS eventId, er.user_id AS userId, p.alias, p.photo, e.title
+      FROM event_requests er
+      JOIN events e ON e.id = er.event_id
+      JOIN profiles p ON p.id = er.user_id
+      WHERE e.host_id = ? AND er.user_id != ?
+      ORDER BY er.event_id DESC LIMIT 10`).all(me.id, me.id) as { eventId: number; userId: number; alias: string; photo: string; title: string }[];
     const highAffinity = db().prepare(`SELECT u.email, u.is_super, p.* FROM profiles p JOIN users u ON u.id = p.id WHERE p.id != ? AND p.active = 1`).all(me.id) as ProfileRow[];
     const affinityHits = highAffinity
       .map((row) => ({ row, score: readAffinity(myTaste, tasteOf(row)).score }))
@@ -1846,8 +1880,8 @@ export function mountSway(app: Express) {
       }));
     const packed = [
       ...affinityHits,
-      ...follows.map((item) => {
-        const affinity = affinityOf(item.alias, item.photo, item.id);
+      ...followRows.map((item) => {
+        const affinity = affinityOf(item.id);
         return {
           id: `f${item.id}`,
           alias: item.alias,
@@ -1859,22 +1893,37 @@ export function mountSway(app: Express) {
           rank: 1
         };
       }),
-      ...messages.map((item) => {
-        const affinity = affinityOf(item.alias, item.photo, item.senderId);
-        const short = item.body.length > 72 ? `${item.body.slice(0, 70)}…` : item.body;
+      ...likes.map((item) => {
+        const affinity = affinityOf(item.userId);
+        const short = (item.postBody || 'tu post').trim();
+        const label = short.length > 40 ? `${short.slice(0, 38)}…` : short || 'tu post';
         return {
-          id: `m${item.id}`,
+          id: `l${item.postId}-${item.userId}`,
           alias: item.alias,
           photo: item.photo,
-          text: `Mensaje · ${short}`,
-          at: item.at,
+          text: `Le gustó · ${label}`,
+          at: '',
           affinity,
-          kind: 'message',
+          kind: 'like',
+          rank: 2
+        };
+      }),
+      ...eventAsks.map((item) => {
+        const affinity = affinityOf(item.userId);
+        const title = item.title.length > 42 ? `${item.title.slice(0, 40)}…` : item.title;
+        return {
+          id: `e${item.eventId}-${item.userId}`,
+          alias: item.alias,
+          photo: item.photo,
+          text: `Pidió información · ${title}`,
+          at: '',
+          affinity,
+          kind: 'event_ask',
           rank: 2
         };
       }),
       ...comments.map((item) => {
-        const affinity = affinityOf(item.alias, item.photo, item.authorId);
+        const affinity = affinityOf(item.authorId);
         const short = item.body.length > 64 ? `${item.body.slice(0, 62)}…` : item.body;
         return {
           id: `c${item.id}`,
@@ -1888,14 +1937,69 @@ export function mountSway(app: Express) {
         };
       })
     ];
-    packed.sort((a, b) => {
+    // Deduplicate by id so the same alert never appears twice.
+    const seen = new Set<string>();
+    const unique = packed.filter((item) => {
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    });
+    unique.sort((a, b) => {
       const aHot = (a.affinity ?? 0) >= 70 ? 1 : 0;
       const bHot = (b.affinity ?? 0) >= 70 ? 1 : 0;
       if (aHot !== bHot) return bHot - aHot;
       if (a.rank !== b.rank) return a.rank - b.rank;
       return String(b.at).localeCompare(String(a.at));
     });
-    res.json({ notices: packed.slice(0, 16).map(({ rank: _rank, ...rest }) => rest) });
+    res.json({ notices: unique.slice(0, 16).map(({ rank: _rank, ...rest }) => rest) });
+  });
+
+  app.get('/api/sway/inbox', auth, (req, res) => {
+    const me = viewer(req);
+    const rows = db().prepare(`
+      SELECT m.id, m.sender_id AS senderId, m.recipient_id AS recipientId, m.body, m.created_at AS at, m.media, m.delivery_state AS delivery
+      FROM messages m
+      WHERE m.sender_id = ? OR m.recipient_id = ?
+      ORDER BY m.id DESC
+      LIMIT 200
+    `).all(me.id, me.id) as {
+      id: number; senderId: number; recipientId: number; body: string; at: string; media: string; delivery: string;
+    }[];
+    const seen = new Set<number>();
+    const threads: {
+      id: number; alias: string; photo: string; preview: string; at: string; unread: boolean; affinity: number | null;
+    }[] = [];
+    const myTaste = tasteOf(me);
+    for (const row of rows) {
+      const peerId = row.senderId === me.id ? row.recipientId : row.senderId;
+      if (seen.has(peerId)) continue;
+      seen.add(peerId);
+      const peer = rowById(peerId);
+      if (!peer) continue;
+      let preview = (row.body || '').trim();
+      if (!preview) {
+        try {
+          const media = JSON.parse(row.media || '[]');
+          preview = Array.isArray(media) && media.length > 0 ? 'Foto o vídeo' : 'Conversación';
+        } catch {
+          preview = 'Conversación';
+        }
+      } else if (preview.length > 72) {
+        preview = `${preview.slice(0, 70)}…`;
+      }
+      const unread = row.recipientId === me.id && row.delivery !== 'seen';
+      threads.push({
+        id: peer.id,
+        alias: peer.alias,
+        photo: peer.photo,
+        preview,
+        at: row.at,
+        unread,
+        affinity: readAffinity(myTaste, tasteOf(peer)).score,
+      });
+      if (threads.length >= 40) break;
+    }
+    res.json({ threads });
   });
 
   app.get('/api/sway/strip', auth, (req, res) => {
@@ -1909,7 +2013,8 @@ export function mountSway(app: Express) {
 function canSeePost(post: PostRow, viewerId: number) {
   if ((post.visibility || 'public') !== 'private') return true;
   if (post.author_id === viewerId) return true;
-  return isMutual(viewerId, post.author_id);
+  // Private posts stay on the profile and are only for the author's followers.
+  return follows(viewerId, post.author_id);
 }
 
 function parsePostMedia(post: PostRow): PostMediaItem[] {

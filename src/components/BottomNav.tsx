@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, Home, Plus, Search, User } from 'lucide-react';
+import { Home, MessageCircle, Plus, Search, User } from 'lucide-react';
 import { haptics } from '../services/hapticsService';
 
 export type MainAppTab =
@@ -30,7 +30,6 @@ interface BottomNavProps {
 export const BottomNav: React.FC<BottomNavProps> = ({
   activeTab,
   setActiveTab,
-  onNotify,
   onPropose,
   onLeave,
   onHome,
@@ -91,11 +90,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
         >
           <Plus className="h-5 w-5 text-[#f3e6d4]" strokeWidth={1.35} />
         </button>
-        <button type="button" onClick={() => { haptics.selection(); onNotify?.(); }} className="flex flex-1 flex-col items-center gap-0.5 py-1">
-          <Bell className="h-[1.15rem] w-[1.15rem] text-[#f3e6d4]/42" strokeWidth={1.25} />
-          <span className="text-[8px] leading-none tracking-[0.02em] text-[#f3e6d4]/38">Notificaciones</span>
-          <span className="mt-0.5 h-px w-3 rounded-full bg-transparent" />
-        </button>
+        {item('chat', 'Mensajes', MessageCircle)}
         {item('dual_profile', 'Perfil', User)}
       </div>
     </nav>
