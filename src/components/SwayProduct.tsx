@@ -806,6 +806,139 @@ function Face({
   );
 }
 
+/** Own-profile photo: change works from the profile itself (no dark full-screen trap). */
+function OwnProfilePhoto({
+  person,
+  onSaved,
+}: {
+  person: SwayPerson;
+  onSaved: (person: SwayPerson) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [person.photo]);
+
+  const upload = async (file: File | null) => {
+    if (!file || busy) return;
+    setBusy(true);
+    setNote('');
+    try {
+      const photo = await compressProfilePhoto(file);
+      const result = await swayApi.savePhoto(photo);
+      onSaved(result.profile);
+      setFailed(false);
+      setNote('Foto actualizada.');
+      setPreviewOpen(false);
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo guardar la foto.');
+    } finally {
+      setBusy(false);
+      if (inputRef.current) inputRef.current.value = '';
+    }
+  };
+
+  return (
+    <div className="relative shrink-0">
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*,.jpg,.jpeg,.png,.webp"
+        className="hidden"
+        onChange={(event) => void upload(event.target.files?.[0] || null)}
+      />
+      <button
+        type="button"
+        onClick={() => setPreviewOpen(true)}
+        className="relative block rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4b896]/55"
+        aria-label="Ver o cambiar foto de perfil"
+      >
+        {person.photo && !failed ? (
+          <img
+            src={person.photo}
+            alt=""
+            onError={() => setFailed(true)}
+            className="sway-ring h-[6.75rem] w-[6.75rem] rounded-full object-cover"
+          />
+        ) : (
+          <span className="sway-ring flex h-[6.75rem] w-[6.75rem] items-center justify-center rounded-full bg-[#3a241c] font-sway text-3xl text-[#c4a574]">
+            {person.alias.slice(0, 1) || '?'}
+          </span>
+        )}
+        <span className="absolute bottom-0.5 right-0.5 flex h-8 w-8 items-center justify-center rounded-full border border-[#d4b896]/55 bg-[#2a1410] text-[#d4b896] shadow-[0_4px_12px_rgba(0,0,0,0.35)]">
+          <Pencil className="h-3.5 w-3.5" strokeWidth={1.7} />
+        </span>
+      </button>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => inputRef.current?.click()}
+        className="mt-2 block w-full text-center text-[0.72rem] tracking-[0.06em] text-[#d4b896] disabled:opacity-50"
+      >
+        {busy ? 'Guardando…' : 'Cambiar foto'}
+      </button>
+      {note && !previewOpen && (
+        <p className={`mt-1 max-w-[6.75rem] text-center text-[0.62rem] leading-snug ${note.includes('actualizada') ? 'text-[#a8d4b4]' : 'text-[#e7b5a4]'}`}>
+          {note}
+        </p>
+      )}
+
+      {previewOpen && (
+        <div
+          className="fixed inset-0 z-50 mx-auto flex max-w-md items-center justify-center bg-[#140406]/55 px-5 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => !busy && setPreviewOpen(false)}
+        >
+          <div
+            className="sway-card w-full max-w-[22rem] rounded-[1.35rem] border border-[#cbb7a4]/30 px-5 py-5"
+            style={{ background: 'linear-gradient(180deg, #3a1a1c 0%, #241014 100%)' }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <p className="font-sway text-[1.25rem] text-[#f3e6d4]">Tu foto</p>
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(false)}
+                aria-label="Cerrar"
+                className="rounded-full border border-[#cbb7a4]/35 p-2 text-[#f3e6d4]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mx-auto flex h-56 w-56 items-center justify-center overflow-hidden rounded-full border border-[#d4b896]/30 bg-[#2a1814]">
+              {person.photo && !failed ? (
+                <img src={person.photo} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <span className="font-sway text-6xl text-[#c4a574]">{person.alias.slice(0, 1) || '?'}</span>
+              )}
+            </div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => inputRef.current?.click()}
+              className="sway-clay mt-5 flex h-12 w-full items-center justify-center rounded-2xl text-[0.95rem] tracking-[0.04em] disabled:opacity-50"
+            >
+              {busy ? 'Guardando…' : 'Cambiar foto'}
+            </button>
+            <p className="mt-2.5 text-center text-[0.7rem] text-[#f3e6d4]/50">Elige una imagen de la galería · JPEG o PNG</p>
+            {note && (
+              <p className={`mt-2 text-center text-[0.78rem] ${note.includes('actualizada') ? 'text-[#a8d4b4]' : 'text-[#e7b5a4]'}`}>
+                {note}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Explore({ mode, city, onOpen }: { mode: Mode; city: string; onOpen: (id: number) => void }) {
   const mine = cityName(city) || 'Bogotá';
   const [picked, setPicked] = useState(mine);
@@ -1315,7 +1448,17 @@ function ProfileView({
       <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-48" />
       {onBack && <button type="button" onClick={onBack} className="relative mb-5 text-sm text-[#c4a574]">Volver</button>}
       <div className="relative flex gap-4">
-        <Face person={person} size="h-[6.75rem] w-[6.75rem]" onOpen={() => setFaceOpen(true)} />
+        {mine ? (
+          <OwnProfilePhoto
+            person={person}
+            onSaved={(next) => {
+              setData({ ...data, profile: next });
+              onSelf?.(next);
+            }}
+          />
+        ) : (
+          <Face person={person} size="h-[6.75rem] w-[6.75rem]" onOpen={() => setFaceOpen(true)} />
+        )}
         <div className="min-w-0 flex-1 pt-0.5">
           <h1 className="sway-name font-sway text-[2.05rem] leading-[1.1] tracking-[0.01em] text-[#f3e6d4]">{person.alias}</h1>
           <p className={`mt-2 text-[0.88rem] tracking-[0.02em] ${kind === 'Pareja' ? 'text-[#c4a574]/85' : 'text-[#f3e6d4]/52'}`}>{kind}</p>
@@ -1709,16 +1852,8 @@ function ProfileView({
           pinned={Boolean(lightbox.pinned)}
         />
       )}
-      {faceOpen && (
-        <ProfileFaceLightbox
-          person={person}
-          mine={Boolean(mine)}
-          onClose={() => setFaceOpen(false)}
-          onSaved={(next) => {
-            setData({ ...data, profile: next });
-            onSelf?.(next);
-          }}
-        />
+      {faceOpen && !mine && (
+        <ProfileFaceLightbox person={person} onClose={() => setFaceOpen(false)} />
       )}
       {verifyOpen && mine && (
         <VerifyRequestSheet
@@ -1838,118 +1973,42 @@ function galleryTilesFrom(person: SwayPerson, posts: SwayPost[]): GalleryTile[] 
   return tiles;
 }
 
+/** Lightweight view-only face sheet (others' profiles). Own photo uses OwnProfilePhoto. */
 function ProfileFaceLightbox({
   person,
-  mine,
   onClose,
-  onSaved,
 }: {
   person: SwayPerson;
-  mine: boolean;
+  mine?: boolean;
   onClose: () => void;
-  onSaved: (person: SwayPerson) => void;
+  onSaved?: (person: SwayPerson) => void;
 }) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState('');
-  const [preview, setPreview] = useState(person.photo || '');
-
-  useEffect(() => {
-    setPreview(person.photo || '');
-    setNote('');
-  }, [person.photo]);
-
-  const pick = async (file: File | null) => {
-    if (!file || busy) return;
-    if (!/^image\/(jpeg|jpg|png|webp)$/i.test(file.type)) {
-      setNote('Usa una foto JPEG, PNG o WebP.');
-      return;
-    }
-    setBusy(true);
-    setNote('');
-    try {
-      const photo = await compressProfilePhoto(file);
-      const result = await swayApi.savePhoto(photo);
-      setPreview(result.profile.photo);
-      onSaved(result.profile);
-      setNote('Foto actualizada.');
-    } catch (err) {
-      setNote(err instanceof Error ? err.message : 'No se pudo guardar la foto.');
-    } finally {
-      setBusy(false);
-      if (inputRef.current) inputRef.current.value = '';
-    }
-  };
-
   return (
     <div
-      className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col"
-      style={{
-        background:
-          'radial-gradient(ellipse 120% 70% at 50% -8%, rgba(200, 133, 78, 0.22) 0%, transparent 48%), linear-gradient(180deg, #3a1418 0%, #261014 42%, #1c0d10 100%)',
-      }}
+      className="fixed inset-0 z-50 mx-auto flex max-w-md items-center justify-center bg-[#140406]/55 px-5 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
+      onClick={onClose}
     >
-      <div className="flex shrink-0 items-center justify-between px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
-        <div>
-          <p className="text-[0.68rem] tracking-[0.14em] text-[#d4b896]/85">FOTO DE PERFIL</p>
-          <p className="mt-1 font-sway text-[1.35rem] leading-none text-[#f3e6d4]">{person.alias}</p>
+      <div
+        className="sway-card w-full max-w-[22rem] rounded-[1.35rem] border border-[#cbb7a4]/30 px-5 py-5"
+        style={{ background: 'linear-gradient(180deg, #3a1a1c 0%, #241014 100%)' }}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <p className="font-sway text-[1.25rem] text-[#f3e6d4]">{person.alias}</p>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#cbb7a4]/35 p-2 text-[#f3e6d4]">
+            <X className="h-4 w-4" />
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Cerrar"
-          className="rounded-full border border-[#cbb7a4]/40 bg-[#2a1814]/70 p-2.5 text-[#f3e6d4]"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-
-      <div className="relative flex min-h-0 flex-1 items-center justify-center px-5 py-3">
-        {preview ? (
-          <img
-            src={preview}
-            alt=""
-            className="max-h-full max-w-full rounded-[1.15rem] object-contain shadow-[0_12px_40px_rgba(20,4,6,0.35)] ring-1 ring-[#d4b896]/25"
-          />
-        ) : (
-          <span className="flex h-52 w-52 items-center justify-center rounded-full border border-[#c4a574]/45 bg-[#3a241c] font-sway text-6xl text-[#c4a574]">
-            {person.alias.slice(0, 1) || '?'}
-          </span>
-        )}
-      </div>
-
-      <div className="shrink-0 border-t border-[#cbb7a4]/28 bg-[#221014]/95 px-4 pb-[max(1.1rem,env(safe-area-inset-bottom))] pt-4 backdrop-blur-md">
-        {mine ? (
-          <>
-            <input
-              ref={inputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              className="hidden"
-              onChange={(event) => void pick(event.target.files?.[0] || null)}
-            />
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => inputRef.current?.click()}
-              className="sway-clay flex h-12 w-full items-center justify-center rounded-2xl text-[0.95rem] tracking-[0.04em] disabled:opacity-50"
-            >
-              {busy ? 'Guardando…' : preview ? 'Cambiar foto' : 'Subir foto'}
-            </button>
-            <p className="mt-2.5 text-center text-[0.72rem] leading-snug text-[#f3e6d4]/55">
-              JPEG, PNG o WebP · se guarda al elegirla
-            </p>
-          </>
-        ) : (
-          <p className="text-center text-[0.82rem] tracking-[0.04em] text-[#f3e6d4]/60">Vista ampliada</p>
-        )}
-        {note && (
-          <p className={`mt-2.5 text-center text-[0.8rem] ${note.includes('actualizada') ? 'text-[#a8d4b4]' : 'text-[#e7b5a4]'}`}>
-            {note}
-          </p>
-        )}
+        <div className="mx-auto flex h-56 w-56 items-center justify-center overflow-hidden rounded-full border border-[#d4b896]/30 bg-[#2a1814]">
+          {person.photo ? (
+            <img src={person.photo} alt="" className="h-full w-full object-cover" />
+          ) : (
+            <span className="font-sway text-6xl text-[#c4a574]">{person.alias.slice(0, 1) || '?'}</span>
+          )}
+        </div>
+        <p className="mt-4 text-center text-[0.78rem] text-[#f3e6d4]/50">Vista ampliada</p>
       </div>
     </div>
   );
@@ -3098,13 +3157,16 @@ function readAsData(file: File) {
 /** Keep medium/high quality for the main profile face (larger than onboarding thumbnails). */
 function compressProfilePhoto(file: File) {
   return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('No se pudo leer la foto.'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('No se pudo abrir la foto.'));
-      img.onload = () => {
-        const maxEdge = 1600;
+    if (file.size > 25 * 1024 * 1024) {
+      reject(new Error('La foto es demasiado pesada. Elige una más liviana.'));
+      return;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      try {
+        const maxEdge = 1200;
         const scale = Math.min(1, maxEdge / Math.max(img.width, img.height));
         const width = Math.max(1, Math.round(img.width * scale));
         const height = Math.max(1, Math.round(img.height * scale));
@@ -3117,12 +3179,24 @@ function compressProfilePhoto(file: File) {
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);
-        const quality = scale < 1 ? 0.88 : 0.9;
-        resolve(canvas.toDataURL('image/jpeg', quality));
-      };
-      img.src = String(reader.result || '');
+        const limit = 2_800_000;
+        for (const quality of [0.82, 0.7, 0.58, 0.45]) {
+          const dataUrl = canvas.toDataURL('image/jpeg', quality);
+          if (dataUrl.length <= limit) {
+            resolve(dataUrl);
+            return;
+          }
+        }
+        resolve(canvas.toDataURL('image/jpeg', 0.38));
+      } catch {
+        reject(new Error('No se pudo preparar la foto. Prueba JPEG o PNG.'));
+      }
     };
-    reader.readAsDataURL(file);
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('No se pudo abrir la imagen. Usa JPEG o PNG (no HEIC).'));
+    };
+    img.src = objectUrl;
   });
 }
 

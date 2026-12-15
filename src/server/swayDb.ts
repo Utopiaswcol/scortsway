@@ -1724,14 +1724,17 @@ export function mountSway(app: Express) {
     const me = viewer(req);
     const photo = String(req.body?.photo || '').trim();
     if (!photo) return res.status(400).json({ error: 'Elige una foto.' });
+    // Client always re-encodes to JPEG; accept common data-URL image prefixes.
     if (!/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(photo)) {
-      return res.status(400).json({ error: 'Usa una foto JPEG, PNG o WebP.' });
+      return res.status(400).json({ error: 'Usa una foto JPEG, PNG o WebP desde la galería.' });
     }
     if (photo.length > MAX_PROFILE_PHOTO_CHARS) {
-      return res.status(400).json({ error: 'La foto es demasiado grande. Prueba una de calidad media o alta más liviana.' });
+      return res.status(400).json({ error: 'La foto es demasiado grande. Prueba una más liviana.' });
     }
     db().prepare('UPDATE profiles SET photo = ? WHERE id = ?').run(photo, me.id);
-    res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
+    const fresh = rowById(me.id);
+    if (!fresh) return res.status(500).json({ error: 'No se pudo guardar la foto.' });
+    res.json({ profile: publicProfile(fresh, me.id) });
   });
 
   const MAX_VERIFY_PHOTO_CHARS = 4_500_000;
