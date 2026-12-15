@@ -1080,6 +1080,7 @@ function Card({ person, onOpen, showAffinityLabel = false }: { person: SwayPerso
             <div className="min-w-0 flex-1 pr-1">
               <p className="sway-name font-sway text-[1.32rem] leading-[1.2] tracking-[0.01em] text-[#f3e6d4]">{person.alias}</p>
               <Checks person={person} />
+              <PlanBadge person={person} className="mt-2" />
               <p className={`mt-3 text-[0.88rem] tracking-[0.02em] ${kind === 'Pareja' ? 'text-[#c4a574]/80' : 'text-[#f3e6d4]/55'}`}>{kind}</p>
               <p className="mt-2 inline-flex items-center gap-1 text-[0.78rem] tracking-[0.03em] text-[#f3e6d4]/38">
                 <MapPin className="h-3 w-3 shrink-0 opacity-70" strokeWidth={1.25} />
@@ -1096,6 +1097,92 @@ function Card({ person, onOpen, showAffinityLabel = false }: { person: SwayPerso
         </div>
       </div>
     </button>
+  );
+}
+
+function PlanBadge({ person, className = '' }: { person: Pick<SwayPerson, 'planSeeking' | 'planLabel'>; className?: string }) {
+  if (!person.planSeeking || !person.planLabel) return null;
+  return (
+    <span
+      className={`inline-flex items-center rounded-full border border-[#d4b896]/40 bg-[#d4b896]/10 px-2.5 py-0.5 text-[0.62rem] tracking-[0.08em] text-[#e2c89a] ${className}`}
+    >
+      {person.planLabel}
+    </span>
+  );
+}
+
+function PlanSeekControl({
+  person,
+  onSaved,
+}: {
+  person: SwayPerson;
+  onSaved: (profile: SwayPerson) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const mode = person.planSeeking || null;
+  const setMode = async (next: '' | 'hoy' | 'semana') => {
+    if (busy) return;
+    setBusy(true);
+    setNote('');
+    try {
+      const result = await swayApi.setPlan(next);
+      onSaved(result.profile);
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo actualizar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="sway-card relative mt-4 rounded-[1.05rem] px-4 py-3.5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[0.68rem] tracking-[0.12em] text-[#d4b896]/70">BUSCA PLAN</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-[#f3e6d4]/68">
+            {mode
+              ? `Activo: ${mode === 'hoy' ? 'hoy' : 'esta semana'}. Se apaga solo al vencer.`
+              : 'Enciéndelo si buscas plan para hoy o esta semana.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void setMode(mode ? '' : 'hoy')}
+          aria-pressed={Boolean(mode)}
+          className={`relative h-7 w-12 shrink-0 rounded-full border transition-colors disabled:opacity-50 ${
+            mode ? 'border-[#d4b896]/55 bg-[#d4b896]/25' : 'border-[#cbb7a4]/30 bg-[#1a0c0e]'
+          }`}
+        >
+          <span
+            className={`absolute top-0.5 h-5 w-5 rounded-full transition-all ${
+              mode ? 'left-6 bg-[#e2c89a]' : 'left-0.5 bg-[#f3e6d4]/35'
+            }`}
+          />
+        </button>
+      </div>
+      {mode && (
+        <div className="mt-3 flex gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void setMode('hoy')}
+            className={`h-9 flex-1 rounded-full text-[0.78rem] tracking-[0.04em] ${mode === 'hoy' ? 'sway-clay' : 'sway-outline'}`}
+          >
+            Hoy
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void setMode('semana')}
+            className={`h-9 flex-1 rounded-full text-[0.78rem] tracking-[0.04em] ${mode === 'semana' ? 'sway-clay' : 'sway-outline'}`}
+          >
+            Esta semana
+          </button>
+        </div>
+      )}
+      {note && <p className="mt-2 text-[0.72rem] text-[#e7b5a4]">{note}</p>}
+    </div>
   );
 }
 
@@ -1548,8 +1635,19 @@ function ProfileView({
           <p className={`mt-2 text-[0.88rem] tracking-[0.02em] ${kind === 'Pareja' ? 'text-[#c4a574]/85' : 'text-[#f3e6d4]/52'}`}>{kind}</p>
           <p className="mt-1.5 text-[0.92rem] tracking-[0.02em] text-[#f3e6d4]/62">{person.city} · {age}</p>
           <Checks person={person} />
+          <PlanBadge person={person} className="mt-2" />
         </div>
       </div>
+
+      {mine && (
+        <PlanSeekControl
+          person={person}
+          onSaved={(next) => {
+            setData({ ...data, profile: next });
+            onSelf?.(next);
+          }}
+        />
+      )}
 
       {!mine && status === 'pending_in' && (
         <div className="relative z-10 mt-4 space-y-2.5">

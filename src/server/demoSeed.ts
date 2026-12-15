@@ -472,6 +472,24 @@ export function furnishDemoProfiles(handle: DatabaseSync, hooks: DemoSeedHooks) 
     handle.prepare('UPDATE profiles SET verified_users = ? WHERE id = ?').run(userCount.n > 0 ? 1 : 0, subject);
   }
 
+  // Short “Busca plan” signals for trial liveliness
+  try {
+    handle.prepare(
+      `UPDATE profiles SET plan_seeking = '', plan_until = ''
+       WHERE id IN (SELECT id FROM users WHERE demo_seed = 1)`
+    ).run();
+    const stampPlan = handle.prepare(`UPDATE profiles SET plan_seeking = ?, plan_until = ? WHERE id = ?`);
+    for (let i = 0; i < allIds.length; i += 5) {
+      const id = allIds[i];
+      if (!id) continue;
+      const mode = i % 10 === 0 ? 'hoy' : 'semana';
+      const until = new Date(Date.now() + (mode === 'hoy' ? 14 : 80) * 3600_000).toISOString();
+      stampPlan.run(mode, until, id);
+    }
+  } catch {
+    /* older DBs without plan columns — migrate adds them on boot */
+  }
+
   for (let idx = 0; idx < specs.length; idx++) {
     const spec = specs[idx];
     const authorId = idByEmail.get(spec.email);

@@ -50,6 +50,8 @@ interface ProfileRow {
   preview_profile_id: number;
   preview_ids: string;
   adaptive_done: number;
+  plan_seeking: string;
+  plan_until: string;
 }
 
 const PREVIEW_MAX = 3;
@@ -338,6 +340,8 @@ function migrate() {
   add('preview_profile_id', 'preview_profile_id INTEGER NOT NULL DEFAULT 0');
   add('preview_ids', "preview_ids TEXT NOT NULL DEFAULT '[]'");
   add('adaptive_done', 'adaptive_done INTEGER NOT NULL DEFAULT 0');
+  add('plan_seeking', "plan_seeking TEXT NOT NULL DEFAULT ''");
+  add('plan_until', "plan_until TEXT NOT NULL DEFAULT ''");
   // Migrate single preview id into the allow-list so soft onboarding keeps working.
   const previewBackfill = db().prepare(`SELECT id, preview_profile_id, preview_ids FROM profiles WHERE preview_profile_id > 0`).all() as { id: number; preview_profile_id: number; preview_ids: string }[];
   const stampPreview = db().prepare('UPDATE profiles SET preview_ids = ? WHERE id = ?');
@@ -1093,7 +1097,71 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     pendingInvitesCount: mine ? pendingInvitesPeople.length : null,
     galleryOpen: open,
     galleryCount,
-    gallery
+    gallery,
+    ...planFieldsOf(row),
+  };
+}
+
+type PlanMode = 'hoy' | 'semana';
+
+function bogotaYmd(date = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Bogota',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+}
+
+function addDaysYmd(ymd: string, days: number) {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const utc = new Date(Date.UTC(y, m - 1, d + days));
+  const yy = utc.getUTCFullYear();
+  const mm = String(utc.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(utc.getUTCDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+/** End of calendar day in America/Bogota as UTC ISO. */
+function bogotaDayEndIso(ymd: string) {
+  const [y, m, d] = ymd.split('-').map(Number);
+  // 23:59:59.999 Bogota (UTC-5) = next day 04:59:59.999 UTC
+  return new Date(Date.UTC(y, m - 1, d + 1, 4, 59, 59, 999)).toISOString();
+}
+
+function daysUntilSundayBogota() {
+  const weekday = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Bogota',
+    weekday: 'short',
+  }).format(new Date());
+  const map: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  const day = map[weekday] ?? 0;
+  return day === 0 ? 0 : 7 - day;
+}
+
+function planUntilFor(mode: PlanMode) {
+  const today = bogotaYmd();
+  if (mode === 'hoy') return bogotaDayEndIso(today);
+  return bogotaDayEndIso(addDaysYmd(today, daysUntilSundayBogota()));
+}
+
+function activePlanMode(row: Pick<ProfileRow, 'id' | 'plan_seeking' | 'plan_until'>): PlanMode | null {
+  const mode = row.plan_seeking === 'hoy' || row.plan_seeking === 'semana' ? row.plan_seeking : null;
+  const until = String(row.plan_until || '').trim();
+  if (!mode || !until) return null;
+  if (Number.isNaN(Date.parse(until)) || Date.parse(until) < Date.now()) {
+    db().prepare(`UPDATE profiles SET plan_seeking = '', plan_until = '' WHERE id = ?`).run(row.id);
+    return null;
+  }
+  return mode;
+}
+
+function planFieldsOf(row: Pick<ProfileRow, 'id' | 'plan_seeking' | 'plan_until'>) {
+  const mode = activePlanMode(row);
+  return {
+    planSeeking: mode,
+    planLabel: mode === 'hoy' ? 'Busca plan · Hoy' : mode === 'semana' ? 'Busca plan · Esta semana' : '',
+    planUntil: mode ? String(row.plan_until || '') : '',
   };
 }
 
@@ -1749,6 +1817,20 @@ export function mountSway(app: Express) {
     db().prepare('UPDATE profiles SET photo = ? WHERE id = ?').run(photo, me.id);
     const fresh = rowById(me.id);
     if (!fresh) return res.status(500).json({ error: 'No se pudo guardar la foto.' });
+    res.json({ profile: publicProfile(fresh, me.id) });
+  });
+
+  app.post('/api/sway/plan', auth, (req, res) => {
+    const me = viewer(req);
+    const raw = String(req.body?.mode ?? req.body?.planSeeking ?? '').trim().toLowerCase();
+    const mode = raw === 'hoy' || raw === 'semana' ? raw : '';
+    if (!mode) {
+      db().prepare(`UPDATE profiles SET plan_seeking = '', plan_until = '' WHERE id = ?`).run(me.id);
+    } else {
+      db().prepare(`UPDATE profiles SET plan_seeking = ?, plan_until = ? WHERE id = ?`).run(mode, planUntilFor(mode), me.id);
+    }
+    const fresh = rowById(me.id);
+    if (!fresh) return res.status(500).json({ error: 'No se pudo guardar el plan.' });
     res.json({ profile: publicProfile(fresh, me.id) });
   });
 

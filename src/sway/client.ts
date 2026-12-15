@@ -61,6 +61,10 @@ export interface SwayPerson {
   galleryOpen: boolean;
   galleryCount: number;
   gallery: { id: number; url: string }[];
+  /** Active short plan signal: hoy | semana | null */
+  planSeeking?: 'hoy' | 'semana' | null;
+  planLabel?: string;
+  planUntil?: string;
 }
 
 export interface SwayPostMedia {
@@ -221,6 +225,8 @@ export const swayApi = {
     call<{ profile: SwayPerson }>('/api/sway/bio', { method: 'POST', body: JSON.stringify({ bio }) }),
   savePhoto: (photo: string) =>
     call<{ profile: SwayPerson }>('/api/sway/photo', { method: 'POST', body: JSON.stringify({ photo }) }),
+  setPlan: (mode: '' | 'hoy' | 'semana') =>
+    call<{ profile: SwayPerson }>('/api/sway/plan', { method: 'POST', body: JSON.stringify({ mode }) }),
   requestVerify: (photo: string) =>
     call<{ ok: boolean; status: string; requestId?: number; profile: SwayPerson }>('/api/sway/verify/request', {
       method: 'POST',
