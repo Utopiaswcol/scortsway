@@ -24,17 +24,27 @@
   </head>
   <body>
     <div id="root"></div>
+    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
     <script>
       (function () {
-        var BUILD = 'sway-168';
+        var BUILD = 'sway-169';
         try {
           var seen = localStorage.getItem('sway_build');
           var url = new URL(location.href);
           var urlBuild = url.searchParams.get('v');
+          // Always ask the SW to check for updates (helps stuck phone PWAs).
+          if (navigator.serviceWorker) {
+            navigator.serviceWorker.getRegistration().then(function (reg) {
+              if (reg) reg.update();
+            }).catch(function () {});
+          }
           if (seen === BUILD && urlBuild === BUILD) return;
           localStorage.setItem('sway_build', BUILD);
           var done = function () {
             url.searchParams.set('v', BUILD);
+            // Bust bfcache / installed PWA shell on phones.
+            url.searchParams.set('_t', String(Date.now()));
             location.replace(url.toString());
           };
           var clear = Promise.resolve();

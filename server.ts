@@ -742,8 +742,45 @@ except Exception as e:
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), "dist");
-    app.use(express.static(distPath));
+    // Phone PWAs were stuck on old shells: never cache the HTML / SW / manifest.
+    app.use((req, res, next) => {
+      const p = req.path || "";
+      if (
+        p === "/" ||
+        p === "/index.html" ||
+        p === "/manifest.json" ||
+        p.endsWith("sw.js") ||
+        p.includes("workbox") ||
+        p.includes("registerSW")
+      ) {
+        res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+        res.setHeader("Pragma", "no-cache");
+        res.setHeader("Expires", "0");
+      }
+      next();
+    });
+    app.use(
+      express.static(distPath, {
+        setHeaders(res, filePath) {
+          const base = path.basename(filePath);
+          if (
+            base === "index.html" ||
+            base === "manifest.json" ||
+            base.endsWith("sw.js") ||
+            base.includes("workbox") ||
+            base.includes("registerSW")
+          ) {
+            res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+            res.setHeader("Pragma", "no-cache");
+            res.setHeader("Expires", "0");
+          }
+        },
+      })
+    );
     app.get("*", (req, res) => {
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+      res.setHeader("Pragma", "no-cache");
+      res.setHeader("Expires", "0");
       res.sendFile(path.join(distPath, "index.html"));
     });
   }

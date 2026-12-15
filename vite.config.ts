@@ -103,7 +103,7 @@ export default defineConfig(() => {
           theme_color: '#0a1628',
           background_color: '#0a1628',
           display: 'standalone',
-          start_url: '/',
+          start_url: '/?v=sway-169',
           scope: '/',
           icons: [
             {
@@ -131,27 +131,27 @@ export default defineConfig(() => {
           cleanupOutdatedCaches: true,
           clientsClaim: true,
           skipWaiting: true,
+          // Mobile PWAs were stuck on old shells — always hit network for HTML.
           runtimeCaching: [
             {
               urlPattern: ({ request }) => request.mode === 'navigate',
-              handler: 'NetworkFirst',
+              handler: 'NetworkOnly',
               options: {
-                cacheName: 'sway-pages-168',
-                networkTimeoutSeconds: 3,
+                cacheName: 'sway-pages-169',
               },
             },
             {
               urlPattern: ({ request }) => request.destination === 'script' || request.destination === 'style',
               handler: 'NetworkFirst',
               options: {
-                cacheName: 'sway-assets-168',
+                cacheName: 'sway-assets-169',
+                networkTimeoutSeconds: 2,
               },
             },
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module'
+          enabled: false,
         }
       })
     ],
