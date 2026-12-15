@@ -51,17 +51,26 @@ export interface SwayPerson {
   gallery: { id: number; url: string }[];
 }
 
+export interface SwayPostMedia {
+  url: string;
+  kind: 'image' | 'video';
+}
+
 export interface SwayPost {
   id: number;
   body: string;
   at: string;
   author: { id: number; alias: string; photo: string; affinity: number | null };
+  /** True when the viewer is the post author. */
+  own?: boolean;
+  pinned?: boolean;
   /** Author-only; null for everyone else. */
   likes: number | null;
   /** Author-only; null for everyone else. */
   dislikes: number | null;
   mine: 'like' | 'dislike' | null;
   comments: { id: number; body: string; alias: string }[];
+  media?: SwayPostMedia[];
   mediaUrl?: string;
   mediaKind?: '' | 'image' | 'video';
   visibility?: 'public' | 'private';
@@ -195,8 +204,20 @@ export const swayApi = {
   createEvent: (body: { title: string; day: string; audience: string; spots: number }, mode?: 'user' | 'super') =>
     call('/api/sway/events', { method: 'POST', body: JSON.stringify(body) }, mode),
   askEvent: (id: number) => call(`/api/sway/events/${id}/ask`, { method: 'POST' }),
-  post: (body: { body?: string; mediaUrl?: string; mediaKind?: '' | 'image' | 'video'; visibility?: 'public' | 'private' }) =>
-    call<{ post: SwayPost }>('/api/sway/posts', { method: 'POST', body: JSON.stringify(body) }),
+  post: (body: {
+    body?: string;
+    media?: SwayPostMedia[];
+    mediaUrl?: string;
+    mediaKind?: '' | 'image' | 'video';
+    visibility?: 'public' | 'private';
+  }) => call<{ post: SwayPost }>('/api/sway/posts', { method: 'POST', body: JSON.stringify(body) }),
+  deletePost: (id: number) =>
+    call<{ ok: boolean; id: number }>(`/api/sway/posts/${id}`, { method: 'DELETE' }),
+  pinPost: (id: number, pinned?: boolean) =>
+    call<{ post: SwayPost }>(`/api/sway/posts/${id}/pin`, {
+      method: 'POST',
+      body: JSON.stringify(pinned === undefined ? {} : { pinned }),
+    }),
   react: (id: number, kind: 'like' | 'dislike') =>
     call<{ post: SwayPost }>(`/api/sway/posts/${id}/react`, { method: 'POST', body: JSON.stringify({ kind }) }),
   comment: (id: number, body: string) =>

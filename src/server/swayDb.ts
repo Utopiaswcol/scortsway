@@ -50,6 +50,11 @@ interface ProfileRow {
   adaptive_done: number;
 }
 
+interface PostMediaItem {
+  url: string;
+  kind: 'image' | 'video';
+}
+
 interface PostRow {
   id: number;
   author_id: number;
@@ -57,8 +62,14 @@ interface PostRow {
   created_at: string;
   media_url: string;
   media_kind: string;
+  media: string;
   visibility: string;
+  pinned: number;
 }
+
+const POST_BODY_MAX = 140;
+const MAX_POST_PHOTOS = 2;
+const MAX_POST_MEDIA_CHARS = 12_000_000;
 
 const SEEK_GENDERS = ['hombres', 'mujeres', 'parejas'] as const;
 
@@ -275,7 +286,16 @@ function migrate() {
   };
   addPost('media_url', "media_url TEXT NOT NULL DEFAULT ''");
   addPost('media_kind', "media_kind TEXT NOT NULL DEFAULT ''");
+  addPost('media', "media TEXT NOT NULL DEFAULT '[]'");
   addPost('visibility', "visibility TEXT NOT NULL DEFAULT 'public'");
+  addPost('pinned', 'pinned INTEGER NOT NULL DEFAULT 0');
+  const legacyMedia = db().prepare(`SELECT id, media_url, media_kind, media FROM posts
+    WHERE (media IS NULL OR media = '' OR media = '[]') AND media_url != ''`).all() as { id: number; media_url: string; media_kind: string; media: string }[];
+  const fillMedia = db().prepare('UPDATE posts SET media = ? WHERE id = ?');
+  for (const row of legacyMedia) {
+    const kind = row.media_kind === 'video' ? 'video' : 'image';
+    fillMedia.run(JSON.stringify([{ url: row.media_url, kind }]), row.id);
+  }
   const messageNames = new Set((db().prepare('PRAGMA table_info(messages)').all() as { name: string }[]).map((column) => column.name));
   const addMessage = (name: string, ddl: string) => {
     if (!messageNames.has(name)) db().exec(`ALTER TABLE messages ADD COLUMN ${ddl}`);
@@ -515,12 +535,21 @@ function furnish() {
   photo.run(javier, javierCafe, javier, javierCafe);
   photo.run(javier, javierCity, javier, javierCity);
   const ensurePost = (authorId: number, body: string, mediaUrl = '', mediaKind = '', visibility = 'public') => {
+    const mediaJson = mediaUrl
+      ? JSON.stringify([{ url: mediaUrl, kind: mediaKind === 'video' ? 'video' : 'image' }])
+      : '[]';
     const exists = db().prepare('SELECT id FROM posts WHERE author_id = ? AND body = ?').get(authorId, body) as { id: number } | undefined;
     if (exists) {
-      db().prepare('UPDATE posts SET media_url = ?, media_kind = ?, visibility = ? WHERE id = ?').run(mediaUrl, mediaKind, visibility, exists.id);
+      db().prepare('UPDATE posts SET media_url = ?, media_kind = ?, media = ?, visibility = ? WHERE id = ?').run(
+        mediaUrl, mediaKind, mediaJson, visibility, exists.id
+      );
       return exists.id;
     }
-    return Number(db().prepare('INSERT INTO posts (author_id, body, media_url, media_kind, visibility) VALUES (?, ?, ?, ?, ?)').run(authorId, body, mediaUrl, mediaKind, visibility).lastInsertRowid);
+    return Number(
+      db().prepare('INSERT INTO posts (author_id, body, media_url, media_kind, media, visibility) VALUES (?, ?, ?, ?, ?, ?)').run(
+        authorId, body, mediaUrl, mediaKind, mediaJson, visibility
+      ).lastInsertRowid
+    );
   };
   ensurePost(javier, 'Llegué a la sala. Prefiero escribir poco y claro.', javierCafe, 'image', 'public');
   ensurePost(javier, 'En Chapinero, una cena corta. Sin prisa.', javierCity, 'image', 'public');
@@ -1505,27 +1534,56 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/posts', auth, (req, res) => {
     const me = viewer(req);
-    const body = String(req.body?.body || '').trim().slice(0, 240);
+    const rawBody = String(req.body?.body || '').trim();
+    if (rawBody.length > POST_BODY_MAX) {
+      return res.status(400).json({ error: `El texto puede tener hasta ${POST_BODY_MAX} caracteres.` });
+    }
+    const body = rawBody;
     const visibility = req.body?.visibility === 'private' ? 'private' : 'public';
-    const kindRaw = String(req.body?.mediaKind || '');
-    const mediaKind = kindRaw === 'image' || kindRaw === 'video' ? kindRaw : '';
-    let mediaUrl = String(req.body?.mediaUrl || '').trim();
-    if (mediaUrl.startsWith('data:')) {
-      const imageOk = mediaKind === 'image' && /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(mediaUrl);
-      const videoOk = mediaKind === 'video' && /^data:video\/[a-z0-9.+-]+;base64,/i.test(mediaUrl);
-      if (!imageOk && !videoOk) return res.status(400).json({ error: 'Ese archivo no entra en el post.' });
-      if (mediaUrl.length > 12_000_000) return res.status(400).json({ error: 'El archivo es demasiado grande.' });
-    } else if (mediaUrl && !/^https:\/\//i.test(mediaUrl)) {
-      mediaUrl = '';
+    const sanitized = sanitizePostMedia(req.body?.media, req.body?.mediaUrl, req.body?.mediaKind);
+    if (sanitized.ok === false) return res.status(400).json({ error: sanitized.error });
+    const media = sanitized.media;
+    if (media.length === 0 && body.length < 2) {
+      return res.status(400).json({ error: 'Escribe el post o añade foto o video.' });
     }
-    if (!mediaUrl) {
-      if (body.length < 2) return res.status(400).json({ error: 'Escribe el post.' });
-    }
-    const result = db().prepare('INSERT INTO posts (author_id, body, media_url, media_kind, visibility) VALUES (?, ?, ?, ?, ?)').run(
-      me.id, body, mediaUrl, mediaUrl ? mediaKind : '', visibility
-    );
+    const primary = media[0];
+    const mediaUrl = primary?.url || '';
+    const mediaKind = primary?.kind || '';
+    const result = db().prepare(
+      'INSERT INTO posts (author_id, body, media_url, media_kind, media, visibility, pinned) VALUES (?, ?, ?, ?, ?, ?, 0)'
+    ).run(me.id, body, mediaUrl, mediaKind, JSON.stringify(media), visibility);
     const post = db().prepare('SELECT * FROM posts WHERE id = ?').get(Number(result.lastInsertRowid)) as PostRow;
     res.json({ post: postCard(post, me.id) });
+  });
+
+  app.delete('/api/sway/posts/:id', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    const post = db().prepare('SELECT * FROM posts WHERE id = ?').get(id) as PostRow | undefined;
+    if (!post) return res.status(404).json({ error: 'Ese post no está.' });
+    if (post.author_id !== me.id) return res.status(403).json({ error: 'Solo puedes borrar tus posts.' });
+    db().prepare('DELETE FROM posts WHERE id = ?').run(id);
+    res.json({ ok: true, id });
+  });
+
+  app.post('/api/sway/posts/:id/pin', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    const post = db().prepare('SELECT * FROM posts WHERE id = ?').get(id) as PostRow | undefined;
+    if (!post) return res.status(404).json({ error: 'Ese post no está.' });
+    if (post.author_id !== me.id) return res.status(403).json({ error: 'Solo puedes fijar tus posts.' });
+    let wantPin: boolean;
+    if (req.body?.pinned === false || req.body?.pinned === 0) wantPin = false;
+    else if (req.body?.pinned === true || req.body?.pinned === 1) wantPin = true;
+    else wantPin = !post.pinned;
+    if (wantPin) {
+      db().prepare('UPDATE posts SET pinned = 0 WHERE author_id = ?').run(me.id);
+      db().prepare('UPDATE posts SET pinned = 1 WHERE id = ? AND author_id = ?').run(id, me.id);
+    } else {
+      db().prepare('UPDATE posts SET pinned = 0 WHERE id = ? AND author_id = ?').run(id, me.id);
+    }
+    const next = db().prepare('SELECT * FROM posts WHERE id = ?').get(id) as PostRow;
+    res.json({ post: postCard(next, me.id) });
   });
 
   app.post('/api/sway/posts/:id/react', auth, (req, res) => {
@@ -1779,15 +1837,86 @@ function canSeePost(post: PostRow, viewerId: number) {
   return isMutual(viewerId, post.author_id);
 }
 
+function parsePostMedia(post: PostRow): PostMediaItem[] {
+  try {
+    const list = JSON.parse(post.media || '[]');
+    if (Array.isArray(list) && list.length > 0) {
+      return list
+        .map((item) => {
+          if (!item || typeof item !== 'object') return null;
+          const kind = (item as { kind?: string }).kind === 'video' ? 'video' : (item as { kind?: string }).kind === 'image' ? 'image' : '';
+          const url = String((item as { url?: string }).url || '').trim();
+          if (!kind || !url) return null;
+          return { url, kind } as PostMediaItem;
+        })
+        .filter((item): item is PostMediaItem => Boolean(item))
+        .slice(0, MAX_POST_PHOTOS);
+    }
+  } catch {
+    /* fall through to legacy */
+  }
+  if (post.media_url) {
+    const kind = post.media_kind === 'video' ? 'video' : 'image';
+    return [{ url: post.media_url, kind }];
+  }
+  return [];
+}
+
+function sanitizePostMedia(
+  rawMedia: unknown,
+  legacyUrl?: unknown,
+  legacyKind?: unknown
+): { ok: true; media: PostMediaItem[] } | { ok: false; error: string } {
+  let raw: unknown = rawMedia;
+  if (raw == null && legacyUrl) {
+    const kind = legacyKind === 'video' ? 'video' : legacyKind === 'image' ? 'image' : '';
+    const url = String(legacyUrl || '').trim();
+    raw = kind && url ? [{ url, kind }] : [];
+  }
+  if (raw == null) return { ok: true, media: [] };
+  if (!Array.isArray(raw)) return { ok: false, error: 'El medio del post no es válido.' };
+  if (raw.length > MAX_POST_PHOTOS) return { ok: false, error: 'Máximo 2 fotos o 1 vídeo.' };
+  const media: PostMediaItem[] = [];
+  let hasVideo = false;
+  let hasImage = false;
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') return { ok: false, error: 'El medio del post no es válido.' };
+    const kind = (item as { kind?: string }).kind === 'video' ? 'video' : (item as { kind?: string }).kind === 'image' ? 'image' : '';
+    let url = String((item as { url?: string }).url || '').trim();
+    if (!kind || !url) return { ok: false, error: 'El medio del post no es válido.' };
+    if (kind === 'video') {
+      if (hasVideo || hasImage) return { ok: false, error: 'Un vídeo por post, sin mezclar con fotos.' };
+      hasVideo = true;
+    } else {
+      if (hasVideo) return { ok: false, error: 'Un vídeo por post, sin mezclar con fotos.' };
+      hasImage = true;
+    }
+    if (url.startsWith('data:')) {
+      const imageOk = kind === 'image' && /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(url);
+      const videoOk = kind === 'video' && /^data:video\/[a-z0-9.+-]+;base64,/i.test(url);
+      if (!imageOk && !videoOk) return { ok: false, error: 'Ese archivo no entra en el post.' };
+      if (url.length > MAX_POST_MEDIA_CHARS) return { ok: false, error: 'El archivo es demasiado grande.' };
+    } else if (!/^https:\/\//i.test(url)) {
+      return { ok: false, error: 'Ese archivo no entra en el post.' };
+    }
+    media.push({ url, kind });
+  }
+  if (hasVideo && media.length !== 1) return { ok: false, error: 'Exactamente 1 vídeo por post.' };
+  if (hasImage && media.length > MAX_POST_PHOTOS) return { ok: false, error: 'Máximo 2 fotos por post.' };
+  return { ok: true, media };
+}
+
 function postsOf(authorId: number, viewerId: number) {
-  const rows = db().prepare('SELECT * FROM posts WHERE author_id = ? ORDER BY created_at DESC').all(authorId) as PostRow[];
+  const rows = db().prepare(
+    'SELECT * FROM posts WHERE author_id = ? ORDER BY pinned DESC, created_at DESC'
+  ).all(authorId) as PostRow[];
   return rows.filter((post) => canSeePost(post, viewerId)).map((post) => postCard(post, viewerId));
 }
 
 function likedBy(authorId: number, viewerId: number) {
   // Privacy: what someone liked is only visible on their own profile.
   if (authorId !== viewerId) return [];
-  const rows = db().prepare(`SELECT p.* FROM posts p JOIN reactions r ON r.post_id = p.id AND r.user_id = ? AND r.kind = 'like' ORDER BY p.created_at DESC`).all(authorId) as PostRow[];
+  const rows = db().prepare(`SELECT p.* FROM posts p JOIN reactions r ON r.post_id = p.id AND r.user_id = ? AND r.kind = 'like' ORDER BY p.pinned DESC, p.created_at DESC`).all(authorId) as PostRow[];
   return rows.filter((post) => canSeePost(post, viewerId)).map((post) => postCard(post, viewerId));
 }
 
@@ -1798,6 +1927,8 @@ function postCard(post: PostRow, viewerId: number) {
   const dislikes = db().prepare("SELECT COUNT(*) AS n FROM reactions WHERE post_id = ? AND kind = 'dislike'").get(post.id) as { n: number };
   const mine = db().prepare('SELECT kind FROM reactions WHERE post_id = ? AND user_id = ?').get(post.id, viewerId) as { kind: string } | undefined;
   const comments = db().prepare(`SELECT c.id, c.body, p.alias FROM comments c JOIN profiles p ON p.id = c.author_id WHERE c.post_id = ? ORDER BY c.id`).all(post.id) as { id: number; body: string; alias: string }[];
+  const media = parsePostMedia(post);
+  const primary = media[0];
   return {
     id: post.id,
     body: post.body,
@@ -1808,13 +1939,16 @@ function postCard(post: PostRow, viewerId: number) {
       photo: author.photo,
       affinity: author.id === viewerId ? null : readAffinity(tasteOf(rowById(viewerId)!), tasteOf(author)).score
     },
+    own: isAuthor,
+    pinned: Boolean(post.pinned),
     // Privacy: like/dislike counts only for the post author (incl. public photos/videos).
     likes: isAuthor ? likes.n : null,
     dislikes: isAuthor ? dislikes.n : null,
     mine: (mine?.kind === 'like' || mine?.kind === 'dislike') ? mine.kind : null,
     comments,
-    mediaUrl: post.media_url || '',
-    mediaKind: post.media_kind === 'video' ? 'video' : post.media_kind === 'image' ? 'image' : '',
+    media,
+    mediaUrl: primary?.url || '',
+    mediaKind: primary?.kind || '',
     visibility: post.visibility === 'private' ? 'private' : 'public',
   };
 }

@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, CheckCheck, MapPin, MessageCircle, Paperclip, Pencil, Search, ThumbsDown, ThumbsUp, X } from 'lucide-react';
+import { Check, CheckCheck, MapPin, MessageCircle, Paperclip, Pencil, Pin, Search, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
 import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
 import { SwayIdentity } from './SwayIdentity';
 import { SwayPrefs } from './SwayPrefs';
-import { loadToken, saveToken, swayApi, type SwayEvent, type SwayMessage, type SwayMessageMedia, type SwayPerson, type SwayPost, type SwayProfileType } from '../sway/client';
+import { loadToken, saveToken, swayApi, type SwayEvent, type SwayMessage, type SwayMessageMedia, type SwayPerson, type SwayPost, type SwayPostMedia, type SwayProfileType } from '../sway/client';
+
+const POST_BODY_MAX = 140;
+const POST_LIMIT_HINT = 'Máx. 2 fotos o 1 vídeo · 140 caracteres';
 import { BONDS, INTERESTS, LIMITS, PRACTICES, bondLabel, readAffinity, type Taste } from '../sway/affinity';
 import { questionsFor } from '../sway/questions';
 import { questionsForAdaptive } from '../sway/adaptive';
@@ -948,7 +951,23 @@ function ProfileView({ id, mode, mine, viewer, onBack, onChat, onSelf, onViewer,
           <button key={tabId} type="button" onClick={() => setPanel(tabId)} className={`shrink-0 pb-2.5 tracking-[0.03em] ${panel === tabId ? 'border-b border-[#d4b896] text-[#f3e6d4]' : 'text-[#f3e6d4]/40'}`}>{label}</button>
         ))}
       </div>
-      {panel === 'posts' && <div className="relative mt-5 space-y-4">{data.posts.map((post) => <PostCard key={post.id} post={post} onChange={(next) => setData({ ...data, posts: data.posts.map((item) => item.id === next.id ? next : item) })} />)}{data.posts.length === 0 && <p className="text-sm text-[#f3e6d4]/42">Todavía no hay posts.</p>}</div>}
+      {panel === 'posts' && (
+        <div className="relative mt-5 space-y-4">
+          {data.posts.map((post) => (
+            <PostCard
+              key={post.id}
+              post={post}
+              onChange={(next) => {
+                const list = data.posts.map((item) => (item.id === next.id ? next : { ...item, pinned: next.pinned && item.id !== next.id ? false : item.pinned }));
+                list.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+                setData({ ...data, posts: list });
+              }}
+              onRemove={(id) => setData({ ...data, posts: data.posts.filter((item) => item.id !== id) })}
+            />
+          ))}
+          {data.posts.length === 0 && <p className="text-sm text-[#f3e6d4]/42">Todavía no hay posts.</p>}
+        </div>
+      )}
       {panel === 'galeria' && (
         <div className="relative mt-5">
           {person.galleryOpen ? (
@@ -1104,7 +1123,7 @@ function Feed({ mode, onOpen }: { mode: Mode; onOpen: (id: number) => void }) {
   useEffect(() => { swayApi.strip().then((data) => setStrip(data.people)).catch(() => undefined); }, []);
   const publish = async () => {
     if (draft.trim().length < 2) return;
-    await swayApi.post({ body: draft.trim().slice(0, 240) });
+    await swayApi.post({ body: draft.trim().slice(0, POST_BODY_MAX) });
     setDraft('');
     if (tab !== 'para-ti') setTab('para-ti');
     else load();
@@ -1128,9 +1147,12 @@ function Feed({ mode, onOpen }: { mode: Mode; onOpen: (id: number) => void }) {
         ))}
       </div>
       {tab !== 'eventos' && (
-        <div className="mt-5 flex gap-2">
-          <input className="sway-field" maxLength={240} placeholder="Un post, 240 caracteres" value={draft} onChange={(event) => setDraft(event.target.value)} />
-          <button type="button" className="sway-clay rounded-xl px-4 text-sm" onClick={publish}>Publicar</button>
+        <div className="mt-5 space-y-2">
+          <div className="flex gap-2">
+            <input className="sway-field" maxLength={POST_BODY_MAX} placeholder="Un post corto…" value={draft} onChange={(event) => setDraft(event.target.value)} />
+            <button type="button" className="sway-clay rounded-xl px-4 text-sm" onClick={publish}>Publicar</button>
+          </div>
+          <p className="text-[0.7rem] tracking-[0.04em] text-[#f3e6d4]/38">{POST_LIMIT_HINT} · {draft.length}/{POST_BODY_MAX}</p>
         </div>
       )}
       <div className="mt-5 space-y-4">
@@ -1146,16 +1168,45 @@ function Feed({ mode, onOpen }: { mode: Mode; onOpen: (id: number) => void }) {
           </article>
         ))}
         {tab === 'eventos' && events.length === 0 && <p className="text-sm text-[#f3e6d4]/42">Todavía no hay casa abierta.</p>}
-        {tab !== 'eventos' && posts.map((post) => <PostCard key={post.id} post={post} onChange={(next) => setPosts((list) => list.map((item) => item.id === next.id ? next : item))} onOpen={() => onOpen(post.author.id)} />)}
+        {tab !== 'eventos' && posts.map((post) => (
+          <PostCard
+            key={post.id}
+            post={post}
+            onChange={(next) => setPosts((list) => list.map((item) => (item.id === next.id ? next : item)))}
+            onRemove={(id) => setPosts((list) => list.filter((item) => item.id !== id))}
+            onOpen={() => onOpen(post.author.id)}
+          />
+        ))}
         {tab !== 'eventos' && posts.length === 0 && <p className="text-sm text-[#f3e6d4]/42">{tab === 'seguidos' ? 'Cuando sigas a alguien, sus posts llegan aquí.' : 'Nadie cerca de tu estilo ha escrito todavía.'}</p>}
       </div>
     </div>
   );
 }
 
-function PostCard({ post, onChange, onOpen }: { post: SwayPost; onChange: (post: SwayPost) => void; onOpen?: () => void }) {
+function postMediaList(post: SwayPost): SwayPostMedia[] {
+  if (post.media && post.media.length > 0) return post.media;
+  if (post.mediaUrl && (post.mediaKind === 'image' || post.mediaKind === 'video')) {
+    return [{ url: post.mediaUrl, kind: post.mediaKind }];
+  }
+  return [];
+}
+
+function PostCard({
+  post,
+  onChange,
+  onRemove,
+  onOpen,
+}: {
+  post: SwayPost;
+  onChange: (post: SwayPost) => void;
+  onRemove?: (id: number) => void;
+  onOpen?: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const own = Boolean(post.own);
+  const media = postMediaList(post);
   const react = (kind: 'like' | 'dislike') => swayApi.react(post.id, kind).then((data) => onChange(data.post));
   const send = async () => {
     if (!text.trim()) return;
@@ -1163,36 +1214,83 @@ function PostCard({ post, onChange, onOpen }: { post: SwayPost; onChange: (post:
     onChange(data.post);
     setText('');
   };
+  const pin = async () => {
+    if (busy || !own) return;
+    setBusy(true);
+    try {
+      const data = await swayApi.pinPost(post.id, !post.pinned);
+      onChange(data.post);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async () => {
+    if (busy || !own) return;
+    setBusy(true);
+    try {
+      await swayApi.deletePost(post.id);
+      onRemove?.(post.id);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <article className="sway-card rounded-[1.2rem] px-5 py-5">
-      <button type="button" onClick={onOpen} className="flex items-center gap-3 text-left">
-        <Face person={post.author} size="h-10 w-10" />
-        <span>
-          <span className="block text-[0.95rem] text-[#f3e6d4]">{post.author.alias}</span>
-          {post.author.affinity !== null && <span className="sway-affinity mt-0.5 block text-[0.78rem] tracking-[0.02em]">{post.author.affinity}%</span>}
-        </span>
-      </button>
-      {post.mediaUrl && post.mediaKind === 'image' && (
-        <img src={post.mediaUrl} alt="" className="mt-4 max-h-[26rem] w-full rounded-[1.05rem] object-cover" />
+      <div className="flex items-start gap-3">
+        <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+          <Face person={post.author} size="h-10 w-10" />
+          <span className="min-w-0">
+            <span className="block truncate text-[0.95rem] text-[#f3e6d4]">{post.author.alias}</span>
+            {post.author.affinity !== null && <span className="sway-affinity mt-0.5 block text-[0.78rem] tracking-[0.02em]">{post.author.affinity}%</span>}
+          </span>
+        </button>
+        {post.pinned && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-[#d4b896]/35 px-2 py-0.5 text-[0.65rem] tracking-[0.12em] text-[#d4b896]/90">
+            <Pin className="h-3 w-3" strokeWidth={1.5} />
+            FIJADO
+          </span>
+        )}
+      </div>
+      {media.length === 1 && media[0].kind === 'image' && (
+        <img src={media[0].url} alt="" className="mt-4 max-h-[26rem] w-full rounded-[1.05rem] object-cover" />
       )}
-      {post.mediaUrl && post.mediaKind === 'video' && (
-        <video src={post.mediaUrl} controls playsInline preload="metadata" className="mt-4 max-h-[26rem] w-full rounded-[1.05rem] bg-black" />
+      {media.length === 1 && media[0].kind === 'video' && (
+        <video src={media[0].url} controls playsInline preload="metadata" className="mt-4 max-h-[26rem] w-full rounded-[1.05rem] bg-black" />
+      )}
+      {media.length > 1 && (
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          {media.map((item, index) => (
+            <img key={`${index}-${item.url.slice(0, 24)}`} src={item.url} alt="" className="h-44 w-full rounded-[1rem] object-cover" />
+          ))}
+        </div>
       )}
       {post.body && <p className="mt-4 text-sm leading-relaxed text-[#f3e6d4]/74">{post.body}</p>}
       {post.visibility === 'private' && <p className="mt-3 text-[0.72rem] tracking-[0.14em] text-[#d4b896]/80">PRIVADO</p>}
-      <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-[#f3e6d4]/52">
+      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[#f3e6d4]/52">
         <button type="button" onClick={() => react('like')} className={post.mine === 'like' ? 'text-[#d4b896]' : ''}>
           <ThumbsUp className="mr-1 inline h-4 w-4" strokeWidth={1.4} />
-          Me gusta{typeof post.likes === 'number' ? ` · ${post.likes}` : ''}
+          Me gusta{own && typeof post.likes === 'number' ? ` · ${post.likes}` : ''}
         </button>
         <button type="button" onClick={() => react('dislike')} className={post.mine === 'dislike' ? 'text-[#e7b5a4]' : ''}>
           <ThumbsDown className="mr-1 inline h-4 w-4" strokeWidth={1.4} />
-          No me gusta{typeof post.dislikes === 'number' ? ` · ${post.dislikes}` : ''}
+          No me gusta{own && typeof post.dislikes === 'number' ? ` · ${post.dislikes}` : ''}
         </button>
         <button type="button" onClick={() => setOpen((value) => !value)}>
           <MessageCircle className="mr-1 inline h-4 w-4" strokeWidth={1.4} />
           {post.comments.length}
         </button>
+        {own && (
+          <>
+            <button type="button" disabled={busy} onClick={pin} className={post.pinned ? 'text-[#d4b896]' : ''}>
+              <Pin className="mr-1 inline h-4 w-4" strokeWidth={1.4} />
+              {post.pinned ? 'Quitar' : 'Fijar'}
+            </button>
+            <button type="button" disabled={busy} onClick={remove} className="text-[#e7b5a4]/80">
+              <Trash2 className="mr-1 inline h-4 w-4" strokeWidth={1.4} />
+              Borrar
+            </button>
+          </>
+        )}
       </div>
       {open && (
         <div className="mt-3.5 space-y-2.5">
@@ -1594,9 +1692,11 @@ function Compose({ person, mode, onClose, onPosted }: { person: SwayPerson; mode
   const [note, setNote] = useState('');
   const [body, setBody] = useState('');
   const [visibility, setVisibility] = useState<'public' | 'private'>('public');
-  const [mediaUrl, setMediaUrl] = useState('');
-  const [mediaKind, setMediaKind] = useState<'' | 'image' | 'video'>('');
+  const [media, setMedia] = useState<SwayPostMedia[]>([]);
   const [busy, setBusy] = useState(false);
+  const hasVideo = media.some((item) => item.kind === 'video');
+  const photoCount = media.filter((item) => item.kind === 'image').length;
+
   const takeFile = async (file: File | undefined, kind: 'image' | 'video') => {
     setNote('');
     if (!file) return;
@@ -1605,37 +1705,77 @@ function Compose({ person, mode, onClose, onPosted }: { person: SwayPerson; mode
       return;
     }
     if (kind === 'video') {
+      if (photoCount > 0) {
+        setNote('Fotos o vídeo, no los dos.');
+        return;
+      }
       try {
         const seconds = await videoSeconds(file);
         if (!Number.isFinite(seconds) || seconds > 15.05) {
-          setNote('El video puede durar hasta 15 segundos.');
+          setNote('El vídeo puede durar hasta 15 segundos.');
           return;
         }
       } catch (err) {
-        setNote(err instanceof Error ? err.message : 'No se pudo leer el video.');
+        setNote(err instanceof Error ? err.message : 'No se pudo leer el vídeo.');
         return;
       }
+      try {
+        setMedia([{ url: await readAsData(file), kind: 'video' }]);
+      } catch (err) {
+        setNote(err instanceof Error ? err.message : 'No se pudo leer el archivo.');
+      }
+      return;
+    }
+    if (hasVideo) {
+      setNote('Fotos o vídeo, no los dos.');
+      return;
+    }
+    if (photoCount >= 2) {
+      setNote('Máximo 2 fotos por post.');
+      return;
     }
     try {
-      setMediaUrl(await readAsData(file));
-      setMediaKind(kind);
+      const url = await readAsData(file);
+      setMedia((prev) => [...prev.filter((item) => item.kind === 'image'), { url, kind: 'image' }].slice(0, 2));
     } catch (err) {
       setNote(err instanceof Error ? err.message : 'No se pudo leer el archivo.');
     }
   };
+
+  const clearMedia = () => {
+    setMedia([]);
+    setNote('');
+  };
+
   const publish = async () => {
     if (busy) return;
-    if (body.trim().length < 2 && !mediaUrl) {
-      setNote('Escribe algo o elige una foto o un video.');
+    const text = body.trim();
+    if (text.length > POST_BODY_MAX) {
+      setNote(`El texto puede tener hasta ${POST_BODY_MAX} caracteres.`);
+      return;
+    }
+    if (text.length < 2 && media.length === 0) {
+      setNote('Escribe algo o elige foto(s) o un vídeo.');
+      return;
+    }
+    if (hasVideo && photoCount > 0) {
+      setNote('Fotos o vídeo, no los dos.');
+      return;
+    }
+    if (hasVideo && media.length !== 1) {
+      setNote('Exactamente 1 vídeo por post.');
+      return;
+    }
+    if (photoCount > 2) {
+      setNote('Máximo 2 fotos por post.');
       return;
     }
     setBusy(true);
     setNote('');
     try {
       await swayApi.post({
-        body: body.trim().slice(0, 240),
-        mediaUrl,
-        mediaKind,
+        body: text.slice(0, POST_BODY_MAX),
+        media,
         visibility,
       });
       onPosted();
@@ -1661,17 +1801,71 @@ function Compose({ person, mode, onClose, onPosted }: { person: SwayPerson; mode
         </div>
         {!event && (
           <div className="mt-4 space-y-3">
-            <textarea className="sway-field h-24 py-3" maxLength={240} placeholder="Qué quieres dejar en la sala" value={body} onChange={(event) => setBody(event.target.value)} />
-            {mediaUrl && mediaKind === 'image' && <img src={mediaUrl} alt="" className="max-h-56 w-full rounded-[1rem] object-cover" />}
-            {mediaUrl && mediaKind === 'video' && <video src={mediaUrl} controls playsInline className="max-h-56 w-full rounded-[1rem] bg-black" />}
+            <p className="text-[0.72rem] tracking-[0.06em] text-[#d4b896]/75">{POST_LIMIT_HINT}</p>
+            <textarea
+              className="sway-field h-24 py-3"
+              maxLength={POST_BODY_MAX}
+              placeholder={hasVideo ? 'Texto corto con el vídeo' : 'Qué quieres dejar en la sala'}
+              value={body}
+              onChange={(event) => setBody(event.target.value.slice(0, POST_BODY_MAX))}
+            />
+            <div className="flex items-center justify-between text-[0.7rem] text-[#f3e6d4]/40">
+              <span>{hasVideo ? '1 vídeo' : photoCount > 0 ? `${photoCount}/2 fotos` : 'Sin medio'}</span>
+              <span className="tabular-nums">{body.length}/{POST_BODY_MAX}</span>
+            </div>
+            {media.length === 1 && media[0].kind === 'image' && (
+              <div className="relative">
+                <img src={media[0].url} alt="" className="max-h-56 w-full rounded-[1rem] object-cover" />
+                <button type="button" onClick={clearMedia} className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#f3e6d4]" aria-label="Quitar">
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+            {media.length === 1 && media[0].kind === 'video' && (
+              <div className="relative">
+                <video src={media[0].url} controls playsInline className="max-h-56 w-full rounded-[1rem] bg-black" />
+                <button type="button" onClick={clearMedia} className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#f3e6d4]" aria-label="Quitar">
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+            {media.length > 1 && (
+              <div className="grid grid-cols-2 gap-2">
+                {media.map((item, index) => (
+                  <div key={`${index}-${item.url.slice(0, 20)}`} className="relative">
+                    <img src={item.url} alt="" className="h-36 w-full rounded-[1rem] object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setMedia((prev) => prev.filter((_, i) => i !== index))}
+                      className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#f3e6d4]"
+                      aria-label="Quitar foto"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="flex gap-2">
-              <label className="sway-select flex h-11 flex-1 cursor-pointer items-center justify-center font-sway text-[0.98rem]">
-                Foto
-                <input type="file" accept="image/*" className="sr-only" onChange={(event) => { void takeFile(event.target.files?.[0], 'image'); event.target.value = ''; }} />
+              <label className={`sway-select flex h-11 flex-1 items-center justify-center font-sway text-[0.98rem] ${hasVideo || photoCount >= 2 ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}>
+                {photoCount > 0 ? `Foto ${photoCount}/2` : 'Fotos'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  disabled={hasVideo || photoCount >= 2}
+                  onChange={(event) => { void takeFile(event.target.files?.[0], 'image'); event.target.value = ''; }}
+                />
               </label>
-              <label className="sway-select flex h-11 flex-1 cursor-pointer items-center justify-center font-sway text-[0.98rem]">
-                Video
-                <input type="file" accept="video/*" className="sr-only" onChange={(event) => { void takeFile(event.target.files?.[0], 'video'); event.target.value = ''; }} />
+              <label className={`sway-select flex h-11 flex-1 items-center justify-center font-sway text-[0.98rem] ${photoCount > 0 ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}>
+                Vídeo
+                <input
+                  type="file"
+                  accept="video/*"
+                  className="sr-only"
+                  disabled={photoCount > 0}
+                  onChange={(event) => { void takeFile(event.target.files?.[0], 'video'); event.target.value = ''; }}
+                />
               </label>
             </div>
             <div className="flex gap-2">
@@ -1679,7 +1873,7 @@ function Compose({ person, mode, onClose, onPosted }: { person: SwayPerson; mode
               <button type="button" className={`sway-select h-11 flex-1 font-sway ${visibility === 'private' ? 'sway-select-on' : ''}`} onClick={() => setVisibility('private')}>Privado</button>
             </div>
             <p className="text-xs leading-relaxed text-[#f3e6d4]/45">
-              {visibility === 'public' ? 'Se ve en Inicio y en tu perfil.' : 'Solo tú, y quien ya se sigue contigo.'} El video puede durar hasta 15 segundos.
+              {visibility === 'public' ? 'Se ve en Inicio y en tu perfil.' : 'Solo tú, y quien ya se sigue contigo.'} Hasta 2 fotos o 1 vídeo (máx. 15 s), sin mezclar.
             </p>
             {note && <p className="text-sm text-[#e7b5a4]">{note}</p>}
             <button type="button" className="sway-clay h-12 w-full rounded-2xl" disabled={busy} onClick={publish}>{busy ? 'Publicando…' : 'Publicar'}</button>
