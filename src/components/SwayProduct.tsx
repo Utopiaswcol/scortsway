@@ -60,6 +60,7 @@ export const SwayProduct: React.FC = () => {
   const [notices, setNotices] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [sheetOrigin, setSheetOrigin] = useState<'nav' | 'profile'>('nav');
+  const [childOverlay, setChildOverlay] = useState(false);
   const [profileRev, setProfileRev] = useState(0);
   const [error, setError] = useState('');
   const [draftType, setDraftType] = useState<ProfilePick | ''>('');
@@ -102,6 +103,7 @@ export const SwayProduct: React.FC = () => {
   const leavePerson = () => {
     clearPreview();
     setOpenId(null);
+    setChildOverlay(false);
     setTab('explore');
   };
 
@@ -247,15 +249,20 @@ export const SwayProduct: React.FC = () => {
     if (openId !== null && me && !me.adaptiveDone) clearPreview();
     setOpenId(null);
     setChatId(null);
+    setChildOverlay(false);
     setTab(next);
   };
   const openCompose = (from: 'nav' | 'profile' = 'nav') => {
     if (me && !me.adaptiveDone && openId !== null) clearPreview();
-    if (from !== 'profile') setOpenId(null);
+    if (from !== 'profile') {
+      setOpenId(null);
+      setChildOverlay(false);
+    }
     setChatId(null);
     setSheetOrigin(from);
     setSheet(true);
   };
+  const hideNav = sheet || notices || childOverlay;
 
   return (
     <div className="relative mx-auto h-dvh max-w-md overflow-hidden text-[#f3e6d4]">
@@ -273,11 +280,12 @@ export const SwayProduct: React.FC = () => {
               viewer={me}
               onChat={() => setChatId(openId)}
               onOpen={openPerson}
+              onOverlayChange={setChildOverlay}
             />
           </div>
         )}
         {chatId === null && openId === null && tab === 'feed' && (
-          <Feed mode={mode} onOpen={openPerson} onCompose={() => openCompose('nav')} onNotify={() => setNotices(true)} />
+          <Feed mode={mode} onOpen={openPerson} onCompose={() => openCompose('nav')} onNotify={() => setNotices(true)} onOverlayChange={setChildOverlay} />
         )}
         {chatId === null && openId === null && tab === 'explore' && (
           <Explore mode={mode} city={cityName(me?.city || 'Bogotá')} onOpen={openPerson} />
@@ -300,11 +308,12 @@ export const SwayProduct: React.FC = () => {
               onChat={() => undefined}
               onOpen={openPerson}
               onCompose={() => openCompose('profile')}
+              onOverlayChange={setChildOverlay}
             />
           </div>
         )}
       </main>
-      {chatId === null && !hardLocked && (
+      {chatId === null && !hardLocked && !hideNav && (
         <BottomNav
           activeTab={tab}
           setActiveTab={goTab}
@@ -763,9 +772,14 @@ function typeLabel(person: Pick<SwayPerson, 'role' | 'profileType'>) {
 }
 
 function Face({ person, size = 'h-[4.75rem] w-[4.75rem]' }: { person: { alias: string; photo: string }; size?: string }) {
-  const [ok, setOk] = useState(Boolean(person.photo));
-  if (ok && person.photo) return <img src={person.photo} alt="" onError={() => setOk(false)} className={`sway-ring ${size} shrink-0 rounded-full object-cover`} />;
-  return <span className={`sway-ring flex ${size} shrink-0 items-center justify-center rounded-full bg-[#3a241c] font-sway text-xl text-[#c4a574]`}>{person.alias.slice(0, 1)}</span>;
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [person.photo]);
+  if (person.photo && !failed) {
+    return <img src={person.photo} alt="" onError={() => setFailed(true)} className={`sway-ring ${size} shrink-0 rounded-full object-cover`} />;
+  }
+  return <span className={`sway-ring flex ${size} shrink-0 items-center justify-center rounded-full bg-[#3a241c] font-sway text-xl text-[#c4a574]`}>{person.alias.slice(0, 1) || '?'}</span>;
 }
 
 function Explore({ mode, city, onOpen }: { mode: Mode; city: string; onOpen: (id: number) => void }) {
@@ -934,6 +948,7 @@ function ProfileView({
   onViewer,
   onOpen,
   onCompose,
+  onOverlayChange,
 }: {
   id: number;
   mode: Mode;
@@ -945,6 +960,7 @@ function ProfileView({
   onViewer?: (person: SwayPerson) => void;
   onOpen?: (id: number) => void;
   onCompose?: () => void;
+  onOverlayChange?: (open: boolean) => void;
 }) {
   const [data, setData] = useState<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; chatOpen: boolean } | null>(null);
   const [panel, setPanel] = useState<'posts' | 'galeria' | 'gusta' | 'conexiones' | 'invitaciones'>('posts');
@@ -970,11 +986,16 @@ function ProfileView({
     setLightbox(null);
     setFocusPostId(null);
     setScrollSection(null);
+    onOverlayChange?.(false);
     load().catch((err) => {
       setData(null);
       setBlocked(err instanceof Error ? err.message : 'Completa tu perfil para seguir explorando.');
     });
   }, [id]);
+  useEffect(() => {
+    onOverlayChange?.(galleryAdd || lightbox != null);
+    return () => onOverlayChange?.(false);
+  }, [galleryAdd, lightbox, onOverlayChange]);
   useEffect(() => {
     if (panel !== 'posts' || focusPostId == null) return;
     const node = document.getElementById(`sway-post-${focusPostId}`);
@@ -1918,7 +1939,7 @@ function Editor({ person, viewer, onSaved }: { person: SwayPerson; viewer: SwayP
   );
 }
 
-function Feed({ mode, onOpen, onCompose, onNotify }: { mode: Mode; onOpen: (id: number) => void; onCompose?: () => void; onNotify?: () => void }) {
+function Feed({ mode, onOpen, onCompose, onNotify, onOverlayChange }: { mode: Mode; onOpen: (id: number) => void; onCompose?: () => void; onNotify?: () => void; onOverlayChange?: (open: boolean) => void }) {
   const [tab, setTab] = useState<'para-ti' | 'conexiones' | 'eventos'>('para-ti');
   const [posts, setPosts] = useState<SwayPost[]>([]);
   const [events, setEvents] = useState<SwayEvent[]>([]);
@@ -1934,6 +1955,10 @@ function Feed({ mode, onOpen, onCompose, onNotify }: { mode: Mode; onOpen: (id: 
     });
   useEffect(() => { load().catch(() => undefined); }, [tab, mode]);
   useEffect(() => { swayApi.strip().then((data) => setStrip(data.people)).catch(() => undefined); }, []);
+  useEffect(() => {
+    onOverlayChange?.(eventSheet);
+    return () => onOverlayChange?.(false);
+  }, [eventSheet, onOverlayChange]);
   const askInfo = async (event: SwayEvent) => {
     if (askBusy || event.asked || event.mine || event.closed || event.full) return;
     setAskBusy(event.id);
