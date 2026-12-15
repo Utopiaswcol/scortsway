@@ -35,10 +35,8 @@ export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = 
       if (role === 'pareja' && c.role !== 'couple') return false;
       if (role === 'hombre' && c.role !== 'solo_male') return false;
       if (role === 'mujer' && c.role !== 'solo_female') return false;
-      if (q) {
-        const hay = `${c.alias} ${cityName(c.location)}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
+      // Solo ciudad — nunca por nombre de usuario en Explorar.
+      if (q && !cityName(c.location).toLowerCase().includes(q)) return false;
       return true;
     });
     return [...filtered].sort((a, b) => {
@@ -78,13 +76,17 @@ export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = 
           <h1 className="mt-3 font-sway text-[1.55rem] font-medium tracking-[0.04em] text-[#f3e6d4]/58">Explorar</h1>
         </header>
 
-        <label className="relative mt-6 block">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#d4b896]/55" strokeWidth={1.25} />
+        <p className="mt-2 text-[0.72rem] leading-snug text-[#f3e6d4]/42">
+          Descubre por afinidad, ciudad y tipo. La búsqueda por nombre está en Conexiones.
+        </p>
+        <label className="relative mt-4 block">
+          <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#d4b896]/55" strokeWidth={1.25} />
           <input
             className="sway-field sway-field-search"
-            placeholder="Bogotá"
+            placeholder="Buscar ciudad"
             value={query}
             autoComplete="off"
+            aria-label="Buscar por ciudad"
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>

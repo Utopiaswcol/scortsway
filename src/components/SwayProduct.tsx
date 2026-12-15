@@ -1006,13 +1006,19 @@ function Explore({ mode, city, onOpen }: { mode: Mode; city: string; onOpen: (id
       <div className="relative px-5 pt-6">
         <p className="font-sway text-[2.45rem] leading-none tracking-[0.03em] text-[#f3e6d4]">SWAY</p>
         <h1 className="mt-2 font-sway text-[1.55rem] font-medium tracking-[0.04em] text-[#f3e6d4]/58">Explorar</h1>
+        <p className="mt-1.5 text-[0.72rem] leading-snug text-[#f3e6d4]/42">
+          Descubre por afinidad, ciudad y tipo. La búsqueda por nombre está en Conexiones.
+        </p>
         <label className="relative mt-3 block">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#d4b896]/55" strokeWidth={1.25} />
+          <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#d4b896]/55" strokeWidth={1.25} />
           <input
             className="sway-field sway-field-search"
-            placeholder="Ciudad"
+            placeholder="Buscar ciudad"
             value={query}
             autoComplete="off"
+            inputMode="search"
+            enterKeyHint="search"
+            aria-label="Buscar por ciudad"
             onChange={(event) => {
               const value = event.target.value;
               setQuery(value);
@@ -2715,6 +2721,14 @@ function GalleryAddSheet({ onClose, onPosted }: { onClose: () => void; onPosted:
   );
 }
 
+function normalizeSearch(value: string) {
+  return value
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .trim();
+}
+
 function ConnectionList({
   people,
   empty,
@@ -2726,15 +2740,64 @@ function ConnectionList({
   onOpen: (id: number) => void;
   className?: string;
 }) {
+  const [query, setQuery] = useState('');
+  const filtered = useMemo(() => {
+    const needle = normalizeSearch(query);
+    if (!needle) return people;
+    return people.filter((person) => normalizeSearch(person.alias).includes(needle));
+  }, [people, query]);
+
   if (people.length === 0) return <p className={`${className} text-sm text-[#f3e6d4]/42`}>{empty}</p>;
+
   return (
-    <div className={`${className} space-y-2.5`}>
-      {people.map((person) => (
-        <button key={person.id} type="button" onClick={() => onOpen(person.id)} className="sway-card flex w-full items-center gap-3 rounded-[1.1rem] px-4 py-3 text-left">
-          <Face person={person} size="h-11 w-11" />
-          <span className="font-sway text-[1.15rem] text-[#f3e6d4]">{person.alias}</span>
-        </button>
-      ))}
+    <div className={className}>
+      <div className="mb-3">
+        <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3e6d4]">Conexiones</h2>
+        <p className="mt-1 text-[0.72rem] leading-snug text-[#f3e6d4]/42">
+          Busca por nombre solo entre quienes ya conectaste.
+        </p>
+      </div>
+      <label className="relative mb-3 block">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#d4b896]/55" strokeWidth={1.25} />
+        <input
+          className="sway-field sway-field-search"
+          placeholder="Buscar conexión por nombre"
+          value={query}
+          autoComplete="off"
+          inputMode="search"
+          enterKeyHint="search"
+          aria-label="Buscar conexión por nombre"
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        {query && (
+          <button
+            type="button"
+            aria-label="Limpiar búsqueda"
+            onClick={() => setQuery('')}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[#f3e6d4]/45"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </label>
+      <div className="space-y-2.5">
+        {filtered.map((person) => (
+          <button
+            key={person.id}
+            type="button"
+            onClick={() => onOpen(person.id)}
+            className="sway-card flex w-full items-center gap-3 rounded-[1.1rem] px-4 py-3 text-left"
+          >
+            <Face person={person} size="h-11 w-11" />
+            <span className="font-sway text-[1.15rem] text-[#f3e6d4]">{person.alias}</span>
+          </button>
+        ))}
+        {filtered.length === 0 && (
+          <p className="px-1 py-4 text-center text-sm text-[#f3e6d4]/42">
+            Ninguna conexión coincide con «{query.trim()}».
+          </p>
+        )}
+      </div>
     </div>
   );
 }
