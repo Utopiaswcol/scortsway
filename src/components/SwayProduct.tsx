@@ -347,6 +347,7 @@ export const SwayProduct: React.FC = () => {
             setNotices(false);
             openPerson(id);
           }}
+          onChanged={() => setProfileRev((value) => value + 1)}
         />
       )}
       {sheet && me && !hardLocked && (
@@ -740,10 +741,10 @@ function Field({ label, value, onChange, bad, error, type = 'text', inputMode, a
 function Choice({ title, options, selected, onToggle }: { title: string; options: string[]; selected: string[]; onToggle: (value: string) => void }) {
   return (
     <div>
-      <p className="text-sm text-white/55">{title}</p>
-      <div className="mt-2 flex flex-wrap gap-2">
+      <p className="text-[0.72rem] tracking-[0.04em] text-white/55">{title}</p>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
         {options.map((item) => (
-          <button key={item} type="button" onClick={() => onToggle(item)} className={`sway-select rounded-full px-3 py-1.5 text-sm ${selected.includes(item) ? 'sway-select-on' : ''}`}>{item}</button>
+          <button key={item} type="button" onClick={() => onToggle(item)} className={`sway-select rounded-full px-2.5 py-1 text-[0.78rem] ${selected.includes(item) ? 'sway-select-on' : ''}`}>{item}</button>
         ))}
       </div>
     </div>
@@ -977,7 +978,7 @@ function ProfileView({
   }, [panel, focusPostId, data?.posts.length]);
   if (blocked) {
     return (
-      <div className="px-6 pb-28 pt-10">
+      <div className="px-6 pb-sway-nav pt-10">
         {onBack && <button type="button" onClick={onBack} className="mb-6 text-sm text-[#c4a574]">Volver</button>}
         <div className="sway-card rounded-[1.2rem] px-5 py-7 text-center">
           <p className="font-sway text-[1.7rem] text-[#f3e6d4]">Completa tu perfil</p>
@@ -1053,7 +1054,7 @@ function ProfileView({
     setData({ ...data, posts: list });
   };
   return (
-    <div className="relative px-5 pb-28 pt-5">
+    <div className="relative px-5 pb-sway-nav pt-5">
       <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-48" />
       {onBack && <button type="button" onClick={onBack} className="relative mb-5 text-sm text-[#c4a574]">Volver</button>}
       <div className="relative flex gap-4">
@@ -1189,14 +1190,18 @@ function ProfileView({
       </div>
       {panel === 'posts' && (
         <div className="relative mt-5 space-y-4">
-          <div className="flex items-end justify-between gap-3">
-            <p className="text-[0.68rem] tracking-[0.1em] text-[#f3e6d4]/38">FEED · TEXTO Y MEDIOS</p>
-            {mine && onCompose && data.posts.length > 0 && (
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3e6d4]">Posts</h2>
+              <p className="mt-1 text-[0.72rem] leading-snug text-[#f3e6d4]/42">Notas y medios de tu perfil</p>
+            </div>
+            {mine && onCompose && (
               <button
                 type="button"
                 onClick={onCompose}
-                className="text-[0.72rem] tracking-[0.08em] text-[#c4a574]/90 transition-colors hover:text-[#d4b896]"
+                className="sway-outline inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.78rem] tracking-[0.04em] text-[#f3e6d4]/90 transition-colors hover:border-[#d4b896]/45 hover:text-[#d4b896]"
               >
+                <Plus className="h-3.5 w-3.5" strokeWidth={1.7} />
                 Publicar
               </button>
             )}
@@ -1227,12 +1232,12 @@ function ProfileView({
         </div>
       )}
       {panel === 'galeria' && (
-        <div className="relative mt-5">
+        <div className="relative mt-5 pb-2">
           <div className="mb-3 flex items-end justify-between gap-3">
             <div>
-              <p className="text-[0.68rem] tracking-[0.1em] text-[#f3e6d4]/38">GALERÍA · MEDIOS</p>
+              <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3e6d4]">Galería</h2>
               {galleryTiles.length > 0 && (
-                <p className="mt-1 text-[0.68rem] text-[#f3e6d4]/32">
+                <p className="mt-1 text-[0.72rem] text-[#f3e6d4]/42">
                   {galleryTiles.length} {galleryTiles.length === 1 ? 'pieza' : 'piezas'}
                   {galleryTiles.some((tile) => tile.album) ? ' · incluye álbumes' : ''}
                 </p>
@@ -1316,12 +1321,15 @@ function ProfileView({
       )}
       {panel === 'invitaciones' && mine && (
         <div className="relative mt-5">
-          <p className="mb-3 text-[0.68rem] tracking-[0.1em] text-[#f3e6d4]/38">SOLICITUDES RECIBIDAS</p>
-          <ConnectionList
+          <div className="mb-3">
+            <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3e6d4]">Invitaciones</h2>
+            <p className="mt-1 text-[0.72rem] leading-snug text-[#f3e6d4]/42">Acepta, rechaza o mira el perfil limitado</p>
+          </div>
+          <InviteList
             empty="No hay invitaciones pendientes."
             people={pendingInvitesPeople}
             onOpen={(personId) => onOpen?.(personId)}
-            className="mt-0"
+            onResponded={() => load().catch(() => undefined)}
           />
         </div>
       )}
@@ -1570,6 +1578,7 @@ function GalleryAddSheet({ onClose, onPosted }: { onClose: () => void; onPosted:
   const [okNote, setOkNote] = useState('');
   const [media, setMedia] = useState<SwayPostMedia[]>([]);
   const [asAlbum, setAsAlbum] = useState(false);
+  const [visibility, setVisibility] = useState<'public' | 'private'>('public');
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
   const hasVideo = media.some((item) => item.kind === 'video');
@@ -1618,7 +1627,7 @@ function GalleryAddSheet({ onClose, onPosted }: { onClose: () => void; onPosted:
     setNote('');
     setOkNote('Publicando en tu galería…');
     try {
-      await swayApi.post({ body: '', media, visibility: 'public', album: asAlbum && canAlbum });
+      await swayApi.post({ body: '', media, visibility, album: asAlbum && canAlbum });
       setOkNote(asAlbum ? 'Álbum añadido.' : 'Medio añadido a la galería.');
       onPosted();
     } catch (err) {
@@ -1630,7 +1639,7 @@ function GalleryAddSheet({ onClose, onPosted }: { onClose: () => void; onPosted:
 
   return (
     <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col justify-end bg-black/75">
-      <div className="max-h-[90dvh] overflow-y-auto rounded-t-[1.55rem] border border-[#d4b896]/22 bg-[linear-gradient(180deg,#241014_0%,#16080a_48%,#120506_100%)] px-5 pb-8 pt-5">
+      <div className="max-h-[90dvh] overflow-y-auto rounded-t-[1.55rem] border border-[#d4b896]/22 bg-[linear-gradient(180deg,#241014_0%,#16080a_48%,#120506_100%)] px-5 pb-safe pt-5">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-[0.62rem] tracking-[0.2em] text-[#d4b896]/85">GALERÍA</p>
@@ -1644,13 +1653,15 @@ function GalleryAddSheet({ onClose, onPosted }: { onClose: () => void; onPosted:
           </button>
         </div>
 
-        <div className="mt-4 space-y-4">
+        <div className="mt-4 space-y-4 pb-4">
           <div className="rounded-[1.05rem] border border-[#d4b896]/22 bg-[#d4b896]/08 px-3.5 py-3">
             <p className="text-[0.58rem] tracking-[0.16em] text-[#d4b896]/85">ESTADO</p>
             <p className="mt-1 text-[0.86rem] text-[#f3e6d4]/78">{statusLabel}</p>
           </div>
 
           <MediaSlots media={media} setMedia={setMedia} reading={reading} setReading={setReading} setNote={setNote} />
+
+          <VisibilityPick value={visibility} onChange={setVisibility} context="gallery" />
 
           {canAlbum && (
             <button
@@ -1716,6 +1727,78 @@ function ConnectionList({
   );
 }
 
+function InviteList({
+  people,
+  empty,
+  onOpen,
+  onResponded,
+}: {
+  people: { id: number; alias: string; photo: string }[];
+  empty: string;
+  onOpen: (id: number) => void;
+  onResponded: () => void;
+}) {
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const respond = async (id: number, action: 'accept' | 'reject') => {
+    if (busyId != null) return;
+    setBusyId(id);
+    try {
+      if (action === 'accept') await swayApi.acceptConnect(id);
+      else await swayApi.rejectConnect(id);
+      onResponded();
+    } catch {
+      /* keep row */
+    } finally {
+      setBusyId(null);
+    }
+  };
+  if (people.length === 0) return <p className="text-sm text-[#f3e6d4]/42">{empty}</p>;
+  return (
+    <div className="space-y-2.5">
+      {people.map((person) => (
+        <article key={person.id} className="sway-card rounded-[1.1rem] px-3.5 py-3">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => onOpen(person.id)}
+              className="shrink-0"
+              aria-label={`Ver perfil limitado de ${person.alias}`}
+            >
+              <Face person={person} size="h-11 w-11" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpen(person.id)}
+              className="min-w-0 flex-1 text-left"
+            >
+              <span className="block truncate font-sway text-[1.15rem] leading-none text-[#f3e6d4]">{person.alias}</span>
+              <span className="mt-1.5 block text-[0.72rem] text-[#e2c89a]/80">Quiere conectar · perfil limitado</span>
+            </button>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={busyId === person.id}
+              onClick={() => void respond(person.id, 'accept')}
+              className="h-10 rounded-xl border border-[#6a9e7a]/70 bg-[#1a2a1e]/55 text-[0.8rem] tracking-[0.04em] text-[#a8d4b4] disabled:opacity-50"
+            >
+              {busyId === person.id ? '…' : 'Aceptar'}
+            </button>
+            <button
+              type="button"
+              disabled={busyId === person.id}
+              onClick={() => void respond(person.id, 'reject')}
+              className="h-10 rounded-xl border border-[#d06a45]/55 bg-[#2a1014]/45 text-[0.8rem] tracking-[0.04em] text-[#e7b5a4] disabled:opacity-50"
+            >
+              {busyId === person.id ? '…' : 'Rechazar'}
+            </button>
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+}
+
 function TasteTags({ person, showInterests = false }: { person: SwayPerson; showInterests?: boolean }) {
   const bond = bondLabel(person.bond);
   const rows: { title: string; tags: string[] }[] = [
@@ -1730,11 +1813,11 @@ function TasteTags({ person, showInterests = false }: { person: SwayPerson; show
   const visible = rows.filter((row) => row.tags.length > 0);
   if (visible.length === 0) return null;
   return (
-    <section className="relative mt-5 space-y-4">
+    <section className="relative mt-4 space-y-2.5">
       {visible.map((row) => (
         <div key={row.title}>
           <p className="sway-kicker">{row.title}</p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <div className="mt-1.5 flex flex-wrap gap-1">
             {row.tags.map((tag) => (
               <span key={`${row.title}-${tag}`} className="sway-tag">{tag}</span>
             ))}
@@ -2540,14 +2623,19 @@ function BioLine({ bio, onSaved }: { bio: string; onSaved: (person: SwayPerson) 
 function VisibilityPick({
   value,
   onChange,
+  context = 'post',
 }: {
   value: 'public' | 'private';
   onChange: (next: 'public' | 'private') => void;
+  context?: 'post' | 'gallery';
 }) {
+  const gallery = context === 'gallery';
   return (
     <section className="rounded-[1.15rem] border border-[#d4b896]/32 bg-[linear-gradient(180deg,rgba(60,24,28,0.62)_0%,rgba(28,10,14,0.78)_100%)] p-3.5 shadow-[inset_0_1px_0_rgba(212,184,150,0.08)]">
       <p className="text-[0.68rem] tracking-[0.18em] text-[#d4b896]/90">VISIBILIDAD</p>
-      <p className="mt-1.5 text-[0.68rem] leading-snug text-[#f3e6d4]/42">Quién puede ver esto — distinto del medio.</p>
+      <p className="mt-1.5 text-[0.68rem] leading-snug text-[#f3e6d4]/42">
+        {gallery ? 'Quién puede ver este medio en tu galería.' : 'Quién puede ver esto — distinto del medio.'}
+      </p>
       <div className="mt-3 grid grid-cols-2 gap-2.5">
         <button
           type="button"
@@ -2559,7 +2647,9 @@ function VisibilityPick({
           }`}
         >
           <p className="font-sway text-[1.25rem] leading-none text-[#f3e6d4]">Público</p>
-          <p className="mt-2 text-[0.68rem] leading-snug text-[#f3e6d4]/48">Feed solo para quienes coinciden con «Busco y soy visible para»</p>
+          <p className="mt-2 text-[0.68rem] leading-snug text-[#f3e6d4]/48">
+            {gallery ? 'Visible para todos en la galería abierta' : 'Feed solo para quienes coinciden con «Busco y soy visible para»'}
+          </p>
         </button>
         <button
           type="button"
@@ -2570,8 +2660,10 @@ function VisibilityPick({
               : 'border border-[#cbb7a4]/18 bg-black/25'
           }`}
         >
-          <p className="font-sway text-[1.25rem] leading-none text-[#f3e6d4]">Privado</p>
-          <p className="mt-2 text-[0.68rem] leading-snug text-[#f3e6d4]/48">Solo en tu perfil, solo conexiones</p>
+          <p className="font-sway text-[1.25rem] leading-none text-[#f3e6d4]">{gallery ? 'Privada' : 'Privado'}</p>
+          <p className="mt-2 text-[0.68rem] leading-snug text-[#f3e6d4]/48">
+            {gallery ? 'Solo conexiones mutuas' : 'Solo en tu perfil, solo conexiones'}
+          </p>
         </button>
       </div>
     </section>
@@ -3375,7 +3467,7 @@ function Inbox({ onOpen, onNotify }: { onOpen: (id: number) => void; onNotify?: 
   );
 }
 
-function Notices({ onClose, onOpen }: { onClose: () => void; onOpen?: (id: number) => void }) {
+function Notices({ onClose, onOpen, onChanged }: { onClose: () => void; onOpen?: (id: number) => void; onChanged?: () => void }) {
   const [items, setItems] = useState<{ id: string; fromId?: number; alias: string; photo: string; text: string; affinity?: number | null; kind?: string }[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const reload = () => swayApi.notices().then((data) => setItems(data.notices)).catch(() => setItems([]));
@@ -3387,6 +3479,7 @@ function Notices({ onClose, onOpen }: { onClose: () => void; onOpen?: (id: numbe
       if (action === 'accept') await swayApi.acceptConnect(fromId);
       else await swayApi.rejectConnect(fromId);
       await reload();
+      onChanged?.();
     } catch {
       /* keep list */
     } finally {
