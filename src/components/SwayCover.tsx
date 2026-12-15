@@ -26,7 +26,7 @@ export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate }) => {
 
       <div className="relative z-10 -mt-[5%] flex min-h-0 flex-1 flex-col items-center px-[10.8%] pb-[max(1.4rem,env(safe-area-inset-bottom))]">
         <h1 className="sr-only">sexosfera</h1>
-        <SexosferaLockup markSize="xl" wordSize="lg" className="mt-1" />
+        <SexosferaLockup wordSize="xl" className="mt-1 w-full max-w-[16.5rem]" />
 
         <p className="mt-[7%] font-sway text-[clamp(0.95rem,4.1vw,1.08rem)] font-medium leading-none tracking-[0.02em] text-[#e5d6c8]">
           Privado. Claro. Deseado.

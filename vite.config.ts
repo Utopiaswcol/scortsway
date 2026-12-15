@@ -87,7 +87,14 @@ export default defineConfig(() => {
       cryptoShimPlugin(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
+        includeAssets: [
+          'icon.svg',
+          'apple-touch-icon.png',
+          'pwa-192x192.png',
+          'pwa-512x512.png',
+          'brand/sexosfera-mark.png',
+          'brand/sexosfera-wordmark.png',
+        ],
         manifest: {
           id: '/',
           name: 'sexosfera',
