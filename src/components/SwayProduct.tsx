@@ -500,12 +500,23 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
     if (busy) return;
     setError('');
     setNote('');
+    if (!email.trim() || !email.includes('@')) {
+      setError('Escribe tu correo electrónico.');
+      return;
+    }
+    if (!nick.trim()) {
+      setError('Escribe el nick de tu perfil.');
+      return;
+    }
     setBusy(true);
     try {
-      await swayApi.recover({ email, nick });
+      await swayApi.recover({ email: email.trim(), nick: nick.trim() });
       setBusy(false);
+      setPassword('');
+      setPasswordConfirm('');
+      setCode('');
       setMode('recover-code');
-      setNote('Enviamos instrucciones a tu correo. Usa el código de 6 dígitos.');
+      setNote('Listo. Revisá tu correo: ahí van las instrucciones y el código.');
     } catch (err) {
       setBusy(false);
       setError(err instanceof Error ? err.message : 'No se pudo enviar la recuperación.');
@@ -535,81 +546,95 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
     }
   };
 
-  if (mode === 'recover' || mode === 'recover-code') {
+  if (mode === 'recover') {
     return (
-      <div className="relative flex h-dvh flex-col overflow-y-auto bg-black px-6 py-8 text-white">
+      <div className="relative flex h-dvh flex-col overflow-y-auto bg-[#0a1628] px-6 py-8 text-[#e8eef6]">
         <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-56" />
         <button type="button" onClick={goLogin} className="relative text-sm text-[#5b8fe8]">Volver a entrar</button>
-        <h1 className="relative mt-8 font-sway text-5xl">Recuperar</h1>
-        <p className="relative mt-2 text-sm text-white/60">
-          {mode === 'recover'
-            ? 'Correo electrónico y nick del perfil. Te enviamos instrucciones a tu correo.'
-            : 'Revisa tu correo, escribe el código y elige una clave nueva.'}
+        <h1 className="relative mt-8 font-sway text-5xl">Recuperar cuenta</h1>
+        <p className="relative mt-2 text-sm text-[#e8eef6]/60">
+          Solo correo y nick. Te enviamos las instrucciones a tu correo electrónico.
         </p>
-        <label className="relative mt-8 text-sm text-white/60">Correo electrónico</label>
+        <label className="relative mt-8 text-sm text-[#e8eef6]/60">Correo electrónico</label>
         <input
           className="sway-field mt-1"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           autoComplete="username"
           inputMode="email"
-          disabled={mode === 'recover-code'}
+          placeholder="tu@correo.com"
         />
-        {mode === 'recover' ? (
-          <>
-            <label className="relative mt-4 text-sm text-white/60">Nick del perfil</label>
-            <input
-              className="sway-field mt-1"
-              value={nick}
-              onChange={(event) => setNick(event.target.value)}
-              autoComplete="nickname"
-            />
-          </>
-        ) : (
-          <>
-            <label className="relative mt-4 text-sm text-white/60">Código del correo</label>
-            <input
-              className="sway-field mt-1"
-              value={code}
-              onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              placeholder="6 dígitos"
-            />
-            <label className="relative mt-4 text-sm text-white/60">Nueva clave</label>
-            <input
-              className="sway-field mt-1"
-              type={showPassword ? 'text' : 'password'}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete="new-password"
-            />
-            <label className="relative mt-4 text-sm text-white/60">Confirma la clave</label>
-            <input
-              className="sway-field mt-1"
-              type={showPassword ? 'text' : 'password'}
-              value={passwordConfirm}
-              onChange={(event) => setPasswordConfirm(event.target.value)}
-              autoComplete="new-password"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((on) => !on)}
-              className="relative mt-2 self-start text-[0.78rem] tracking-[0.08em] text-[#5b8fe8]/75 transition-colors hover:text-[#5b8fe8]"
-            >
-              {showPassword ? 'Ocultar clave' : 'Ver clave'}
-            </button>
-          </>
-        )}
-        {note && <p className="relative mt-3 text-sm text-[#a8d4b4]">{note}</p>}
-        {error && <p className="relative mt-3 text-sm text-[#3d7eff]">{error}</p>}
+        <label className="relative mt-4 text-sm text-[#e8eef6]/60">Nick del perfil</label>
+        <input
+          className="sway-field mt-1"
+          value={nick}
+          onChange={(event) => setNick(event.target.value)}
+          autoComplete="nickname"
+          placeholder="Tu nick"
+        />
+        {error && <p className="relative mt-3 text-sm text-[#6b9eff]">{error}</p>}
         <button
           type="button"
           disabled={busy}
           className="sway-select relative mt-8 flex h-14 w-full items-center justify-center font-sway text-lg disabled:opacity-50"
-          onClick={() => void (mode === 'recover' ? submitRecoverRequest() : submitRecoverConfirm())}
+          onClick={() => void submitRecoverRequest()}
         >
-          {busy ? '…' : mode === 'recover' ? 'Enviar instrucciones' : 'Restablecer clave'}
+          {busy ? 'Enviando…' : 'Enviar instrucciones al correo'}
+        </button>
+      </div>
+    );
+  }
+
+  if (mode === 'recover-code') {
+    return (
+      <div className="relative flex h-dvh flex-col overflow-y-auto bg-[#0a1628] px-6 py-8 text-[#e8eef6]">
+        <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-56" />
+        <button type="button" onClick={goRecover} className="relative text-sm text-[#5b8fe8]">Volver</button>
+        <h1 className="relative mt-8 font-sway text-5xl">Código</h1>
+        <p className="relative mt-2 text-sm text-[#e8eef6]/60">
+          Revisa el correo <span className="text-[#e8eef6]/85">{email}</span>. Escribe el código y tu clave nueva.
+        </p>
+        <label className="relative mt-8 text-sm text-[#e8eef6]/60">Código del correo</label>
+        <input
+          className="sway-field mt-1"
+          value={code}
+          onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          placeholder="6 dígitos"
+        />
+        <label className="relative mt-4 text-sm text-[#e8eef6]/60">Nueva clave</label>
+        <input
+          className="sway-field mt-1"
+          type={showPassword ? 'text' : 'password'}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          autoComplete="new-password"
+        />
+        <label className="relative mt-4 text-sm text-[#e8eef6]/60">Confirma la clave</label>
+        <input
+          className="sway-field mt-1"
+          type={showPassword ? 'text' : 'password'}
+          value={passwordConfirm}
+          onChange={(event) => setPasswordConfirm(event.target.value)}
+          autoComplete="new-password"
+        />
+        <button
+          type="button"
+          onClick={() => setShowPassword((on) => !on)}
+          className="relative mt-2 self-start text-[0.78rem] tracking-[0.08em] text-[#5b8fe8]/75"
+        >
+          {showPassword ? 'Ocultar clave' : 'Ver clave'}
+        </button>
+        {note && <p className="relative mt-3 text-sm text-[#a8d4b4]">{note}</p>}
+        {error && <p className="relative mt-3 text-sm text-[#6b9eff]">{error}</p>}
+        <button
+          type="button"
+          disabled={busy}
+          className="sway-select relative mt-8 flex h-14 w-full items-center justify-center font-sway text-lg disabled:opacity-50"
+          onClick={() => void submitRecoverConfirm()}
+        >
+          {busy ? '…' : 'Guardar clave nueva'}
         </button>
       </div>
     );
@@ -935,7 +960,7 @@ function AffinityQuiz({ guestType, onDone, onGuestDone }: {
         }}
       />
       <div className="relative pt-10 text-center">
-        <p className="text-[0.72rem] tracking-[0.22em] text-[#d8c4a8]/85">PREGUNTA {step + 1} DE {total}</p>
+        <p className="text-[0.72rem] tracking-[0.22em] text-[#8aa0bc]/85">PREGUNTA {step + 1} DE {total}</p>
         <div className="mx-auto mt-3 h-px w-[88%] overflow-hidden bg-[#8aa0bc]/25">
           <div className="h-full bg-[#e8d5c0]/70 transition-[width] duration-500 ease-out" style={{ width: `${Math.max(8, progress * 100)}%` }} />
         </div>
@@ -972,7 +997,7 @@ function AffinityQuiz({ guestType, onDone, onGuestDone }: {
         {error && <p className="mt-5 text-sm text-[#a8c0e0]">{error}</p>}
       </div>
 
-      <p className="relative mb-8 mt-auto text-center text-[0.78rem] tracking-[0.08em] text-[#d8c4a8]/75">
+      <p className="relative mb-8 mt-auto text-center text-[0.78rem] tracking-[0.08em] text-[#8aa0bc]/75">
         Bloque 1 • Afinidad de estilo
       </p>
     </div>
@@ -5150,7 +5175,7 @@ function AdaptiveFlow({ type, onDone }: { type: ProfilePick; onDone: (profile: S
         }}
       />
       <div className="relative pt-10 text-center">
-        <p className="text-[0.72rem] tracking-[0.22em] text-[#d8c4a8]/85">PREGUNTA {Math.min(step + 1, total)} DE {total}</p>
+        <p className="text-[0.72rem] tracking-[0.22em] text-[#8aa0bc]/85">PREGUNTA {Math.min(step + 1, total)} DE {total}</p>
         <div className="mx-auto mt-3 h-px w-[88%] overflow-hidden bg-[#8aa0bc]/25">
           <div className="h-full bg-[#e8d5c0]/70 transition-[width] duration-500 ease-out" style={{ width: `${Math.max(8, progress * 100)}%` }} />
         </div>
@@ -5162,7 +5187,7 @@ function AdaptiveFlow({ type, onDone }: { type: ProfilePick; onDone: (profile: S
         <h1 className="max-w-[20rem] text-center font-sway text-[clamp(1.45rem,6vw,1.85rem)] font-medium leading-[1.28] text-[#e8eef6]" style={{ textShadow: '0 0 18px rgba(232,238,246,0.18)' }}>
           {current?.prompt}
         </h1>
-        {current?.max === 2 && <p className="mt-3 text-[0.78rem] tracking-[0.08em] text-[#d8c4a8]/70">Hasta dos</p>}
+        {current?.max === 2 && <p className="mt-3 text-[0.78rem] tracking-[0.08em] text-[#8aa0bc]/70">Hasta dos</p>}
         <div className="mt-8 flex w-full flex-col items-center gap-3.5">
           {(current?.options || []).map((label) => {
             const on = current?.max === 2 ? picks.includes(label) : (current?.key === 'follow' ? follow === label : women === label);
