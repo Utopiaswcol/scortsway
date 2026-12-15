@@ -1125,7 +1125,7 @@ function Card({ person, onOpen }: { person: SwayPerson; onOpen: () => void; show
               {pct != null && (
                 <p className="sway-affinity text-[2.4rem] leading-none tracking-tight">{pct}%</p>
               )}
-              <p className="mt-1 text-[0.52rem] tracking-[0.14em] text-[#6b9eff]/70">AFINIDAD</p>
+              <p className="mt-1 text-[0.52rem] tracking-[0.14em] text-[#cfe0ff]/85">AFINIDAD</p>
             </div>
           </div>
           {topBars.length > 0 && (
@@ -1133,8 +1133,8 @@ function Card({ person, onOpen }: { person: SwayPerson; onOpen: () => void; show
               {topBars.map((bar) => (
                 <div key={bar.key}>
                   <div className="mb-1 flex items-baseline justify-between gap-2">
-                    <span className="text-[0.62rem] tracking-[0.04em] text-[#e8eef6]/58">{bar.label}</span>
-                    <span className="tabular-nums text-[0.62rem] text-[#6b9eff]/88">{bar.value}%</span>
+                    <span className="text-[0.62rem] tracking-[0.04em] text-[#e8eef6]/78">{bar.label}</span>
+                    <span className="tabular-nums text-[0.62rem] font-medium text-[#e8f2ff]">{bar.value}%</span>
                   </div>
                   <div className="sway-explore-bar-track" aria-hidden>
                     <div className="sway-explore-bar-fill" style={{ width: `${Math.max(4, Math.min(100, bar.value))}%` }} />
