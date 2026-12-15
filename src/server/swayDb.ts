@@ -54,7 +54,8 @@ interface ProfileRow {
   plan_until: string;
 }
 
-const PREVIEW_MAX = 3;
+/** Soft onboarding: one quick profile peek on Explore, then complete-profile gate. */
+const PREVIEW_MAX = 1;
 
 interface PostMediaItem {
   url: string;
@@ -1606,9 +1607,18 @@ export function mountSway(app: Express) {
     }
     const genders = gendersFromSeeks(seeks);
     const seekGenders = me.prefs_done && genders.length > 0 ? JSON.stringify(genders) : me.seek_genders;
-    const visibleTo = me.prefs_done && genders.length > 0
-      ? (parseSeekGenders(me.visible_to).length > 0 ? me.visible_to : JSON.stringify(genders))
-      : me.visible_to;
+    const rawVisible = Array.isArray(body.visibleTo) ? body.visibleTo.map(String) : null;
+    const parsedVisible = rawVisible
+      ? SEEK_GENDERS.filter((item) => rawVisible.includes(item))
+      : [];
+    if (rawVisible && parsedVisible.length === 0) {
+      return res.status(400).json({ error: 'Elige al menos una opción de visibilidad.', field: 'visibleTo' });
+    }
+    const visibleTo = parsedVisible.length > 0
+      ? JSON.stringify(parsedVisible)
+      : (me.prefs_done && genders.length > 0
+        ? (parseSeekGenders(me.visible_to).length > 0 ? me.visible_to : JSON.stringify(genders))
+        : me.visible_to);
     db().prepare(`UPDATE profiles SET seeks = ?, styles = ?, bond = ?, limits = ?, interests = ?, age_min = ?, age_max = ?,
       seek_genders = ?, visible_to = ?, taste_version = CASE WHEN taste_version < 1 THEN 1 ELSE taste_version END WHERE id = ?`).run(
       JSON.stringify(seeks), JSON.stringify(styles), bond, JSON.stringify(limits), JSON.stringify(interests), ageMin, ageMax,

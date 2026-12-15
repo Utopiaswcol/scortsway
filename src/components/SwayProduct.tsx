@@ -4,7 +4,7 @@ import { BadgeCheck, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRigh
 import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
 import { SwayIdentity } from './SwayIdentity';
-import { SwayPrefs } from './SwayPrefs';
+import { SwayPrefs, type SeekGender } from './SwayPrefs';
 import { loadToken, saveToken, swayApi, type SwayEvent, type SwayInboxThread, type SwayMessage, type SwayMessageMedia, type SwayPerson, type SwayPost, type SwayPostMedia, type SwayProfileType } from '../sway/client';
 import { BONDS, INTERESTS, LIMITS, PRACTICES, bondLabel, readAffinity, type Taste } from '../sway/affinity';
 import { questionsFor } from '../sway/questions';
@@ -69,6 +69,8 @@ export const SwayProduct: React.FC = () => {
   const [draftType, setDraftType] = useState<ProfilePick | ''>('');
   const [draftAnswers, setDraftAnswers] = useState<number[]>([]);
   const [adaptiveOn, setAdaptiveOn] = useState(false);
+  /** Soft Explore peek ended: force Completar perfil before more navigation. */
+  const [mustComplete, setMustComplete] = useState(false);
 
   const refreshNoticeUnread = () => {
     if (!loadToken()) {
@@ -113,16 +115,32 @@ export const SwayProduct: React.FC = () => {
     try { sessionStorage.removeItem('sway_preview_open'); } catch { /* ignore */ }
   };
 
-  const previewMax = me?.previewMax ?? 3;
   const previewCount = me?.previewCount ?? 0;
+  const requestComplete = () => {
+    if (!me || me.adaptiveDone) return false;
+    clearPreview();
+    setOpenId(null);
+    setChatId(null);
+    setChildOverlay(false);
+    setMustComplete(true);
+    return true;
+  };
+
   const openPerson = (id: number) => {
     if (me && !me.adaptiveDone) {
+      const peekId = me.previewProfileId || 0;
+      // First profile peek is free; a second (or any beyond the allowed peek) requires completing the profile.
+      if (previewCount >= 1 && id !== peekId) {
+        requestComplete();
+        return;
+      }
       try { sessionStorage.setItem('sway_preview_open', String(id)); } catch { /* ignore */ }
     }
     setOpenId(id);
   };
 
   const leavePerson = () => {
+    // Returning to Explore after the first quick view stays allowed.
     clearPreview();
     setOpenId(null);
     setChildOverlay(false);
@@ -244,6 +262,7 @@ export const SwayProduct: React.FC = () => {
         onDone={(profile) => {
           setMe(profile);
           setAdaptiveOn(false);
+          setMustComplete(false);
           clearPreview();
           setOpenId(null);
           setTab('dual_profile');
@@ -265,9 +284,14 @@ export const SwayProduct: React.FC = () => {
   }
 
   const needsAdaptive = Boolean(me && !me.adaptiveDone);
-  const hardLocked = Boolean(needsAdaptive && previewCount >= previewMax && openId === null && chatId === null);
-  const softNudge = Boolean(needsAdaptive && previewCount > 0 && previewCount < previewMax && openId === null && chatId === null && tab === 'explore');
+  const hardLocked = Boolean(needsAdaptive && mustComplete && openId === null && chatId === null);
+  const softNudge = Boolean(needsAdaptive && !mustComplete && previewCount > 0 && openId === null && chatId === null && tab === 'explore');
   const goTab = (next: MainAppTab) => {
+    if (needsAdaptive && next !== 'explore') {
+      // Any tab outside Explore requires completing the profile.
+      requestComplete();
+      return;
+    }
     if (openId !== null && me && !me.adaptiveDone) clearPreview();
     setOpenId(null);
     setChatId(null);
@@ -275,7 +299,10 @@ export const SwayProduct: React.FC = () => {
     setTab(next);
   };
   const openCompose = (from: 'nav' | 'profile' = 'nav') => {
-    if (me && !me.adaptiveDone && openId !== null) clearPreview();
+    if (needsAdaptive) {
+      requestComplete();
+      return;
+    }
     if (from !== 'profile') {
       setOpenId(null);
       setChildOverlay(false);
@@ -300,7 +327,10 @@ export const SwayProduct: React.FC = () => {
               onBack={leavePerson}
               onViewer={setMe}
               viewer={me}
-              onChat={() => setChatId(openId)}
+              onChat={() => {
+                if (requestComplete()) return;
+                setChatId(openId);
+              }}
               onOpen={openPerson}
               onOverlayChange={setChildOverlay}
               onNotify={() => setNotices(true)}
@@ -361,7 +391,7 @@ export const SwayProduct: React.FC = () => {
         <div className="pointer-events-none absolute inset-x-0 bottom-[4.6rem] z-40 px-4">
           <div className="pointer-events-auto sway-card mx-auto flex max-w-md items-center gap-3 rounded-[1.05rem] px-4 py-3">
             <p className="min-w-0 flex-1 text-[0.78rem] leading-snug text-[#e8eef6]/70">
-              Puedes mirar un poco más. Luego completa el perfil para afinidad precisa.
+              Vista rápida lista. Completa tu perfil para seguir explorando con afinidad precisa.
             </p>
             <button type="button" className="shrink-0 text-[0.78rem] tracking-[0.06em] text-[#6b9eff]" onClick={() => setAdaptiveOn(true)}>
               Completar
@@ -374,7 +404,7 @@ export const SwayProduct: React.FC = () => {
           <div className="sway-card w-full rounded-[1.2rem] px-6 py-7 text-center">
             <p className="font-sway text-[1.85rem] leading-snug text-[#e8eef6]">Completa tu perfil</p>
             <p className="mt-3 text-sm leading-relaxed text-[#e8eef6]/65">
-              Ya exploraste un poco. Unas preguntas breves afinan lo que ves y arman tu perfil. Luego sigues con calma.
+              Para seguir navegando hace falta completar tu perfil. Unas preguntas breves afinan lo que ves y arman tu presencia en la sala.
             </p>
             <button type="button" className="sway-select sway-select-on mt-6 flex h-12 w-full items-center justify-center font-sway text-[1.05rem]" onClick={() => setAdaptiveOn(true)}>
               Continuar
@@ -2944,19 +2974,43 @@ function TasteTags({ person, showInterests = false }: { person: SwayPerson; show
   );
 }
 
+const VISIBILITY_OPTIONS: { id: SeekGender; label: string }[] = [
+  { id: 'parejas', label: 'Parejas' },
+  { id: 'mujeres', label: 'Mujeres' },
+  { id: 'hombres', label: 'Hombres' },
+];
+
 function TasteEditor({ person, onSaved, onCancel }: { person: SwayPerson; onSaved: (person: SwayPerson) => void; onCancel: () => void }) {
   const [styles, setStyles] = useState(person.styles);
   const [limits, setLimits] = useState(person.limits);
   const [interests, setInterests] = useState(person.interests);
   const [bond, setBond] = useState(person.bond);
+  const [visibleTo, setVisibleTo] = useState<SeekGender[]>(() => {
+    if (person.visibleTo?.length) return person.visibleTo;
+    if (person.seekGenders?.length) return person.seekGenders;
+    return VISIBILITY_OPTIONS.map((item) => item.id);
+  });
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const toggle = (list: string[], value: string, setList: (next: string[]) => void) => setList(list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
+  const allVisible = visibleTo.length === VISIBILITY_OPTIONS.length;
+  const toggleVisible = (id: SeekGender) => {
+    if (visibleTo.includes(id)) {
+      if (visibleTo.length <= 1) return;
+      setVisibleTo(visibleTo.filter((item) => item !== id));
+      return;
+    }
+    setVisibleTo([...visibleTo, id]);
+  };
   const save = async () => {
     setNote('');
+    if (visibleTo.length === 0) {
+      setNote('Elige al menos una opción de visibilidad.');
+      return;
+    }
     setBusy(true);
     try {
-      const result = await swayApi.saveTaste({ styles, seeks: person.seeks, limits, interests, bond });
+      const result = await swayApi.saveTaste({ styles, seeks: person.seeks, limits, interests, bond, visibleTo });
       onSaved(result.profile);
     } catch (err) {
       setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
@@ -2967,6 +3021,28 @@ function TasteEditor({ person, onSaved, onCancel }: { person: SwayPerson; onSave
   return (
     <div className="relative mt-4 space-y-3 rounded-[1.2rem] border border-[#b04a4e]/35 bg-[#2a0c10]/75 p-4">
       <p className="sway-kicker">Tus gustos</p>
+      <div>
+        <p className="text-[0.72rem] tracking-[0.04em] text-white/55">Mostrarme a</p>
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => setVisibleTo(allVisible ? ['parejas'] : VISIBILITY_OPTIONS.map((item) => item.id))}
+            className={`sway-select rounded-full px-2.5 py-1 text-[0.78rem] ${allVisible ? 'sway-select-on' : ''}`}
+          >
+            Todos
+          </button>
+          {VISIBILITY_OPTIONS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => toggleVisible(item.id)}
+              className={`sway-select rounded-full px-2.5 py-1 text-[0.78rem] ${visibleTo.includes(item.id) ? 'sway-select-on' : ''}`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </div>
       <Choice title="Prácticas" options={[...PRACTICES]} selected={styles} onToggle={(value) => toggle(styles, value, setStyles)} />
       <Choice title="Relación" options={BONDS.map((item) => item.label)} selected={[bondLabel(bond)]} onToggle={(label) => setBond(BONDS.find((item) => item.label === label)?.id || bond)} />
       <Choice title="Acuerdos" options={[...LIMITS]} selected={limits} onToggle={(value) => toggle(limits, value, setLimits)} />
