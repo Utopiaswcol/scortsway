@@ -26,12 +26,14 @@
     <div id="root"></div>
     <script>
       (function () {
-        var BUILD = 'sway-166';
+        var BUILD = 'sway-167';
         try {
-          if (localStorage.getItem('sway_build') === BUILD) return;
+          var seen = localStorage.getItem('sway_build');
+          var url = new URL(location.href);
+          var urlBuild = url.searchParams.get('v');
+          if (seen === BUILD && urlBuild === BUILD) return;
           localStorage.setItem('sway_build', BUILD);
           var done = function () {
-            var url = new URL(location.href);
             url.searchParams.set('v', BUILD);
             location.replace(url.toString());
           };
