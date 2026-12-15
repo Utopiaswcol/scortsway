@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, CheckCheck, MessageCircle, Paperclip, Pencil, ThumbsDown, ThumbsUp, X } from 'lucide-react';
+import { Check, CheckCheck, MapPin, MessageCircle, Paperclip, Pencil, Search, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
 import { SwayIdentity } from './SwayIdentity';
@@ -731,10 +731,10 @@ function Explore({ mode, city, onOpen }: { mode: Mode; city: string; onOpen: (id
       <div className="relative px-5 pt-6">
         <p className="font-sway text-[3.15rem] leading-none tracking-[0.03em] text-[#f3e6d4]">SWAY</p>
         <h1 className="mt-3 font-sway text-[1.55rem] font-medium tracking-[0.04em] text-[#f3e6d4]/58">Explorar</h1>
-        <label className="mt-6 block">
-          <span className="text-[0.72rem] tracking-[0.18em] text-[#d8c4a8]/75">CIUDAD</span>
+        <label className="relative mt-6 block">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#d4b896]/55" strokeWidth={1.25} />
           <input
-            className="sway-field mt-2"
+            className="sway-field sway-field-search"
             placeholder="Bogotá"
             value={query}
             autoComplete="off"
@@ -764,17 +764,14 @@ function Explore({ mode, city, onOpen }: { mode: Mode; city: string; onOpen: (id
           <Pill on={role === 'solo_female'} onClick={() => setRole((value) => (value === 'solo_female' ? '' : 'solo_female'))}>Mujer</Pill>
           <Pill on={role === 'solo_male'} onClick={() => setRole((value) => (value === 'solo_male' ? '' : 'solo_male'))}>Hombre</Pill>
         </div>
-        <p className="mt-3 text-[0.78rem] tracking-[0.04em] text-[#f3e6d4]/42">
-          {picked ? `Ciudad: ${picked}` : 'Todas las ciudades'}
-        </p>
-        <div className="mt-5 space-y-4">
+        <div className="mt-7 space-y-7">
           {people.length === 0 && (
             <p className="sway-card rounded-[1.1rem] px-5 py-10 text-center font-sway text-lg text-[#f3e6d4]/48">
               {picked ? `Nadie en ${picked} con estos filtros.` : 'Nadie con estos filtros.'}
             </p>
           )}
-          {people.map((person) => (
-            <Card key={person.id} person={person} onOpen={() => onOpen(person.id)} />
+          {people.map((person, index) => (
+            <Card key={person.id} person={person} showAffinityLabel={index === 0} onOpen={() => onOpen(person.id)} />
           ))}
         </div>
       </div>
@@ -787,14 +784,14 @@ function Pill({ on, onClick, children }: { on: boolean; onClick: () => void; chi
     <button
       type="button"
       onClick={onClick}
-      className={`sway-select shrink-0 px-3.5 py-1.5 font-sway text-[0.95rem] tracking-[0.03em] ${on ? 'sway-select-on' : ''}`}
+      className={`sway-select shrink-0 rounded-full px-3.5 py-1.5 font-sway text-[0.95rem] tracking-[0.03em] ${on ? 'sway-select-on' : 'border-[#cbb7a4]/18'}`}
     >
       {children}
     </button>
   );
 }
 
-function Card({ person, onOpen }: { person: SwayPerson; onOpen: () => void }) {
+function Card({ person, onOpen, showAffinityLabel = false }: { person: SwayPerson; onOpen: () => void; showAffinityLabel?: boolean }) {
   const kind = typeLabel(person);
   return (
     <button type="button" onClick={onOpen} className="sway-card w-full rounded-[1.15rem] px-5 py-6 text-left">
@@ -806,9 +803,17 @@ function Card({ person, onOpen }: { person: SwayPerson; onOpen: () => void }) {
               <p className="sway-name font-sway text-[1.32rem] leading-[1.2] tracking-[0.01em] text-[#f3e6d4]">{person.alias}</p>
               <Checks person={person} />
               <p className={`mt-3 text-[0.88rem] tracking-[0.02em] ${kind === 'Pareja' ? 'text-[#c4a574]/80' : 'text-[#f3e6d4]/55'}`}>{kind}</p>
-              <p className="mt-2 text-[0.78rem] tracking-[0.03em] text-[#f3e6d4]/38">{person.city}</p>
+              <p className="mt-2 inline-flex items-center gap-1 text-[0.78rem] tracking-[0.03em] text-[#f3e6d4]/38">
+                <MapPin className="h-3 w-3 shrink-0 opacity-70" strokeWidth={1.25} />
+                {person.city}
+              </p>
             </div>
-            <p className="sway-affinity shrink-0 self-start pt-0.5 text-[2.55rem] leading-none">{person.affinity}%</p>
+            <div className="shrink-0 self-start pt-0.5 text-right">
+              <p className="sway-affinity text-[2.55rem] leading-none">{person.affinity}%</p>
+              {showAffinityLabel && (
+                <p className="mt-1.5 text-[0.58rem] tracking-[0.12em] text-[#d4b896]/65">Afinidad</p>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -819,9 +824,19 @@ function Card({ person, onOpen }: { person: SwayPerson; onOpen: () => void }) {
 function Checks({ person }: { person: Pick<SwayPerson, 'verifiedApp' | 'verifiedUsers'> }) {
   if (!person.verifiedApp && !person.verifiedUsers) return null;
   return (
-    <span className="mt-2 inline-flex gap-2">
-      {person.verifiedApp && <span className="sway-verify">Verificado</span>}
-      {person.verifiedUsers && <span className="sway-verify" style={{ color: 'rgba(224, 138, 98, 0.55)' }}>Sala</span>}
+    <span className="mt-2 inline-flex flex-wrap gap-2">
+      {person.verifiedApp && (
+        <span className="sway-verify">
+          <Check className="sway-verify-check" strokeWidth={1.15} />
+          Verificado
+        </span>
+      )}
+      {person.verifiedUsers && (
+        <span className="sway-verify" style={{ color: 'rgba(224, 138, 98, 0.55)' }}>
+          <Check className="sway-verify-check" strokeWidth={1.15} />
+          Sala
+        </span>
+      )}
     </span>
   );
 }

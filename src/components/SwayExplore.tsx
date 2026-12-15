@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Check, MapPin, Search } from 'lucide-react';
 import { SYSTEM_10_ADDITIONAL_CANDIDATES, type SystemCandidate } from '../data/profilesData';
 import { cityName } from '../sway/cityName';
 import { SwayProfile } from './SwayProfile';
@@ -20,6 +21,7 @@ interface SwayExploreProps {
 export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = false, listRequest = 0 }) => {
   const [role, setRole] = useState<RoleFilter>(null);
   const [onlyCity, setOnlyCity] = useState(true);
+  const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -27,11 +29,16 @@ export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = 
   }, [listRequest]);
 
   const people = useMemo(() => {
+    const q = query.trim().toLowerCase();
     const filtered = SYSTEM_10_ADDITIONAL_CANDIDATES.filter((c) => {
       if (onlyCity && cityName(c.location) !== 'Bogotá') return false;
       if (role === 'pareja' && c.role !== 'couple') return false;
       if (role === 'hombre' && c.role !== 'solo_male') return false;
       if (role === 'mujer' && c.role !== 'solo_female') return false;
+      if (q) {
+        const hay = `${c.alias} ${cityName(c.location)}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
       return true;
     });
     return [...filtered].sort((a, b) => {
@@ -43,7 +50,7 @@ export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = 
       }
       return aff;
     });
-  }, [role, onlyCity]);
+  }, [role, onlyCity, query]);
 
   const open = people.find((c) => c.candidateId === openId) || null;
 
@@ -71,13 +78,31 @@ export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = 
           <h1 className="mt-3 font-sway text-[1.55rem] font-medium tracking-[0.04em] text-[#f3e6d4]/58">Explorar</h1>
         </header>
 
-        <div className="scrollbar-none mt-6 flex gap-2.5 overflow-x-auto pb-1">
+        <label className="relative mt-6 block">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#d4b896]/55" strokeWidth={1.25} />
+          <input
+            className="sway-field sway-field-search"
+            placeholder="Bogotá"
+            value={query}
+            autoComplete="off"
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+
+        <div className="scrollbar-none mt-4 flex gap-2.5 overflow-x-auto pb-1">
           <button
             type="button"
-            onClick={() => setOnlyCity((v) => !v)}
-            className={`sway-select shrink-0 px-3.5 py-1.5 font-sway text-[0.95rem] tracking-[0.03em] ${onlyCity ? 'sway-select-on' : ''}`}
+            onClick={() => setOnlyCity(true)}
+            className={`sway-select shrink-0 rounded-full px-3.5 py-1.5 font-sway text-[0.95rem] tracking-[0.03em] ${onlyCity ? 'sway-select-on' : 'border-[#cbb7a4]/18'}`}
           >
-            {onlyCity ? 'Bogotá' : 'Todas'}
+            Bogotá
+          </button>
+          <button
+            type="button"
+            onClick={() => setOnlyCity(false)}
+            className={`sway-select shrink-0 rounded-full px-3.5 py-1.5 font-sway text-[0.95rem] tracking-[0.03em] ${!onlyCity ? 'sway-select-on' : 'border-[#cbb7a4]/18'}`}
+          >
+            Todas
           </button>
           {TYPE_FILTERS.map((f) => {
             const on = role === f.id;
@@ -86,7 +111,7 @@ export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = 
                 key={f.label}
                 type="button"
                 onClick={() => setRole((current) => (current === f.id ? null : f.id))}
-                className={`sway-select shrink-0 px-3.5 py-1.5 font-sway text-[0.95rem] tracking-[0.03em] ${on ? 'sway-select-on' : ''}`}
+                className={`sway-select shrink-0 rounded-full px-3.5 py-1.5 font-sway text-[0.95rem] tracking-[0.03em] ${on ? 'sway-select-on' : 'border-[#cbb7a4]/18'}`}
               >
                 {f.label}
               </button>
@@ -94,14 +119,19 @@ export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = 
           })}
         </div>
 
-        <div className="mt-6 space-y-4">
+        <div className="mt-7 space-y-7">
           {people.length === 0 && (
             <p className="sway-card rounded-[1.1rem] px-5 py-10 text-center font-sway text-lg text-[#f3e6d4]/48">
               {onlyCity ? 'Nadie en Bogotá con estos filtros.' : 'Nadie con estos filtros.'}
             </p>
           )}
-          {people.map((person) => (
-            <Card key={person.candidateId} person={person} onOpen={() => setOpenId(person.candidateId)} />
+          {people.map((person, index) => (
+            <Card
+              key={person.candidateId}
+              person={person}
+              showAffinityLabel={index === 0}
+              onOpen={() => setOpenId(person.candidateId)}
+            />
           ))}
         </div>
       </div>
@@ -109,7 +139,15 @@ export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = 
   );
 };
 
-function Card({ person, onOpen }: { person: SystemCandidate; onOpen: () => void }) {
+function Card({
+  person,
+  onOpen,
+  showAffinityLabel = false
+}: {
+  person: SystemCandidate;
+  onOpen: () => void;
+  showAffinityLabel?: boolean;
+}) {
   const kind = person.role === 'couple' ? 'Pareja' : person.role === 'solo_female' ? 'Mujer' : 'Hombre';
   const [photoOk, setPhotoOk] = React.useState(true);
   const verified = person.verifiedBadges.length > 0;
@@ -137,13 +175,26 @@ function Card({ person, onOpen }: { person: SystemCandidate; onOpen: () => void 
           <div className="flex items-start justify-between gap-3.5">
             <div className="min-w-0 flex-1 pr-1">
               <p className="sway-name font-sway text-[1.32rem] leading-[1.2] tracking-[0.01em] text-[#f3e6d4]">{person.alias}</p>
-              {verified && <span className="sway-verify mt-2 block">Verificado</span>}
+              {verified && (
+                <span className="sway-verify mt-2">
+                  <Check className="sway-verify-check" strokeWidth={1.15} />
+                  Verificado
+                </span>
+              )}
               <p className={`mt-3 text-[0.88rem] tracking-[0.02em] ${kind === 'Pareja' ? 'text-[#c4a574]/80' : 'text-[#f3e6d4]/55'}`}>
                 {kind}
               </p>
-              <p className="mt-2 text-[0.78rem] tracking-[0.03em] text-[#f3e6d4]/38">{city}</p>
+              <p className="mt-2 inline-flex items-center gap-1 text-[0.78rem] tracking-[0.03em] text-[#f3e6d4]/38">
+                <MapPin className="h-3 w-3 shrink-0 opacity-70" strokeWidth={1.25} />
+                {city}
+              </p>
             </div>
-            <p className="sway-affinity shrink-0 self-start pt-0.5 text-[2.55rem] leading-none">{person.affinityPercentage}%</p>
+            <div className="shrink-0 self-start pt-0.5 text-right">
+              <p className="sway-affinity text-[2.55rem] leading-none">{person.affinityPercentage}%</p>
+              {showAffinityLabel && (
+                <p className="mt-1.5 text-[0.58rem] tracking-[0.12em] text-[#d4b896]/65">Afinidad</p>
+              )}
+            </div>
           </div>
         </div>
       </div>
