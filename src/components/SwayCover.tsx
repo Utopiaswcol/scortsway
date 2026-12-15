@@ -20,14 +20,14 @@ export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate }) => {
           fetchPriority="high"
           className="block h-full w-full object-cover object-[center_22%]"
           style={{
-            filter: 'brightness(0.72) contrast(1.05) saturate(0.42) hue-rotate(188deg) sepia(0.22)',
+            filter: 'brightness(0.86) contrast(1.05) saturate(0.42) hue-rotate(188deg) sepia(0.22)',
           }}
           draggable={false}
         />
         <div
           className="pointer-events-none absolute inset-0"
           style={{
-            background: 'rgba(10, 22, 40, 0.42)',
+            background: 'rgba(10, 22, 40, 0.32)',
             mixBlendMode: 'multiply',
           }}
           aria-hidden
