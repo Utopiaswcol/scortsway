@@ -858,6 +858,7 @@ function ProfileView({ id, mode, mine, viewer, onBack, onChat, onSelf, onViewer,
   useEffect(() => {
     setBlocked('');
     setPanel('posts');
+    setEditing(false);
     load().catch((err) => {
       setData(null);
       setBlocked(err instanceof Error ? err.message : 'Completa tu perfil para seguir explorando.');
@@ -869,7 +870,6 @@ function ProfileView({ id, mode, mine, viewer, onBack, onChat, onSelf, onViewer,
   const kind = typeLabel(person);
   const age = ageRange(person);
   const liked = data.liked || [];
-  const phrases = person.stylePhrases || [];
   const followingPeople = mine ? (person.followingPeople || []) : [];
   const followersPeople = mine ? (person.followersPeople || []) : [];
   const tabs = mine
@@ -904,14 +904,16 @@ function ProfileView({ id, mode, mine, viewer, onBack, onChat, onSelf, onViewer,
         <section className="sway-card relative mt-6 rounded-[1.2rem] px-5 py-5">
           <p className="sway-kicker">Afinidad</p>
           <p className="sway-affinity mt-2 text-[3.6rem] leading-none">{person.affinity}%</p>
-          <p className="mt-3 text-sm leading-relaxed text-[#f3e6d4]/58">{person.reason}</p>
+          {person.because && <p className="mt-3 text-sm leading-relaxed text-[#f3e6d4]/52">{person.because}</p>}
         </section>
       )}
-      {person.self && phrases.length === 0 && (
-        <section className="sway-card relative mt-6 rounded-[1.2rem] px-5 py-5">
-          <p className="sway-kicker">Tu estilo</p>
-          <p className="mt-2 text-sm text-[#f3e6d4]/55">{bondLabel(person.bond)}</p>
-        </section>
+      <TasteTags person={person} showInterests={Boolean(mine)} />
+      {mine && (
+        <div className="relative mt-3">
+          <button type="button" className="text-[0.78rem] tracking-[0.08em] text-[#c4a574]" onClick={() => setEditing((value) => !value)}>
+            {editing ? 'Cerrar edición' : 'Editar gustos'}
+          </button>
+        </div>
       )}
       {!mine && (
         <div className="relative mt-4 grid grid-cols-2 gap-2.5">
@@ -923,8 +925,17 @@ function ProfileView({ id, mode, mine, viewer, onBack, onChat, onSelf, onViewer,
         <button type="button" className="sway-outline relative mt-4 h-10 rounded-2xl px-4 text-sm" onClick={() => swayApi.vouch(person.id).then((next) => setData({ ...data, profile: next.profile }))}>Confirmar el trato</button>
       )}
       {!mine && !data.chatOpen && <p className="relative mt-3 text-xs text-[#f3e6d4]/40">El chat espera perfiles activos y verificación azul.</p>}
-      {mode === 'super' && <button type="button" className="relative mt-3 text-sm text-[#d06a45]" onClick={() => setEditing((value) => !value)}>Editar este perfil</button>}
-      {editing && viewer && <Editor person={person} viewer={viewer} onSaved={(next) => { setData({ ...data, profile: next }); if (mine) onSelf?.(next); setEditing(false); }} />}
+      {mode === 'super' && !mine && <button type="button" className="relative mt-3 text-sm text-[#d06a45]" onClick={() => setEditing((value) => !value)}>Editar este perfil</button>}
+      {editing && mine && (
+        <TasteEditor
+          person={person}
+          onSaved={(next) => { setData({ ...data, profile: next }); onSelf?.(next); setEditing(false); }}
+          onCancel={() => setEditing(false)}
+        />
+      )}
+      {editing && !mine && viewer && mode === 'super' && (
+        <Editor person={person} viewer={viewer} onSaved={(next) => { setData({ ...data, profile: next }); setEditing(false); }} />
+      )}
       <div className="relative mt-6">
         {mine ? (
           <BioLine bio={person.bio} onSaved={(next) => { setData({ ...data, profile: next }); onSelf?.(next); }} />
@@ -932,13 +943,6 @@ function ProfileView({ id, mode, mine, viewer, onBack, onChat, onSelf, onViewer,
           person.bio && <p className="text-sm leading-relaxed text-[#f3e6d4]/70">{person.bio}</p>
         )}
       </div>
-      {phrases.length > 0 && (
-        <div className="relative mt-4 flex flex-wrap gap-2">
-          {phrases.map((phrase) => (
-            <span key={phrase} className="rounded-full border border-[#cbb7a4]/28 px-3 py-1.5 font-sway text-[0.98rem] tracking-[0.01em] text-[#f3e6d4]/82">{phrase}</span>
-          ))}
-        </div>
-      )}
       <div className="relative mt-7 flex gap-5 overflow-x-auto border-b border-[#cbb7a4]/18 text-sm scrollbar-none">
         {tabs.map(([tabId, label]) => (
           <button key={tabId} type="button" onClick={() => setPanel(tabId)} className={`shrink-0 pb-2.5 tracking-[0.03em] ${panel === tabId ? 'border-b border-[#d4b896] text-[#f3e6d4]' : 'text-[#f3e6d4]/40'}`}>{label}</button>
@@ -984,6 +988,71 @@ function FollowList({ people, empty, onOpen }: { people: { id: number; alias: st
           <span className="font-sway text-[1.15rem] text-[#f3e6d4]">{person.alias}</span>
         </button>
       ))}
+    </div>
+  );
+}
+
+function TasteTags({ person, showInterests = false }: { person: SwayPerson; showInterests?: boolean }) {
+  const bond = bondLabel(person.bond);
+  const rows: { title: string; tags: string[] }[] = [
+    { title: 'Prácticas', tags: person.styles },
+    { title: 'Relación', tags: bond ? [bond] : [] },
+    { title: 'Acuerdos', tags: person.limits },
+    { title: 'Lo que buscan', tags: person.seeks },
+  ];
+  if (showInterests && person.interests.length > 0) {
+    rows.push({ title: 'Intereses', tags: person.interests });
+  }
+  const visible = rows.filter((row) => row.tags.length > 0);
+  if (visible.length === 0) return null;
+  return (
+    <section className="relative mt-5 space-y-4">
+      {visible.map((row) => (
+        <div key={row.title}>
+          <p className="sway-kicker">{row.title}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {row.tags.map((tag) => (
+              <span key={`${row.title}-${tag}`} className="sway-tag">{tag}</span>
+            ))}
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function TasteEditor({ person, onSaved, onCancel }: { person: SwayPerson; onSaved: (person: SwayPerson) => void; onCancel: () => void }) {
+  const [styles, setStyles] = useState(person.styles);
+  const [limits, setLimits] = useState(person.limits);
+  const [interests, setInterests] = useState(person.interests);
+  const [bond, setBond] = useState(person.bond);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const toggle = (list: string[], value: string, setList: (next: string[]) => void) => setList(list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
+  const save = async () => {
+    setNote('');
+    setBusy(true);
+    try {
+      const result = await swayApi.saveTaste({ styles, seeks: person.seeks, limits, interests, bond });
+      onSaved(result.profile);
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="relative mt-4 space-y-3 rounded-[1.2rem] border border-[#b04a4e]/35 bg-[#2a0c10]/75 p-4">
+      <p className="sway-kicker">Tus gustos</p>
+      <Choice title="Prácticas" options={[...PRACTICES]} selected={styles} onToggle={(value) => toggle(styles, value, setStyles)} />
+      <Choice title="Relación" options={BONDS.map((item) => item.label)} selected={[bondLabel(bond)]} onToggle={(label) => setBond(BONDS.find((item) => item.label === label)?.id || bond)} />
+      <Choice title="Acuerdos" options={[...LIMITS]} selected={limits} onToggle={(value) => toggle(limits, value, setLimits)} />
+      <Choice title="Intereses" options={[...INTERESTS]} selected={interests} onToggle={(value) => toggle(interests, value, setInterests)} />
+      {note && <p className="text-sm text-[#e7b5a4]">{note}</p>}
+      <div className="flex gap-2">
+        <button type="button" disabled={busy} className="sway-clay h-11 flex-1 rounded-2xl disabled:opacity-50" onClick={save}>Guardar</button>
+        <button type="button" className="sway-outline h-11 rounded-2xl px-4 text-sm" onClick={onCancel}>Cancelar</button>
+      </div>
     </div>
   );
 }

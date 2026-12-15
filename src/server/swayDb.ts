@@ -1157,21 +1157,24 @@ export function mountSway(app: Express) {
       : me.role === 'couple' ? 'pareja_que_juega' : 'solo_selectivo';
     let ageMin = me.age_min;
     let ageMax = me.age_max;
-    if (me.role === 'couple' || me.profile_type === 'pareja') {
-      if (body.ageMax !== undefined && body.ageMax !== '') {
-        const second = readAge(body.ageMax);
-        if (second.error) {
-          const error = second.error === 'Escribe la edad.' ? 'En una pareja escribe las dos edades.' : second.error;
-          return res.status(400).json({ error, field: 'ageMax' });
-        }
-        ageMin = Math.min(me.age_min, second.years!);
-        ageMax = Math.max(me.age_min, second.years!);
-      } else if (me.age_min === me.age_max) {
-        return res.status(400).json({ error: 'En una pareja escribe las dos edades.', field: 'ageMax' });
+    if ((me.role === 'couple' || me.profile_type === 'pareja') && body.ageMax !== undefined && body.ageMax !== '') {
+      const second = readAge(body.ageMax);
+      if (second.error) {
+        const error = second.error === 'Escribe la edad.' ? 'En una pareja escribe las dos edades.' : second.error;
+        return res.status(400).json({ error, field: 'ageMax' });
       }
+      ageMin = Math.min(me.age_min, second.years!);
+      ageMax = Math.max(me.age_min, second.years!);
     }
-    db().prepare(`UPDATE profiles SET seeks = ?, styles = ?, bond = ?, limits = ?, interests = ?, age_min = ?, age_max = ?, taste_version = 1 WHERE id = ?`).run(
-      JSON.stringify(seeks), JSON.stringify(styles), bond, JSON.stringify(limits), JSON.stringify(interests), ageMin, ageMax, me.id
+    const genders = gendersFromSeeks(seeks);
+    const seekGenders = me.prefs_done && genders.length > 0 ? JSON.stringify(genders) : me.seek_genders;
+    const visibleTo = me.prefs_done && genders.length > 0
+      ? (parseSeekGenders(me.visible_to).length > 0 ? me.visible_to : JSON.stringify(genders))
+      : me.visible_to;
+    db().prepare(`UPDATE profiles SET seeks = ?, styles = ?, bond = ?, limits = ?, interests = ?, age_min = ?, age_max = ?,
+      seek_genders = ?, visible_to = ?, taste_version = CASE WHEN taste_version < 1 THEN 1 ELSE taste_version END WHERE id = ?`).run(
+      JSON.stringify(seeks), JSON.stringify(styles), bond, JSON.stringify(limits), JSON.stringify(interests), ageMin, ageMax,
+      seekGenders, visibleTo, me.id
     );
     res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
   });
@@ -1218,8 +1221,10 @@ export function mountSway(app: Express) {
       const rows = db().prepare('SELECT q_index, option_index FROM affinity_answers WHERE user_id = ? AND block = ? ORDER BY q_index').all(me.id, QUIZ_BLOCK) as { q_index: number; option_index: number }[];
       const indexes = rows.map((row) => row.option_index);
       const taste = tasteFromAnswers(type, indexes);
+      const fresh = rowById(me.id)!;
+      const seeks = fresh.prefs_done ? fresh.seeks : JSON.stringify(taste.seeks);
       db().prepare(`UPDATE profiles SET seeks = ?, styles = ?, bond = ?, limits = ?, interests = ?, role = ?, taste_version = 2 WHERE id = ?`).run(
-        JSON.stringify(taste.seeks), JSON.stringify(taste.styles), taste.bond, JSON.stringify(taste.limits), JSON.stringify(taste.interests), taste.role, me.id
+        seeks, JSON.stringify(taste.styles), taste.bond, JSON.stringify(taste.limits), JSON.stringify(taste.interests), taste.role, me.id
       );
       profile = publicProfile(rowById(me.id)!, me.id);
     }

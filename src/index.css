@@ -114,6 +114,19 @@
     color: #e7b5a4;
   }
 
+  .sway-tag {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    border: 1px solid rgba(176, 74, 78, 0.42);
+    background: rgba(74, 22, 28, 0.72);
+    padding: 0.38rem 0.78rem;
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 0.95rem;
+    letter-spacing: 0.01em;
+    color: rgba(243, 230, 212, 0.88);
+  }
+
   .sway-outline {
     border: 1px solid rgba(255, 255, 255, 0.28);
     background: rgba(0, 0, 0, 0.28);
