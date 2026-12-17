@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BadgeCheck, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Images, MapPin, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ThumbsDown, ThumbsUp, Trash2, Users, X } from 'lucide-react';
+import { BadgeCheck, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Images, MapPin, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, Smile, ThumbsDown, ThumbsUp, Trash2, Users, X } from 'lucide-react';
 import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
 import { SwayIdentity } from './SwayIdentity';
@@ -4030,6 +4030,15 @@ function ChatMediaBlock({
   );
 }
 
+const CHAT_EMOJIS = [
+  '😀', '😃', '😄', '😁', '😅', '😂', '🤣', '😊', '😇', '🙂', '😉', '😍', '🥰', '😘', '😗', '😋',
+  '😜', '🤪', '😝', '🤑', '🤗', '🤭', '🤫', '🤔', '🤨', '😐', '😑', '😶', '🙄', '😏', '😣', '😥',
+  '😮', '😯', '😪', '😫', '🥱', '😴', '😌', '😛', '😓', '😕', '🙃', '🫠', '😷', '🤒', '🥳', '😎',
+  '👍', '👎', '👏', '🙌', '🤝', '✌️', '🤞', '🤟', '🤘', '👌', '🤌', '👋', '🫡', '💪', '🫶', '❤️',
+  '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '💔', '❣️', '💕', '💞', '💓', '💗', '💖', '💘', '💝',
+  '🔥', '✨', '⭐', '🌟', '💫', '🎉', '🎊', '💋', '🌹', '🥂', '🍷', '☕', '🌙', '☀️', '🥵', '😈',
+];
+
 function Chat({ personId, mine, onBack }: { personId: number; mine: number; onBack: () => void }) {
   const [lines, setLines] = useState<SwayMessage[]>([]);
   const [alias, setAlias] = useState('');
@@ -4041,7 +4050,9 @@ function Chat({ personId, mine, onBack }: { personId: number; mine: number; onBa
   const [spamNotice, setSpamNotice] = useState(false);
   const [muted, setMuted] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const textRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   const load = async () => {
@@ -4155,6 +4166,20 @@ function Chat({ personId, mine, onBack }: { personId: number; mine: number; onBa
     setLines((prev) => prev.map((line) => (line.id === message.id ? message : line)));
   };
 
+  const insertEmoji = (emoji: string) => {
+    const el = textRef.current;
+    const start = el?.selectionStart ?? text.length;
+    const end = el?.selectionEnd ?? text.length;
+    const next = `${text.slice(0, start)}${emoji}${text.slice(end)}`.slice(0, 280);
+    setText(next);
+    requestAnimationFrame(() => {
+      if (!el) return;
+      const pos = Math.min(start + emoji.length, next.length);
+      el.focus();
+      el.setSelectionRange(pos, pos);
+    });
+  };
+
   return (
     <div className="flex h-full flex-col bg-black/45">
       <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
@@ -4178,7 +4203,9 @@ function Chat({ personId, mine, onBack }: { personId: number; mine: number; onBa
             <React.Fragment key={line.id}>
               <div className={`max-w-[82%] rounded-2xl px-3 py-2 text-sm leading-relaxed ${mineLine ? 'sway-clay ml-auto' : 'border border-white/15 bg-black/40'}`}>
                 <ChatMediaBlock line={line} mine={mineLine} personId={personId} onUpdated={updateLine} />
-                {line.body && <p className={line.media?.length ? 'mt-2' : ''}>{line.body}</p>}
+                {line.body && (
+                  <p className={`break-words whitespace-pre-wrap ${line.media?.length ? 'mt-2' : ''}`}>{line.body}</p>
+                )}
                 <div className="mt-1.5 flex items-center justify-end gap-1">
                   {mineLine && line.mediaAcceptance === 'rejected' && <span className="mr-auto text-[10px] text-[#e8eef6]/55">No aceptada</span>}
                   <DeliveryTicks delivery={line.delivery} mine={mineLine} />
@@ -4222,6 +4249,24 @@ function Chat({ personId, mine, onBack }: { personId: number; mine: number; onBa
               ))}
             </div>
           )}
+          {emojiOpen && (
+            <div className="mb-2 max-h-36 overflow-y-auto rounded-xl border border-white/12 bg-black/55 p-2">
+              <div className="grid grid-cols-8 gap-1">
+                {CHAT_EMOJIS.map((emoji, index) => (
+                  <button
+                    key={`${emoji}-${index}`}
+                    type="button"
+                    disabled={muted || busy}
+                    onClick={() => insertEmoji(emoji)}
+                    className="flex h-9 items-center justify-center rounded-lg text-[1.25rem] leading-none transition hover:bg-white/10 disabled:opacity-40"
+                    aria-label={`Emoji ${emoji}`}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -4241,13 +4286,28 @@ function Chat({ personId, mine, onBack }: { personId: number; mine: number; onBa
               className="sr-only"
               onChange={(event) => { void takeFiles(event.target.files); event.target.value = ''; }}
             />
+            <button
+              type="button"
+              aria-label="Emojis"
+              aria-expanded={emojiOpen}
+              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border text-[#a8c0e0] disabled:opacity-40 ${
+                emojiOpen ? 'border-[#6b9eff]/55 bg-[#122844]/70' : 'border-white/15 bg-black/35'
+              }`}
+              disabled={muted || busy}
+              onClick={() => setEmojiOpen((open) => !open)}
+            >
+              <Smile className="h-4 w-4" />
+            </button>
             <input
+              ref={textRef}
               className="sway-field"
               maxLength={280}
               value={text}
               disabled={muted || busy}
               onChange={(event) => setText(event.target.value)}
               placeholder={muted ? 'Espera un momento…' : 'Mensaje'}
+              inputMode="text"
+              enterKeyHint="send"
             />
             <button className="sway-clay rounded-xl px-4 disabled:opacity-40" disabled={muted || busy || (!text.trim() && draftMedia.length === 0)}>
               Enviar
@@ -5596,19 +5656,19 @@ function SettingsScreen({
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center justify-between gap-3 border-b border-[#8aa0bc]/12 px-1 py-3.5 text-left last:border-0"
+      className="flex w-full items-center justify-between gap-3 border-b border-[#8aa0bc]/12 px-1 py-2.5 text-left last:border-0"
     >
       <span className="min-w-0">
-        <span className="block font-sway text-[1.08rem] text-[#e8eef6]">{label}</span>
-        {value ? <span className="mt-0.5 block truncate text-[0.78rem] text-[#e8eef6]/45">{value}</span> : null}
+        <span className="block font-sway text-[1.05rem] text-[#e8eef6]">{label}</span>
+        {value ? <span className="mt-0.5 block truncate text-[0.74rem] text-[#e8eef6]/45">{value}</span> : null}
       </span>
       <ChevronRight className="h-4 w-4 shrink-0 text-[#8aa0bc]/55" />
     </button>
   );
 
   const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-    <section className="sway-card rounded-[1.1rem] px-3.5 py-1">
-      <p className="px-1 pb-1 pt-3 text-[0.68rem] tracking-[0.12em] text-[#6b9eff]/70">{title}</p>
+    <section className="sway-card rounded-[1rem] px-3 py-0.5">
+      <p className="px-1 pb-0.5 pt-2 text-[0.64rem] tracking-[0.12em] text-[#6b9eff]/70">{title}</p>
       {children}
     </section>
   );
@@ -5638,7 +5698,7 @@ function SettingsScreen({
             {panel === 'home' ? 'Configuración' : 'Cuenta'}
           </h2>
           {panel === 'home' && (
-            <p className="mt-2 text-sm text-[#e8eef6]/48">Gestiona tu cuenta y preferencias.</p>
+            <p className="mt-1.5 text-sm text-[#e8eef6]/48">Gestiona tu cuenta y preferencias.</p>
           )}
         </div>
         <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2">
@@ -5646,7 +5706,7 @@ function SettingsScreen({
         </button>
       </div>
 
-      <div className="mt-4 flex-1 space-y-3 overflow-y-auto px-5 pb-10">
+      <div className="mt-3 flex-1 space-y-2 overflow-y-auto px-5 pb-8">
         {panel === 'home' && (
           <>
             <Section title="CUENTA">
@@ -5669,9 +5729,9 @@ function SettingsScreen({
               <button
                 type="button"
                 onClick={() => setLogoutAsk(true)}
-                className="flex w-full items-center justify-between gap-3 px-1 py-3.5 text-left"
+                className="flex w-full items-center justify-between gap-3 px-1 py-2.5 text-left"
               >
-                <span className="font-sway text-[1.08rem] text-[#e8a0a0]">Cerrar sesión</span>
+                <span className="font-sway text-[1.05rem] text-[#e8a0a0]">Cerrar sesión</span>
               </button>
             </Section>
             <Section title="LEGAL">
