@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BadgeCheck, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Images, MapPin, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, ThumbsDown, ThumbsUp, Trash2, Users, X } from 'lucide-react';
+import { BadgeCheck, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Images, MapPin, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ThumbsDown, ThumbsUp, Trash2, Users, X } from 'lucide-react';
 import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
 import { SwayIdentity } from './SwayIdentity';
@@ -10,7 +10,9 @@ import { BONDS, INTERESTS, LIMITS, PRACTICES, bondLabel, readAffinity, type Tast
 import { questionsFor } from '../sway/questions';
 import { questionsForAdaptive } from '../sway/adaptive';
 import { cityName } from '../sway/cityName';
-import { searchColombiaPlaces } from '../sway/colombiaPlaces';
+import { formatPlace, searchColombiaPlaces } from '../sway/colombiaPlaces';
+import { validateNick } from '../sway/nickRules';
+import { validatePassword } from '../sway/passwordRules';
 import { SexosferaHeaderBrand } from './SexosferaBrand';
 import { QuitSignupControl } from './QuitSignupControl';
 
@@ -61,6 +63,7 @@ export const SwayProduct: React.FC = () => {
   const [openId, setOpenId] = useState<number | null>(null);
   const [chatId, setChatId] = useState<number | null>(null);
   const [notices, setNotices] = useState(false);
+  const [settings, setSettings] = useState(false);
   const [noticeUnread, setNoticeUnread] = useState(0);
   const [sheet, setSheet] = useState(false);
   const [sheetOrigin, setSheetOrigin] = useState<'nav' | 'profile'>('nav');
@@ -75,6 +78,10 @@ export const SwayProduct: React.FC = () => {
 
   const refreshNoticeUnread = () => {
     if (!loadToken()) {
+      setNoticeUnread(0);
+      return;
+    }
+    if (!loadNotifyPref()) {
       setNoticeUnread(0);
       return;
     }
@@ -330,7 +337,28 @@ export const SwayProduct: React.FC = () => {
     setSheetOrigin(from);
     setSheet(true);
   };
-  const hideNav = sheet || notices || childOverlay;
+  const hideNav = sheet || notices || settings || childOverlay;
+
+  const logout = () => {
+    saveToken('');
+    setMe(null);
+    setCanSuper(false);
+    setGate('cover');
+    setMode('user');
+    setTab('feed');
+    setOpenId(null);
+    setChatId(null);
+    setNotices(false);
+    setSettings(false);
+    setNoticeUnread(0);
+    setSheet(false);
+    setChildOverlay(false);
+    setMustComplete(false);
+    setAdaptiveOn(false);
+    setDraftType('');
+    setDraftAnswers([]);
+    clearPreview();
+  };
 
   return (
     <div className="relative mx-auto h-dvh max-w-md overflow-hidden text-[#e8eef6]">
@@ -391,6 +419,7 @@ export const SwayProduct: React.FC = () => {
               onOverlayChange={setChildOverlay}
               onNotify={() => setNotices(true)}
               noticeUnread={noticeUnread}
+              onSettings={() => setSettings(true)}
             />
           </div>
         )}
@@ -447,6 +476,17 @@ export const SwayProduct: React.FC = () => {
             refreshNoticeUnread();
           }}
           onUnread={setNoticeUnread}
+        />
+      )}
+      {settings && me && (
+        <SettingsScreen
+          person={me}
+          onClose={() => setSettings(false)}
+          onProfile={(next) => {
+            setMe(next);
+            setProfileRev((value) => value + 1);
+          }}
+          onLogout={logout}
         />
       )}
       {sheet && me && !hardLocked && (
@@ -1292,7 +1332,7 @@ function Explore({
         <p className="mt-1 text-[0.72rem] leading-snug text-[#e8eef6]/42">
           Descubre por afinidad, ciudad y tipo. La búsqueda por nombre está en Conexiones.
         </p>
-        <div className="mt-3 flex items-center gap-2">
+        <div className="mt-2.5 flex items-center gap-2">
           <label className="relative min-w-0 flex-1">
             <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6b9eff]/55" strokeWidth={1.25} />
             <input
@@ -1318,7 +1358,7 @@ function Explore({
             onClick={() => setFiltersOpen((open) => !open)}
             aria-expanded={filtersOpen}
             aria-label="Filtros"
-            className={`sway-select shrink-0 rounded-full px-3.5 py-2 font-sway text-[0.92rem] tracking-[0.03em] ${
+            className={`sway-select shrink-0 rounded-full px-2.5 py-1.5 font-sway text-[0.82rem] tracking-[0.03em] ${
               filtersOpen || filtersActive ? 'sway-select-on' : 'border-[#8aa0bc]/18'
             }`}
           >
@@ -1326,42 +1366,39 @@ function Explore({
           </button>
         </div>
         {suggesting && suggestions.length > 0 && (
-          <div className="sway-card mt-2 overflow-hidden rounded-[1rem]">
+          <div className="sway-card mt-1.5 overflow-hidden rounded-[1rem]">
             {suggestions.map((name) => (
               <button
                 key={name}
                 type="button"
                 onClick={() => chooseCity(name)}
-                className="block w-full border-b border-[#8aa0bc]/10 px-4 py-3 text-left font-sway text-[1.08rem] text-[#e8eef6] last:border-0"
+                className="block w-full border-b border-[#8aa0bc]/10 px-4 py-2.5 text-left font-sway text-[1.05rem] text-[#e8eef6] last:border-0"
               >
                 {name}
               </button>
             ))}
           </div>
         )}
-        <div className="scrollbar-none mt-4 flex gap-2.5 overflow-x-auto pb-1">
+        <div className="scrollbar-none mt-2.5 flex gap-2 overflow-x-auto pb-0.5">
           <Pill on={role === ''} onClick={() => setRole('')}>Todas</Pill>
           <Pill on={role === 'couple'} onClick={() => setRole((value) => (value === 'couple' ? '' : 'couple'))}>Pareja</Pill>
           <Pill on={role === 'solo_female'} onClick={() => setRole((value) => (value === 'solo_female' ? '' : 'solo_female'))}>Mujer</Pill>
           <Pill on={role === 'solo_male'} onClick={() => setRole((value) => (value === 'solo_male' ? '' : 'solo_male'))}>Hombre</Pill>
         </div>
         {filtersOpen && (
-          <div className="sway-card mt-3 space-y-3 rounded-[1.05rem] px-3.5 py-3.5">
-            <div>
-              <p className="mb-2 text-[0.68rem] tracking-[0.12em] text-[#6b9eff]/70">BUSCA PLAN</p>
-              <div className="scrollbar-none flex gap-2.5 overflow-x-auto pb-0.5">
-                <Pill on={plan === 'hoy'} onClick={() => setPlan((value) => (value === 'hoy' ? '' : 'hoy'))}>Hoy</Pill>
-                <Pill on={plan === 'semana'} onClick={() => setPlan((value) => (value === 'semana' ? '' : 'semana'))}>Esta semana</Pill>
-                <Pill on={plan === ''} onClick={() => setPlan('')}>Cualquiera</Pill>
-              </div>
+          <div className="sway-card mt-2 space-y-2 rounded-[0.95rem] px-3 py-2.5">
+            <div className="scrollbar-none flex items-center gap-2 overflow-x-auto">
+              <span className="shrink-0 text-[0.62rem] tracking-[0.1em] text-[#6b9eff]/70">PLAN</span>
+              <Pill compact on={plan === 'hoy'} onClick={() => setPlan((value) => (value === 'hoy' ? '' : 'hoy'))}>Hoy</Pill>
+              <Pill compact on={plan === 'semana'} onClick={() => setPlan((value) => (value === 'semana' ? '' : 'semana'))}>Esta semana</Pill>
+              <Pill compact on={plan === ''} onClick={() => setPlan('')}>Cualquiera</Pill>
             </div>
-            <div>
-              <p className="mb-2 text-[0.68rem] tracking-[0.12em] text-[#6b9eff]/70">VERIFICADOS</p>
-              <Pill on={verifiedOnly} onClick={() => setVerifiedOnly((on) => !on)}>Solo verificados</Pill>
+            <div className="flex items-center gap-2">
+              <Pill compact on={verifiedOnly} onClick={() => setVerifiedOnly((on) => !on)}>Solo verificados</Pill>
             </div>
           </div>
         )}
-        <div className="mt-7 space-y-8">
+        <div className="mt-5 space-y-8">
           {people.length === 0 && (
             <p className="sway-card rounded-[1.1rem] px-5 py-10 text-center font-sway text-lg text-[#e8eef6]/48">
               {picked ? `Nadie en ${picked} con estos filtros.` : 'Nadie con estos filtros.'}
@@ -1376,12 +1413,14 @@ function Explore({
   );
 }
 
-function Pill({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+function Pill({ on, onClick, children, compact = false }: { on: boolean; onClick: () => void; children: React.ReactNode; compact?: boolean }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`sway-select shrink-0 rounded-full px-3.5 py-1.5 font-sway text-[0.95rem] tracking-[0.03em] ${on ? 'sway-select-on' : 'border-[#8aa0bc]/18'}`}
+      className={`sway-select shrink-0 rounded-full font-sway tracking-[0.03em] ${
+        compact ? 'px-3 py-1 text-[0.88rem]' : 'px-3.5 py-1.5 text-[0.95rem]'
+      } ${on ? 'sway-select-on' : 'border-[#8aa0bc]/18'}`}
     >
       {children}
     </button>
@@ -1849,6 +1888,7 @@ function ProfileView({
   onOverlayChange,
   onNotify,
   noticeUnread = 0,
+  onSettings,
 }: {
   id: number;
   mode: Mode;
@@ -1863,6 +1903,7 @@ function ProfileView({
   onOverlayChange?: (open: boolean) => void;
   onNotify?: () => void;
   noticeUnread?: number;
+  onSettings?: () => void;
 }) {
   const [data, setData] = useState<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; saved: SwayPost[]; chatOpen: boolean } | null>(null);
   const [panel, setPanel] = useState<'posts' | 'galeria' | 'eventos' | 'gusta' | 'guardados' | 'conexiones' | 'invitaciones'>('posts');
@@ -2067,11 +2108,19 @@ function ProfileView({
     <div className="relative px-5 pb-sway-nav pt-5">
       <div className={`pointer-events-none absolute inset-0 sway-type-${tone}`} />
       <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-48" />
-      {onNotify && (
-        <div className="absolute right-5 top-5 z-20">
-          <NotifyBell unread={noticeUnread} onClick={onNotify} />
-        </div>
-      )}
+      <div className="absolute right-5 top-5 z-20 flex items-center gap-2">
+        {mine && onSettings && (
+          <button
+            type="button"
+            onClick={onSettings}
+            aria-label="Configuración"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-[#8aa0bc]/28 text-[#e8eef6]/80"
+          >
+            <Settings className="h-[1.05rem] w-[1.05rem]" strokeWidth={1.6} />
+          </button>
+        )}
+        {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
+      </div>
       {onBack && <button type="button" onClick={onBack} className="relative mb-5 text-sm text-[#5b8fe8]">Volver</button>}
       <div className="relative flex gap-4">
         {mine ? (
@@ -5336,6 +5385,513 @@ function noticeWhen(at?: string) {
   } catch {
     return '';
   }
+}
+
+const NOTIFY_PREF_KEY = 'sway_notify_on';
+
+function loadNotifyPref() {
+  try {
+    const raw = localStorage.getItem(NOTIFY_PREF_KEY);
+    if (raw === '0') return false;
+    if (raw === '1') return true;
+  } catch {
+    /* ignore */
+  }
+  return true;
+}
+
+function saveNotifyPref(on: boolean) {
+  try {
+    localStorage.setItem(NOTIFY_PREF_KEY, on ? '1' : '0');
+  } catch {
+    /* ignore */
+  }
+}
+
+type SettingsPanel =
+  | 'home'
+  | 'nick'
+  | 'email'
+  | 'city'
+  | 'password'
+  | 'notify'
+  | 'privacy'
+  | 'terms'
+  | 'privacy-policy';
+
+function SettingsScreen({
+  person,
+  onClose,
+  onProfile,
+  onLogout,
+}: {
+  person: SwayPerson;
+  onClose: () => void;
+  onProfile: (person: SwayPerson) => void;
+  onLogout: () => void;
+}) {
+  const [panel, setPanel] = useState<SettingsPanel>('home');
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const [nick, setNick] = useState(() => person.alias.split('&')[0]?.trim() || person.alias);
+  const [password, setPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPass, setShowPass] = useState(false);
+  const [cityQuery, setCityQuery] = useState(cityName(person.city) || '');
+  const [place, setPlace] = useState<{ m: string; d: string } | null>(null);
+  const [notifyOn, setNotifyOn] = useState(loadNotifyPref);
+  const [visibleTo, setVisibleTo] = useState<SeekGender[]>(() => {
+    if (person.visibleTo?.length) return person.visibleTo;
+    if (person.seekGenders?.length) return person.seekGenders;
+    return VISIBILITY_OPTIONS.map((item) => item.id);
+  });
+  const [logoutAsk, setLogoutAsk] = useState(false);
+
+  useEffect(() => {
+    swayApi
+      .account()
+      .then((data) => {
+        setEmail(data.email || '');
+        setNick(data.alias.split('&')[0]?.trim() || data.alias);
+        setCityQuery(data.city || cityName(person.city) || '');
+        if (data.city && data.department) setPlace({ m: data.city, d: data.department });
+      })
+      .catch(() => undefined);
+  }, [person.id]);
+
+  const citySuggestions = useMemo(() => searchColombiaPlaces(cityQuery, 8), [cityQuery]);
+
+  const openPanel = (next: SettingsPanel) => {
+    setNote('');
+    setPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setPanel(next);
+  };
+
+  const saveNick = async () => {
+    setNote('');
+    const shape = validateNick(nick.trim());
+    if (!shape.ok) {
+      setNote(shape.message || 'Revisa el nick.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await swayApi.updateNick(nick.trim());
+      onProfile(result.profile);
+      setNote('Nick actualizado.');
+      setPanel('home');
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveEmail = async () => {
+    setNote('');
+    setBusy(true);
+    try {
+      const result = await swayApi.updateEmail(email.trim(), password);
+      setEmail(result.email);
+      onProfile(result.profile);
+      setPassword('');
+      setNote('Correo actualizado.');
+      setPanel('home');
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveCity = async () => {
+    setNote('');
+    if (!place) {
+      setNote('Elige una ciudad de la lista.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await swayApi.updateCity(place.m, place.d);
+      onProfile(result.profile);
+      setCityQuery(cityName(result.profile.city) || place.m);
+      setNote('Ciudad actualizada.');
+      setPanel('home');
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const savePassword = async () => {
+    setNote('');
+    const shape = validatePassword(newPassword);
+    if (!shape.ok) {
+      setNote(shape.message);
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setNote('Las claves deben coincidir.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await swayApi.updatePassword(password, newPassword);
+      setPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setNote('Contraseña actualizada.');
+      setPanel('home');
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const savePrivacy = async () => {
+    setNote('');
+    if (visibleTo.length === 0) {
+      setNote('Elige al menos una opción.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const seekGenders = person.seekGenders?.length ? person.seekGenders : visibleTo;
+      const result = await swayApi.savePrefs({
+        seekGenders,
+        visibleTo,
+        seekAgeMin: person.seekAgeMin || 18,
+        seekAgeMax: person.seekAgeMax || 70,
+      });
+      onProfile(result.profile);
+      setNote('Privacidad actualizada.');
+      setPanel('home');
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const allVisible = visibleTo.length === VISIBILITY_OPTIONS.length;
+  const toggleVisible = (id: SeekGender) => {
+    if (visibleTo.includes(id)) {
+      if (visibleTo.length <= 1) return;
+      setVisibleTo(visibleTo.filter((item) => item !== id));
+      return;
+    }
+    setVisibleTo([...visibleTo, id]);
+  };
+
+  const fieldClass =
+    'sway-field h-11 w-full rounded-[0.45rem] px-3.5 text-left font-sway text-[1rem] outline-none placeholder:text-[#e8eef6]/35';
+
+  const Row = ({ label, value, onClick }: { label: string; value?: string; onClick: () => void }) => (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-center justify-between gap-3 border-b border-[#8aa0bc]/12 px-1 py-3.5 text-left last:border-0"
+    >
+      <span className="min-w-0">
+        <span className="block font-sway text-[1.08rem] text-[#e8eef6]">{label}</span>
+        {value ? <span className="mt-0.5 block truncate text-[0.78rem] text-[#e8eef6]/45">{value}</span> : null}
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-[#8aa0bc]/55" />
+    </button>
+  );
+
+  const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
+    <section className="sway-card rounded-[1.1rem] px-3.5 py-1">
+      <p className="px-1 pb-1 pt-3 text-[0.68rem] tracking-[0.12em] text-[#6b9eff]/70">{title}</p>
+      {children}
+    </section>
+  );
+
+  const Back = ({ title }: { title: string }) => (
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        onClick={() => {
+          setNote('');
+          setPanel('home');
+        }}
+        aria-label="Volver"
+        className="rounded-full border border-[#8aa0bc]/28 p-2"
+      >
+        <ChevronLeft className="h-4 w-4" />
+      </button>
+      <h3 className="font-sway text-[1.45rem] text-[#e8eef6]">{title}</h3>
+    </div>
+  );
+
+  return (
+    <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col sway-notices-backdrop text-[#e8eef6]">
+      <div className="flex items-center justify-between px-5 pt-5">
+        <div>
+          <h2 className="font-sway text-[2.2rem] leading-none tracking-[0.02em] text-[#e8eef6]">
+            {panel === 'home' ? 'Configuración' : 'Cuenta'}
+          </h2>
+          {panel === 'home' && (
+            <p className="mt-2 text-sm text-[#e8eef6]/48">Gestiona tu cuenta y preferencias.</p>
+          )}
+        </div>
+        <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2">
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      <div className="mt-4 flex-1 space-y-3 overflow-y-auto px-5 pb-10">
+        {panel === 'home' && (
+          <>
+            <Section title="CUENTA">
+              <Row label="Cambiar nick" value={person.alias} onClick={() => openPanel('nick')} />
+              <Row label="Cambiar correo" value={email || '—'} onClick={() => openPanel('email')} />
+              <Row label="Cambiar ciudad" value={cityName(person.city) || '—'} onClick={() => openPanel('city')} />
+              <Row label="Cambiar contraseña" onClick={() => openPanel('password')} />
+            </Section>
+            <Section title="NOTIFICACIONES">
+              <Row
+                label="Notificaciones"
+                value={notifyOn ? 'Activadas' : 'Desactivadas'}
+                onClick={() => openPanel('notify')}
+              />
+            </Section>
+            <Section title="PRIVACIDAD">
+              <Row label="Quién puede verme" onClick={() => openPanel('privacy')} />
+            </Section>
+            <Section title="SESIÓN">
+              <button
+                type="button"
+                onClick={() => setLogoutAsk(true)}
+                className="flex w-full items-center justify-between gap-3 px-1 py-3.5 text-left"
+              >
+                <span className="font-sway text-[1.08rem] text-[#e8a0a0]">Cerrar sesión</span>
+              </button>
+            </Section>
+            <Section title="LEGAL">
+              <Row label="Términos y condiciones" onClick={() => openPanel('terms')} />
+              <Row label="Política de privacidad" onClick={() => openPanel('privacy-policy')} />
+            </Section>
+            {note && panel === 'home' && <p className="text-center text-[0.82rem] text-[#a8c0e0]">{note}</p>}
+          </>
+        )}
+
+        {panel === 'nick' && (
+          <div className="space-y-3">
+            <Back title="Cambiar nick" />
+            <input className={fieldClass} value={nick} onChange={(event) => setNick(event.target.value)} maxLength={18} aria-label="Nuevo nick" />
+            <p className="text-[0.72rem] text-[#e8eef6]/45">3–18 caracteres, empieza con letra, sin espacios.</p>
+            {note && <p className="text-[0.82rem] text-[#a8c0e0]">{note}</p>}
+            <button type="button" disabled={busy} onClick={() => void saveNick()} className="sway-select sway-select-on flex h-11 w-full items-center justify-center disabled:opacity-50">
+              {busy ? 'Guardando…' : 'Guardar nick'}
+            </button>
+          </div>
+        )}
+
+        {panel === 'email' && (
+          <div className="space-y-3">
+            <Back title="Cambiar correo" />
+            <input
+              className={fieldClass}
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              autoComplete="email"
+              aria-label="Nuevo correo"
+            />
+            <input
+              className={fieldClass}
+              type={showPass ? 'text' : 'password'}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder="Contraseña actual"
+              autoComplete="current-password"
+              aria-label="Contraseña actual"
+            />
+            <button type="button" className="text-[0.78rem] text-[#6b9eff]" onClick={() => setShowPass((on) => !on)}>
+              {showPass ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+            </button>
+            {note && <p className="text-[0.82rem] text-[#a8c0e0]">{note}</p>}
+            <button type="button" disabled={busy} onClick={() => void saveEmail()} className="sway-select sway-select-on flex h-11 w-full items-center justify-center disabled:opacity-50">
+              {busy ? 'Guardando…' : 'Guardar correo'}
+            </button>
+          </div>
+        )}
+
+        {panel === 'city' && (
+          <div className="space-y-3">
+            <Back title="Cambiar ciudad" />
+            <input
+              className={fieldClass}
+              value={cityQuery}
+              onChange={(event) => {
+                setCityQuery(event.target.value);
+                setPlace(null);
+              }}
+              placeholder="Buscar ciudad"
+              aria-label="Buscar ciudad"
+            />
+            {place && <p className="text-[0.82rem] text-[#a8d4b4]">{formatPlace(place)}</p>}
+            <div className="sway-card max-h-56 overflow-y-auto rounded-[0.95rem]">
+              {citySuggestions.map((item) => (
+                <button
+                  key={`${item.m}-${item.d}`}
+                  type="button"
+                  onClick={() => {
+                    setPlace(item);
+                    setCityQuery(item.m);
+                  }}
+                  className="block w-full border-b border-[#8aa0bc]/10 px-3.5 py-2.5 text-left last:border-0"
+                >
+                  <span className="block font-sway text-[1rem] text-[#e8eef6]">{formatPlace(item)}</span>
+                </button>
+              ))}
+            </div>
+            {note && <p className="text-[0.82rem] text-[#a8c0e0]">{note}</p>}
+            <button type="button" disabled={busy} onClick={() => void saveCity()} className="sway-select sway-select-on flex h-11 w-full items-center justify-center disabled:opacity-50">
+              {busy ? 'Guardando…' : 'Guardar ciudad'}
+            </button>
+          </div>
+        )}
+
+        {panel === 'password' && (
+          <div className="space-y-3">
+            <Back title="Cambiar contraseña" />
+            <input
+              className={fieldClass}
+              type={showPass ? 'text' : 'password'}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder="Contraseña actual"
+              autoComplete="current-password"
+            />
+            <input
+              className={fieldClass}
+              type={showPass ? 'text' : 'password'}
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+              placeholder="Nueva contraseña"
+              autoComplete="new-password"
+            />
+            <input
+              className={fieldClass}
+              type={showPass ? 'text' : 'password'}
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              placeholder="Repite la nueva contraseña"
+              autoComplete="new-password"
+            />
+            <button type="button" className="text-[0.78rem] text-[#6b9eff]" onClick={() => setShowPass((on) => !on)}>
+              {showPass ? 'Ocultar' : 'Mostrar'}
+            </button>
+            <p className="text-[0.72rem] text-[#e8eef6]/45">Mínimo 8 caracteres, una mayúscula y un número.</p>
+            {note && <p className="text-[0.82rem] text-[#a8c0e0]">{note}</p>}
+            <button type="button" disabled={busy} onClick={() => void savePassword()} className="sway-select sway-select-on flex h-11 w-full items-center justify-center disabled:opacity-50">
+              {busy ? 'Guardando…' : 'Guardar contraseña'}
+            </button>
+          </div>
+        )}
+
+        {panel === 'notify' && (
+          <div className="space-y-3">
+            <Back title="Notificaciones" />
+            <button
+              type="button"
+              onClick={() => {
+                const next = !notifyOn;
+                setNotifyOn(next);
+                saveNotifyPref(next);
+                setNote(next ? 'Notificaciones activadas.' : 'Notificaciones desactivadas.');
+              }}
+              className={`sway-select flex h-12 w-full items-center justify-between rounded-[0.85rem] px-4 ${notifyOn ? 'sway-select-on' : 'border-[#8aa0bc]/18'}`}
+            >
+              <span className="font-sway text-[1.05rem]">{notifyOn ? 'Activadas' : 'Desactivadas'}</span>
+              <span className="text-[0.78rem] text-[#e8eef6]/55">{notifyOn ? 'Toca para desactivar' : 'Toca para activar'}</span>
+            </button>
+            <p className="text-[0.78rem] leading-relaxed text-[#e8eef6]/48">
+              Controla si quieres recibir avisos de la sala en este dispositivo.
+            </p>
+            {note && <p className="text-[0.82rem] text-[#a8c0e0]">{note}</p>}
+          </div>
+        )}
+
+        {panel === 'privacy' && (
+          <div className="space-y-3">
+            <Back title="Privacidad" />
+            <p className="text-[0.82rem] leading-relaxed text-[#e8eef6]/55">Elige quién puede verte en Explorar.</p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setVisibleTo(allVisible ? ['parejas'] : VISIBILITY_OPTIONS.map((item) => item.id))}
+                className={`sway-select rounded-full px-3 py-1.5 text-[0.88rem] ${allVisible ? 'sway-select-on' : 'border-[#8aa0bc]/18'}`}
+              >
+                Todos
+              </button>
+              {VISIBILITY_OPTIONS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => toggleVisible(item.id)}
+                  className={`sway-select rounded-full px-3 py-1.5 text-[0.88rem] ${visibleTo.includes(item.id) ? 'sway-select-on' : 'border-[#8aa0bc]/18'}`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            {note && <p className="text-[0.82rem] text-[#a8c0e0]">{note}</p>}
+            <button type="button" disabled={busy} onClick={() => void savePrivacy()} className="sway-select sway-select-on flex h-11 w-full items-center justify-center disabled:opacity-50">
+              {busy ? 'Guardando…' : 'Guardar'}
+            </button>
+          </div>
+        )}
+
+        {panel === 'terms' && (
+          <div className="space-y-3">
+            <Back title="Términos" />
+            <div className="sway-card space-y-3 rounded-[1.05rem] px-4 py-4 text-[0.88rem] leading-relaxed text-[#e8eef6]/72">
+              <p>Al usar sexosfera aceptas participar con respeto, consentimiento y honestidad.</p>
+              <p>Está prohibido el acoso, el contenido ilegal y compartir datos de terceros sin permiso.</p>
+              <p>Podemos suspender cuentas que incumplan estas reglas para cuidar la sala.</p>
+            </div>
+          </div>
+        )}
+
+        {panel === 'privacy-policy' && (
+          <div className="space-y-3">
+            <Back title="Privacidad" />
+            <div className="sway-card space-y-3 rounded-[1.05rem] px-4 py-4 text-[0.88rem] leading-relaxed text-[#e8eef6]/72">
+              <p>Usamos tu correo para recuperar la cuenta y avisarte de actividad importante.</p>
+              <p>Tu perfil, gustos y ciudad se usan para afinidad y para mostrarte personas relevantes.</p>
+              <p>Puedes cambiar nick, correo, ciudad y visibilidad desde Configuración en cualquier momento.</p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {logoutAsk && (
+        <div className="absolute inset-0 z-10 flex items-end bg-[#0a1628]/55 px-5 pb-10 backdrop-blur-[2px]">
+          <div className="sway-card w-full rounded-[1.15rem] px-5 py-5">
+            <p className="font-sway text-[1.55rem] text-[#e8eef6]">¿Cerrar sesión?</p>
+            <p className="mt-2 text-sm text-[#e8eef6]/55">Tendrás que entrar de nuevo con tu correo y contraseña.</p>
+            <div className="mt-4 flex gap-2">
+              <button type="button" onClick={onLogout} className="h-11 flex-1 rounded-xl border border-[#e8a0a0]/45 bg-[#2a1218]/55 text-[#e8a0a0]">
+                Cerrar sesión
+              </button>
+              <button type="button" onClick={() => setLogoutAsk(false)} className="sway-outline h-11 flex-1 rounded-xl">
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function Notices({

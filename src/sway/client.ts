@@ -234,6 +234,25 @@ export const swayApi = {
       body: JSON.stringify({ qIndex, optionIndex }),
     }),
   me: () => call<{ profile: SwayPerson; canSuper: boolean }>('/api/sway/me'),
+  account: () =>
+    call<{ email: string; alias: string; city: string; department: string; profile: SwayPerson }>('/api/sway/account'),
+  updateNick: (nick: string) =>
+    call<{ profile: SwayPerson }>('/api/sway/account/nick', { method: 'POST', body: JSON.stringify({ nick }) }),
+  updateEmail: (email: string, password: string) =>
+    call<{ email: string; profile: SwayPerson }>('/api/sway/account/email', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+  updateCity: (city: string, department: string) =>
+    call<{ profile: SwayPerson }>('/api/sway/account/city', {
+      method: 'POST',
+      body: JSON.stringify({ city, department }),
+    }),
+  updatePassword: (currentPassword: string, newPassword: string) =>
+    call<{ ok: boolean }>('/api/sway/account/password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
   adaptive: (body: { picks: string[]; follow?: string; women?: string }) =>
     call<{ profile: SwayPerson }>('/api/sway/adaptive', { method: 'POST', body: JSON.stringify(body) }),
   saveBio: (bio: string) =>

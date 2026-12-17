@@ -53,6 +53,10 @@ interface ProfileRow {
   adaptive_done: number;
   plan_seeking: string;
   plan_until: string;
+  partner_alias?: string;
+  partner_email?: string;
+  department?: string;
+  age_band?: string;
 }
 
 /** Soft onboarding: one quick profile peek on Explore, then complete-profile gate. */
@@ -1924,6 +1928,77 @@ export function mountSway(app: Express) {
     if (bio.length < 2) return res.status(400).json({ error: 'Escribe una bio corta.' });
     db().prepare('UPDATE profiles SET bio = ? WHERE id = ?').run(bio, me.id);
     res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
+  });
+
+  app.get('/api/sway/account', auth, (req, res) => {
+    const me = viewer(req);
+    res.json({
+      email: me.email,
+      alias: me.alias,
+      city: cityName(me.city),
+      department: String(me.department || ''),
+      profile: publicProfile(me, me.id),
+    });
+  });
+
+  app.post('/api/sway/account/nick', auth, (req, res) => {
+    const me = viewer(req);
+    const nick = String(req.body?.nick || req.body?.alias || '').trim();
+    const shape = validateNick(nick);
+    if (!shape.ok) return res.status(400).json({ error: shape.message || 'Revisa el nick.', field: 'nick' });
+    if (nickTaken(nick, me.id)) {
+      return res.status(400).json({ error: 'Ese nick ya está en uso.', field: 'nick' });
+    }
+    const alias = me.profile_type === 'pareja' && me.partner_alias
+      ? `${nick} & ${me.partner_alias}`
+      : nick;
+    db().prepare('UPDATE profiles SET alias = ? WHERE id = ?').run(alias, me.id);
+    res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
+  });
+
+  app.post('/api/sway/account/email', auth, (req, res) => {
+    const me = viewer(req);
+    const password = String(req.body?.password || '');
+    const user = db().prepare('SELECT password_hash FROM users WHERE id = ?').get(me.id) as { password_hash: string } | undefined;
+    if (!user || !checkPassword(password, user.password_hash)) {
+      return res.status(400).json({ error: 'La contraseña no coincide.', field: 'password' });
+    }
+    const email = readEmail(req.body?.email);
+    if (email.error) return res.status(400).json({ error: email.error, field: 'email' });
+    if (emailTaken(email.email!, me.id)) {
+      return res.status(400).json({ error: 'Este correo ya está en uso.', field: 'email' });
+    }
+    db().prepare('UPDATE users SET email = ? WHERE id = ?').run(email.email!, me.id);
+    res.json({
+      email: email.email!,
+      profile: publicProfile(rowById(me.id)!, me.id),
+    });
+  });
+
+  app.post('/api/sway/account/city', auth, (req, res) => {
+    const me = viewer(req);
+    const city = String(req.body?.city || '').trim();
+    const department = String(req.body?.department || '').trim();
+    if (!city || !department) {
+      return res.status(400).json({ error: 'Elige ciudad y departamento.', field: 'place' });
+    }
+    const placeLabel = `${city} – ${department}`;
+    db().prepare('UPDATE profiles SET city = ?, department = ? WHERE id = ?').run(placeLabel, department, me.id);
+    res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
+  });
+
+  app.post('/api/sway/account/password', auth, (req, res) => {
+    const me = viewer(req);
+    const currentPassword = String(req.body?.currentPassword || req.body?.password || '');
+    const nextPassword = String(req.body?.newPassword || '');
+    const user = db().prepare('SELECT password_hash FROM users WHERE id = ?').get(me.id) as { password_hash: string } | undefined;
+    if (!user || !checkPassword(currentPassword, user.password_hash)) {
+      return res.status(400).json({ error: 'La contraseña actual no coincide.', field: 'password' });
+    }
+    const shape = validatePassword(nextPassword);
+    if (!shape.ok) return res.status(400).json({ error: shape.message, field: 'newPassword' });
+    db().prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(nextPassword), me.id);
+    res.json({ ok: true });
   });
 
   const MAX_PROFILE_PHOTO_CHARS = 4_500_000;
