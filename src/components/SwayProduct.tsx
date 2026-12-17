@@ -1250,6 +1250,8 @@ function Explore({
   const [query, setQuery] = useState(mine);
   const [suggesting, setSuggesting] = useState(false);
   const [role, setRole] = useState('');
+  const [plan, setPlan] = useState<'hoy' | 'semana' | ''>('');
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [people, setPeople] = useState<SwayPerson[]>([]);
   const suggestions = useMemo(() => {
     const seen = new Set<string>();
@@ -1265,10 +1267,10 @@ function Explore({
   }, [query]);
   useEffect(() => {
     swayApi
-      .people({ city: picked, role }, mode)
+      .people({ city: picked, role, plan: plan || undefined, verified: verifiedOnly || undefined }, mode)
       .then((data) => setPeople(data.people))
       .catch(() => setPeople([]));
-  }, [picked, role, mode]);
+  }, [picked, role, plan, verifiedOnly, mode]);
   const chooseCity = (name: string) => {
     const next = cityName(name) || name;
     setPicked(next);
@@ -1327,6 +1329,12 @@ function Explore({
           <Pill on={role === 'couple'} onClick={() => setRole((value) => (value === 'couple' ? '' : 'couple'))}>Pareja</Pill>
           <Pill on={role === 'solo_female'} onClick={() => setRole((value) => (value === 'solo_female' ? '' : 'solo_female'))}>Mujer</Pill>
           <Pill on={role === 'solo_male'} onClick={() => setRole((value) => (value === 'solo_male' ? '' : 'solo_male'))}>Hombre</Pill>
+        </div>
+        <div className="scrollbar-none mt-2.5 flex gap-2.5 overflow-x-auto pb-1">
+          <Pill on={plan === 'hoy'} onClick={() => setPlan((value) => (value === 'hoy' ? '' : 'hoy'))}>Hoy</Pill>
+          <Pill on={plan === 'semana'} onClick={() => setPlan((value) => (value === 'semana' ? '' : 'semana'))}>Esta semana</Pill>
+          <Pill on={plan === ''} onClick={() => setPlan('')}>Cualquiera</Pill>
+          <Pill on={verifiedOnly} onClick={() => setVerifiedOnly((on) => !on)}>Solo verificados</Pill>
         </div>
         <div className="mt-7 space-y-8">
           {people.length === 0 && (

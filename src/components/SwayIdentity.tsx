@@ -203,10 +203,7 @@ export function SwayIdentity({
   const couple = profileType === 'pareja';
   const [nick, setNick] = useState('');
   const [confirmedNick, setConfirmedNick] = useState('');
-  const [partnerNick, setPartnerNick] = useState('');
-  const [confirmedPartner, setConfirmedPartner] = useState('');
   const [email, setEmail] = useState('');
-  const [showEmail, setShowEmail] = useState(false);
   const [emailTaken, setEmailTaken] = useState(false);
   const [emailChecking, setEmailChecking] = useState(false);
   const [showPartnerEmail, setShowPartnerEmail] = useState(false);
@@ -225,7 +222,6 @@ export function SwayIdentity({
   const suggestions = useMemo(() => (place ? [] : searchColombiaPlaces(placeQuery, 8)), [placeQuery, place]);
 
   const nickReady = confirmedNick !== '' && fold(confirmedNick) === fold(nick.trim());
-  const partnerReady = !couple || (confirmedPartner !== '' && fold(confirmedPartner) === fold(partnerNick.trim()));
 
   const emailTrim = email.trim().toLowerCase();
   const emailValid = looksLikeEmail(emailTrim);
@@ -267,13 +263,12 @@ export function SwayIdentity({
 
   const ageReady = Boolean(ageBand) && (!couple || Boolean(partnerAgeBand));
   const placeReady = Boolean(place);
-  const ready = nickReady && partnerReady && emailReady && passwordReady && ageReady && placeReady && answers.length >= 8;
+  const ready = nickReady && emailReady && passwordReady && ageReady && placeReady && answers.length >= 8;
 
   const ageLabel = (id: AgeBandId | '') => AGE_BANDS.find((item) => item.id === id)?.label || '';
 
   const soft = {
     nick: !nickReady ? 'Confirma tu Nick para continuar' : '',
-    partnerNick: couple && !partnerReady ? 'Confirma el Nick de tu pareja para continuar' : '',
     email: !emailTrim
       ? 'Escribe tu correo para continuar'
       : !emailValid
@@ -320,7 +315,7 @@ export function SwayIdentity({
         email: emailTrim,
         password,
         nick: confirmedNick,
-        partnerNick: couple ? confirmedPartner : '',
+        partnerNick: '',
         partnerEmail: couple && showPartnerEmail ? partnerEmailTrim : '',
         ageBand,
         partnerAgeBand: couple ? partnerAgeBand : '',
@@ -372,7 +367,7 @@ export function SwayIdentity({
 
       <div className="relative mt-6 space-y-5">
         <NickBlock
-          label={couple ? 'TU NICK' : 'NICK'}
+          label="NICK"
           value={nick}
           confirmed={confirmedNick}
           onChange={(value) => {
@@ -380,62 +375,24 @@ export function SwayIdentity({
             if (confirmedNick && fold(value.trim()) !== fold(confirmedNick)) setConfirmedNick('');
           }}
           onConfirm={setConfirmedNick}
-          exclude={confirmedPartner}
           invite={invite(soft.nick)}
         />
 
-        {couple && (
-          <NickBlock
-            label="NICK DE PAREJA"
-            value={partnerNick}
-            confirmed={confirmedPartner}
-            onChange={(value) => {
-              setPartnerNick(value);
-              if (confirmedPartner && fold(value.trim()) !== fold(confirmedPartner)) setConfirmedPartner('');
-            }}
-            onConfirm={setConfirmedPartner}
-            exclude={confirmedNick}
-            invite={invite(soft.partnerNick)}
-          />
-        )}
-
         <div className="w-full space-y-2.5">
           <p className="mb-1 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">CORREO</p>
-          <div className="relative">
-            <input
-              value={email}
-              onChange={(event) => {
-                setEmail(event.target.value);
-                setEmailTaken(false);
-              }}
-              type={showEmail ? 'text' : 'password'}
-              autoComplete="email"
-              inputMode="email"
-              placeholder="Correo para recuperar tu cuenta"
-              aria-label="Correo para recuperar tu cuenta"
-              className={`${inputClass} pr-12`}
-            />
-            <button
-              type="button"
-              onClick={() => setShowEmail((on) => !on)}
-              aria-label={showEmail ? 'Ocultar correo' : 'Mostrar correo'}
-              className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center text-[#d8c4a8]/70 transition-colors hover:text-[#e8eef6]"
-            >
-              {showEmail ? (
-                <svg viewBox="0 0 24 24" className="h-[1.15rem] w-[1.15rem]" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>
-                  <path d="M3 3l18 18" strokeLinecap="round" />
-                  <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" strokeLinecap="round" />
-                  <path d="M9.9 5.1A10.5 10.5 0 0 1 12 5c5 0 9.3 3.1 11 7.5a11.7 11.7 0 0 1-4.1 4.9" strokeLinecap="round" />
-                  <path d="M6.1 6.1A11.7 11.7 0 0 0 1 12.5C2.7 16.9 7 20 12 20c1.4 0 2.7-.2 3.9-.7" strokeLinecap="round" />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 24 24" className="h-[1.15rem] w-[1.15rem]" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>
-                  <path d="M1 12.5C2.7 8.1 7 5 12 5s9.3 3.1 11 7.5C21.3 16.9 17 20 12 20S2.7 16.9 1 12.5z" />
-                  <circle cx="12" cy="12.5" r="3" />
-                </svg>
-              )}
-            </button>
-          </div>
+          <input
+            value={email}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              setEmailTaken(false);
+            }}
+            type="email"
+            autoComplete="email"
+            inputMode="email"
+            placeholder="Correo para recuperar tu cuenta"
+            aria-label="Correo para recuperar tu cuenta"
+            className={inputClass}
+          />
           <Guide show={Boolean(invite(soft.email)) || (emailTaken && emailValid)}>
             {emailTaken && emailValid ? 'Este correo ya está en uso' : invite(soft.email)}
           </Guide>
@@ -579,11 +536,7 @@ export function SwayIdentity({
         <div className="space-y-3.5 border-t border-[#8aa0bc]/20 pt-5">
           <p className="text-center text-[0.78rem] tracking-[0.16em] text-[#d8c4a8]/75">CONFIRMACIÓN</p>
           <div className="space-y-1 text-center font-sway text-[1.05rem] leading-relaxed text-[#e8eef6]/92">
-            <p>
-              {nickReady
-                ? (couple && partnerReady ? `${confirmedNick} & ${confirmedPartner}` : confirmedNick)
-                : '—'}
-            </p>
+            <p>{nickReady ? confirmedNick : '—'}</p>
             <p className="text-[0.95rem] text-[#e8eef6]/75">
               {ageReady
                 ? (couple
@@ -610,7 +563,6 @@ export function SwayIdentity({
           {attempted && !ready && (
             <p className={softHintClass}>
               {soft.nick
-                || soft.partnerNick
                 || soft.email
                 || soft.partnerEmail
                 || soft.password

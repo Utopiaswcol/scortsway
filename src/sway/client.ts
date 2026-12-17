@@ -287,10 +287,11 @@ export const swayApi = {
     seekAgeMax: number;
   }) =>
     call<{ profile: SwayPerson }>('/api/sway/prefs', { method: 'POST', body: JSON.stringify(body) }),
-  people: (query: { city?: string; role?: string; verified?: boolean; style?: string; band?: string; usePrefs?: boolean }, mode?: 'user' | 'super') => {
+  people: (query: { city?: string; role?: string; plan?: 'hoy' | 'semana'; verified?: boolean; style?: string; band?: string; usePrefs?: boolean }, mode?: 'user' | 'super') => {
     const params = new URLSearchParams();
     if (query.city) params.set('city', query.city);
     if (query.role) params.set('role', query.role);
+    if (query.plan) params.set('plan', query.plan);
     if (query.style) params.set('style', query.style);
     if (query.band) params.set('band', query.band);
     if (query.verified) params.set('verified', '1');

@@ -1806,6 +1806,8 @@ export function mountSway(app: Express) {
     const role = String(req.query.role || '');
     const style = String(req.query.style || '');
     const band = String(req.query.band || '');
+    const planFilter = String(req.query.plan || '').trim().toLowerCase();
+    const planMode = planFilter === 'hoy' || planFilter === 'semana' ? planFilter : '';
     const verified = req.query.verified === '1';
     const usePrefs = req.query.prefs !== '0';
     const seeAll = Boolean(me.is_super) && req.header('x-sway-mode') === 'super';
@@ -1832,6 +1834,10 @@ export function mountSway(app: Express) {
         if (!(row.age_max >= from && row.age_min <= to)) return false;
         if (!allowedRoles.has(row.role)) return false;
         if (!(row.age_max >= seekAgeMin && row.age_min <= seekAgeMax)) return false;
+        if (planMode) {
+          const active = activePlanMode(row);
+          if (active !== planMode) return false;
+        }
         if (usePrefs && myAudience) {
           const visible = parseSeekGenders(row.visible_to);
           const audience = visible.length > 0 ? visible : parseSeekGenders(row.seek_genders);
@@ -1842,9 +1848,6 @@ export function mountSway(app: Express) {
       })
       .map((row) => publicProfile(row, me.id))
       .sort((a, b) => {
-        const aPlan = a.planSeeking ? 1 : 0;
-        const bPlan = b.planSeeking ? 1 : 0;
-        if (aPlan !== bPlan) return bPlan - aPlan;
         const aff = b.affinity - a.affinity;
         // Within similar affinity (±3), prefer same city as the viewer.
         if (Math.abs(aff) <= 3) {
