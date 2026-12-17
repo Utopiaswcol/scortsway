@@ -9,7 +9,7 @@ import { applyAdaptive, normalizeAdaptive, phrasesFrom, type AdaptiveAnswers } f
 import { cityName, sameCity } from '../sway/cityName';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
-import { furnishDemoProfiles } from './demoSeed';
+import { enrichTestAccount, furnishDemoProfiles } from './demoSeed';
 import { sendRecoveryEmail } from './swayMail';
 
 type ProfileType = 'hombre' | 'mujer' | 'pareja' | '';
@@ -987,7 +987,11 @@ function furnish() {
     const andres = idOf('andres@sway.local');
     if (andres) mark.run(andres, felipe, 'user');
   }
-  furnishDemoProfiles(db(), { insertUser, person, upsertConnection });
+  const demo = furnishDemoProfiles(db(), { insertUser, person, upsertConnection });
+  const demoIds = demo?.idByEmail ? [...demo.idByEmail.values()] : [];
+  if (javier && demoIds.length > 0) {
+    enrichTestAccount(db(), javier, { upsertConnection }, demoIds);
+  }
 }
 
 function person(

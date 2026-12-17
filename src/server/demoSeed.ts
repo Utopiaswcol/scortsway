@@ -100,6 +100,20 @@ const MALE_PHOTOS = [
   'https://images.unsplash.com/photo-1566492031773-4f4e44671857?auto=format&fit=crop&w=800&q=80',
   'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=800&q=80',
   'https://images.unsplash.com/photo-1583864697804-e63ff780956b?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1504257432389-52343af06c20?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1496345875659-11f7dd282d1d?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1528892954713-f1a6e0d146e8?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1531427186611-ecfd6d936c79?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1488161628813-04466f872be2?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1499996860823-5214fcc73f3d?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1527980965255-d3b416303d12?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1615109398623-88346a601842?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1618886614638-80e3c103d31a?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1599566150163-29194dcaad36?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1633332755192-727a05c4013d?auto=format&fit=crop&w=800&q=80',
 ];
 
 const FEMALE_PHOTOS = [
@@ -113,6 +127,20 @@ const FEMALE_PHOTOS = [
   'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&w=800&q=80',
   'https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?auto=format&fit=crop&w=800&q=80',
   'https://images.unsplash.com/photo-1502823403499-6ccfcf4fb453?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1525134479668-1bee5c7efb65?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1502685104226-ee32379fefbe?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1548142813-c348350df52b?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1592621385612-4d7129426424?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1607746882042-944635dfe10e?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1619895862022-09114b4ac4b4?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1554151228-14d9def656e4?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1546961329-78bef0414d7c?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1557053910-d9eadeed1c58?auto=format&fit=crop&w=800&q=80',
 ];
 
 const COUPLE_PHOTOS = [
@@ -124,6 +152,14 @@ const COUPLE_PHOTOS = [
   'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80',
   'https://images.unsplash.com/photo-1520763185298-1b434c919102?auto=format&fit=crop&w=800&q=80',
   'https://images.unsplash.com/photo-1606800052052-a08af8348860?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1529636798458-92182e662485?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1518199266791-5375a83190b7?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1494774157368-9e508b6b7c3a?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1516589091380-5d8e87df6999?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1469371670807-013ccf25f16a?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1474552226712-ac0f0961a954?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1513271778271-3f2f0c0d1e2f?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=800&q=80',
 ];
 
 const LIFESTYLE = [
@@ -135,6 +171,14 @@ const LIFESTYLE = [
   'https://images.unsplash.com/photo-1470337458703-46ad1756a187?auto=format&fit=crop&w=800&q=80',
   'https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?auto=format&fit=crop&w=800&q=80',
   'https://images.unsplash.com/photo-1551218808-94e220e084d2?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1559339352-11d035aa65de?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=900&q=80',
+  'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1470337458703-46ad1756a187?auto=format&fit=crop&w=900&q=80',
+  'https://images.unsplash.com/photo-1528605105345-5344ea20e269?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1521017432531-fbd92d768814?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=800&q=80',
 ];
 
 const BIO_OPENERS: Record<ProfileType, string[]> = {
@@ -160,7 +204,7 @@ const BIO_OPENERS: Record<ProfileType, string[]> = {
 
 const POST_TEXT = [
   'Esta semana abrimos la agenda para una cena pequeña. DM con calma.',
-  'Buscamos gente que hable claro y ria fuerte. Nada de presiones.',
+  'Buscamos gente que hable claro y ría fuerte. Nada de presiones.',
   'Hoy prefiero un vino largo antes que planes improvisados.',
   'Si ya leíste el perfil, escribe con intención. No con copy-paste.',
   'Domingo de jazz y conversación. Sin dirección pública.',
@@ -169,6 +213,12 @@ const POST_TEXT = [
   'Soft swap, risas y respeto. Eso es todo por ahora.',
   'Nuevo en la sala. Saludo corto y perfil completo.',
   'Plan hotel solo si la charla ya fluyó una semana.',
+  'Galería actualizada: luces bajas y mesa puesta.',
+  'Busco química primero. El resto se conversa.',
+  'Hoy estoy en modo plan corto. Escribe si te late el ritmo.',
+  'Privado para conexiones: una foto de la terraza.',
+  '¿Cena el viernes o brunch el domingo? Tú decides el tono.',
+  'Límites claros, humor fácil y cero prisa.',
 ];
 
 const CHAT_LINES = [
@@ -218,20 +268,15 @@ function tasteFor(type: ProfileType, variant: number): Taste {
   const seeks = seeksFor(type, variant);
   const bonds = BONDS.map((b) => b.id);
   const bond = pick(bonds, variant + (type === 'pareja' ? 1 : type === 'mujer' ? 2 : 0));
-  const styles = [
-    pick(PRACTICES, variant),
-    pick(PRACTICES, variant + 2),
-  ].filter((v, i, a) => a.indexOf(v) === i);
-  const limits = [
-    pick(LIMITS, variant),
-    pick(LIMITS, variant + 1),
-    pick(LIMITS, variant + 3),
-  ].filter((v, i, a) => a.indexOf(v) === i);
-  const interests = [
-    pick(INTERESTS, variant),
-    pick(INTERESTS, variant + 1),
-    pick(INTERESTS, variant + 4),
-  ].filter((v, i, a) => a.indexOf(v) === i);
+  const styleCount = 1 + (variant % 3);
+  const styles = Array.from({ length: styleCount }, (_, i) => pick(PRACTICES, variant + i * 3))
+    .filter((v, i, a) => a.indexOf(v) === i);
+  const limitCount = 1 + (variant % 3);
+  const limits = Array.from({ length: limitCount }, (_, i) => pick(LIMITS, variant + i * 2))
+    .filter((v, i, a) => a.indexOf(v) === i);
+  const interestCount = 1 + (variant % 4);
+  const interests = Array.from({ length: interestCount }, (_, i) => pick(INTERESTS, variant + i * 5))
+    .filter((v, i, a) => a.indexOf(v) === i);
   return { role, seeks, styles, bond, limits, interests };
 }
 
@@ -283,11 +328,12 @@ export function buildDemoSpecs(): DemoSpec[] {
       const ageBase = type === 'pareja' ? 30 + (variant % 12) : 24 + (variant % 18);
       const ageMin = type === 'pareja' ? ageBase : ageBase;
       const ageMax = type === 'pareja' ? ageBase + 3 + (variant % 4) : ageBase;
-      const bio = pick(BIO_OPENERS[type], variant).replace('{city}', city.name);
-      const photo =
-        type === 'hombre' ? pick(MALE_PHOTOS, variant)
-        : type === 'mujer' ? pick(FEMALE_PHOTOS, variant)
-        : pick(COUPLE_PHOTOS, variant);
+      const bio = `${pick(BIO_OPENERS[type], variant).replace('{city}', city.name)} ${
+        variant % 2 === 0 ? 'Gustos propios y sin prisa.' : 'Cada encuentro es distinto.'
+      }`;
+      const photoPool = type === 'hombre' ? MALE_PHOTOS : type === 'mujer' ? FEMALE_PHOTOS : COUPLE_PHOTOS;
+      // Spread faces across the pool so neighboring cards rarely share the same photo.
+      const photo = photoPool[(variant * 3 + i + nameOffset) % photoPool.length];
       specs.push({
         email: emailFor(city.slug, i, type),
         alias: uniqueAlias,
@@ -495,21 +541,41 @@ export function furnishDemoProfiles(handle: DatabaseSync, hooks: DemoSeedHooks) 
     const authorId = idByEmail.get(spec.email);
     if (!authorId) continue;
     const variant = idx;
-    const gallery = [spec.photo, pick(LIFESTYLE, variant), pick(LIFESTYLE, variant + 3)];
-    if (variant % 4 === 0) gallery.push(pick(LIFESTYLE, variant + 5));
-    ensureGallery(handle, authorId, gallery);
-
-    const postA = pick(POST_TEXT, variant);
-    const postB = pick(POST_TEXT, variant + 5);
-    ensurePost(handle, authorId, postA, variant % 3 === 0 ? pick(LIFESTYLE, variant) : '', 'public');
-    ensurePost(handle, authorId, postB);
-    if (variant % 4 === 1) {
-      ensurePost(handle, authorId, 'Algo solo para quienes ya conectamos.', pick(LIFESTYLE, variant + 2), 'private');
+    // Varied galleries: some sparse, some rich; always distinct lifestyle shots.
+    const gallery: string[] = [spec.photo];
+    const extraCount = variant % 5; // 0..4 extras
+    for (let g = 0; g < extraCount; g++) {
+      gallery.push(pick(LIFESTYLE, variant * 2 + g + 1));
     }
-    if (variant % 6 === 2) {
+    if (variant % 7 === 0) gallery.push(pick(LIFESTYLE, variant + 9));
+    ensureGallery(handle, authorId, [...new Set(gallery)]);
+
+    const tag = `${spec.alias.split(/[_\s·]/)[0]} · ${spec.city}`;
+    const postA = `${pick(POST_TEXT, variant)} — ${tag}`;
+    const postB = `${pick(POST_TEXT, variant + 5)} (${spec.city})`;
+    ensurePost(handle, authorId, postA, variant % 2 === 0 ? pick(LIFESTYLE, variant) : '', 'public');
+    ensurePost(handle, authorId, postB, variant % 3 === 0 ? pick(LIFESTYLE, variant + 4) : '', 'public');
+    if (variant % 3 === 1) {
       ensurePost(
-        handle, authorId, 'Álbum de la semana.', pick(LIFESTYLE, variant + 1), 'public', 1
+        handle,
+        authorId,
+        `Privado · ${tag}: algo solo para quienes ya conectamos.`,
+        pick(LIFESTYLE, variant + 2),
+        'private'
       );
+    }
+    if (variant % 5 === 2) {
+      ensurePost(
+        handle,
+        authorId,
+        `Álbum · ${tag}`,
+        pick(LIFESTYLE, variant + 1),
+        'public',
+        1
+      );
+    }
+    if (variant % 8 === 0) {
+      ensurePost(handle, authorId, `Texto corto sin foto · ${tag}`, '', 'public');
     }
   }
 
@@ -595,5 +661,101 @@ export function furnishDemoProfiles(handle: DatabaseSync, hooks: DemoSeedHooks) 
     );
   }
 
-  return { count: idByEmail.size, specs };
+  return { count: idByEmail.size, specs, idByEmail };
+}
+
+function hasAnyConnection(handle: DatabaseSync, a: number, b: number) {
+  const row = handle.prepare(
+    `SELECT 1 AS ok FROM connections
+     WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?) LIMIT 1`
+  ).get(a, b, b, a) as { ok: number } | undefined;
+  return Boolean(row);
+}
+
+/** Seed inbox, invites and chats around the real test account so the app feels full. */
+export function enrichTestAccount(
+  handle: DatabaseSync,
+  viewerId: number,
+  hooks: Pick<DemoSeedHooks, 'upsertConnection'>,
+  demoIds: number[]
+) {
+  if (!viewerId || demoIds.length === 0) return;
+
+  const pendingFrom = demoIds.filter((_, i) => i % 9 === 0).slice(0, 8);
+  for (const fromId of pendingFrom) {
+    if (fromId === viewerId || hasAnyConnection(handle, fromId, viewerId)) continue;
+    hooks.upsertConnection(fromId, viewerId, 'pending');
+  }
+
+  const acceptedWith = demoIds.filter((_, i) => i % 11 === 2).slice(0, 10);
+  for (const peerId of acceptedWith) {
+    if (peerId === viewerId || hasAnyConnection(handle, viewerId, peerId)) continue;
+    hooks.upsertConnection(viewerId, peerId, 'accepted');
+  }
+
+  const outgoingPending = demoIds.filter((_, i) => i % 13 === 1).slice(0, 4);
+  for (const toId of outgoingPending) {
+    if (toId === viewerId || hasAnyConnection(handle, viewerId, toId)) continue;
+    hooks.upsertConnection(viewerId, toId, 'pending');
+  }
+
+  const chatPeers = demoIds.filter((_, i) => i % 6 === 0).slice(0, 12);
+  for (let i = 0; i < chatPeers.length; i++) {
+    const peerId = chatPeers[i];
+    if (!peerId || peerId === viewerId) continue;
+    const lines = pick(CHAT_LINES, i + 2);
+    ensureMessage(handle, peerId, viewerId, lines[0], '[]', i % 3 === 0 ? 'delivered' : 'sent');
+    if (i % 2 === 0) {
+      ensureMessage(handle, viewerId, peerId, lines[1] || 'Me late. Hablemos con calma.');
+    }
+    if (i % 4 === 0) {
+      const media = JSON.stringify([{ url: pick(LIFESTYLE, i + 3), kind: 'image' }]);
+      ensureMessage(handle, peerId, viewerId, 'Te dejo una foto. Dime si la abrimos.', media, 'delivered', 'pending');
+    }
+  }
+
+  // Make the test feed lively: likes + comments on the viewer's public posts.
+  const viewerPosts = handle.prepare(
+    `SELECT id FROM posts WHERE author_id = ? AND visibility = 'public' ORDER BY id DESC LIMIT 6`
+  ).all(viewerId) as { id: number }[];
+  const reactStmt = handle.prepare(
+    `INSERT INTO reactions (post_id, user_id, kind) SELECT ?, ?, ?
+     WHERE NOT EXISTS (SELECT 1 FROM reactions WHERE post_id = ? AND user_id = ?)`
+  );
+  const commentStmt = handle.prepare(
+    `INSERT INTO comments (post_id, author_id, body)
+     SELECT ?, ?, ?
+     WHERE NOT EXISTS (SELECT 1 FROM comments WHERE post_id = ? AND author_id = ? AND body = ?)`
+  );
+  const commentBodies = [
+    'Me gusta el tono. Escribe cuando quieras.',
+    'Claro y sin prisa: eso se agradece.',
+    'Si armamos cena, avísame.',
+    'Buen ritmo. Conectemos.',
+  ];
+  for (let i = 0; i < viewerPosts.length; i++) {
+    const postId = viewerPosts[i].id;
+    const reactors = demoIds.filter((_, idx) => idx % 5 === i % 5).slice(0, 4);
+    for (const reactorId of reactors) {
+      if (reactorId === viewerId) continue;
+      reactStmt.run(postId, reactorId, 'like', postId, reactorId);
+    }
+    const commenter = demoIds[(i * 7 + 3) % demoIds.length];
+    if (commenter && commenter !== viewerId) {
+      const body = pick(commentBodies, i);
+      commentStmt.run(postId, commenter, body, postId, commenter, body);
+    }
+  }
+
+  // A couple of demo people seeking plan today stay connected to the test viewer.
+  try {
+    const stampPlan = handle.prepare(`UPDATE profiles SET plan_seeking = ?, plan_until = ? WHERE id = ?`);
+    const untilHoy = new Date(Date.now() + 18 * 3600_000).toISOString();
+    stampPlan.run('hoy', untilHoy, viewerId);
+    for (const peerId of demoIds.filter((_, i) => i % 5 === 0).slice(0, 6)) {
+      stampPlan.run('hoy', untilHoy, peerId);
+    }
+  } catch {
+    /* plan columns optional on old DBs */
+  }
 }
