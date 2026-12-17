@@ -483,6 +483,26 @@ function migrate() {
       reason TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+    CREATE TABLE IF NOT EXISTS conversation_mutes (
+      user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      peer_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (user_id, peer_id)
+    );
+    CREATE TABLE IF NOT EXISTS conversation_hides (
+      user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      peer_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (user_id, peer_id)
+    );
+    CREATE TABLE IF NOT EXISTS user_reports (
+      id INTEGER PRIMARY KEY,
+      reporter_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      subject_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      reason TEXT NOT NULL DEFAULT '',
+      kind TEXT NOT NULL DEFAULT 'user',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
   migrateFollowsToConnections();
   // Legacy follows → connections; keep table shell, clear orphan rows.
@@ -2661,7 +2681,61 @@ export function mountSway(app: Express) {
     ).run(me.id, id);
     db().prepare('DELETE FROM feed_follows WHERE follower_id = ? AND followed_id = ?').run(me.id, id);
     db().prepare('DELETE FROM feed_follows WHERE follower_id = ? AND followed_id = ?').run(id, me.id);
+    db().prepare(
+      'INSERT INTO conversation_hides (user_id, peer_id) VALUES (?, ?) ON CONFLICT(user_id, peer_id) DO NOTHING'
+    ).run(me.id, id);
     res.json({ ok: true, blocked: true, id });
+  });
+
+  app.post('/api/sway/users/:id/report', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id) || id === me.id) return res.status(400).json({ error: 'No válido.' });
+    if (!rowById(id)) return res.status(404).json({ error: 'No está en la sala.' });
+    const reason = String(req.body?.reason || 'user').trim().slice(0, 120);
+    const kind = String(req.body?.kind || 'user').trim().slice(0, 40) || 'user';
+    db().prepare(
+      'INSERT INTO user_reports (reporter_id, subject_id, reason, kind) VALUES (?, ?, ?, ?)'
+    ).run(me.id, id, reason || 'user', kind);
+    res.json({ ok: true, id });
+  });
+
+  app.post('/api/sway/chat/:id/mute', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id) || id === me.id) return res.status(400).json({ error: 'No válido.' });
+    if (!rowById(id)) return res.status(404).json({ error: 'No está en la sala.' });
+    const wantMute = req.body?.muted === undefined ? true : Boolean(req.body.muted);
+    if (wantMute) {
+      db().prepare(
+        'INSERT INTO conversation_mutes (user_id, peer_id) VALUES (?, ?) ON CONFLICT(user_id, peer_id) DO NOTHING'
+      ).run(me.id, id);
+    } else {
+      db().prepare('DELETE FROM conversation_mutes WHERE user_id = ? AND peer_id = ?').run(me.id, id);
+    }
+    res.json({ ok: true, muted: wantMute, id });
+  });
+
+  app.post('/api/sway/chat/:id/report', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id) || id === me.id) return res.status(400).json({ error: 'No válido.' });
+    if (!rowById(id)) return res.status(404).json({ error: 'No está en la sala.' });
+    const reason = String(req.body?.reason || 'conversation').trim().slice(0, 120);
+    db().prepare(
+      'INSERT INTO user_reports (reporter_id, subject_id, reason, kind) VALUES (?, ?, ?, ?)'
+    ).run(me.id, id, reason || 'conversation', 'conversation');
+    res.json({ ok: true, id });
+  });
+
+  app.delete('/api/sway/chat/:id', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id) || id === me.id) return res.status(400).json({ error: 'No válido.' });
+    db().prepare(
+      'INSERT INTO conversation_hides (user_id, peer_id) VALUES (?, ?) ON CONFLICT(user_id, peer_id) DO NOTHING'
+    ).run(me.id, id);
+    res.json({ ok: true, deleted: true, id });
   });
 
   app.post('/api/sway/posts/:id/comments', auth, (req, res) => {
@@ -2682,6 +2756,7 @@ export function mountSway(app: Express) {
     if (other.id !== me.id && !canWrite(me, other)) {
       return res.status(403).json({ error: 'El chat se abre con ✅ Verificado (tuyo o suyo) o cuando están conectados.' });
     }
+    db().prepare('DELETE FROM conversation_hides WHERE user_id = ? AND peer_id = ?').run(me.id, other.id);
     db().prepare(`UPDATE messages SET delivery_state = 'delivered'
       WHERE recipient_id = ? AND sender_id = ? AND delivery_state = 'sent'`).run(me.id, other.id);
     const rows = db().prepare(`SELECT id, sender_id, recipient_id, body, created_at, media, delivery_state, media_acceptance FROM messages
@@ -2689,6 +2764,9 @@ export function mountSway(app: Express) {
       .all(me.id, other.id, other.id, me.id) as MessageRow[];
     const streak = consecutiveOutgoing(me.id, other.id);
     const limit = chatMuteUntil(me.id, other.id);
+    const threadMuted = Boolean(
+      db().prepare('SELECT 1 AS ok FROM conversation_mutes WHERE user_id = ? AND peer_id = ?').get(me.id, other.id)
+    );
     if (streak >= SPAM_STREAK) markChatWarned(me.id, other.id);
     res.json({
       messages: rows.map((row) => packMessage(row, me.id)),
@@ -2697,7 +2775,8 @@ export function mountSway(app: Express) {
       photo: other.photo,
       spamNotice: streak >= SPAM_STREAK,
       muted: limit.muted,
-      mutedUntil: limit.mutedUntil
+      mutedUntil: limit.mutedUntil,
+      threadMuted,
     });
   });
 
@@ -2727,6 +2806,8 @@ export function mountSway(app: Express) {
       });
     }
     clearChatWarned(other.id, me.id);
+    db().prepare('DELETE FROM conversation_hides WHERE user_id = ? AND peer_id = ?').run(me.id, other.id);
+    db().prepare('DELETE FROM conversation_hides WHERE user_id = ? AND peer_id = ?').run(other.id, me.id);
     const mediaJson = JSON.stringify(parsed.media);
     const mediaAcceptance = parsed.media.length > 0 ? 'pending' : '';
     const result = db().prepare(
@@ -3006,6 +3087,15 @@ export function mountSway(app: Express) {
 
   app.get('/api/sway/inbox', auth, (req, res) => {
     const me = viewer(req);
+    const blocked = new Set(
+      (db().prepare('SELECT blocked_id AS id FROM blocks WHERE blocker_id = ?').all(me.id) as { id: number }[]).map((row) => row.id)
+    );
+    const hidden = new Set(
+      (db().prepare('SELECT peer_id AS id FROM conversation_hides WHERE user_id = ?').all(me.id) as { id: number }[]).map((row) => row.id)
+    );
+    const muted = new Set(
+      (db().prepare('SELECT peer_id AS id FROM conversation_mutes WHERE user_id = ?').all(me.id) as { id: number }[]).map((row) => row.id)
+    );
     const rows = db().prepare(`
       SELECT m.id, m.sender_id AS senderId, m.recipient_id AS recipientId, m.body, m.created_at AS at, m.media, m.delivery_state AS delivery
       FROM messages m
@@ -3017,13 +3107,14 @@ export function mountSway(app: Express) {
     }[];
     const seen = new Set<number>();
     const threads: {
-      id: number; alias: string; photo: string; preview: string; at: string; unread: boolean; affinity: number | null;
+      id: number; alias: string; photo: string; preview: string; at: string; unread: boolean; muted: boolean; affinity: number | null;
     }[] = [];
     const myTaste = tasteOf(me);
     for (const row of rows) {
       const peerId = row.senderId === me.id ? row.recipientId : row.senderId;
       if (seen.has(peerId)) continue;
       seen.add(peerId);
+      if (blocked.has(peerId) || hidden.has(peerId)) continue;
       const peer = rowById(peerId);
       if (!peer) continue;
       let preview = (row.body || '').trim();
@@ -3037,7 +3128,8 @@ export function mountSway(app: Express) {
       } else if (preview.length > 72) {
         preview = `${preview.slice(0, 70)}…`;
       }
-      const unread = row.recipientId === me.id && row.delivery !== 'seen';
+      const isMuted = muted.has(peerId);
+      const unread = !isMuted && row.recipientId === me.id && row.delivery !== 'seen';
       threads.push({
         id: peer.id,
         alias: peer.alias,
@@ -3045,6 +3137,7 @@ export function mountSway(app: Express) {
         preview,
         at: row.at,
         unread,
+        muted: isMuted,
         affinity: readAffinity(myTaste, tasteOf(peer)).score,
       });
       if (threads.length >= 40) break;

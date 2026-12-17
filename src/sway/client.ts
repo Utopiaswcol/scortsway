@@ -144,6 +144,7 @@ export interface SwayInboxThread {
   preview: string;
   at: string;
   unread: boolean;
+  muted?: boolean;
   affinity: number | null;
 }
 
@@ -398,6 +399,23 @@ export const swayApi = {
     call<{ ok: boolean; following: boolean; id: number }>(`/api/sway/follow/${id}`, { method: 'DELETE' }),
   blockUser: (id: number) =>
     call<{ ok: boolean; blocked: boolean; id: number }>(`/api/sway/block/${id}`, { method: 'POST', body: '{}' }),
+  reportUser: (id: number, reason = 'user', kind = 'user') =>
+    call<{ ok: boolean; id: number }>(`/api/sway/users/${id}/report`, {
+      method: 'POST',
+      body: JSON.stringify({ reason, kind }),
+    }),
+  muteChat: (id: number, muted = true) =>
+    call<{ ok: boolean; muted: boolean; id: number }>(`/api/sway/chat/${id}/mute`, {
+      method: 'POST',
+      body: JSON.stringify({ muted }),
+    }),
+  reportChat: (id: number, reason = 'conversation') =>
+    call<{ ok: boolean; id: number }>(`/api/sway/chat/${id}/report`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+  deleteChat: (id: number) =>
+    call<{ ok: boolean; deleted: boolean; id: number }>(`/api/sway/chat/${id}`, { method: 'DELETE' }),
   messages: (id: number) =>
     call<{
       messages: SwayMessage[];
@@ -406,6 +424,7 @@ export const swayApi = {
       spamNotice?: boolean;
       muted?: boolean;
       mutedUntil?: string;
+      threadMuted?: boolean;
     }>(`/api/sway/messages/${id}`),
   send: (id: number, body: string, media: SwayMessageMedia[] = []) =>
     call<{ ok: boolean; message: SwayMessage; spamNotice?: boolean; muted?: boolean }>(

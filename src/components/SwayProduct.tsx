@@ -365,7 +365,14 @@ export const SwayProduct: React.FC = () => {
       <div className="pointer-events-none absolute inset-0 sway-app-backdrop" />
       <div className="pointer-events-none absolute inset-0 sway-app-texture" />
       <main className={`relative h-full overflow-y-auto ${hardLocked ? 'pointer-events-none select-none blur-[2px]' : ''}`}>
-        {chatId !== null && <Chat personId={chatId} mine={me!.id} onBack={() => setChatId(null)} />}
+        {chatId !== null && (
+          <Chat
+            personId={chatId}
+            mine={me!.id}
+            onBack={() => setChatId(null)}
+            onGone={() => setChatId(null)}
+          />
+        )}
         {chatId === null && openId !== null && (
           <div key={openId} className="sway-profile-enter">
             <ProfileView
@@ -1925,6 +1932,10 @@ function ProfileView({
   const [eventBusyId, setEventBusyId] = useState<number | null>(null);
   const [editEvent, setEditEvent] = useState<SwayEvent | null>(null);
   const [createEventOpen, setCreateEventOpen] = useState(false);
+  const [safetyOpen, setSafetyOpen] = useState(false);
+  const [safetyNote, setSafetyNote] = useState('');
+  const [safetyBusy, setSafetyBusy] = useState(false);
+  const [profileMuted, setProfileMuted] = useState(false);
   const conexionesRef = useRef<HTMLDivElement>(null);
   const invitacionesRef = useRef<HTMLDivElement>(null);
   const load = () => swayApi.profile(id).then((next) => {
@@ -1949,6 +1960,10 @@ function ProfileView({
     setEventNote(null);
     setEditEvent(null);
     setCreateEventOpen(false);
+    setSafetyOpen(false);
+    setSafetyNote('');
+    setSafetyBusy(false);
+    setProfileMuted(false);
     onOverlayChange?.(false);
     load().catch((err) => {
       setData(null);
@@ -1957,10 +1972,10 @@ function ProfileView({
   }, [id]);
   useEffect(() => {
     onOverlayChange?.(
-      galleryAdd || lightbox != null || faceOpen || verifyOpen || knowOpen || editEvent != null || createEventOpen
+      galleryAdd || lightbox != null || faceOpen || verifyOpen || knowOpen || editEvent != null || createEventOpen || safetyOpen
     );
     return () => onOverlayChange?.(false);
-  }, [galleryAdd, lightbox, faceOpen, verifyOpen, knowOpen, editEvent, createEventOpen, onOverlayChange]);
+  }, [galleryAdd, lightbox, faceOpen, verifyOpen, knowOpen, editEvent, createEventOpen, safetyOpen, onOverlayChange]);
   useEffect(() => {
     if (panel !== 'posts' || focusPostId == null) return;
     const node = document.getElementById(`sway-post-${focusPostId}`);
@@ -2088,6 +2103,33 @@ function ProfileView({
     }
     setActionNote('El chat se abre con ✅ Verificado (tuyo o suyo) o cuando estén conectados.');
   };
+  const runSafety = async (action: 'mute' | 'block' | 'report') => {
+    if (safetyBusy || mine) return;
+    setSafetyBusy(true);
+    setSafetyNote('');
+    try {
+      if (action === 'mute') {
+        const next = !profileMuted;
+        await swayApi.muteChat(person.id, next);
+        setProfileMuted(next);
+        setSafetyNote(next ? 'Silenciado.' : 'Silencio quitado.');
+        return;
+      }
+      if (action === 'report') {
+        await swayApi.reportUser(person.id);
+        setSafetyNote('Denuncia enviada.');
+        return;
+      }
+      await swayApi.blockUser(person.id);
+      setSafetyOpen(false);
+      setActionNote('Usuario bloqueado.');
+      onBack?.();
+    } catch (err) {
+      setSafetyNote(err instanceof Error ? err.message : 'No se pudo completar.');
+    } finally {
+      setSafetyBusy(false);
+    }
+  };
   const applyPostChange = (next: SwayPost) => {
     const list = data.posts.map((item) => (item.id === next.id ? next : { ...item, pinned: next.pinned && item.id !== next.id ? false : item.pinned }));
     list.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
@@ -2117,6 +2159,19 @@ function ProfileView({
             className="flex h-10 w-10 items-center justify-center rounded-full border border-[#8aa0bc]/28 text-[#e8eef6]/80"
           >
             <Settings className="h-[1.05rem] w-[1.05rem]" strokeWidth={1.6} />
+          </button>
+        )}
+        {!mine && (
+          <button
+            type="button"
+            onClick={() => {
+              setSafetyNote('');
+              setSafetyOpen(true);
+            }}
+            aria-label="Más opciones"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-[#8aa0bc]/28 text-[#e8eef6]/70"
+          >
+            <MoreHorizontal className="h-[1.05rem] w-[1.05rem]" strokeWidth={1.6} />
           </button>
         )}
         {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
@@ -2677,6 +2732,30 @@ function ProfileView({
             setPanel('eventos');
             loadEvents();
           }}
+        />
+      )}
+      {safetyOpen && !mine && (
+        <SafetySheet
+          title={person.alias}
+          note={safetyNote}
+          busy={safetyBusy}
+          onClose={() => setSafetyOpen(false)}
+          items={[
+            {
+              label: profileMuted ? 'Quitar silencio' : 'Silenciar',
+              onClick: () => void runSafety('mute'),
+            },
+            {
+              label: 'Bloquear usuario',
+              tone: 'danger',
+              onClick: () => void runSafety('block'),
+            },
+            {
+              label: 'Denunciar usuario',
+              tone: 'danger',
+              onClick: () => void runSafety('report'),
+            },
+          ]}
         />
       )}
     </div>
@@ -4039,7 +4118,63 @@ const CHAT_EMOJIS = [
   '🔥', '✨', '⭐', '🌟', '💫', '🎉', '🎊', '💋', '🌹', '🥂', '🍷', '☕', '🌙', '☀️', '🥵', '😈',
 ];
 
-function Chat({ personId, mine, onBack }: { personId: number; mine: number; onBack: () => void }) {
+function SafetySheet({
+  title,
+  note,
+  busy,
+  items,
+  onClose,
+}: {
+  title: string;
+  note?: string;
+  busy?: boolean;
+  items: { label: string; tone?: 'default' | 'danger'; onClick: () => void }[];
+  onClose: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-[80] mx-auto flex max-w-md items-end bg-[#0a1628]/55 px-4 pb-6 backdrop-blur-[2px]">
+      <button type="button" aria-label="Cerrar" className="absolute inset-0 cursor-default" onClick={onClose} />
+      <div className="relative z-[81] w-full overflow-hidden rounded-[1.15rem] border border-[#8aa0bc]/25 bg-[#0b1d36] shadow-[0_16px_36px_rgba(2,8,20,0.5)]">
+        <p className="border-b border-[#8aa0bc]/12 px-4 py-3 text-center text-[0.72rem] tracking-[0.08em] text-[#e8eef6]/45">
+          {title}
+        </p>
+        {items.map((item, index) => (
+          <button
+            key={item.label}
+            type="button"
+            disabled={busy}
+            onClick={item.onClick}
+            className={`block w-full px-4 py-3.5 text-center font-sway text-[1.05rem] disabled:opacity-50 ${
+              index < items.length - 1 ? 'border-b border-[#8aa0bc]/12' : ''
+            } ${item.tone === 'danger' ? 'text-[#e8a0a0]' : 'text-[#e8eef6]'}`}
+          >
+            {item.label}
+          </button>
+        ))}
+        {note && <p className="border-t border-[#8aa0bc]/12 px-4 py-2.5 text-center text-[0.72rem] text-[#9bb6e8]">{note}</p>}
+        <button
+          type="button"
+          onClick={onClose}
+          className="block w-full border-t border-[#8aa0bc]/18 px-4 py-3.5 text-center font-sway text-[1.02rem] text-[#6b9eff]"
+        >
+          Cancelar
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Chat({
+  personId,
+  mine,
+  onBack,
+  onGone,
+}: {
+  personId: number;
+  mine: number;
+  onBack: () => void;
+  onGone?: () => void;
+}) {
   const [lines, setLines] = useState<SwayMessage[]>([]);
   const [alias, setAlias] = useState('');
   const [photo, setPhoto] = useState('');
@@ -4049,6 +4184,10 @@ function Chat({ personId, mine, onBack }: { personId: number; mine: number; onBa
   const [note, setNote] = useState('');
   const [spamNotice, setSpamNotice] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [threadMuted, setThreadMuted] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuNote, setMenuNote] = useState('');
+  const [menuBusy, setMenuBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -4063,6 +4202,7 @@ function Chat({ personId, mine, onBack }: { personId: number; mine: number; onBa
       setPhoto(data.photo);
       setSpamNotice(Boolean(data.spamNotice));
       setMuted(Boolean(data.muted));
+      setThreadMuted(Boolean(data.threadMuted));
       setError('');
       const textIds = data.messages
         .filter((line) => line.senderId !== mine && (!line.media || line.media.length === 0) && line.delivery !== 'seen')
@@ -4180,18 +4320,65 @@ function Chat({ personId, mine, onBack }: { personId: number; mine: number; onBa
     });
   };
 
+  const runChatMenu = async (action: 'mute' | 'block' | 'report' | 'delete') => {
+    if (menuBusy) return;
+    setMenuBusy(true);
+    setMenuNote('');
+    try {
+      if (action === 'mute') {
+        const next = !threadMuted;
+        await swayApi.muteChat(personId, next);
+        setThreadMuted(next);
+        setMenuNote(next ? 'Conversación silenciada.' : 'Silencio quitado.');
+        return;
+      }
+      if (action === 'report') {
+        await swayApi.reportChat(personId);
+        setMenuNote('Denuncia enviada.');
+        return;
+      }
+      if (action === 'block') {
+        await swayApi.blockUser(personId);
+        setMenuOpen(false);
+        onGone?.();
+        onBack();
+        return;
+      }
+      await swayApi.deleteChat(personId);
+      setMenuOpen(false);
+      onGone?.();
+      onBack();
+    } catch (err) {
+      setMenuNote(err instanceof Error ? err.message : 'No se pudo completar.');
+    } finally {
+      setMenuBusy(false);
+    }
+  };
+
   return (
     <div className="flex h-full flex-col bg-black/45">
       <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
         <button type="button" onClick={onBack} className="text-sm text-[#a8c0e0]">Volver</button>
-        <Face person={{ alias, photo }} size="h-10 w-10" />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-baseline justify-between gap-3">
-            <p className="truncate font-sway text-2xl leading-none">{alias}</p>
-            <p className="shrink-0 text-[11px] tabular-nums text-white/40">{text.length}/280</p>
+        <button
+          type="button"
+          onClick={() => {
+            setMenuNote('');
+            setMenuOpen(true);
+          }}
+          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+          aria-label={`Opciones de ${alias || 'conversación'}`}
+        >
+          <Face person={{ alias, photo }} size="h-10 w-10" />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="truncate font-sway text-2xl leading-none">{alias}</p>
+              <p className="shrink-0 text-[11px] tabular-nums text-white/40">{text.length}/280</p>
+            </div>
+            <p className="mt-1 text-[11px] text-white/45">
+              {threadMuted ? 'Silenciada · toca para opciones' : 'Toca para opciones'}
+            </p>
           </div>
-          <p className="mt-1 text-[11px] text-white/45">Conversación de a uno</p>
-        </div>
+        </button>
       </div>
       <div className="flex-1 space-y-2 overflow-y-auto px-4 py-4">
         {error && <p className="text-sm text-[#3d7eff]">{error}</p>}
@@ -4316,6 +4503,35 @@ function Chat({ personId, mine, onBack }: { personId: number; mine: number; onBa
           {note && <p className="mt-2 text-[12px] text-[#a8c0e0]/85">{note}</p>}
           {muted && !note && <p className="mt-2 text-[12px] text-white/40">Envío en pausa un momento para cuidar la conversación.</p>}
         </form>
+      )}
+      {menuOpen && (
+        <SafetySheet
+          title={alias || 'Conversación'}
+          note={menuNote}
+          busy={menuBusy}
+          onClose={() => setMenuOpen(false)}
+          items={[
+            {
+              label: threadMuted ? 'Quitar silencio' : 'Silenciar conversación',
+              onClick: () => void runChatMenu('mute'),
+            },
+            {
+              label: 'Bloquear',
+              tone: 'danger',
+              onClick: () => void runChatMenu('block'),
+            },
+            {
+              label: 'Denunciar conversación',
+              tone: 'danger',
+              onClick: () => void runChatMenu('report'),
+            },
+            {
+              label: 'Eliminar conversación',
+              tone: 'danger',
+              onClick: () => void runChatMenu('delete'),
+            },
+          ]}
+        />
       )}
     </div>
   );
@@ -5382,13 +5598,51 @@ function AdaptiveFlow({ type, onDone }: { type: ProfilePick; onDone: (profile: S
 function Inbox({ onOpen, onNotify, noticeUnread = 0 }: { onOpen: (id: number) => void; onNotify?: () => void; noticeUnread?: number }) {
   const [threads, setThreads] = useState<SwayInboxThread[]>([]);
   const [loading, setLoading] = useState(true);
-  useEffect(() => {
+  const [menuThread, setMenuThread] = useState<SwayInboxThread | null>(null);
+  const [menuNote, setMenuNote] = useState('');
+  const [menuBusy, setMenuBusy] = useState(false);
+  const reload = () => {
     setLoading(true);
     swayApi.inbox()
       .then((data) => setThreads(data.threads || []))
       .catch(() => setThreads([]))
       .finally(() => setLoading(false));
-  }, []);
+  };
+  useEffect(() => { reload(); }, []);
+  const runInboxMenu = async (action: 'mute' | 'block' | 'report' | 'delete') => {
+    if (!menuThread || menuBusy) return;
+    const id = menuThread.id;
+    setMenuBusy(true);
+    setMenuNote('');
+    try {
+      if (action === 'mute') {
+        const next = !menuThread.muted;
+        await swayApi.muteChat(id, next);
+        setThreads((prev) => prev.map((item) => (item.id === id ? { ...item, muted: next, unread: next ? false : item.unread } : item)));
+        setMenuThread((prev) => (prev ? { ...prev, muted: next } : prev));
+        setMenuNote(next ? 'Conversación silenciada.' : 'Silencio quitado.');
+        return;
+      }
+      if (action === 'report') {
+        await swayApi.reportChat(id);
+        setMenuNote('Denuncia enviada.');
+        return;
+      }
+      if (action === 'block') {
+        await swayApi.blockUser(id);
+        setThreads((prev) => prev.filter((item) => item.id !== id));
+        setMenuThread(null);
+        return;
+      }
+      await swayApi.deleteChat(id);
+      setThreads((prev) => prev.filter((item) => item.id !== id));
+      setMenuThread(null);
+    } catch (err) {
+      setMenuNote(err instanceof Error ? err.message : 'No se pudo completar.');
+    } finally {
+      setMenuBusy(false);
+    }
+  };
   return (
     <div className="px-5 pb-28 pt-6">
       <div className="flex items-start justify-between gap-3">
@@ -5408,23 +5662,73 @@ function Inbox({ onOpen, onNotify, noticeUnread = 0 }: { onOpen: (id: number) =>
           </div>
         )}
         {threads.map((thread) => (
-          <button
-            key={thread.id}
-            type="button"
-            onClick={() => onOpen(thread.id)}
-            className="sway-card flex w-full items-center gap-3.5 rounded-[1.15rem] px-3.5 py-3.5 text-left"
-          >
-            <Face person={thread} size="h-12 w-12" />
+          <div key={thread.id} className="sway-card flex w-full items-center gap-3.5 rounded-[1.15rem] px-3.5 py-3.5">
+            <button
+              type="button"
+              onClick={() => {
+                setMenuNote('');
+                setMenuThread(thread);
+              }}
+              className="shrink-0"
+              aria-label={`Opciones de ${thread.alias}`}
+            >
+              <Face person={thread} size="h-12 w-12" />
+            </button>
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline justify-between gap-2">
-                <p className="truncate font-sway text-[1.2rem] leading-none text-[#e8eef6]">{thread.alias}</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuNote('');
+                    setMenuThread(thread);
+                  }}
+                  className="min-w-0 truncate text-left font-sway text-[1.2rem] leading-none text-[#e8eef6]"
+                >
+                  {thread.alias}
+                  {thread.muted ? <span className="ml-2 text-[0.62rem] tracking-[0.04em] text-[#e8eef6]/40">Silenciada</span> : null}
+                </button>
                 {thread.unread && <span className="h-2 w-2 shrink-0 rounded-full bg-[#6b9eff]" />}
               </div>
-              <p className="mt-1.5 truncate text-sm text-[#e8eef6]/55">{thread.preview}</p>
+              <button
+                type="button"
+                onClick={() => onOpen(thread.id)}
+                className="mt-1.5 block w-full truncate text-left text-sm text-[#e8eef6]/55"
+              >
+                {thread.preview}
+              </button>
             </div>
-          </button>
+          </div>
         ))}
       </div>
+      {menuThread && (
+        <SafetySheet
+          title={menuThread.alias}
+          note={menuNote}
+          busy={menuBusy}
+          onClose={() => setMenuThread(null)}
+          items={[
+            {
+              label: menuThread.muted ? 'Quitar silencio' : 'Silenciar conversación',
+              onClick: () => void runInboxMenu('mute'),
+            },
+            {
+              label: 'Bloquear',
+              tone: 'danger',
+              onClick: () => void runInboxMenu('block'),
+            },
+            {
+              label: 'Denunciar conversación',
+              tone: 'danger',
+              onClick: () => void runInboxMenu('report'),
+            },
+            {
+              label: 'Eliminar conversación',
+              tone: 'danger',
+              onClick: () => void runInboxMenu('delete'),
+            },
+          ]}
+        />
+      )}
     </div>
   );
 }
