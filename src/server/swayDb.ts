@@ -2735,6 +2735,13 @@ export function mountSway(app: Express) {
     const connectRows = db().prepare(`SELECT c.from_id AS id, p.alias, p.photo, c.created_at AS at
       FROM connections c JOIN profiles p ON p.id = c.from_id
       WHERE c.to_id = ? AND c.status = 'pending' ORDER BY c.created_at DESC LIMIT 20`).all(me.id) as { id: number; alias: string; photo: string; at: string }[];
+    const acceptedRows = db().prepare(`SELECT c.to_id AS id, p.alias, p.photo, c.created_at AS at
+      FROM connections c JOIN profiles p ON p.id = c.to_id
+      WHERE c.from_id = ? AND c.status = 'accepted' ORDER BY c.created_at DESC LIMIT 10`).all(me.id) as { id: number; alias: string; photo: string; at: string }[];
+    const messageRows = db().prepare(`SELECT m.id, m.sender_id AS senderId, m.body, m.created_at AS at, m.media, p.alias, p.photo
+      FROM messages m JOIN profiles p ON p.id = m.sender_id
+      WHERE m.recipient_id = ? AND IFNULL(m.delivery_state, '') != 'seen'
+      ORDER BY m.id DESC LIMIT 15`).all(me.id) as { id: number; senderId: number; body: string; at: string; media: string; alias: string; photo: string }[];
     const comments = db().prepare(`SELECT c.id, c.author_id AS authorId, p.alias, p.photo, c.body, c.created_at AS at
       FROM comments c
       JOIN posts po ON po.id = c.post_id
@@ -2787,6 +2794,55 @@ export function mountSway(app: Express) {
           rank: 0
         };
       }),
+      ...acceptedRows.map((item) => {
+        const affinity = affinityOf(item.id);
+        return {
+          id: `ca${item.id}`,
+          fromId: item.id,
+          alias: item.alias,
+          photo: item.photo,
+          text: 'aceptó tu conexión',
+          at: item.at,
+          affinity,
+          kind: 'connect',
+          rank: 0
+        };
+      }),
+      ...(() => {
+        const seenSenders = new Set<number>();
+        const out: {
+          id: string; fromId: number; alias: string; photo: string; text: string;
+          at: string; affinity: number | null; kind: string; rank: number;
+        }[] = [];
+        for (const item of messageRows) {
+          if (seenSenders.has(item.senderId)) continue;
+          seenSenders.add(item.senderId);
+          const affinity = affinityOf(item.senderId);
+          let preview = (item.body || '').trim();
+          if (!preview) {
+            try {
+              const media = JSON.parse(item.media || '[]');
+              preview = Array.isArray(media) && media.length > 0 ? 'Foto o vídeo' : 'Nuevo mensaje';
+            } catch {
+              preview = 'Nuevo mensaje';
+            }
+          } else if (preview.length > 64) {
+            preview = `${preview.slice(0, 62)}…`;
+          }
+          out.push({
+            id: `m${item.id}`,
+            fromId: item.senderId,
+            alias: item.alias,
+            photo: item.photo,
+            text: preview,
+            at: item.at,
+            affinity,
+            kind: 'message',
+            rank: 0
+          });
+        }
+        return out;
+      })(),
       ...affinityHits,
       ...likes.map((item) => {
         const affinity = affinityOf(item.userId);
@@ -2823,7 +2879,7 @@ export function mountSway(app: Express) {
         const affinity = affinityOf(item.authorId);
         const short = item.body.length > 64 ? `${item.body.slice(0, 62)}…` : item.body;
         return {
-          id: `c${item.id}`,
+          id: `cm${item.id}`,
           fromId: item.authorId,
           alias: item.alias,
           photo: item.photo,
@@ -2842,15 +2898,17 @@ export function mountSway(app: Express) {
       seen.add(item.id);
       return true;
     });
-    // Connection requests first, then other alerts by rank / recency.
+    // Connection / message alerts first, then other alerts by rank / recency.
     unique.sort((a, b) => {
       if (a.rank !== b.rank) return a.rank - b.rank;
       const aHot = (a.affinity ?? 0) >= 70 ? 1 : 0;
       const bHot = (b.affinity ?? 0) >= 70 ? 1 : 0;
-      if (a.kind !== 'connect' && b.kind !== 'connect' && aHot !== bHot) return bHot - aHot;
+      if (a.kind !== 'connect' && b.kind !== 'connect' && a.kind !== 'message' && b.kind !== 'message' && aHot !== bHot) {
+        return bHot - aHot;
+      }
       return String(b.at).localeCompare(String(a.at));
     });
-    const notices = unique.slice(0, 16).map(({ rank: _rank, ...rest }) => rest);
+    const notices = unique.slice(0, 24).map(({ rank: _rank, ...rest }) => rest);
     const readIds = new Set(
       (db().prepare('SELECT notice_id AS id FROM notice_reads WHERE user_id = ?').all(me.id) as { id: string }[])
         .map((row) => row.id)

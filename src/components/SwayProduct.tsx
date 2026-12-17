@@ -1252,7 +1252,9 @@ function Explore({
   const [role, setRole] = useState('');
   const [plan, setPlan] = useState<'hoy' | 'semana' | ''>('');
   const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [people, setPeople] = useState<SwayPerson[]>([]);
+  const filtersActive = Boolean(plan) || verifiedOnly;
   const suggestions = useMemo(() => {
     const seen = new Set<string>();
     const names: string[] = [];
@@ -1290,26 +1292,39 @@ function Explore({
         <p className="mt-1 text-[0.72rem] leading-snug text-[#e8eef6]/42">
           Descubre por afinidad, ciudad y tipo. La búsqueda por nombre está en Conexiones.
         </p>
-        <label className="relative mt-3 block">
-          <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6b9eff]/55" strokeWidth={1.25} />
-          <input
-            className="sway-field sway-field-search"
-            placeholder="Buscar ciudad"
-            value={query}
-            autoComplete="off"
-            inputMode="search"
-            enterKeyHint="search"
-            aria-label="Buscar por ciudad"
-            onChange={(event) => {
-              const value = event.target.value;
-              setQuery(value);
-              setSuggesting(true);
-              if (!value.trim()) setPicked('');
-            }}
-            onFocus={() => setSuggesting(true)}
-            onBlur={() => setTimeout(() => setSuggesting(false), 150)}
-          />
-        </label>
+        <div className="mt-3 flex items-center gap-2">
+          <label className="relative min-w-0 flex-1">
+            <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6b9eff]/55" strokeWidth={1.25} />
+            <input
+              className="sway-field sway-field-search"
+              placeholder="Buscar ciudad"
+              value={query}
+              autoComplete="off"
+              inputMode="search"
+              enterKeyHint="search"
+              aria-label="Buscar por ciudad"
+              onChange={(event) => {
+                const value = event.target.value;
+                setQuery(value);
+                setSuggesting(true);
+                if (!value.trim()) setPicked('');
+              }}
+              onFocus={() => setSuggesting(true)}
+              onBlur={() => setTimeout(() => setSuggesting(false), 150)}
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((open) => !open)}
+            aria-expanded={filtersOpen}
+            aria-label="Filtros"
+            className={`sway-select shrink-0 rounded-full px-3.5 py-2 font-sway text-[0.92rem] tracking-[0.03em] ${
+              filtersOpen || filtersActive ? 'sway-select-on' : 'border-[#8aa0bc]/18'
+            }`}
+          >
+            Filtros{filtersActive ? ' ·' : ''}
+          </button>
+        </div>
         {suggesting && suggestions.length > 0 && (
           <div className="sway-card mt-2 overflow-hidden rounded-[1rem]">
             {suggestions.map((name) => (
@@ -1330,12 +1345,22 @@ function Explore({
           <Pill on={role === 'solo_female'} onClick={() => setRole((value) => (value === 'solo_female' ? '' : 'solo_female'))}>Mujer</Pill>
           <Pill on={role === 'solo_male'} onClick={() => setRole((value) => (value === 'solo_male' ? '' : 'solo_male'))}>Hombre</Pill>
         </div>
-        <div className="scrollbar-none mt-2.5 flex gap-2.5 overflow-x-auto pb-1">
-          <Pill on={plan === 'hoy'} onClick={() => setPlan((value) => (value === 'hoy' ? '' : 'hoy'))}>Hoy</Pill>
-          <Pill on={plan === 'semana'} onClick={() => setPlan((value) => (value === 'semana' ? '' : 'semana'))}>Esta semana</Pill>
-          <Pill on={plan === ''} onClick={() => setPlan('')}>Cualquiera</Pill>
-          <Pill on={verifiedOnly} onClick={() => setVerifiedOnly((on) => !on)}>Solo verificados</Pill>
-        </div>
+        {filtersOpen && (
+          <div className="sway-card mt-3 space-y-3 rounded-[1.05rem] px-3.5 py-3.5">
+            <div>
+              <p className="mb-2 text-[0.68rem] tracking-[0.12em] text-[#6b9eff]/70">BUSCA PLAN</p>
+              <div className="scrollbar-none flex gap-2.5 overflow-x-auto pb-0.5">
+                <Pill on={plan === 'hoy'} onClick={() => setPlan((value) => (value === 'hoy' ? '' : 'hoy'))}>Hoy</Pill>
+                <Pill on={plan === 'semana'} onClick={() => setPlan((value) => (value === 'semana' ? '' : 'semana'))}>Esta semana</Pill>
+                <Pill on={plan === ''} onClick={() => setPlan('')}>Cualquiera</Pill>
+              </div>
+            </div>
+            <div>
+              <p className="mb-2 text-[0.68rem] tracking-[0.12em] text-[#6b9eff]/70">VERIFICADOS</p>
+              <Pill on={verifiedOnly} onClick={() => setVerifiedOnly((on) => !on)}>Solo verificados</Pill>
+            </div>
+          </div>
+        )}
         <div className="mt-7 space-y-8">
           {people.length === 0 && (
             <p className="sway-card rounded-[1.1rem] px-5 py-10 text-center font-sway text-lg text-[#e8eef6]/48">
@@ -5295,6 +5320,24 @@ function Inbox({ onOpen, onNotify, noticeUnread = 0 }: { onOpen: (id: number) =>
   );
 }
 
+function noticeWhen(at?: string) {
+  if (!at) return '';
+  const ms = Date.parse(at);
+  if (Number.isNaN(ms)) return '';
+  const mins = Math.max(0, Math.round((Date.now() - ms) / 60000));
+  if (mins < 1) return 'Ahora';
+  if (mins < 60) return `hace ${mins} min`;
+  const hrs = Math.round(mins / 60);
+  if (hrs < 24) return `hace ${hrs} h`;
+  const days = Math.round(hrs / 24);
+  if (days < 7) return `hace ${days} d`;
+  try {
+    return new Date(ms).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
+  } catch {
+    return '';
+  }
+}
+
 function Notices({
   onClose,
   onOpen,
@@ -5306,7 +5349,9 @@ function Notices({
   onChanged?: () => void;
   onUnread?: (count: number) => void;
 }) {
-  const [items, setItems] = useState<{ id: string; fromId?: number; alias: string; photo: string; text: string; affinity?: number | null; kind?: string }[]>([]);
+  type NoticeTab = 'all' | 'connect' | 'message';
+  const [tab, setTab] = useState<NoticeTab>('all');
+  const [items, setItems] = useState<{ id: string; fromId?: number; alias: string; photo: string; text: string; at?: string; affinity?: number | null; kind?: string }[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const reload = async () => {
     try {
@@ -5341,6 +5386,19 @@ function Notices({
     if (fromId == null || !onOpen) return;
     onOpen(fromId);
   };
+  const visible = items.filter((item) => {
+    if (tab === 'connect') return item.kind === 'connect';
+    if (tab === 'message') return item.kind === 'message';
+    return true;
+  });
+  const emptyLabel =
+    tab === 'connect'
+      ? 'No tienes notificaciones de conexiones'
+      : tab === 'message'
+        ? 'No tienes notificaciones de mensajes'
+        : 'Todavía no llega nada.';
+  const isPendingConnect = (item: { kind?: string; text: string; id: string }) =>
+    item.kind === 'connect' && item.id.startsWith('c') && !item.id.startsWith('ca') && /quiere conectar/i.test(item.text);
   return (
     <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col sway-notices-backdrop text-[#e8eef6]">
       <div className="flex items-center justify-between px-5 pt-5">
@@ -5350,9 +5408,29 @@ function Notices({
         </div>
         <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2"><X className="h-4 w-4" /></button>
       </div>
-      <div className="mt-5 space-y-3 overflow-y-auto px-5 pb-10">
-        {items.length === 0 && <p className="text-sm text-[#e8eef6]/48">Todavía no llega nada.</p>}
-        {items.map((item) => (
+      <div className="mt-4 flex gap-2 px-5">
+        {([
+          { id: 'all' as const, label: 'Todas' },
+          { id: 'connect' as const, label: 'Conexiones' },
+          { id: 'message' as const, label: 'Mensajes' },
+        ]).map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setTab(item.id)}
+            className={`sway-select min-h-[2.4rem] flex-1 rounded-full px-2 py-1.5 font-sway text-[0.92rem] tracking-[0.03em] ${
+              tab === item.id ? 'sway-select-on' : 'border-[#8aa0bc]/18'
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <div className="mt-4 space-y-3 overflow-y-auto px-5 pb-10">
+        {visible.length === 0 && (
+          <p className="sway-card rounded-[1.1rem] px-5 py-10 text-center text-sm text-[#e8eef6]/48">{emptyLabel}</p>
+        )}
+        {visible.map((item) => (
           <article key={item.id} className={`sway-card flex gap-3.5 rounded-[1.15rem] px-3.5 py-3.5 ${item.kind === 'connect' ? 'ring-1 ring-[#6b9eff]/28' : ''}`}>
             <button
               type="button"
@@ -5373,12 +5451,17 @@ function Notices({
                 >
                   {item.alias}
                 </button>
-                {affinityPct(item.affinity) !== null && (affinityPct(item.affinity) as number) >= AFFINITY_HIGH && (
-                  <span className="sway-affinity shrink-0 text-[1.05rem] leading-none">{affinityPct(item.affinity)}%</span>
-                )}
+                <div className="flex shrink-0 items-baseline gap-2">
+                  {affinityPct(item.affinity) !== null && (affinityPct(item.affinity) as number) >= AFFINITY_HIGH && (
+                    <span className="sway-affinity text-[1.05rem] leading-none">{affinityPct(item.affinity)}%</span>
+                  )}
+                  {noticeWhen(item.at) && (
+                    <span className="text-[0.68rem] tracking-[0.02em] text-[#e8eef6]/42">{noticeWhen(item.at)}</span>
+                  )}
+                </div>
               </div>
               <p className={`mt-1.5 text-sm leading-snug ${item.kind === 'connect' ? 'text-[#9bb6e8]/90' : 'text-[#e8eef6]/62'}`}>{item.text}</p>
-              {item.kind === 'connect' && item.fromId != null && (
+              {isPendingConnect(item) && item.fromId != null && (
                 <div className="mt-3 flex gap-2">
                   <button
                     type="button"
