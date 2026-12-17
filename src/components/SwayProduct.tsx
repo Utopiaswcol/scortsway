@@ -64,6 +64,7 @@ export const SwayProduct: React.FC = () => {
   const [chatId, setChatId] = useState<number | null>(null);
   const [notices, setNotices] = useState(false);
   const [settings, setSettings] = useState(false);
+  const [explorePlan, setExplorePlan] = useState<'hoy' | 'semana' | ''>('');
   const [noticeUnread, setNoticeUnread] = useState(0);
   const [sheet, setSheet] = useState(false);
   const [sheetOrigin, setSheetOrigin] = useState<'nav' | 'profile'>('nav');
@@ -393,12 +394,25 @@ export const SwayProduct: React.FC = () => {
           </div>
         )}
         {chatId === null && openId === null && tab === 'feed' && (
-          <Feed mode={mode} onOpen={openPerson} onCompose={() => openCompose('nav')} onNotify={() => setNotices(true)} noticeUnread={noticeUnread} onOverlayChange={setChildOverlay} />
+          <Feed
+            mode={mode}
+            onOpen={openPerson}
+            onCompose={() => openCompose('nav')}
+            onNotify={() => setNotices(true)}
+            noticeUnread={noticeUnread}
+            onOverlayChange={setChildOverlay}
+            onMorePlanHoy={() => {
+              setExplorePlan('hoy');
+              goTab('explore');
+            }}
+          />
         )}
         {chatId === null && openId === null && tab === 'explore' && (
           <Explore
             mode={mode}
             city={cityName(me?.city || 'Bogotá')}
+            initialPlan={explorePlan}
+            onInitialPlanConsumed={() => setExplorePlan('')}
             onOpen={openPerson}
             onNotify={() => setNotices(true)}
             noticeUnread={noticeUnread}
@@ -1282,12 +1296,16 @@ function OwnProfilePhoto({
 function Explore({
   mode,
   city,
+  initialPlan = '',
+  onInitialPlanConsumed,
   onOpen,
   onNotify,
   noticeUnread = 0,
 }: {
   mode: Mode;
   city: string;
+  initialPlan?: 'hoy' | 'semana' | '';
+  onInitialPlanConsumed?: () => void;
   onOpen: (id: number) => void;
   onNotify?: () => void;
   noticeUnread?: number;
@@ -1314,6 +1332,12 @@ function Explore({
     }
     return names.slice(0, 6);
   }, [query]);
+  useEffect(() => {
+    if (initialPlan !== 'hoy' && initialPlan !== 'semana') return;
+    setPlan(initialPlan);
+    setFiltersOpen(true);
+    onInitialPlanConsumed?.();
+  }, [initialPlan, onInitialPlanConsumed]);
   useEffect(() => {
     swayApi
       .people({ city: picked, role, plan: plan || undefined, verified: verifiedOnly || undefined }, mode)
@@ -3489,7 +3513,23 @@ function NotifyBell({ unread, onClick }: { unread: number; onClick: () => void }
   );
 }
 
-function Feed({ mode, onOpen, onCompose, onNotify, noticeUnread = 0, onOverlayChange }: { mode: Mode; onOpen: (id: number) => void; onCompose?: () => void; onNotify?: () => void; noticeUnread?: number; onOverlayChange?: (open: boolean) => void }) {
+function Feed({
+  mode,
+  onOpen,
+  onCompose,
+  onNotify,
+  noticeUnread = 0,
+  onOverlayChange,
+  onMorePlanHoy,
+}: {
+  mode: Mode;
+  onOpen: (id: number) => void;
+  onCompose?: () => void;
+  onNotify?: () => void;
+  noticeUnread?: number;
+  onOverlayChange?: (open: boolean) => void;
+  onMorePlanHoy?: () => void;
+}) {
   const [tab, setTab] = useState<'para-ti' | 'conexiones' | 'eventos'>('para-ti');
   const [posts, setPosts] = useState<SwayPost[]>([]);
   const [events, setEvents] = useState<SwayEvent[]>([]);
@@ -3548,19 +3588,34 @@ function Feed({ mode, onOpen, onCompose, onNotify, noticeUnread = 0, onOverlayCh
         </div>
         {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
       </div>
-      <div className="scrollbar-none mt-4 flex gap-3 overflow-x-auto pb-1">
+      <div className="scrollbar-none mt-4 -mx-5 flex gap-3 overflow-x-auto px-5 pb-1 snap-x snap-mandatory">
         {strip.map((person) => (
-          <button key={person.id} type="button" onClick={() => onOpen(person.id)} className="sway-card w-[5rem] shrink-0 rounded-[1.15rem] px-2 py-3.5 text-center">
+          <button
+            key={person.id}
+            type="button"
+            onClick={() => onOpen(person.id)}
+            className="sway-card w-[5rem] shrink-0 snap-start rounded-[1.15rem] px-2 py-3.5 text-center"
+          >
             <Face person={person} size="mx-auto h-14 w-14" />
             <p className="mt-2.5 truncate text-[11px] text-[#e8eef6]/70">{person.alias.split(' ')[0]}</p>
-            {person.planSeeking && (
-              <p className="mt-1 truncate text-[0.55rem] tracking-[0.06em] text-[#a8d4b4]/90">
-                {person.planSeeking === 'hoy' ? 'Plan hoy' : 'Plan semana'}
-              </p>
-            )}
+            <p className="mt-1 truncate text-[0.55rem] tracking-[0.06em] text-[#a8d4b4]/90">Plan hoy</p>
             <p className="sway-affinity mt-1 text-[1.35rem] leading-none">{affinityPct(person.affinity)}%</p>
           </button>
         ))}
+        {onMorePlanHoy && (
+          <button
+            type="button"
+            onClick={onMorePlanHoy}
+            className="sway-card flex w-[5rem] shrink-0 snap-start flex-col items-center justify-center rounded-[1.15rem] border border-[#6b9eff]/35 px-2 py-3.5 text-center"
+            aria-label="Ver más planes de hoy en Explorar"
+          >
+            <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#6b9eff]/40 bg-[#122844]/55 text-[#6b9eff]">
+              <ChevronRight className="h-5 w-5" strokeWidth={1.7} />
+            </span>
+            <p className="mt-2.5 font-sway text-[0.95rem] leading-none text-[#e8eef6]">Más</p>
+            <p className="mt-1 text-[0.55rem] tracking-[0.06em] text-[#6b9eff]/80">Plan hoy</p>
+          </button>
+        )}
       </div>
       <div className="mt-5 flex gap-2.5">
         {([['para-ti', 'Para ti'], ['conexiones', 'Conexiones'], ['eventos', 'Eventos']] as const).map(([id, label]) => (
@@ -4131,10 +4186,10 @@ function SafetySheet({
   items: { label: string; tone?: 'default' | 'danger'; onClick: () => void }[];
   onClose: () => void;
 }) {
-  return (
-    <div className="fixed inset-0 z-[80] mx-auto flex max-w-md items-end bg-[#0a1628]/55 px-4 pb-6 backdrop-blur-[2px]">
+  return createPortal(
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0a1628]/62 px-5 backdrop-blur-[3px]">
       <button type="button" aria-label="Cerrar" className="absolute inset-0 cursor-default" onClick={onClose} />
-      <div className="relative z-[81] w-full overflow-hidden rounded-[1.15rem] border border-[#8aa0bc]/25 bg-[#0b1d36] shadow-[0_16px_36px_rgba(2,8,20,0.5)]">
+      <div className="relative z-[121] w-full max-w-[22rem] overflow-hidden rounded-[1.2rem] border border-[#8aa0bc]/28 bg-[#0b1d36] shadow-[0_18px_40px_rgba(2,8,20,0.55)]">
         <p className="border-b border-[#8aa0bc]/12 px-4 py-3 text-center text-[0.72rem] tracking-[0.08em] text-[#e8eef6]/45">
           {title}
         </p>
@@ -4160,7 +4215,8 @@ function SafetySheet({
           Cancelar
         </button>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

@@ -3150,13 +3150,9 @@ export function mountSway(app: Express) {
     const rows = db().prepare(`SELECT u.email, u.is_super, p.* FROM profiles p JOIN users u ON u.id = p.id WHERE p.id != ? AND p.active = 1`).all(me.id) as ProfileRow[];
     const people = rows
       .map((row) => publicProfile(row, me.id))
-      .sort((a, b) => {
-        const aPlan = a.planSeeking ? 1 : 0;
-        const bPlan = b.planSeeking ? 1 : 0;
-        if (aPlan !== bPlan) return bPlan - aPlan;
-        return b.affinity - a.affinity;
-      })
-      .slice(0, 4);
+      .filter((person) => person.planSeeking === 'hoy')
+      .sort((a, b) => b.affinity - a.affinity)
+      .slice(0, 16);
     res.json({ people });
   });
 }
