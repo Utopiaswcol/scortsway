@@ -60,6 +60,7 @@ interface ProfileRow {
   couple_composition?: string;
   last_active_at?: string;
   fan_club_price?: number;
+  fan_club_enabled?: number;
 }
 
 /** Soft onboarding: one quick profile peek on Explore, then complete-profile gate. */
@@ -345,6 +346,7 @@ function migrate() {
   add('couple_composition', "couple_composition TEXT NOT NULL DEFAULT ''");
   add('last_active_at', "last_active_at TEXT NOT NULL DEFAULT ''");
   add('fan_club_price', 'fan_club_price INTEGER NOT NULL DEFAULT 150');
+  add('fan_club_enabled', 'fan_club_enabled INTEGER NOT NULL DEFAULT 1');
   const postCols = new Set(
     (db().prepare('PRAGMA table_info(posts)').all() as { name: string }[]).map((c) => c.name)
   );
@@ -1067,6 +1069,10 @@ function fanClubPriceOf(row: Pick<ProfileRow, 'fan_club_price'>): number {
   if (n < FAN_CLUB_MIN_TOKENS || n > FAN_CLUB_MAX_TOKENS) return FAN_CLUB_PRICE_TOKENS;
   return n;
 }
+
+function fanClubEnabledOf(row: Pick<ProfileRow, 'fan_club_enabled'>): boolean {
+  return row.fan_club_enabled === undefined || row.fan_club_enabled === null ? true : Boolean(row.fan_club_enabled);
+}
 const TOKEN_PACKS = [
   { id: 'small', label: 'Pequeño', tokens: 100, priceUsd: 9.99, unitPrice: '$0.10' },
   { id: 'medium', label: 'Medio', tokens: 500, priceUsd: 44.99, unitPrice: '$0.09' },
@@ -1447,6 +1453,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     galleryCount,
     gallery,
     fanClubPrice: fanClubPriceOf(row),
+    fanClubEnabled: fanClubEnabledOf(row),
     fanCount: mine ? fanCountOf(row.id) : null,
     isFan: mine ? false : activeFanMembership(viewerId, row.id).active,
     fanExpiresAt: mine ? null : activeFanMembership(viewerId, row.id).expiresAt,
@@ -2869,6 +2876,9 @@ export function mountSway(app: Express) {
           : req.body?.visibility === 'exclusive'
             ? 'exclusive'
             : 'public';
+    if (visibility === 'fans' && !fanClubEnabledOf(me)) {
+      return res.status(400).json({ error: 'Activa tu Fan Club en tu perfil para publicar contenido Solo Fans.' });
+    }
     let priceTokens = 0;
     if (visibility === 'exclusive') {
       priceTokens = Math.round(Number(req.body?.priceTokens) || 0);
@@ -2991,11 +3001,20 @@ export function mountSway(app: Express) {
     res.json({ ok: true, fanClubPrice: fanClubPriceOf(updated), profile: publicProfile(updated, me.id) });
   });
 
+  app.post('/api/sway/account/fan-club', auth, (req, res) => {
+    const me = viewer(req);
+    const enabled = Boolean(req.body?.enabled);
+    db().prepare('UPDATE profiles SET fan_club_enabled = ? WHERE id = ?').run(enabled ? 1 : 0, me.id);
+    const updated = rowById(me.id)!;
+    res.json({ ok: true, fanClubEnabled: fanClubEnabledOf(updated), profile: publicProfile(updated, me.id) });
+  });
+
   app.post('/api/sway/fan/:id/subscribe', auth, (req, res) => {
     const me = viewer(req);
     const creator = rowById(Number(req.params.id));
     if (!creator) return res.status(404).json({ error: 'Perfil no encontrado.' });
     if (creator.id === me.id) return res.status(400).json({ error: 'No puedes suscribirte a tu propio perfil.' });
+    if (!fanClubEnabledOf(creator)) return res.status(400).json({ error: 'Este perfil no tiene Fan Club activo.' });
     const price = fanClubPriceOf(creator);
     const w = walletOf(me.id);
     if (w.balance < price) {

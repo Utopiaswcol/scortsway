@@ -70,6 +70,7 @@ export interface SwayPerson {
   planLabel?: string;
   planUntil?: string;
   fanClubPrice?: number;
+  fanClubEnabled?: boolean;
   fanCount?: number | null;
   isFan?: boolean;
   fanExpiresAt?: string | null;
@@ -433,6 +434,11 @@ export const swayApi = {
     call<{ ok: boolean; fanClubPrice: number; profile: SwayPerson }>('/api/sway/account/fan-price', {
       method: 'POST',
       body: JSON.stringify({ price }),
+    }),
+  updateFanClub: (enabled: boolean) =>
+    call<{ ok: boolean; fanClubEnabled: boolean; profile: SwayPerson }>('/api/sway/account/fan-club', {
+      method: 'POST',
+      body: JSON.stringify({ enabled }),
     }),
   deletePost: (id: number) =>
     call<{ ok: boolean; id: number }>(`/api/sway/posts/${id}`, { method: 'DELETE' }),

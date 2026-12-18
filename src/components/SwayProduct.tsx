@@ -2959,6 +2959,7 @@ function ProfileView({
   const [exclusivePost, setExclusivePost] = useState<SwayPost | null>(null);
   const [fanPriceDraft, setFanPriceDraft] = useState('150');
   const [fanPriceBusy, setFanPriceBusy] = useState(false);
+  const [fanToggleBusy, setFanToggleBusy] = useState(false);
   const [fanPriceNote, setFanPriceNote] = useState('');
   const conexionesRef = useRef<HTMLDivElement>(null);
   const invitacionesRef = useRef<HTMLDivElement>(null);
@@ -3293,115 +3294,178 @@ function ProfileView({
           <div className="sway-card relative rounded-[1.15rem] px-4 py-4">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-medium text-[#e8eef6]">Precio de tu Fan Club</p>
-                <p className="mt-1 text-[0.86rem] text-[#e8eef6]/72">
-                  {person.fanClubPrice || 150} tokens / 30 días
+                <p className="inline-flex items-center gap-1.5 text-sm font-medium text-[#e8eef6]">
+                  <Crown className="h-4 w-4 text-[#6b9eff]" strokeWidth={1.8} />
+                  Fan Club
+                </p>
+                <p className="mt-1 text-xs text-[#e8eef6]/68">
+                  {person.fanClubEnabled !== false
+                    ? 'Activado · Los usuarios pueden hacerse fans de tu perfil'
+                    : 'Desactivado · No se muestra «Ser fan» ni puedes publicar Solo Fans'}
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  setFanPriceDraft(String(person.fanClubPrice || 150));
-                  setFanPriceNote('');
-                  setFanPriceEditing((v) => !v);
+                role="switch"
+                aria-checked={person.fanClubEnabled !== false}
+                aria-label="Activar o desactivar Fan Club"
+                disabled={fanToggleBusy}
+                onClick={async () => {
+                  const next = person.fanClubEnabled === false;
+                  setFanToggleBusy(true);
+                  try {
+                    const res = await swayApi.updateFanClub(next);
+                    setData({ ...data, profile: res.profile });
+                    onSelf?.(res.profile);
+                    if (!next) setFanPriceEditing(false);
+                  } catch {
+                    // ignore
+                  } finally {
+                    setFanToggleBusy(false);
+                  }
                 }}
-                className="rounded-xl border border-[#5b8fe8]/45 bg-[#152d52]/70 px-3.5 py-1.5 text-xs font-medium text-[#e8eef6]"
+                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors disabled:opacity-50 ${
+                  person.fanClubEnabled !== false
+                    ? 'border-[#6b9eff]/70 bg-[#2e6fff]'
+                    : 'border-[#8aa0bc]/35 bg-[#0a182e]'
+                }`}
               >
-                {fanPriceEditing ? 'Cerrar' : 'Editar'}
+                <span
+                  className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                    person.fanClubEnabled !== false ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
               </button>
             </div>
-            {fanPriceEditing && (
-              <div className="mt-3.5 rounded-[0.9rem] border border-[#5b8fe8]/30 bg-[#0a182e]/75 px-3.5 py-3">
-                <p className="text-xs text-[#e8eef6]/75">Define un precio entre 50 y 500 tokens por 30 días:</p>
-                <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                  {[100, 150, 200, 300].map((preset) => {
-                    const active = Number(fanPriceDraft) === preset;
-                    return (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => {
-                          setFanPriceDraft(String(preset));
-                          setFanPriceNote('');
-                        }}
-                        className={`rounded-lg border px-3 py-1.5 text-xs transition-colors ${
-                          active
-                            ? 'border-[#6b9eff] bg-[#2e6fff]/25 text-[#e8eef6]'
-                            : 'border-[#8aa0bc]/25 bg-black/25 text-[#e8eef6]/70'
-                        }`}
-                      >
-                        {preset}t
-                      </button>
-                    );
-                  })}
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={50}
-                    max={500}
-                    value={fanPriceDraft}
-                    onChange={(e) => {
-                      setFanPriceDraft(e.target.value);
-                      setFanPriceNote('');
-                    }}
-                    aria-label="Precio en tokens"
-                    className="h-9 w-24 rounded-lg border border-[#8aa0bc]/30 bg-black/35 px-2.5 text-center text-sm text-[#e8eef6] outline-none focus:border-[#6b9eff]"
-                  />
+
+            {person.fanClubEnabled !== false && (
+              <>
+                <div className="mt-3.5 flex items-center justify-between gap-3 border-t border-[#8aa0bc]/16 pt-3.5">
+                  <div>
+                    <p className="text-sm font-medium text-[#e8eef6]">Precio de tu Fan Club</p>
+                    <p className="mt-1 text-[0.86rem] text-[#e8eef6]/72">
+                      {person.fanClubPrice || 150} tokens / 30 días
+                    </p>
+                  </div>
                   <button
                     type="button"
-                    disabled={fanPriceBusy}
-                    onClick={async () => {
-                      const val = Math.round(Number(fanPriceDraft));
-                      if (!Number.isFinite(val) || val < 50 || val > 500) {
-                        setFanPriceNote('Usa entre 50 y 500 tokens.');
-                        return;
-                      }
-                      setFanPriceBusy(true);
+                    onClick={() => {
+                      setFanPriceDraft(String(person.fanClubPrice || 150));
                       setFanPriceNote('');
-                      try {
-                        const res = await swayApi.updateFanPrice(val);
-                        setData({ ...data, profile: res.profile });
-                        onSelf?.(res.profile);
-                        setFanPriceNote(`Guardado: ${res.fanClubPrice} tokens / 30 días.`);
-                        setFanPriceEditing(false);
-                      } catch (err) {
-                        setFanPriceNote(err instanceof Error ? err.message : 'No se pudo guardar.');
-                      } finally {
-                        setFanPriceBusy(false);
-                      }
+                      setFanPriceEditing((v) => !v);
                     }}
-                    className="ml-auto rounded-xl bg-[#2e6fff] px-4 py-1.5 text-xs font-medium text-white disabled:opacity-45"
+                    className="rounded-xl border border-[#5b8fe8]/45 bg-[#152d52]/70 px-3.5 py-1.5 text-xs font-medium text-[#e8eef6]"
                   >
-                    {fanPriceBusy ? '…' : 'Guardar'}
+                    {fanPriceEditing ? 'Cerrar' : 'Editar'}
                   </button>
                 </div>
-                {fanPriceNote && <p className="mt-2 text-xs text-[#a8d4b4]">{fanPriceNote}</p>}
-              </div>
+                {fanPriceEditing && (
+                  <div className="mt-3.5 rounded-[0.9rem] border border-[#5b8fe8]/30 bg-[#0a182e]/85 px-3.5 py-3">
+                    <p className="text-xs text-[#e8eef6]/78">Define un precio entre 50 y 500 tokens por 30 días:</p>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      {[100, 150, 200, 300].map((preset) => {
+                        const active = Number(fanPriceDraft) === preset;
+                        return (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => {
+                              setFanPriceDraft(String(preset));
+                              setFanPriceNote('');
+                            }}
+                            className={`rounded-lg border px-3 py-1.5 text-xs transition-colors ${
+                              active
+                                ? 'border-[#6b9eff] bg-[#2e6fff]/25 text-[#e8eef6]'
+                                : 'border-[#8aa0bc]/25 bg-black/25 text-[#e8eef6]/70'
+                            }`}
+                          >
+                            {preset}t
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="mt-3 flex items-end justify-between gap-2.5">
+                      <div className="min-w-0 flex-1">
+                        <label className="mb-1.5 block text-xs font-medium text-[#9cc0ff]">
+                          Personalizado
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={50}
+                            max={500}
+                            value={fanPriceDraft}
+                            onChange={(e) => {
+                              setFanPriceDraft(e.target.value);
+                              setFanPriceNote('');
+                            }}
+                            placeholder="Ej. 180"
+                            aria-label="Precio personalizado en tokens"
+                            className="h-10 w-28 rounded-xl border border-[#6b9eff]/55 bg-[#071326] px-3 text-center text-base font-medium text-[#e8eef6] outline-none focus:border-[#6b9eff]"
+                          />
+                          <span className="text-xs text-[#e8eef6]/68">tokens</span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={fanPriceBusy}
+                        onClick={async () => {
+                          const val = Math.round(Number(fanPriceDraft));
+                          if (!Number.isFinite(val) || val < 50 || val > 500) {
+                            setFanPriceNote('Usa entre 50 y 500 tokens.');
+                            return;
+                          }
+                          setFanPriceBusy(true);
+                          setFanPriceNote('');
+                          try {
+                            const res = await swayApi.updateFanPrice(val);
+                            setData({ ...data, profile: res.profile });
+                            onSelf?.(res.profile);
+                            setFanPriceNote(`Guardado: ${res.fanClubPrice} tokens / 30 días.`);
+                            setFanPriceEditing(false);
+                          } catch (err) {
+                            setFanPriceNote(err instanceof Error ? err.message : 'No se pudo guardar.');
+                          } finally {
+                            setFanPriceBusy(false);
+                          }
+                        }}
+                        className="h-10 shrink-0 rounded-xl bg-[#2e6fff] px-4 text-xs font-medium text-white disabled:opacity-45"
+                      >
+                        {fanPriceBusy ? '…' : 'Guardar'}
+                      </button>
+                    </div>
+                    {fanPriceNote && <p className="mt-2 text-xs text-[#a8d4b4]">{fanPriceNote}</p>}
+                  </div>
+                )}
+              </>
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setMyFansOpen(true)}
-            className="sway-card relative flex w-full items-center justify-between gap-3 rounded-[1.15rem] px-4 py-4 text-left transition-colors hover:border-[#5b8fe8]/45"
-          >
-            <div>
-              <p className="inline-flex items-center gap-1.5 text-sm font-medium text-[#e8eef6]">
-                <Crown className="h-4 w-4 text-[#6b9eff]" strokeWidth={1.8} />
-                Mi club de fans
-              </p>
-              <p className="mt-1 text-[0.86rem] text-[#e8eef6]/72">
-                {person.fanCount ?? 0} {(person.fanCount ?? 0) === 1 ? 'fan activo' : 'fans activos'} · Solo visible para ti
-              </p>
-            </div>
-            <span className="shrink-0 rounded-xl border border-[#5b8fe8]/45 bg-[#152d52]/70 px-3.5 py-1.5 text-xs font-medium text-[#e8eef6]">
-              Ver
-            </span>
-          </button>
+          {person.fanClubEnabled !== false && (
+            <button
+              type="button"
+              onClick={() => setMyFansOpen(true)}
+              className="sway-card relative flex w-full items-center justify-between gap-3 rounded-[1.15rem] px-4 py-4 text-left transition-colors hover:border-[#5b8fe8]/45"
+            >
+              <div>
+                <p className="inline-flex items-center gap-1.5 text-sm font-medium text-[#e8eef6]">
+                  <Crown className="h-4 w-4 text-[#6b9eff]" strokeWidth={1.8} />
+                  Mi club de fans
+                </p>
+                <p className="mt-1 text-[0.86rem] text-[#e8eef6]/72">
+                  {person.fanCount ?? 0} {(person.fanCount ?? 0) === 1 ? 'fan activo' : 'fans activos'} · Solo visible para ti
+                </p>
+              </div>
+              <span className="shrink-0 rounded-xl border border-[#5b8fe8]/45 bg-[#152d52]/70 px-3.5 py-1.5 text-xs font-medium text-[#e8eef6]">
+                Ver
+              </span>
+            </button>
+          )}
         </div>
       )}
 
-      {!mine && (
+      {!mine && (person.fanClubEnabled !== false || person.isFan) && (
         <div className="relative z-10 mt-3.5">
           {person.isFan ? (
             <div className="flex items-center justify-between gap-2 rounded-[0.95rem] border border-[#5b8fe8]/40 bg-[#122a4d]/70 px-3.5 py-2.5">
@@ -3416,13 +3480,15 @@ function ProfileView({
                   </p>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={() => setFanModalOpen(true)}
-                className="shrink-0 rounded-lg border border-[#5b8fe8]/45 px-2.5 py-1 text-[0.74rem] text-[#e8eef6]/85"
-              >
-                Renovar
-              </button>
+              {person.fanClubEnabled !== false && (
+                <button
+                  type="button"
+                  onClick={() => setFanModalOpen(true)}
+                  className="shrink-0 rounded-lg border border-[#5b8fe8]/45 px-2.5 py-1 text-[0.74rem] text-[#e8eef6]/85"
+                >
+                  Renovar
+                </button>
+              )}
             </div>
           ) : (
             <button
@@ -3933,6 +3999,7 @@ function ProfileView({
       )}
       {galleryAdd && mine && (
         <GalleryAddSheet
+          fanClubEnabled={person.fanClubEnabled !== false}
           onClose={() => setGalleryAdd(false)}
           onPosted={() => {
             setGalleryAdd(false);
@@ -4388,7 +4455,15 @@ function GalleryLightbox({
   return typeof document !== 'undefined' ? createPortal(sheet, document.body) : sheet;
 }
 
-function GalleryAddSheet({ onClose, onPosted }: { onClose: () => void; onPosted: () => void }) {
+function GalleryAddSheet({
+  fanClubEnabled = true,
+  onClose,
+  onPosted,
+}: {
+  fanClubEnabled?: boolean;
+  onClose: () => void;
+  onPosted: () => void;
+}) {
   const [note, setNote] = useState('');
   const [okNote, setOkNote] = useState('');
   const [body, setBody] = useState('');
@@ -4511,7 +4586,8 @@ function GalleryAddSheet({ onClose, onPosted }: { onClose: () => void; onPosted:
             value={visibility}
             onChange={setVisibility}
             context="gallery"
-            allowFans
+            allowFans={fanClubEnabled}
+            allowExclusive
             priceTokens={priceTokens}
             onPriceChange={setPriceTokens}
           />
@@ -6178,6 +6254,7 @@ function VisibilityPick({
   onChange,
   context = 'post',
   allowFans = false,
+  allowExclusive = false,
   priceTokens = 50,
   onPriceChange,
 }: {
@@ -6185,6 +6262,7 @@ function VisibilityPick({
   onChange: (next: 'public' | 'private' | 'fans' | 'exclusive') => void;
   context?: 'post' | 'gallery' | 'event';
   allowFans?: boolean;
+  allowExclusive?: boolean;
   priceTokens?: number;
   onPriceChange?: (tokens: number) => void;
 }) {
@@ -6238,49 +6316,50 @@ function VisibilityPick({
           </p>
         </button>
         {allowFans && (
-          <>
-            <button
-              type="button"
-              onClick={() => onChange('fans')}
-              className={`rounded-[0.95rem] px-3 py-3 text-left transition-shadow ${
-                value === 'fans'
-                  ? 'border border-[#5b8fe8]/80 bg-[#152d52]/75 shadow-[0_0_0_1px_rgba(91,143,232,0.3)]'
-                  : 'border border-[#8aa0bc]/18 bg-black/25'
-              }`}
-            >
-              <p className="inline-flex items-center gap-1.5 font-sway text-[1.2rem] leading-none text-[#e8eef6]">
-                <Crown className="h-3.5 w-3.5 text-[#6b9eff]" strokeWidth={1.7} />
-                Solo Fans
-              </p>
-              <p className="mt-1.5 text-[0.68rem] leading-snug text-[#e8eef6]/58">
-                Solo fans activos de tu Fan Club.
-              </p>
-            </button>
-            <button
-              type="button"
-              onClick={() => onChange('exclusive')}
-              className={`rounded-[0.95rem] px-3 py-3 text-left transition-shadow ${
-                value === 'exclusive'
-                  ? 'border border-[#5b8fe8]/80 bg-[#152d52]/75 shadow-[0_0_0_1px_rgba(91,143,232,0.3)]'
-                  : 'border border-[#8aa0bc]/18 bg-black/25'
-              }`}
-            >
-              <p className="inline-flex items-center gap-1.5 font-sway text-[1.2rem] leading-none text-[#e8eef6]">
-                <Lock className="h-3.5 w-3.5 text-[#6b9eff]" strokeWidth={1.7} />
-                Exclusivo
-              </p>
-              <p className="mt-1.5 text-[0.68rem] leading-snug text-[#e8eef6]/58">
-                Precio propio · desbloqueo permanente.
-              </p>
-            </button>
-          </>
+          <button
+            type="button"
+            onClick={() => onChange('fans')}
+            className={`rounded-[0.95rem] px-3 py-3 text-left transition-shadow ${
+              value === 'fans'
+                ? 'border border-[#5b8fe8]/80 bg-[#152d52]/75 shadow-[0_0_0_1px_rgba(91,143,232,0.3)]'
+                : 'border border-[#8aa0bc]/18 bg-black/25'
+            }`}
+          >
+            <p className="inline-flex items-center gap-1.5 font-sway text-[1.2rem] leading-none text-[#e8eef6]">
+              <Crown className="h-3.5 w-3.5 text-[#6b9eff]" strokeWidth={1.7} />
+              Solo Fans
+            </p>
+            <p className="mt-1.5 text-[0.68rem] leading-snug text-[#e8eef6]/58">
+              Solo fans activos de tu Fan Club.
+            </p>
+          </button>
+        )}
+        {(allowExclusive || allowFans) && (
+          <button
+            type="button"
+            onClick={() => onChange('exclusive')}
+            className={`rounded-[0.95rem] px-3 py-3 text-left transition-shadow ${
+              value === 'exclusive'
+                ? 'border border-[#5b8fe8]/80 bg-[#152d52]/75 shadow-[0_0_0_1px_rgba(91,143,232,0.3)]'
+                : 'border border-[#8aa0bc]/18 bg-black/25'
+            }`}
+          >
+            <p className="inline-flex items-center gap-1.5 font-sway text-[1.2rem] leading-none text-[#e8eef6]">
+              <Lock className="h-3.5 w-3.5 text-[#6b9eff]" strokeWidth={1.7} />
+              Exclusivo
+            </p>
+            <p className="mt-1.5 text-[0.68rem] leading-snug text-[#e8eef6]/58">
+              Precio propio · desbloqueo permanente.
+            </p>
+          </button>
         )}
       </div>
-      {allowFans && value === 'exclusive' && onPriceChange && (
-        <div className="mt-3 rounded-[0.9rem] border border-[#5b8fe8]/30 bg-[#0a182e]/75 px-3.5 py-3">
-          <label className="block text-xs font-medium text-[#e8eef6]/82">
-            Precio en tokens (mínimo 20 tokens)
-          </label>
+      {(allowExclusive || allowFans) && value === 'exclusive' && onPriceChange && (
+        <div className="mt-3 rounded-[0.9rem] border border-[#5b8fe8]/35 bg-[#0a182e]/85 px-3.5 py-3">
+          <div className="flex items-center justify-between gap-2">
+            <label className="block text-xs font-medium text-[#9cc0ff]">Personalizado</label>
+            <span className="text-[0.7rem] text-[#e8eef6]/55">Mínimo 20 tokens</span>
+          </div>
           <div className="mt-2 flex items-center gap-2.5">
             <input
               type="number"
@@ -6293,10 +6372,10 @@ function VisibilityPick({
                 onPriceChange(raw ? Math.min(2000, Number(raw)) : 0);
               }}
               placeholder="Ej. 35"
-              aria-label="Precio exclusivo en tokens"
-              className="h-10 w-32 rounded-xl border border-[#8aa0bc]/35 bg-black/35 px-3 text-center text-base font-medium text-[#e8eef6] outline-none focus:border-[#6b9eff]"
+              aria-label="Precio personalizado en tokens"
+              className="h-10 w-32 rounded-xl border border-[#6b9eff]/55 bg-[#071326] px-3 text-center text-base font-medium text-[#e8eef6] outline-none focus:border-[#6b9eff]"
             />
-            <span className="text-xs text-[#e8eef6]/60">tokens · desbloqueo permanente</span>
+            <span className="text-xs text-[#e8eef6]/68">tokens · desbloqueo permanente</span>
           </div>
           {priceTokens < 20 && (
             <p className="mt-1.5 text-xs text-[#e8a0a0]">El precio mínimo es 20 tokens.</p>
@@ -7029,7 +7108,8 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
           <VisibilityPick
             value={visibility}
             onChange={setVisibility}
-            allowFans
+            allowFans={_person.fanClubEnabled !== false}
+            allowExclusive
             priceTokens={priceTokens}
             onPriceChange={setPriceTokens}
           />
