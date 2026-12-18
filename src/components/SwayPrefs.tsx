@@ -286,6 +286,11 @@ export function SwayPrefs({
             setAgeHi(nextHi);
           }}
         />
+        {(profile.profileType === 'hombre' || profile.profileType === 'mujer') && (
+          <p className="mt-2 text-left text-[0.76rem] leading-relaxed text-[#e8eef6]/58">
+            Solo verás y serás visible para personas dentro de este rango de edad.
+          </p>
+        )}
       </div>
 
       {confirmOpen && (

@@ -301,8 +301,8 @@ export function SwayIdentity({
       : !passwordsMatch
         ? 'Las claves deben coincidir'
         : '',
-    age: !ageBand ? 'Elige tu rango de edad' : '',
-    partnerAge: couple && !partnerAgeBand ? 'Elige el rango de edad de tu pareja' : '',
+    age: !ageBand ? (couple ? 'Elige el rango de edad 1' : 'Elige tu rango de edad') : '',
+    partnerAge: couple && !partnerAgeBand ? 'Elige el rango de edad 2' : '',
     place: !place ? 'Selecciona tu ciudad o municipio' : '',
   };
 
@@ -397,7 +397,7 @@ export function SwayIdentity({
         {couple && (
           <div className="w-full">
             <p className="mb-2.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">COMPOSICIÓN DE LA PAREJA</p>
-            <div className="flex flex-wrap justify-center gap-2">
+            <div className="grid grid-cols-3 gap-2">
               {COUPLE_COMPOSITIONS.map((item) => {
                 const on = coupleComposition === item.id;
                 return (
@@ -408,7 +408,7 @@ export function SwayIdentity({
                       softVibrate();
                       setCoupleComposition(item.id);
                     }}
-                    className={`sway-select min-h-[2.6rem] px-3.5 py-2 font-sway text-[0.95rem] ${
+                    className={`sway-select flex min-h-[2.85rem] items-center justify-center px-2 py-2 text-center font-sway text-[0.86rem] leading-tight ${
                       on ? 'sway-select-on' : ''
                     }`}
                   >
@@ -513,7 +513,7 @@ export function SwayIdentity({
         </div>
 
         <AgePicker
-          label={couple ? 'TU RANGO DE EDAD' : 'RANGO DE EDAD'}
+          label={couple ? 'RANGO DE EDAD 1' : 'RANGO DE EDAD'}
           value={ageBand}
           onChange={setAgeBand}
           invite={invite(soft.age)}
@@ -521,7 +521,7 @@ export function SwayIdentity({
 
         {couple && (
           <AgePicker
-            label="RANGO DE EDAD DE PAREJA"
+            label="RANGO DE EDAD 2"
             value={partnerAgeBand}
             onChange={setPartnerAgeBand}
             invite={invite(soft.partnerAge)}
@@ -578,21 +578,26 @@ export function SwayIdentity({
 
         <div className="space-y-3.5 border-t border-[#8aa0bc]/20 pt-5">
           <p className="text-center text-[0.78rem] tracking-[0.16em] text-[#d8c4a8]/75">CONFIRMACIÓN</p>
-          <div className="space-y-1 text-center font-sway text-[1.05rem] leading-relaxed text-[#e8eef6]/92">
+          <div className="space-y-1.5 text-center font-sway text-[1.02rem] leading-relaxed text-[#e8eef6]/92">
             <p>{nickReady ? confirmedNick : '—'}</p>
-            {couple && (
-              <p className="text-[0.95rem] text-[#e8eef6]/75">
-                {coupleComposition ? `Pareja · ${compositionLabel(coupleComposition)}` : '—'}
+            {couple ? (
+              <>
+                <p className="text-[0.94rem] text-[#e8eef6]/78">
+                  {coupleComposition ? `Pareja · ${compositionLabel(coupleComposition)}` : 'Composición: —'}
+                </p>
+                <p className="text-[0.9rem] text-[#e8eef6]/72">
+                  Rango de edad 1: {ageBand ? ageLabel(ageBand) : '—'}
+                </p>
+                <p className="text-[0.9rem] text-[#e8eef6]/72">
+                  Rango de edad 2: {partnerAgeBand ? ageLabel(partnerAgeBand) : '—'}
+                </p>
+              </>
+            ) : (
+              <p className="text-[0.94rem] text-[#e8eef6]/75">
+                {ageBand ? ageLabel(ageBand) : '—'}
               </p>
             )}
-            <p className="text-[0.95rem] text-[#e8eef6]/75">
-              {ageReady
-                ? (couple
-                  ? `${ageLabel(ageBand)} · ${ageLabel(partnerAgeBand)}`
-                  : ageLabel(ageBand))
-                : '—'}
-            </p>
-            <p className="text-[0.95rem] text-[#e8eef6]/75">{place ? formatPlace(place) : '—'}</p>
+            <p className="text-[0.94rem] text-[#e8eef6]/75">{place ? formatPlace(place) : '—'}</p>
           </div>
 
           {submitHint && <p className={softHintClass}>{submitHint}</p>}
@@ -606,7 +611,7 @@ export function SwayIdentity({
               ready && !busy ? 'sway-select-on' : 'opacity-55'
             }`}
           >
-            {busy ? 'Entrando…' : 'Entrar a Sway'}
+            {busy ? 'Entrando…' : 'Entrar a sexosfera'}
           </button>
           {attempted && !ready && (
             <p className={softHintClass}>

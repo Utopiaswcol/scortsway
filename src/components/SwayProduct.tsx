@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BadgeCheck, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Images, MapPin, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, Smile, ThumbsDown, ThumbsUp, Trash2, Users, X } from 'lucide-react';
+import { BadgeCheck, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Images, MapPin, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ShieldCheck, Smile, ThumbsDown, ThumbsUp, Trash2, Users, X } from 'lucide-react';
 import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
 import { SwayIdentity } from './SwayIdentity';
@@ -20,9 +20,27 @@ const POST_BODY_MAX = 140;
 const POST_LIMIT_HINT = 'Máx. 2 fotos o 1 vídeo · 140 caracteres';
 const AFFINITY_HIGH = 70;
 
-type Gate = 'cover' | 'login' | 'identity' | 'who' | 'taste' | 'prefs' | 'choose' | 'app';
+type Gate = 'cover' | 'consent' | 'login' | 'identity' | 'who' | 'taste' | 'prefs' | 'choose' | 'app';
 type Mode = 'user' | 'super';
 type ProfilePick = Exclude<SwayProfileType, ''>;
+
+const LEGAL_CONSENT_KEY = 'sway_legal_consent_v1';
+
+function hasLegalConsent() {
+  try {
+    return Boolean(localStorage.getItem(LEGAL_CONSENT_KEY));
+  } catch {
+    return false;
+  }
+}
+
+function saveLegalConsent() {
+  try {
+    localStorage.setItem(LEGAL_CONSENT_KEY, new Date().toISOString());
+  } catch {
+    /* ignore */
+  }
+}
 
 /** Same rounding everywhere so explore / perfil / feed never disagree. */
 function affinityPct(value: number | null | undefined): number | null {
@@ -39,6 +57,7 @@ function hasTaste(profile: SwayPerson) {
 }
 
 function routeAfterAuth(profile: SwayPerson, canSuper: boolean): Gate {
+  if (!hasLegalConsent()) return 'consent';
   if (!profile.profileType) return 'who';
   if (!profile.quizDone && !hasTaste(profile)) return 'taste';
   if (!profile.prefsDone) return 'prefs';
@@ -294,9 +313,32 @@ export const SwayProduct: React.FC = () => {
           setDraftType('');
           setDraftAnswers([]);
           try { sessionStorage.removeItem(HONESTY_KEY); } catch { /* ignore */ }
-          setGate('who');
+          setGate('consent');
         }}
         onEnter={() => setGate('login')}
+      />
+    );
+  }
+  if (gate === 'consent') {
+    return (
+      <LegalConsentScreen
+        onBack={() => {
+          if (me) {
+            saveToken('');
+            setMe(null);
+            setCanSuper(false);
+          }
+          goBackOr(() => setGate('cover'));
+        }}
+        onAccept={() => {
+          saveLegalConsent();
+          if (me) {
+            navReplaceNextRef.current = true;
+            setGate(routeAfterAuth(me, canSuper));
+          } else {
+            setGate('who');
+          }
+        }}
       />
     );
   }
@@ -569,8 +611,8 @@ export const SwayProduct: React.FC = () => {
         <div className="absolute inset-0 z-50 flex items-end justify-center bg-[#0a1628]/42 px-5 pb-10 backdrop-blur-[3px]">
           <div className="sway-card w-full rounded-[1.2rem] px-6 py-7 text-center">
             <p className="font-sway text-[1.85rem] leading-snug text-[#e8eef6]">Completa tu perfil</p>
-            <p className="mt-3 text-sm leading-relaxed text-[#e8eef6]/65">
-              Para seguir navegando hace falta completar tu perfil. Unas preguntas breves afinan lo que ves y arman tu presencia en la sala.
+            <p className="mt-3 text-sm leading-relaxed text-[#e8eef6]/68">
+              Para ver perfiles y ser visto, completa unas preguntas breves. Esto ayuda a mostrar personas con las que tienes más afinidad.
             </p>
             <button type="button" className="sway-select sway-select-on mt-6 flex h-12 w-full items-center justify-center font-sway text-[1.05rem]" onClick={() => setAdaptiveOn(true)}>
               Continuar
@@ -1840,6 +1882,293 @@ function Checks({
 const COMMUNITY_CLAUSE =
   'Usted afirma conocer a esta persona en persona y haber tenido algún tipo de interacción.';
 
+function LegalConsentScreen({
+  onBack,
+  onAccept,
+}: {
+  onBack: () => void;
+  onAccept: () => void;
+}) {
+  const [over18, setOver18] = useState(false);
+  const [terms, setTerms] = useState(false);
+  const [privacy, setPrivacy] = useState(false);
+  const [sensitive, setSensitive] = useState(false);
+  const [docView, setDocView] = useState<'terms' | 'privacy' | null>(null);
+  const allAccepted = over18 && terms && privacy && sensitive;
+
+  const items: {
+    id: string;
+    checked: boolean;
+    toggle: () => void;
+    label: string;
+    doc?: 'terms' | 'privacy';
+  }[] = [
+    {
+      id: 'age',
+      checked: over18,
+      toggle: () => setOver18((v) => !v),
+      label: 'Confirmo que soy mayor de 18 años.',
+    },
+    {
+      id: 'terms',
+      checked: terms,
+      toggle: () => setTerms((v) => !v),
+      label: 'Acepto los Términos y Condiciones.',
+      doc: 'terms',
+    },
+    {
+      id: 'privacy',
+      checked: privacy,
+      toggle: () => setPrivacy((v) => !v),
+      label: 'Acepto la Política de Privacidad.',
+      doc: 'privacy',
+    },
+    {
+      id: 'sensitive',
+      checked: sensitive,
+      toggle: () => setSensitive((v) => !v),
+      label: 'Autorizo el tratamiento de datos sensibles (fotos de verificación y preferencias).',
+    },
+  ];
+
+  return (
+    <div
+      className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-y-auto px-6 pb-10 pt-8 text-[#e8eef6]"
+      style={{
+        background:
+          'radial-gradient(ellipse 120% 90% at 8% -10%, rgba(46,111,255,0.34) 0%, rgba(18,40,68,0.2) 34%, transparent 60%), linear-gradient(180deg, #16325a 0%, #122844 28%, #0b1d36 62%, #0a1628 100%)',
+      }}
+    >
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-1 rounded-full border border-[#8aa0bc]/25 bg-[#0e2240]/60 px-3 py-1.5 text-xs text-[#e8eef6]/75"
+        >
+          <ChevronLeft className="h-3.5 w-3.5" />
+          Volver
+        </button>
+        <p className="text-[0.68rem] uppercase tracking-[0.16em] text-[#6b9eff]/75">sexosfera</p>
+      </div>
+
+      <div className="mt-7 text-center">
+        <h1 className="font-sway text-[clamp(1.65rem,6.5vw,2.05rem)] font-medium leading-[1.2] text-[#e8eef6]">
+          Antes de entrar
+        </h1>
+        <p className="mt-2 text-sm leading-relaxed text-[#e8eef6]/65">
+          Confirma estos consentimientos obligatorios para continuar.
+        </p>
+      </div>
+
+      <div className="mt-6 space-y-2.5">
+        {items.map((item) => (
+          <div
+            key={item.id}
+            className={`flex items-start gap-3 rounded-[1rem] border px-3.5 py-3 transition-colors ${
+              item.checked
+                ? 'border-[#5b8fe8]/65 bg-[#152d52]/80'
+                : 'border-[#8aa0bc]/22 bg-[#0d1f3a]/70'
+            }`}
+          >
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={item.checked}
+              onClick={() => {
+                softVibrate();
+                item.toggle();
+              }}
+              className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                item.checked
+                  ? 'border-[#6b9eff] bg-[#2e6fff] text-white'
+                  : 'border-[#8aa0bc]/45 bg-transparent text-transparent'
+              }`}
+            >
+              <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+            </button>
+            <div className="min-w-0 flex-1 text-left">
+              <button
+                type="button"
+                onClick={() => {
+                  softVibrate();
+                  item.toggle();
+                }}
+                className="text-left text-[0.88rem] leading-snug text-[#e8eef6]/88"
+              >
+                {item.label}
+              </button>
+              {item.doc && (
+                <button
+                  type="button"
+                  onClick={() => setDocView(item.doc!)}
+                  className="mt-1 block text-[0.74rem] text-[#6b9eff] underline-offset-2 hover:underline"
+                >
+                  Leer resumen
+                </button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-auto pt-8">
+        <button
+          type="button"
+          disabled={!allAccepted}
+          onClick={() => {
+            if (!allAccepted) return;
+            softVibrate();
+            onAccept();
+          }}
+          className={`flex h-12 w-full items-center justify-center rounded-2xl font-sway text-[1.08rem] tracking-[0.02em] transition-all ${
+            allAccepted
+              ? 'bg-[#2e6fff] text-white shadow-[0_8px_24px_rgba(46,111,255,0.35)]'
+              : 'border border-[#8aa0bc]/25 bg-[#122844]/60 text-[#e8eef6]/40'
+          }`}
+        >
+          Continuar
+        </button>
+        {!allAccepted && (
+          <p className="mt-2.5 text-center text-[0.74rem] text-[#e8eef6]/48">
+            Debes aceptar todos los puntos obligatorios para continuar.
+          </p>
+        )}
+      </div>
+
+      {docView && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050d1a]/75 px-5 backdrop-blur-[4px]"
+          onClick={() => setDocView(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-[1.2rem] border border-[#5b8fe8]/35 bg-[#0e2240] p-5 text-left text-[#e8eef6] shadow-[0_20px_50px_rgba(0,0,0,0.6)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <p className="font-sway text-[1.3rem]">
+                {docView === 'terms' ? 'Términos y Condiciones' : 'Política de Privacidad'}
+              </p>
+              <button
+                type="button"
+                onClick={() => setDocView(null)}
+                aria-label="Cerrar"
+                className="rounded-full border border-[#8aa0bc]/25 p-1.5"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-3 space-y-2.5 text-[0.84rem] leading-relaxed text-[#e8eef6]/75">
+              {docView === 'terms' ? (
+                <>
+                  <p>Al usar sexosfera aceptas participar con respeto, consentimiento y honestidad.</p>
+                  <p>El acceso es exclusivo para mayores de 18 años. Está prohibido el acoso, el contenido ilegal y compartir datos de terceros sin permiso.</p>
+                  <p>Podemos suspender cuentas que incumplan estas reglas para cuidar la sala.</p>
+                </>
+              ) : (
+                <>
+                  <p>Usamos tu correo para recuperar la cuenta y avisarte de actividad importante.</p>
+                  <p>Tu perfil, preferencias y ciudad se usan para calcular afinidad y mostrarte personas relevantes.</p>
+                  <p>Las fotos de verificación solo las revisa el equipo de sexosfera y nunca se muestran en tu perfil ni a otros usuarios.</p>
+                </>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setDocView(null)}
+              className="mt-4 flex h-10 w-full items-center justify-center rounded-xl bg-[#2e6fff] text-sm font-medium text-white"
+            >
+              Entendido
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function VerifyExplainModal({
+  onVerifyNow,
+  onClose,
+}: {
+  onVerifyNow: () => void;
+  onClose: () => void;
+}) {
+  const modal = (
+    <div
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050d1a]/75 px-5 backdrop-blur-[4px]"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="verify-explain-title"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-sm rounded-[1.25rem] border border-[#5b8fe8]/35 bg-gradient-to-b from-[#132b4d] to-[#0b1d36] px-5 py-6 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#5b8fe8]/45 bg-[#1b3a66] text-[#6b9eff]">
+              <BadgeCheck className="h-5 w-5" strokeWidth={1.8} />
+            </span>
+            <h2 id="verify-explain-title" className="font-sway text-[1.45rem] leading-tight text-[#e8eef6]">
+              Verifica tu perfil
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar"
+            className="rounded-full border border-[#8aa0bc]/25 p-1.5 text-[#e8eef6]/70"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <p className="mt-3.5 text-[0.88rem] leading-relaxed text-[#e8eef6]/78">
+          Una foto donde se lea tu nick junto a tu rostro ayuda a que otros sepan que eres real. Solo la ve el equipo de sexosfera. No aparece en tu perfil ni la ven otros usuarios.
+        </p>
+
+        <ul className="mt-4 space-y-2.5 rounded-[0.95rem] border border-[#8aa0bc]/20 bg-[#0a182e]/70 px-3.5 py-3 text-[0.84rem] text-[#e8eef6]/85">
+          <li className="flex items-start gap-2.5">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#6b9eff]" strokeWidth={1.8} />
+            <span>Los perfiles verificados generan más confianza.</span>
+          </li>
+          <li className="flex items-start gap-2.5">
+            <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#6b9eff]" strokeWidth={1.8} />
+            <span>El distintivo de verificado se muestra en tu perfil y en tus posts.</span>
+          </li>
+          <li className="flex items-start gap-2.5">
+            <Users className="mt-0.5 h-4 w-4 shrink-0 text-[#6b9eff]" strokeWidth={1.8} />
+            <span>Ayuda a reducir perfiles falsos en la sala.</span>
+          </li>
+        </ul>
+
+        <div className="mt-5 space-y-2">
+          <button
+            type="button"
+            onClick={onVerifyNow}
+            className="flex h-11 w-full items-center justify-center rounded-xl bg-[#2e6fff] text-[0.95rem] font-medium tracking-[0.02em] text-white shadow-[0_8px_22px_rgba(46,111,255,0.38)] transition-opacity hover:opacity-95"
+          >
+            Verificar ahora
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-10 w-full items-center justify-center rounded-xl border border-[#8aa0bc]/28 bg-transparent text-[0.88rem] text-[#e8eef6]/75 transition-colors hover:text-[#e8eef6]"
+          >
+            Más tarde
+          </button>
+        </div>
+
+        <p className="mt-3.5 text-center text-[0.72rem] leading-snug text-[#e8eef6]/50">
+          La foto de verificación nunca se muestra en tu perfil ni la ven otros usuarios.
+        </p>
+      </div>
+    </div>
+  );
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
+}
+
 function VerifyRequestSheet({
   person,
   onClose,
@@ -2046,6 +2375,7 @@ function ProfileView({
   const [galleryAdd, setGalleryAdd] = useState(false);
   const [lightbox, setLightbox] = useState<GalleryTile | null>(null);
   const [faceOpen, setFaceOpen] = useState(false);
+  const [verifyInfoOpen, setVerifyInfoOpen] = useState(false);
   const [verifyOpen, setVerifyOpen] = useState(false);
   const [knowOpen, setKnowOpen] = useState(false);
   const [knowBusy, setKnowBusy] = useState(false);
@@ -2076,6 +2406,7 @@ function ProfileView({
     setGalleryAdd(false);
     setLightbox(null);
     setFaceOpen(false);
+    setVerifyInfoOpen(false);
     setVerifyOpen(false);
     setKnowOpen(false);
     setKnowBusy(false);
@@ -2098,10 +2429,10 @@ function ProfileView({
   }, [id]);
   useEffect(() => {
     onOverlayChange?.(
-      galleryAdd || lightbox != null || faceOpen || verifyOpen || knowOpen || editEvent != null || createEventOpen || safetyOpen
+      galleryAdd || lightbox != null || faceOpen || verifyInfoOpen || verifyOpen || knowOpen || editEvent != null || createEventOpen || safetyOpen
     );
     return () => onOverlayChange?.(false);
-  }, [galleryAdd, lightbox, faceOpen, verifyOpen, knowOpen, editEvent, createEventOpen, safetyOpen, onOverlayChange]);
+  }, [galleryAdd, lightbox, faceOpen, verifyInfoOpen, verifyOpen, knowOpen, editEvent, createEventOpen, safetyOpen, onOverlayChange]);
   useEffect(() => {
     if (panel !== 'posts' || focusPostId == null) return;
     const node = document.getElementById(`sway-post-${focusPostId}`);
@@ -2403,7 +2734,7 @@ function ProfileView({
           {person.verificationStatus !== 'pending' && (
             <button
               type="button"
-              onClick={() => setVerifyOpen(true)}
+              onClick={() => setVerifyInfoOpen(true)}
               className="sway-outline mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-2xl text-sm tracking-[0.04em]"
             >
               <BadgeCheck className="h-3.5 w-3.5" strokeWidth={1.4} />
@@ -2821,6 +3152,15 @@ function ProfileView({
       )}
       {faceOpen && !mine && (
         <ProfileFaceLightbox person={person} onClose={() => setFaceOpen(false)} />
+      )}
+      {verifyInfoOpen && mine && (
+        <VerifyExplainModal
+          onClose={() => setVerifyInfoOpen(false)}
+          onVerifyNow={() => {
+            setVerifyInfoOpen(false);
+            setVerifyOpen(true);
+          }}
+        />
       )}
       {verifyOpen && mine && (
         <VerifyRequestSheet
