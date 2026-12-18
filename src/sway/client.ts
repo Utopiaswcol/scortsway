@@ -70,7 +70,7 @@ export interface SwayPerson {
   planLabel?: string;
   planUntil?: string;
   fanClubPrice?: number;
-  fanCount?: number;
+  fanCount?: number | null;
   isFan?: boolean;
   fanExpiresAt?: string | null;
   hasFanContent?: boolean;
@@ -122,6 +122,7 @@ export interface SwayPost {
     verifiedUsers?: boolean;
     communityCount?: number;
     following?: boolean;
+    fanClubPrice?: number;
   };
   /** True when the viewer is the post author. */
   own?: boolean;
@@ -137,8 +138,10 @@ export interface SwayPost {
   media?: SwayPostMedia[];
   mediaUrl?: string;
   mediaKind?: '' | 'image' | 'video';
-  visibility?: 'public' | 'private' | 'fans';
+  previewUrl?: string;
+  visibility?: 'public' | 'private' | 'fans' | 'exclusive';
   locked?: boolean;
+  priceTokens?: number;
   /** True when two photos are grouped as one gallery album. */
   album?: boolean;
 }
@@ -406,9 +409,14 @@ export const swayApi = {
     media?: SwayPostMedia[];
     mediaUrl?: string;
     mediaKind?: '' | 'image' | 'video';
-    visibility?: 'public' | 'private' | 'fans';
+    visibility?: 'public' | 'private' | 'fans' | 'exclusive';
+    priceTokens?: number;
     album?: boolean;
   }) => call<{ post: SwayPost }>('/api/sway/posts', { method: 'POST', body: JSON.stringify(body) }),
+  unlockPost: (postId: number) =>
+    call<{ ok: boolean; post: SwayPost; wallet: SwayWallet }>(`/api/sway/posts/${postId}/unlock`, { method: 'POST' }),
+  myFans: () =>
+    call<{ count: number; fans: { id: number; alias: string; photo: string; expiresAt: string }[] }>('/api/sway/my-fans'),
   wallet: () => call<SwayWallet>('/api/sway/wallet'),
   buyTokens: (packId: 'small' | 'medium' | 'large') =>
     call<{ ok: boolean; pack: SwayTokenPack; wallet: SwayWallet }>('/api/sway/tokens/buy', {
@@ -421,6 +429,11 @@ export const swayApi = {
     }),
   requestPayout: () =>
     call<{ ok: boolean; wallet: SwayWallet }>('/api/sway/payout/request', { method: 'POST' }),
+  updateFanPrice: (price: number) =>
+    call<{ ok: boolean; fanClubPrice: number; profile: SwayPerson }>('/api/sway/account/fan-price', {
+      method: 'POST',
+      body: JSON.stringify({ price }),
+    }),
   deletePost: (id: number) =>
     call<{ ok: boolean; id: number }>(`/api/sway/posts/${id}`, { method: 'DELETE' }),
   pinPost: (id: number, pinned?: boolean) =>

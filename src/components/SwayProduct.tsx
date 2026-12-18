@@ -2282,6 +2282,180 @@ function TokenWalletModal({
   return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
 }
 
+function ExclusiveUnlockModal({
+  post,
+  onClose,
+  onBuyTokens,
+  onUnlocked,
+}: {
+  post: SwayPost;
+  onClose: () => void;
+  onBuyTokens: () => void;
+  onUnlocked: (updated: SwayPost) => void;
+}) {
+  const [balance, setBalance] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const price = post.priceTokens || 50;
+
+  useEffect(() => {
+    swayApi.wallet().then((w) => setBalance(w.balance)).catch(() => setBalance(0));
+  }, []);
+
+  const hasEnough = balance !== null && balance >= price;
+
+  const confirm = async () => {
+    if (busy || !hasEnough) return;
+    setBusy(true);
+    setNote('');
+    try {
+      const res = await swayApi.unlockPost(post.id);
+      onUnlocked(res.post);
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo desbloquear.');
+      setBusy(false);
+    }
+  };
+
+  const modal = (
+    <div
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050d1a]/78 px-5 backdrop-blur-[4px]"
+      role="dialog"
+      aria-modal="true"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-sm rounded-[1.25rem] border border-[#5b8fe8]/35 bg-gradient-to-b from-[#132b4d] to-[#0b1d36] px-5 py-6 text-center text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-[#5b8fe8]/45 bg-[#1b3a66] text-[#6b9eff]">
+          <Lock className="h-5 w-5" strokeWidth={1.8} />
+        </div>
+        <h2 className="mt-3 font-sway text-[1.5rem] leading-tight">Contenido exclusivo</h2>
+        <p className="mt-2.5 text-[0.86rem] leading-relaxed text-[#e8eef6]/74">
+          Desbloquea esta publicación de <span className="text-[#e8eef6]">{post.author.alias}</span> de forma permanente por <span className="font-medium text-[#6b9eff]">{price} tokens</span>.
+        </p>
+
+        <div className="mt-4 rounded-[0.95rem] border border-[#8aa0bc]/22 bg-[#0a182e]/75 px-4 py-2.5 text-[0.82rem] text-[#e8eef6]/80">
+          Tu saldo actual:{' '}
+          <span className="font-medium text-[#e8eef6]">{balance === null ? '…' : `${balance} tokens`}</span>
+        </div>
+
+        {note && <p className="mt-3 text-[0.78rem] text-[#e8a0a0]">{note}</p>}
+
+        <div className="mt-5 space-y-2">
+          {hasEnough ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void confirm()}
+              className="flex h-11 w-full items-center justify-center rounded-xl bg-[#2e6fff] text-[0.95rem] font-medium text-white shadow-[0_8px_22px_rgba(46,111,255,0.38)] disabled:opacity-50"
+            >
+              {busy ? 'Desbloqueando…' : `Desbloquear · ${price} tokens`}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onBuyTokens}
+              className="flex h-11 w-full items-center justify-center rounded-xl bg-[#2e6fff] text-[0.95rem] font-medium text-white shadow-[0_8px_22px_rgba(46,111,255,0.38)]"
+            >
+              Comprar tokens
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+            className="flex h-10 w-full items-center justify-center rounded-xl border border-[#8aa0bc]/28 text-[0.86rem] text-[#e8eef6]/75"
+          >
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
+}
+
+function MyFansModal({
+  onClose,
+  onOpenPerson,
+}: {
+  onClose: () => void;
+  onOpenPerson?: (id: number) => void;
+}) {
+  const [fans, setFans] = useState<{ id: number; alias: string; photo: string; expiresAt: string }[] | null>(null);
+  const [note, setNote] = useState('');
+
+  useEffect(() => {
+    swayApi
+      .myFans()
+      .then((res) => setFans(res.fans || []))
+      .catch(() => {
+        setFans([]);
+        setNote('No se pudo cargar tu club de fans.');
+      });
+  }, []);
+
+  const modal = (
+    <div
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050d1a]/78 px-4 backdrop-blur-[4px]"
+      role="dialog"
+      aria-modal="true"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[82dvh] w-full max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#5b8fe8]/35 bg-gradient-to-b from-[#132b4d] to-[#0b1d36] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Crown className="h-5 w-5 text-[#6b9eff]" strokeWidth={1.8} />
+            <h2 className="font-sway text-[1.45rem] leading-none">Mi club de fans</h2>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/25 p-1.5 text-[#e8eef6]/70">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <p className="mt-1.5 text-[0.76rem] text-[#e8eef6]/55">Solo tú puedes ver quiénes son tus fans activos.</p>
+
+        {note && <p className="mt-3 text-sm text-[#e8a0a0]">{note}</p>}
+
+        <div className="mt-4 space-y-2">
+          {fans === null && <p className="py-4 text-center text-sm text-[#e8eef6]/50">Cargando…</p>}
+          {fans && fans.length === 0 && (
+            <p className="rounded-[0.95rem] border border-[#8aa0bc]/18 bg-[#0a182e]/65 px-4 py-5 text-center text-sm text-[#e8eef6]/55">
+              Aún no tienes fans activos.
+            </p>
+          )}
+          {fans &&
+            fans.map((fan) => (
+              <button
+                key={fan.id}
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenPerson?.(fan.id);
+                }}
+                className="flex w-full items-center gap-3 rounded-[0.95rem] border border-[#8aa0bc]/22 bg-[#0a182e]/75 px-3.5 py-2.5 text-left transition-colors hover:border-[#5b8fe8]/50"
+              >
+                <Face person={{ alias: fan.alias, photo: fan.photo }} size="h-10 w-10" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-sway text-[1.08rem] leading-tight text-[#e8eef6]">{fan.alias}</p>
+                  <p className="mt-0.5 text-[0.72rem] text-[#e8eef6]/55">
+                    Vence {new Date(fan.expiresAt).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' })}
+                  </p>
+                </div>
+                <ChevronRight className="h-4 w-4 shrink-0 text-[#e8eef6]/40" />
+              </button>
+            ))}
+        </div>
+      </div>
+    </div>
+  );
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
+}
+
 function FanSubscribeModal({
   creator,
   onClose,
@@ -2780,10 +2954,17 @@ function ProfileView({
   const [profileMuted, setProfileMuted] = useState(false);
   const [walletOpen, setWalletOpen] = useState(false);
   const [fanModalOpen, setFanModalOpen] = useState(false);
+  const [myFansOpen, setMyFansOpen] = useState(false);
+  const [fanPriceEditing, setFanPriceEditing] = useState(false);
+  const [exclusivePost, setExclusivePost] = useState<SwayPost | null>(null);
+  const [fanPriceDraft, setFanPriceDraft] = useState('150');
+  const [fanPriceBusy, setFanPriceBusy] = useState(false);
+  const [fanPriceNote, setFanPriceNote] = useState('');
   const conexionesRef = useRef<HTMLDivElement>(null);
   const invitacionesRef = useRef<HTMLDivElement>(null);
   const load = () => swayApi.profile(id).then((next) => {
     setData(next);
+    if (next.profile?.fanClubPrice) setFanPriceDraft(String(next.profile.fanClubPrice));
     if (next.viewer) onViewer?.(next.viewer);
   });
   useEffect(() => {
@@ -2811,6 +2992,9 @@ function ProfileView({
     setProfileMuted(false);
     setWalletOpen(false);
     setFanModalOpen(false);
+    setMyFansOpen(false);
+    setFanPriceEditing(false);
+    setExclusivePost(null);
     onOverlayChange?.(false);
     load().catch((err) => {
       setData(null);
@@ -2819,10 +3003,10 @@ function ProfileView({
   }, [id]);
   useEffect(() => {
     onOverlayChange?.(
-      galleryAdd || lightbox != null || faceOpen || verifyInfoOpen || verifyOpen || knowOpen || editEvent != null || createEventOpen || safetyOpen || walletOpen || fanModalOpen
+      galleryAdd || lightbox != null || faceOpen || verifyInfoOpen || verifyOpen || knowOpen || editEvent != null || createEventOpen || safetyOpen || walletOpen || fanModalOpen || myFansOpen || exclusivePost != null
     );
     return () => onOverlayChange?.(false);
-  }, [galleryAdd, lightbox, faceOpen, verifyInfoOpen, verifyOpen, knowOpen, editEvent, createEventOpen, safetyOpen, walletOpen, fanModalOpen, onOverlayChange]);
+  }, [galleryAdd, lightbox, faceOpen, verifyInfoOpen, verifyOpen, knowOpen, editEvent, createEventOpen, safetyOpen, walletOpen, fanModalOpen, myFansOpen, exclusivePost, onOverlayChange]);
   useEffect(() => {
     if (panel !== 'posts' || focusPostId == null) return;
     const node = document.getElementById(`sway-post-${focusPostId}`);
@@ -3102,6 +3286,113 @@ function ProfileView({
               </p>
             </button>
           </div>
+          <div className="mt-3 grid grid-cols-2 gap-2.5 border-t border-[#8aa0bc]/15 pt-3">
+            <div className="rounded-[0.85rem] border border-[#8aa0bc]/20 bg-black/25 px-3 py-2.5">
+              <div className="flex items-center justify-between gap-1">
+                <p className="text-[0.66rem] text-[#e8eef6]/58">Precio de tu Fan Club</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFanPriceDraft(String(person.fanClubPrice || 150));
+                    setFanPriceNote('');
+                    setFanPriceEditing((v) => !v);
+                  }}
+                  className="text-[0.7rem] font-medium text-[#6b9eff]"
+                >
+                  {fanPriceEditing ? 'Cerrar' : 'Editar'}
+                </button>
+              </div>
+              <p className="mt-1 font-sway text-[1.15rem] leading-tight text-[#e8eef6]">
+                {person.fanClubPrice || 150} tokens
+              </p>
+              <p className="text-[0.64rem] text-[#e8eef6]/45">por 30 días</p>
+            </div>
+
+            <div className="rounded-[0.85rem] border border-[#8aa0bc]/20 bg-black/25 px-3 py-2.5">
+              <div className="flex items-center justify-between gap-1">
+                <p className="text-[0.66rem] text-[#e8eef6]/58">Mi club de fans</p>
+                <button
+                  type="button"
+                  onClick={() => setMyFansOpen(true)}
+                  className="text-[0.7rem] font-medium text-[#6b9eff]"
+                >
+                  Ver
+                </button>
+              </div>
+              <p className="mt-1 font-sway text-[1.15rem] leading-tight text-[#e8eef6]">
+                {person.fanCount ?? 0} {(person.fanCount ?? 0) === 1 ? 'fan activo' : 'fans activos'}
+              </p>
+              <p className="text-[0.64rem] text-[#e8eef6]/45">Solo visible para ti</p>
+            </div>
+          </div>
+
+          {fanPriceEditing && (
+            <div className="mt-3 rounded-[0.85rem] border border-[#5b8fe8]/30 bg-[#0a182e]/70 px-3 py-3">
+              <p className="text-[0.7rem] text-[#e8eef6]/70">Elige entre 50 y 500 tokens por 30 días:</p>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                {[100, 150, 200, 300].map((preset) => {
+                  const active = Number(fanPriceDraft) === preset;
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        setFanPriceDraft(String(preset));
+                        setFanPriceNote('');
+                      }}
+                      className={`rounded-lg border px-2.5 py-1 text-[0.74rem] transition-colors ${
+                        active
+                          ? 'border-[#6b9eff] bg-[#2e6fff]/25 text-[#e8eef6]'
+                          : 'border-[#8aa0bc]/25 bg-black/25 text-[#e8eef6]/65'
+                      }`}
+                    >
+                      {preset}t
+                    </button>
+                  );
+                })}
+                <input
+                  type="number"
+                  min={50}
+                  max={500}
+                  value={fanPriceDraft}
+                  onChange={(e) => {
+                    setFanPriceDraft(e.target.value);
+                    setFanPriceNote('');
+                  }}
+                  aria-label="Precio en tokens"
+                  className="h-8 w-20 rounded-lg border border-[#8aa0bc]/28 bg-black/35 px-2 text-center text-[0.78rem] text-[#e8eef6] outline-none focus:border-[#6b9eff]"
+                />
+                <button
+                  type="button"
+                  disabled={fanPriceBusy}
+                  onClick={async () => {
+                    const val = Math.round(Number(fanPriceDraft));
+                    if (!Number.isFinite(val) || val < 50 || val > 500) {
+                      setFanPriceNote('Usa entre 50 y 500 tokens.');
+                      return;
+                    }
+                    setFanPriceBusy(true);
+                    setFanPriceNote('');
+                    try {
+                      const res = await swayApi.updateFanPrice(val);
+                      setData({ ...data, profile: res.profile });
+                      onSelf?.(res.profile);
+                      setFanPriceNote(`Guardado: ${res.fanClubPrice} tokens / 30 días.`);
+                      setFanPriceEditing(false);
+                    } catch (err) {
+                      setFanPriceNote(err instanceof Error ? err.message : 'No se pudo guardar.');
+                    } finally {
+                      setFanPriceBusy(false);
+                    }
+                  }}
+                  className="ml-auto rounded-lg bg-[#2e6fff] px-3 py-1 text-[0.74rem] font-medium text-white disabled:opacity-45"
+                >
+                  {fanPriceBusy ? '…' : 'Guardar'}
+                </button>
+              </div>
+              {fanPriceNote && <p className="mt-1.5 text-[0.7rem] text-[#a8d4b4]">{fanPriceNote}</p>}
+            </div>
+          )}
         </div>
       )}
 
@@ -3422,10 +3713,43 @@ function ProfileView({
                   <button
                     key={tile.key}
                     type="button"
-                    onClick={() => setLightbox(tile)}
-                    className="group relative aspect-square overflow-hidden rounded-[0.85rem] bg-[#1a090c] shadow-[0_10px_24px_rgba(0,0,0,0.28)] ring-1 ring-[#6b9eff]/16 transition-[transform,box-shadow] duration-300 hover:ring-[#6b9eff]/35"
+                    onClick={() => {
+                      if (tile.locked) {
+                        if (tile.exclusive && tile.postId) {
+                          const found = data.posts.find((p) => p.id === tile.postId);
+                          if (found) setExclusivePost(found);
+                          return;
+                        }
+                        if (!mine) setFanModalOpen(true);
+                        return;
+                      }
+                      setLightbox(tile);
+                    }}
+                    className="group relative aspect-square overflow-hidden rounded-[0.85rem] bg-[#132b4d] shadow-[0_10px_24px_rgba(0,0,0,0.28)] ring-1 ring-[#6b9eff]/16 transition-[transform,box-shadow] duration-300 hover:ring-[#6b9eff]/35"
                   >
-                    {tile.kind === 'video' ? (
+                    {tile.locked ? (
+                      <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden px-2 text-center">
+                        {tile.previewUrl && (
+                          <img
+                            src={tile.previewUrl}
+                            alt=""
+                            className="absolute inset-0 h-full w-full scale-115 object-cover blur-[12px] brightness-95"
+                          />
+                        )}
+                        <span className="absolute inset-0 bg-[#0a1628]/25" />
+                        <span className="relative flex flex-col items-center">
+                          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0a1628]/55 text-[#e8eef6] backdrop-blur-sm">
+                            <Lock className="h-3.5 w-3.5" strokeWidth={1.9} />
+                          </span>
+                          <span className="mt-1 rounded bg-[#0a1628]/55 px-1.5 py-0.5 text-[0.54rem] font-medium tracking-[0.1em] text-[#e8eef6]">
+                            {tile.exclusive ? 'EXCLUSIVO' : 'SOLO FANS'}
+                          </span>
+                          <span className="mt-0.5 text-[0.54rem] font-medium text-white drop-shadow">
+                            {tile.exclusive ? `${tile.priceTokens || 50}t` : `${person.fanClubPrice || 150}t`}
+                          </span>
+                        </span>
+                      </div>
+                    ) : tile.kind === 'video' ? (
                       <>
                         <video src={tile.url} muted playsInline preload="metadata" className="h-full w-full object-cover" />
                         <span className="absolute inset-0 flex items-center justify-center bg-[#0a1628]/32">
@@ -3437,13 +3761,19 @@ function ProfileView({
                     ) : (
                       <img src={tile.url} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
                     )}
-                    {tile.album && (
+                    {(tile.fans || tile.exclusive) && !tile.locked && (
+                      <span className="absolute right-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-md border border-[#5b8fe8]/50 bg-[#0a182e]/85 px-1.5 py-0.5 text-[0.5rem] tracking-[0.1em] text-[#9cc0ff]">
+                        <Crown className="h-2.5 w-2.5" strokeWidth={1.8} />
+                        {tile.exclusive ? 'EXCL.' : 'FANS'}
+                      </span>
+                    )}
+                    {tile.album && !tile.locked && (
                       <span className="absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 rounded-md border border-[#6b9eff]/35 bg-[#0a1628]/82 px-1.5 py-0.5 text-[0.58rem] tracking-[0.08em] text-[#6b9eff] shadow-[0_6px_14px_rgba(0,0,0,0.35)]">
                         <Images className="h-3 w-3" strokeWidth={1.7} />
                         {tile.items?.length || 2}
                       </span>
                     )}
-                    {tile.pinned && (
+                    {tile.pinned && !tile.locked && (
                       <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-md bg-[#0a1628]/78 px-1.5 py-0.5 text-[0.52rem] tracking-[0.14em] text-[#6b9eff]">
                         <Pin className="h-2.5 w-2.5" strokeWidth={1.6} />
                         FIJADO
@@ -3609,6 +3939,8 @@ function ProfileView({
       {lightbox && (
         <GalleryLightbox
           tile={lightbox}
+          tiles={galleryTiles.filter((t) => !t.locked)}
+          onSelectTile={setLightbox}
           mine={mine}
           onClose={() => setLightbox(null)}
           onOpenPost={lightbox.postId ? () => {
@@ -3630,6 +3962,26 @@ function ProfileView({
       )}
       {faceOpen && !mine && (
         <ProfileFaceLightbox person={person} onClose={() => setFaceOpen(false)} />
+      )}
+      {myFansOpen && mine && (
+        <MyFansModal
+          onClose={() => setMyFansOpen(false)}
+          onOpenPerson={(personId) => onOpen?.(personId)}
+        />
+      )}
+      {exclusivePost && (
+        <ExclusiveUnlockModal
+          post={exclusivePost}
+          onClose={() => setExclusivePost(null)}
+          onBuyTokens={() => {
+            setExclusivePost(null);
+            setWalletOpen(true);
+          }}
+          onUnlocked={(updated) => {
+            applyPostChange(updated);
+            setExclusivePost(null);
+          }}
+        />
       )}
       {walletOpen && (
         <TokenWalletModal
@@ -3772,12 +4124,21 @@ type GalleryTile = {
   items?: SwayPostMedia[];
   /** Optional caption from the gallery post (≤140). */
   body?: string;
+  fans?: boolean;
+  exclusive?: boolean;
+  priceTokens?: number;
+  previewUrl?: string;
+  locked?: boolean;
 };
 
 function galleryTilesFrom(person: SwayPerson, posts: SwayPost[]): GalleryTile[] {
   const tiles: GalleryTile[] = [];
   const seen = new Set<string>();
   const push = (tile: GalleryTile) => {
+    if (tile.locked) {
+      tiles.push(tile);
+      return;
+    }
     if (!tile.url || seen.has(tile.url)) return;
     seen.add(tile.url);
     if (tile.items) {
@@ -3786,6 +4147,23 @@ function galleryTilesFrom(person: SwayPerson, posts: SwayPost[]): GalleryTile[] 
     tiles.push(tile);
   };
   for (const post of [...posts].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)))) {
+    const isFans = post.visibility === 'fans';
+    const isExclusive = post.visibility === 'exclusive';
+    if (post.locked && (isFans || isExclusive)) {
+      push({
+        key: `locked-${post.id}`,
+        url: '',
+        previewUrl: post.previewUrl || '',
+        kind: 'image',
+        pinned: Boolean(post.pinned),
+        postId: post.id,
+        fans: isFans,
+        exclusive: isExclusive,
+        priceTokens: post.priceTokens || 50,
+        locked: true,
+      });
+      continue;
+    }
     const list = postMediaList(post);
     const hasVideo = list.some((item) => item.kind === 'video');
     const images = list.filter((item) => item.kind === 'image').slice(0, 2);
@@ -3800,6 +4178,9 @@ function galleryTilesFrom(person: SwayPerson, posts: SwayPost[]): GalleryTile[] 
         album: true,
         items: images,
         body: caption || undefined,
+        fans: isFans,
+        exclusive: isExclusive,
+        priceTokens: post.priceTokens,
       });
       continue;
     }
@@ -3815,6 +4196,9 @@ function galleryTilesFrom(person: SwayPerson, posts: SwayPost[]): GalleryTile[] 
         postId: post.id,
         items: [item],
         body: caption || undefined,
+        fans: isFans,
+        exclusive: isExclusive,
+        priceTokens: post.priceTokens,
       });
     }
   }
@@ -3868,6 +4252,8 @@ function ProfileFaceLightbox({
 
 function GalleryLightbox({
   tile,
+  tiles = [],
+  onSelectTile,
   mine,
   pinned,
   onClose,
@@ -3875,6 +4261,8 @@ function GalleryLightbox({
   onPin,
 }: {
   tile: GalleryTile;
+  tiles?: GalleryTile[];
+  onSelectTile?: (next: GalleryTile) => void;
   mine: boolean;
   pinned: boolean;
   onClose: () => void;
@@ -3886,29 +4274,36 @@ function GalleryLightbox({
   const items = tile.items && tile.items.length > 0 ? tile.items : [{ url: tile.url, kind: tile.kind }];
   const current = items[Math.min(index, items.length - 1)] || items[0];
   const album = Boolean(tile.album && items.length > 1);
+  const tileIdx = tiles.findIndex((t) => t.key === tile.key);
+  const hasPrevTile = !album && tileIdx > 0 && Boolean(onSelectTile);
+  const hasNextTile = !album && tileIdx >= 0 && tileIdx < tiles.length - 1 && Boolean(onSelectTile);
 
   useEffect(() => {
     setIndex(0);
   }, [tile.key]);
 
-  return (
-    <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col bg-black/90" role="dialog" aria-modal="true">
-      <div className="flex items-center justify-between px-4 pb-2 pt-4">
+  const sheet = (
+    <div className="fixed inset-0 z-[120] mx-auto flex max-w-md flex-col bg-[#050d1a]/96 text-[#e8eef6]" role="dialog" aria-modal="true">
+      <div className="flex shrink-0 items-center justify-between px-4 pb-2 pt-4">
         <div>
-          <p className="text-[0.68rem] tracking-[0.14em] text-[#6b9eff]/75">{album ? 'ÁLBUM' : 'GALERÍA'}</p>
-          {album && (
-            <p className="mt-1 text-[0.68rem] text-[#e8eef6]/42">{index + 1} / {items.length}</p>
-          )}
+          <p className="text-[0.68rem] tracking-[0.14em] text-[#6b9eff]/80">
+            {tile.fans ? 'SOLO FANS' : album ? 'ÁLBUM' : 'GALERÍA'}
+          </p>
+          {album ? (
+            <p className="mt-1 text-[0.68rem] text-[#e8eef6]/48">{index + 1} / {items.length}</p>
+          ) : tiles.length > 1 && tileIdx >= 0 ? (
+            <p className="mt-1 text-[0.68rem] text-[#e8eef6]/48">{tileIdx + 1} / {tiles.length}</p>
+          ) : null}
         </div>
         <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2">
           <X className="h-4 w-4" />
         </button>
       </div>
-      <div className="relative flex min-h-0 flex-1 items-center justify-center px-3 pb-4">
+      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto px-3 pb-4 touch-pan-x touch-pan-y">
         {current.kind === 'video' ? (
-          <video key={current.url} src={current.url} controls playsInline autoPlay className="max-h-full max-w-full rounded-[0.9rem] bg-black" />
+          <video key={current.url} src={current.url} controls playsInline autoPlay className="max-h-[72dvh] w-full rounded-[0.9rem] bg-black object-contain" />
         ) : (
-          <img key={current.url} src={current.url} alt="" className="max-h-full max-w-full rounded-[0.9rem] object-contain" />
+          <img key={current.url} src={current.url} alt="" className="max-h-[72dvh] w-full rounded-[0.9rem] object-contain" />
         )}
         {pinned && (
           <span className="absolute left-5 top-3 inline-flex items-center gap-1 rounded-md bg-[#0a1628]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#6b9eff]">
@@ -3916,23 +4311,29 @@ function GalleryLightbox({
             FIJADO
           </span>
         )}
-        {album && (
+        {(album || hasPrevTile || hasNextTile) && (
           <>
             <button
               type="button"
               aria-label="Anterior"
-              disabled={index <= 0}
-              onClick={() => setIndex((value) => Math.max(0, value - 1))}
-              className="absolute left-2 rounded-full border border-[#8aa0bc]/28 bg-[#0a1628]/7 p-2 text-[#e8eef6] disabled:opacity-30"
+              disabled={album ? index <= 0 : !hasPrevTile}
+              onClick={() => {
+                if (album) setIndex((value) => Math.max(0, value - 1));
+                else if (hasPrevTile && onSelectTile) onSelectTile(tiles[tileIdx - 1]);
+              }}
+              className="absolute left-2 rounded-full border border-[#8aa0bc]/35 bg-[#0a1628]/75 p-2 text-[#e8eef6] disabled:opacity-25"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
             <button
               type="button"
               aria-label="Siguiente"
-              disabled={index >= items.length - 1}
-              onClick={() => setIndex((value) => Math.min(items.length - 1, value + 1))}
-              className="absolute right-2 rounded-full border border-[#8aa0bc]/28 bg-[#0a1628]/7 p-2 text-[#e8eef6] disabled:opacity-30"
+              disabled={album ? index >= items.length - 1 : !hasNextTile}
+              onClick={() => {
+                if (album) setIndex((value) => Math.min(items.length - 1, value + 1));
+                else if (hasNextTile && onSelectTile) onSelectTile(tiles[tileIdx + 1]);
+              }}
+              className="absolute right-2 rounded-full border border-[#8aa0bc]/35 bg-[#0a1628]/75 p-2 text-[#e8eef6] disabled:opacity-25"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -3979,6 +4380,7 @@ function GalleryLightbox({
       </div>
     </div>
   );
+  return typeof document !== 'undefined' ? createPortal(sheet, document.body) : sheet;
 }
 
 function GalleryAddSheet({ onClose, onPosted }: { onClose: () => void; onPosted: () => void }) {
@@ -3987,7 +4389,8 @@ function GalleryAddSheet({ onClose, onPosted }: { onClose: () => void; onPosted:
   const [body, setBody] = useState('');
   const [media, setMedia] = useState<SwayPostMedia[]>([]);
   const [asAlbum, setAsAlbum] = useState(false);
-  const [visibility, setVisibility] = useState<'public' | 'private'>('public');
+  const [visibility, setVisibility] = useState<'public' | 'private' | 'fans' | 'exclusive'>('public');
+  const [priceTokens, setPriceTokens] = useState(50);
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
   const hasVideo = media.some((item) => item.kind === 'video');
@@ -4045,6 +4448,7 @@ function GalleryAddSheet({ onClose, onPosted }: { onClose: () => void; onPosted:
         body: text.slice(0, POST_BODY_MAX),
         media,
         visibility,
+        priceTokens: visibility === 'exclusive' ? priceTokens : undefined,
         album: asAlbum && canAlbum,
       });
       setOkNote(asAlbum ? 'Álbum añadido.' : 'Medio añadido a la galería.');
@@ -4094,7 +4498,14 @@ function GalleryAddSheet({ onClose, onPosted }: { onClose: () => void; onPosted:
             />
           </div>
 
-          <VisibilityPick value={visibility} onChange={setVisibility} context="gallery" />
+          <VisibilityPick
+            value={visibility}
+            onChange={setVisibility}
+            context="gallery"
+            allowFans
+            priceTokens={priceTokens}
+            onPriceChange={setPriceTokens}
+          />
 
           {canAlbum && (
             <button
@@ -4697,6 +5108,8 @@ function PostCard({
   const [menuPos, setMenuPos] = useState<{ top: number; right: number } | null>(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [exclusiveOpen, setExclusiveOpen] = useState(false);
+  const [walletOpen, setWalletOpen] = useState(false);
   const [following, setFollowing] = useState(Boolean(post.author.following));
   const menuBtnRef = useRef<HTMLButtonElement>(null);
   const own = Boolean(post.own);
@@ -4856,6 +5269,12 @@ function PostCard({
               SOLO FANS
             </span>
           )}
+          {post.visibility === 'exclusive' && (
+            <span className="inline-flex items-center gap-1 rounded-md border border-[#5b8fe8]/50 bg-[#152d52]/80 px-2 py-1 text-[0.62rem] tracking-[0.12em] text-[#9cc0ff]">
+              <Lock className="h-3 w-3" strokeWidth={1.8} />
+              EXCLUSIVO
+            </span>
+          )}
           {post.pinned && (
             <span className="inline-flex items-center gap-1 rounded-md border border-[#6b9eff]/55 bg-[#6b9eff]/12 px-2.5 py-1 text-[0.68rem] tracking-[0.14em] text-[#6b9eff]">
               <Pin className="h-3.5 w-3.5" strokeWidth={1.7} fill="currentColor" fillOpacity={0.35} />
@@ -4933,27 +5352,71 @@ function PostCard({
           document.body
         )}
       {post.locked ? (
-        <div className="mx-3.5 mt-3 rounded-[1rem] border border-[#5b8fe8]/30 bg-gradient-to-b from-[#122848]/90 to-[#0a182e]/95 px-4 py-6 text-center">
-          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-[#5b8fe8]/40 bg-[#1b3a66]/80 text-[#6b9eff]">
-            <Lock className="h-4 w-4" strokeWidth={1.8} />
+        <div className="relative mx-3 mt-3 flex min-h-[17rem] items-center justify-center overflow-hidden rounded-[1rem] border border-[#5b8fe8]/30 bg-[#163159] px-4 py-6 text-center">
+          {post.previewUrl && (
+            <img
+              src={post.previewUrl}
+              alt=""
+              className="pointer-events-none absolute inset-0 h-full w-full scale-115 object-cover blur-[18px] brightness-95"
+            />
+          )}
+          <div className="pointer-events-none absolute inset-0 bg-[#0a1628]/25" />
+          <div className="relative max-w-[17rem] rounded-[1rem] bg-[#0b1d36]/55 px-4 py-4 backdrop-blur-md">
+            <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-[#1b3a66]/80 text-[#e8eef6]">
+              <Lock className="h-4 w-4" strokeWidth={1.8} />
+            </div>
+            <p className="mt-2.5 font-sway text-[1.25rem] leading-tight text-white">
+              {post.visibility === 'exclusive' ? 'Contenido exclusivo' : 'Contenido Solo Fans'}
+            </p>
+            <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#e8eef6]/88">
+              {post.visibility === 'exclusive'
+                ? `Desbloquea esta publicación de ${post.author.alias} de forma permanente por ${post.priceTokens || 50} tokens.`
+                : `Hazte fan de ${post.author.alias} por ${post.author.fanClubPrice || 150} tokens (30 días) para desbloquear todo su contenido exclusivo.`}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                if (post.visibility === 'exclusive') {
+                  setExclusiveOpen(true);
+                  return;
+                }
+                (onUnlockFan || onOpen)?.();
+              }}
+              className="mt-4 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#2e6fff] px-4 text-[0.86rem] font-medium text-white shadow-[0_6px_18px_rgba(46,111,255,0.4)]"
+            >
+              {post.visibility === 'exclusive' ? (
+                <>
+                  <Lock className="h-3.5 w-3.5" strokeWidth={1.8} />
+                  Desbloquear · {post.priceTokens || 50} tokens
+                </>
+              ) : (
+                <>
+                  <Crown className="h-3.5 w-3.5" strokeWidth={1.8} />
+                  Ser fan · {post.author.fanClubPrice || 150} tokens
+                </>
+              )}
+            </button>
           </div>
-          <p className="mt-2.5 font-sway text-[1.25rem] leading-tight text-[#e8eef6]">Contenido Solo Fans</p>
-          <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#e8eef6]/68">
-            Hazte fan de {post.author.alias} por 150 tokens (30 días) para desbloquear todo su contenido exclusivo.
-          </p>
-          <button
-            type="button"
-            onClick={onUnlockFan || onOpen}
-            className="mt-4 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#2e6fff] px-4 text-[0.86rem] font-medium text-white shadow-[0_6px_18px_rgba(46,111,255,0.35)]"
-          >
-            <Crown className="h-3.5 w-3.5" strokeWidth={1.8} />
-            Ser fan · 150 tokens
-          </button>
         </div>
       ) : null}
+      {exclusiveOpen && (
+        <ExclusiveUnlockModal
+          post={post}
+          onClose={() => setExclusiveOpen(false)}
+          onBuyTokens={() => {
+            setExclusiveOpen(false);
+            setWalletOpen(true);
+          }}
+          onUnlocked={(updated) => {
+            onChange(updated);
+            setExclusiveOpen(false);
+          }}
+        />
+      )}
+      {walletOpen && <TokenWalletModal onClose={() => setWalletOpen(false)} />}
       {!post.locked && media.length === 1 && media[0].kind === 'image' && (
-        <div className="relative mt-3 px-1">
-          <img src={media[0].url} alt="" className="max-h-[28rem] w-full rounded-[0.85rem] object-cover" />
+        <div className="relative mt-3 px-2">
+          <img src={media[0].url} alt="" className="max-h-[34rem] w-full rounded-[0.85rem] bg-[#071120] object-contain" />
           {post.pinned && (
             <span className="absolute left-3 top-2.5 inline-flex items-center gap-1 rounded-md bg-[#0a1628]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#6b9eff]">
               <Pin className="h-3 w-3" strokeWidth={1.6} />
@@ -4962,9 +5425,9 @@ function PostCard({
           )}
         </div>
       )}
-      {media.length === 1 && media[0].kind === 'video' && (
-        <div className="relative mt-3 px-1">
-          <video src={media[0].url} controls playsInline preload="metadata" className="max-h-[28rem] w-full rounded-[0.85rem] bg-black" />
+      {!post.locked && media.length === 1 && media[0].kind === 'video' && (
+        <div className="relative mt-3 px-2">
+          <video src={media[0].url} controls playsInline preload="metadata" className="max-h-[32rem] w-full rounded-[0.85rem] bg-black object-contain" />
           {post.pinned && (
             <span className="absolute left-3 top-2.5 inline-flex items-center gap-1 rounded-md bg-[#0a1628]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#6b9eff]">
               <Pin className="h-3 w-3" strokeWidth={1.6} />
@@ -4973,10 +5436,15 @@ function PostCard({
           )}
         </div>
       )}
-      {media.length > 1 && (
-        <div className="relative mt-3 grid grid-cols-2 gap-1 px-1">
+      {!post.locked && media.length > 1 && (
+        <div className="relative mt-3 flex snap-x snap-mandatory gap-2 overflow-x-auto px-3 pb-1">
           {media.map((item, index) => (
-            <img key={`${index}-${item.url.slice(0, 24)}`} src={item.url} alt="" className="h-44 w-full rounded-[0.75rem] object-cover" />
+            <img
+              key={`${index}-${item.url.slice(0, 24)}`}
+              src={item.url}
+              alt=""
+              className="max-h-[30rem] w-[88%] shrink-0 snap-center rounded-[0.85rem] bg-[#071120] object-contain"
+            />
           ))}
           {post.pinned && (
             <span className="absolute left-3 top-2.5 inline-flex items-center gap-1 rounded-md bg-[#0a1628]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#6b9eff]">
@@ -5696,11 +6164,15 @@ function VisibilityPick({
   onChange,
   context = 'post',
   allowFans = false,
+  priceTokens = 50,
+  onPriceChange,
 }: {
-  value: 'public' | 'private' | 'fans';
-  onChange: (next: 'public' | 'private' | 'fans') => void;
+  value: 'public' | 'private' | 'fans' | 'exclusive';
+  onChange: (next: 'public' | 'private' | 'fans' | 'exclusive') => void;
   context?: 'post' | 'gallery' | 'event';
   allowFans?: boolean;
+  priceTokens?: number;
+  onPriceChange?: (tokens: number) => void;
 }) {
   const gallery = context === 'gallery';
   const event = context === 'event';
@@ -5752,25 +6224,74 @@ function VisibilityPick({
           </p>
         </button>
         {allowFans && (
-          <button
-            type="button"
-            onClick={() => onChange('fans')}
-            className={`col-span-2 rounded-[0.95rem] px-3 py-3 text-left transition-shadow ${
-              value === 'fans'
-                ? 'border border-[#5b8fe8]/80 bg-[#152d52]/75 shadow-[0_0_0_1px_rgba(91,143,232,0.3)]'
-                : 'border border-[#8aa0bc]/18 bg-black/25'
-            }`}
-          >
-            <p className="inline-flex items-center gap-1.5 font-sway text-[1.25rem] leading-none text-[#e8eef6]">
-              <Crown className="h-4 w-4 text-[#6b9eff]" strokeWidth={1.7} />
-              Solo Fans
-            </p>
-            <p className="mt-1.5 text-[0.68rem] leading-snug text-[#e8eef6]/58">
-              Exclusivo para fans activos de tu Fan Club (150 tokens / 30 días).
-            </p>
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => onChange('fans')}
+              className={`rounded-[0.95rem] px-3 py-3 text-left transition-shadow ${
+                value === 'fans'
+                  ? 'border border-[#5b8fe8]/80 bg-[#152d52]/75 shadow-[0_0_0_1px_rgba(91,143,232,0.3)]'
+                  : 'border border-[#8aa0bc]/18 bg-black/25'
+              }`}
+            >
+              <p className="inline-flex items-center gap-1.5 font-sway text-[1.2rem] leading-none text-[#e8eef6]">
+                <Crown className="h-3.5 w-3.5 text-[#6b9eff]" strokeWidth={1.7} />
+                Solo Fans
+              </p>
+              <p className="mt-1.5 text-[0.68rem] leading-snug text-[#e8eef6]/58">
+                Solo fans activos de tu Fan Club.
+              </p>
+            </button>
+            <button
+              type="button"
+              onClick={() => onChange('exclusive')}
+              className={`rounded-[0.95rem] px-3 py-3 text-left transition-shadow ${
+                value === 'exclusive'
+                  ? 'border border-[#5b8fe8]/80 bg-[#152d52]/75 shadow-[0_0_0_1px_rgba(91,143,232,0.3)]'
+                  : 'border border-[#8aa0bc]/18 bg-black/25'
+              }`}
+            >
+              <p className="inline-flex items-center gap-1.5 font-sway text-[1.2rem] leading-none text-[#e8eef6]">
+                <Lock className="h-3.5 w-3.5 text-[#6b9eff]" strokeWidth={1.7} />
+                Exclusivo
+              </p>
+              <p className="mt-1.5 text-[0.68rem] leading-snug text-[#e8eef6]/58">
+                Precio propio · desbloqueo permanente.
+              </p>
+            </button>
+          </>
         )}
       </div>
+      {allowFans && value === 'exclusive' && onPriceChange && (
+        <div className="mt-3 rounded-[0.85rem] border border-[#5b8fe8]/30 bg-[#0a182e]/70 px-3 py-2.5">
+          <p className="text-[0.68rem] tracking-[0.06em] text-[#e8eef6]/72">Precio en tokens (desbloqueo individual)</p>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {[20, 50, 100, 150].map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => onPriceChange(preset)}
+                className={`rounded-lg border px-2.5 py-1 text-[0.74rem] ${
+                  priceTokens === preset
+                    ? 'border-[#6b9eff] bg-[#2e6fff]/25 text-[#e8eef6]'
+                    : 'border-[#8aa0bc]/25 bg-black/25 text-[#e8eef6]/65'
+                }`}
+              >
+                {preset}t
+              </button>
+            ))}
+            <input
+              type="number"
+              min={10}
+              max={2000}
+              value={priceTokens}
+              onChange={(e) => onPriceChange(Math.max(10, Math.min(2000, Math.round(Number(e.target.value) || 10))))}
+              aria-label="Precio exclusivo en tokens"
+              className="h-8 w-20 rounded-lg border border-[#8aa0bc]/28 bg-black/35 px-2 text-center text-[0.78rem] text-[#e8eef6] outline-none focus:border-[#6b9eff]"
+            />
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -6432,7 +6953,8 @@ function EventCompose({ mode, onClose, onCreated }: { mode: Mode; onClose: () =>
 function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: SwayPerson; mode: Mode; onClose: () => void; onPosted: () => void }) {
   const [note, setNote] = useState('');
   const [body, setBody] = useState('');
-  const [visibility, setVisibility] = useState<'public' | 'private' | 'fans'>('public');
+  const [visibility, setVisibility] = useState<'public' | 'private' | 'fans' | 'exclusive'>('public');
+  const [priceTokens, setPriceTokens] = useState(50);
   const [media, setMedia] = useState<SwayPostMedia[]>([]);
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
@@ -6469,6 +6991,7 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
         body: text.slice(0, POST_BODY_MAX),
         media,
         visibility,
+        priceTokens: visibility === 'exclusive' ? priceTokens : undefined,
       });
       onPosted();
     } catch (err) {
@@ -6482,14 +7005,19 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
       <div className="max-h-[88dvh] overflow-y-auto rounded-t-3xl border border-[#8aa0bc]/20 bg-[#1a090c] px-5 pb-8 pt-5">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-[0.68rem] tracking-[0.14em] text-[#6b9eff]/70">LA PUERTA</p>
-            <h2 className="font-sway text-4xl text-[#e8eef6]">Publicar</h2>
+            <h2 className="font-sway text-3xl text-[#e8eef6]">Publicar post</h2>
             <p className="mt-1.5 text-[0.72rem] text-[#e8eef6]/42">Solo posts. Los eventos se crean en Eventos.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2"><X className="h-4 w-4" /></button>
         </div>
         <div className="mt-4 space-y-4">
-          <VisibilityPick value={visibility} onChange={setVisibility} allowFans />
+          <VisibilityPick
+            value={visibility}
+            onChange={setVisibility}
+            allowFans
+            priceTokens={priceTokens}
+            onPriceChange={setPriceTokens}
+          />
           <div>
             <div className="mb-2 flex items-center justify-between gap-3">
               <p className="text-[0.68rem] tracking-[0.14em] text-[#e8eef6]/45">TEXTO</p>
