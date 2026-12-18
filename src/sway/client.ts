@@ -83,6 +83,7 @@ export interface SwayPost {
     id: number;
     alias: string;
     photo: string;
+    city?: string;
     affinity: number | null;
     planSeeking?: 'hoy' | 'semana' | null;
     planLabel?: string;

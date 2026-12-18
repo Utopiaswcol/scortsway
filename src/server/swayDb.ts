@@ -3446,6 +3446,7 @@ function postCard(post: PostRow, viewerId: number) {
       id: author.id,
       alias: author.alias,
       photo: author.photo,
+      city: author.city || '',
       affinity: author.id === viewerId ? null : readAffinity(tasteOf(rowById(viewerId)!), tasteOf(author)).score,
       verifiedApp: Boolean(author.verified_app),
       verifiedUsers: Boolean(author.verified_users) || voices.n > 0,

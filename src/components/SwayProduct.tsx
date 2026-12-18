@@ -95,6 +95,8 @@ export const SwayProduct: React.FC = () => {
   const [adaptiveOn, setAdaptiveOn] = useState(false);
   /** Soft Explore peek ended: force Completar perfil before more navigation. */
   const [mustComplete, setMustComplete] = useState(false);
+  const [visitCount, setVisitCount] = useState(0);
+  const [photoPromptDismissed, setPhotoPromptDismissed] = useState(false);
 
   type NavSnapshot = {
     gate: Gate;
@@ -230,6 +232,23 @@ export const SwayProduct: React.FC = () => {
     const timer = window.setInterval(refreshNoticeUnread, 45_000);
     return () => window.clearInterval(timer);
   }, [gate, me?.id, profileRev, notices]);
+
+  useEffect(() => {
+    if (gate !== 'app' || !me) return;
+    try {
+      const countKey = `sway_app_visits_${me.id}`;
+      const sessionKey = `sway_visit_counted_${me.id}`;
+      let count = Number(localStorage.getItem(countKey) || '0') || 0;
+      if (!sessionStorage.getItem(sessionKey)) {
+        count += 1;
+        localStorage.setItem(countKey, String(count));
+        sessionStorage.setItem(sessionKey, '1');
+      }
+      setVisitCount(count);
+    } catch {
+      setVisitCount(1);
+    }
+  }, [gate, me?.id]);
 
   const clearPreview = () => {
     try { sessionStorage.removeItem('sway_preview_open'); } catch { /* ignore */ }
@@ -451,6 +470,21 @@ export const SwayProduct: React.FC = () => {
   const needsAdaptive = Boolean(me && !me.adaptiveDone);
   const hardLocked = Boolean(needsAdaptive && mustComplete && openId === null && chatId === null);
   const softNudge = Boolean(needsAdaptive && !mustComplete && previewCount > 0 && openId === null && chatId === null && tab === 'explore');
+  const showPhotoPrompt = Boolean(
+    gate === 'app' &&
+      me &&
+      !me.photo &&
+      visitCount >= 2 &&
+      !photoPromptDismissed &&
+      tab === 'explore' &&
+      openId === null &&
+      chatId === null &&
+      !hardLocked &&
+      !notices &&
+      !settings &&
+      !sheet &&
+      !adaptiveOn
+  );
   const goTab = (next: MainAppTab) => {
     if (needsAdaptive && next !== 'explore') {
       // Any tab outside Explore requires completing the profile.
@@ -662,6 +696,16 @@ export const SwayProduct: React.FC = () => {
             } else {
               setTab('feed');
             }
+          }}
+        />
+      )}
+      {showPhotoPrompt && me && (
+        <ProfilePhotoPromptModal
+          onLater={() => setPhotoPromptDismissed(true)}
+          onSaved={(next) => {
+            setMe(next);
+            setProfileRev((value) => value + 1);
+            setPhotoPromptDismissed(true);
           }}
         />
       )}
@@ -2084,6 +2128,99 @@ function LegalConsentScreen({
       )}
     </div>
   );
+}
+
+function ProfilePhotoPromptModal({
+  onLater,
+  onSaved,
+}: {
+  onLater: () => void;
+  onSaved: (profile: SwayPerson) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+
+  const onFile = (file: File | null) => {
+    if (!file || busy) return;
+    setBusy(true);
+    setNote('');
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const photo = String(reader.result || '');
+        if (!photo) throw new Error('No se pudo leer la imagen.');
+        const result = await swayApi.savePhoto(photo);
+        onSaved(result.profile);
+      } catch (err) {
+        setNote(err instanceof Error ? err.message : 'No se pudo subir la foto.');
+        setBusy(false);
+      }
+    };
+    reader.onerror = () => {
+      setNote('No se pudo leer la imagen.');
+      setBusy(false);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const modal = (
+    <div
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050d1a]/75 px-5 backdrop-blur-[4px]"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="photo-prompt-title"
+      onClick={() => {
+        if (!busy) onLater();
+      }}
+    >
+      <div
+        className="w-full max-w-sm rounded-[1.25rem] border border-[#5b8fe8]/35 bg-gradient-to-b from-[#132b4d] to-[#0b1d36] px-5 py-6 text-center text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 id="photo-prompt-title" className="font-sway text-[1.55rem] leading-tight text-[#e8eef6]">
+          Agrega tu foto de perfil
+        </h2>
+        <p className="mt-3 text-[0.88rem] leading-relaxed text-[#e8eef6]/76">
+          Una foto de perfil ayuda a que otros te reconozcan y genera más confianza en la sala. Solo la verán quienes visiten tu perfil.
+        </p>
+
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="hidden"
+          onChange={(event) => {
+            onFile(event.target.files?.[0] || null);
+            event.target.value = '';
+          }}
+        />
+
+        {note && <p className="mt-3 text-[0.78rem] text-[#e8a0a0]">{note}</p>}
+
+        <div className="mt-5 space-y-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => inputRef.current?.click()}
+            className="flex h-11 w-full items-center justify-center rounded-xl bg-[#2e6fff] text-[0.95rem] font-medium tracking-[0.02em] text-white shadow-[0_8px_22px_rgba(46,111,255,0.38)] transition-opacity disabled:opacity-55"
+          >
+            {busy ? 'Subiendo foto…' : 'Subir foto'}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onLater}
+            className="flex h-10 w-full items-center justify-center rounded-xl border border-[#8aa0bc]/28 bg-transparent text-[0.88rem] text-[#e8eef6]/75 transition-colors hover:text-[#e8eef6] disabled:opacity-45"
+          >
+            Más tarde
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
 }
 
 function VerifyExplainModal({
@@ -4332,7 +4469,19 @@ function PostCard({
                 {post.author.planLabel || (post.author.planSeeking === 'hoy' ? 'Buscando plan: Hoy' : 'Buscando plan: Esta semana')}
               </span>
             )}
-            {affinityPct(post.author.affinity) !== null && <span className="sway-affinity mt-0.5 block text-[0.78rem] tracking-[0.02em]">{affinityPct(post.author.affinity)}%</span>}
+            {(affinityPct(post.author.affinity) !== null || post.author.city) && (
+              <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.76rem]">
+                {affinityPct(post.author.affinity) !== null && (
+                  <span className="sway-affinity tracking-[0.02em]">{affinityPct(post.author.affinity)}%</span>
+                )}
+                {post.author.city && (
+                  <span className="inline-flex items-center gap-1 text-[#e8eef6]/58">
+                    <MapPin className="h-3 w-3 shrink-0 text-[#6b9eff]/70" strokeWidth={1.6} />
+                    {cityName(post.author.city)}
+                  </span>
+                )}
+              </span>
+            )}
           </span>
         </button>
         <div className="flex shrink-0 items-start gap-1.5">
