@@ -2770,7 +2770,11 @@ function ProfileView({
         )}
         {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
       </div>
-      {onBack && <button type="button" onClick={onBack} className="relative mb-5 text-sm text-[#5b8fe8]">Volver</button>}
+      {onBack && (
+        <div className="relative mb-3 flex min-h-[2.5rem] items-center pr-24">
+          <button type="button" onClick={onBack} className="text-sm text-[#5b8fe8]">Volver</button>
+        </div>
+      )}
       <div className="relative flex gap-4">
         {mine ? (
           <OwnProfilePhoto
@@ -2784,7 +2788,14 @@ function ProfileView({
           <Face person={person} size="h-[6.75rem] w-[6.75rem]" onOpen={() => setFaceOpen(true)} />
         )}
         <div className="min-w-0 flex-1 pt-0.5">
-          <h1 className="sway-name font-sway text-[2.05rem] leading-[1.1] tracking-[0.01em] text-[#e8eef6]">{person.alias}</h1>
+          <h1
+            className={`sway-name truncate font-sway text-[2.05rem] leading-[1.1] tracking-[0.01em] text-[#e8eef6] ${
+              !onBack ? 'pr-[6.25rem]' : ''
+            }`}
+            title={person.alias}
+          >
+            {person.alias}
+          </h1>
           <p className={`mt-2 text-[0.88rem] tracking-[0.02em] ${kind.startsWith('Pareja') ? 'text-[#5b8fe8]/85' : 'text-[#e8eef6]/52'}`}>{kind}</p>
           <p className="mt-1.5 text-[0.92rem] tracking-[0.02em] text-[#e8eef6]/62">{person.city} · {age}</p>
           <Checks person={person} />
@@ -4470,15 +4481,15 @@ function PostCard({
               </span>
             )}
             {(affinityPct(post.author.affinity) !== null || post.author.city) && (
-              <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.76rem]">
+              <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[0.74rem]">
                 {affinityPct(post.author.affinity) !== null && (
-                  <span className="sway-affinity tracking-[0.02em]">{affinityPct(post.author.affinity)}%</span>
+                  <span className="sway-affinity tracking-[0.02em]">{affinityPct(post.author.affinity)}% compatibilidad</span>
+                )}
+                {affinityPct(post.author.affinity) !== null && post.author.city && (
+                  <span className="text-[#e8eef6]/38">·</span>
                 )}
                 {post.author.city && (
-                  <span className="inline-flex items-center gap-1 text-[#e8eef6]/58">
-                    <MapPin className="h-3 w-3 shrink-0 text-[#6b9eff]/70" strokeWidth={1.6} />
-                    {cityName(post.author.city)}
-                  </span>
+                  <span className="text-[#e8eef6]/58">{cityName(post.author.city)}</span>
                 )}
               </span>
             )}
