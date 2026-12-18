@@ -507,6 +507,38 @@ function migrate() {
       kind TEXT NOT NULL DEFAULT 'user',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+    CREATE TABLE IF NOT EXISTS token_wallets (
+      user_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+      balance INTEGER NOT NULL DEFAULT 0,
+      earned_tokens INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS token_transactions (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL,
+      tokens INTEGER NOT NULL,
+      usd_amount REAL NOT NULL DEFAULT 0,
+      peer_id INTEGER,
+      note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS fan_memberships (
+      fan_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      creator_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (fan_id, creator_id)
+    );
+    CREATE TABLE IF NOT EXISTS payout_requests (
+      id INTEGER PRIMARY KEY,
+      creator_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      tokens INTEGER NOT NULL,
+      usd_amount REAL NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
   migrateFollowsToConnections();
   // Legacy follows → connections; keep table shell, clear orphan rows.
@@ -997,6 +1029,182 @@ function furnish() {
   if (javier && demoIds.length > 0) {
     enrichTestAccount(db(), javier, { upsertConnection }, demoIds);
   }
+  seedFanClubDemo(javier);
+}
+
+const FAN_CLUB_PRICE_TOKENS = 150;
+const FAN_CLUB_DAYS = 30;
+const CREATOR_USD_PER_TOKEN = 0.05;
+const MIN_PAYOUT_USD = 50;
+const TOKEN_PACKS = [
+  { id: 'small', label: 'Pequeño', tokens: 100, priceUsd: 9.99, unitPrice: '$0.10' },
+  { id: 'medium', label: 'Medio', tokens: 500, priceUsd: 44.99, unitPrice: '$0.09' },
+  { id: 'large', label: 'Grande', tokens: 1000, priceUsd: 79.99, unitPrice: '$0.08' },
+] as const;
+
+function ensureWallet(userId: number) {
+  db().prepare('INSERT OR IGNORE INTO token_wallets (user_id, balance, earned_tokens) VALUES (?, 0, 0)').run(userId);
+}
+
+function walletOf(userId: number) {
+  ensureWallet(userId);
+  const row = db().prepare('SELECT balance, earned_tokens FROM token_wallets WHERE user_id = ?').get(userId) as {
+    balance: number;
+    earned_tokens: number;
+  };
+  const balance = Math.max(0, Number(row?.balance) || 0);
+  const earnedTokens = Math.max(0, Number(row?.earned_tokens) || 0);
+  const earnedUsd = Number((earnedTokens * CREATOR_USD_PER_TOKEN).toFixed(2));
+  return {
+    balance,
+    earnedTokens,
+    earnedUsd,
+    minPayoutUsd: MIN_PAYOUT_USD,
+    canRequestPayout: earnedUsd >= MIN_PAYOUT_USD,
+  };
+}
+
+function activeFanMembership(fanId: number, creatorId: number): { active: boolean; expiresAt: string | null } {
+  if (fanId === creatorId) return { active: true, expiresAt: null };
+  const row = db().prepare('SELECT expires_at FROM fan_memberships WHERE fan_id = ? AND creator_id = ?').get(fanId, creatorId) as {
+    expires_at: string;
+  } | undefined;
+  if (!row?.expires_at) return { active: false, expiresAt: null };
+  const ts = Date.parse(row.expires_at);
+  if (!Number.isFinite(ts) || ts <= Date.now()) return { active: false, expiresAt: null };
+  return { active: true, expiresAt: row.expires_at };
+}
+
+function fanCountOf(creatorId: number): number {
+  const row = db().prepare(
+    'SELECT COUNT(*) AS n FROM fan_memberships WHERE creator_id = ? AND expires_at > ?'
+  ).get(creatorId, new Date().toISOString()) as { n: number };
+  return Number(row?.n) || 0;
+}
+
+function hasFanPosts(creatorId: number): boolean {
+  const row = db().prepare("SELECT 1 AS ok FROM posts WHERE author_id = ? AND visibility = 'fans' LIMIT 1").get(creatorId) as { ok: number } | undefined;
+  return Boolean(row?.ok);
+}
+
+function seedFanClubDemo(javierId: number | null) {
+  const idOf = (email: string) =>
+    (db().prepare('SELECT id FROM users WHERE email = ?').get(email) as { id: number } | undefined)?.id ?? null;
+
+  const testUserId = idOf(TEST_EMAIL) ?? javierId;
+  if (testUserId) {
+    ensureWallet(testUserId);
+    const has777Grant = Boolean(
+      (db().prepare("SELECT 1 AS ok FROM token_transactions WHERE user_id = ? AND note = 'Tokens de prueba (777)' LIMIT 1").get(testUserId) as { ok: number } | undefined)?.ok
+    );
+    if (!has777Grant) {
+      db().prepare(
+        "UPDATE token_wallets SET balance = 777, earned_tokens = CASE WHEN earned_tokens = 0 THEN 150 ELSE earned_tokens END, updated_at = datetime('now') WHERE user_id = ?"
+      ).run(testUserId);
+      db().prepare(
+        "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, note) VALUES (?, 'buy', 777, 0, 'Tokens de prueba (777)')"
+      ).run(testUserId);
+    }
+  }
+
+  const creators: { email: string; posts: { body: string; img: string }[] }[] = [
+    {
+      email: 'felipe@sway.local',
+      posts: [
+        {
+          body: 'Noche privada de vino y juegos en pareja. Galería exclusiva para nuestro Fan Club.',
+          img: 'https://picsum.photos/seed/sway-fans-felipe-1/900/1100',
+        },
+        {
+          body: 'Detrás de cámaras de nuestra última escapada — contenido Solo Fans.',
+          img: 'https://picsum.photos/seed/sway-fans-felipe-2/900/1100',
+        },
+        {
+          body: 'Sesión nocturna en Bogotá solo para fans activos.',
+          img: 'https://picsum.photos/seed/sway-fans-felipe-3/900/1100',
+        },
+      ],
+    },
+    {
+      email: 'valentina@sway.local',
+      posts: [
+        {
+          body: 'Sesión privada de esta noche solo para mis fans. Gracias por apoyar el club.',
+          img: 'https://picsum.photos/seed/sway-fans-valentina-1/900/1100',
+        },
+        {
+          body: 'Detrás de cámaras en Chapinero — galería exclusiva Solo Fans.',
+          img: 'https://picsum.photos/seed/sway-fans-valentina-2/900/1100',
+        },
+        {
+          body: 'Luz tenue y fotos sin filtro únicamente para mi Fan Club.',
+          img: 'https://picsum.photos/seed/sway-fans-valentina-3/900/1100',
+        },
+      ],
+    },
+    {
+      email: TEST_EMAIL,
+      posts: [
+        {
+          body: 'Álbum reservado para quienes hacen parte de mi Fan Club este mes.',
+          img: 'https://picsum.photos/seed/sway-fans-javier-1/900/1100',
+        },
+        {
+          body: 'Noche tranquila en la terraza — publicación exclusiva Solo Fans.',
+          img: 'https://picsum.photos/seed/sway-fans-javier-2/900/1100',
+        },
+      ],
+    },
+    {
+      email: 'andres@sway.local',
+      posts: [
+        {
+          body: 'Sesión exclusiva en estudio para miembros activos de mi Fan Club.',
+          img: 'https://picsum.photos/seed/sway-fans-andres-1/900/1100',
+        },
+        {
+          body: 'Segundo adelanto Solo Fans — disponible por 30 días.',
+          img: 'https://picsum.photos/seed/sway-fans-andres-2/900/1100',
+        },
+      ],
+    },
+    {
+      email: 'camila@sway.local',
+      posts: [
+        {
+          body: 'Contenido exclusivo Solo Fans desde Medellín. Nos vemos en el chat privado.',
+          img: 'https://picsum.photos/seed/sway-fans-camila-1/900/1100',
+        },
+        {
+          body: 'Atardecer en El Poblado — fotos exclusivas para fans.',
+          img: 'https://picsum.photos/seed/sway-fans-camila-2/900/1100',
+        },
+      ],
+    },
+    {
+      email: 'sofia@sway.local',
+      posts: [
+        {
+          body: 'Un adelanto especial para quienes están en mi Fan Club este mes.',
+          img: 'https://picsum.photos/seed/sway-fans-sofia-1/900/1100',
+        },
+      ],
+    },
+  ];
+
+  for (const creator of creators) {
+    const cid = idOf(creator.email);
+    if (!cid) continue;
+    ensureWallet(cid);
+    const existing = (db().prepare("SELECT COUNT(*) AS n FROM posts WHERE author_id = ? AND visibility = 'fans'").get(cid) as { n: number }).n;
+    if (existing >= creator.posts.length) continue;
+    for (const item of creator.posts.slice(existing)) {
+      const media = JSON.stringify([{ url: item.img, kind: 'image' }]);
+      db().prepare(
+        "INSERT INTO posts (author_id, body, media_url, media_kind, media, visibility, pinned, album) VALUES (?, ?, ?, 'image', ?, 'fans', 0, 0)"
+      ).run(cid, item.body, item.img, media);
+    }
+  }
 }
 
 function person(
@@ -1169,6 +1377,15 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     galleryOpen: open,
     galleryCount,
     gallery,
+    fanClubPrice: FAN_CLUB_PRICE_TOKENS,
+    fanCount: fanCountOf(row.id),
+    isFan: mine ? false : activeFanMembership(viewerId, row.id).active,
+    fanExpiresAt: mine ? null : activeFanMembership(viewerId, row.id).expiresAt,
+    hasFanContent: hasFanPosts(row.id),
+    ...(mine ? (() => {
+      const w = walletOf(row.id);
+      return { tokenBalance: w.balance, earnedTokens: w.earnedTokens, earnedUsd: w.earnedUsd };
+    })() : {}),
     ...planFieldsOf(row),
   };
 }
@@ -2575,7 +2792,12 @@ export function mountSway(app: Express) {
       return res.status(400).json({ error: `El texto puede tener hasta ${POST_BODY_MAX} caracteres.` });
     }
     const body = rawBody;
-    const visibility = req.body?.visibility === 'private' ? 'private' : 'public';
+    const visibility =
+      req.body?.visibility === 'private'
+        ? 'private'
+        : req.body?.visibility === 'fans'
+          ? 'fans'
+          : 'public';
     const sanitized = sanitizePostMedia(req.body?.media, req.body?.mediaUrl, req.body?.mediaKind);
     if (sanitized.ok === false) return res.status(400).json({ error: sanitized.error });
     const media = sanitized.media;
@@ -2597,6 +2819,100 @@ export function mountSway(app: Express) {
     ).run(me.id, body, mediaUrl, mediaKind, JSON.stringify(media), visibility, album);
     const post = db().prepare('SELECT * FROM posts WHERE id = ?').get(Number(result.lastInsertRowid)) as PostRow;
     res.json({ post: postCard(post, me.id) });
+  });
+
+  app.get('/api/sway/wallet', auth, (req, res) => {
+    const me = viewer(req);
+    const w = walletOf(me.id);
+    const transactions = db().prepare(
+      'SELECT id, kind, tokens, usd_amount AS usdAmount, peer_id AS peerId, note, created_at AS createdAt FROM token_transactions WHERE user_id = ? ORDER BY id DESC LIMIT 15'
+    ).all(me.id);
+    const payouts = db().prepare(
+      'SELECT id, tokens, usd_amount AS usdAmount, status, created_at AS createdAt FROM payout_requests WHERE creator_id = ? ORDER BY id DESC LIMIT 10'
+    ).all(me.id);
+    res.json({
+      ...w,
+      fanClubPrice: FAN_CLUB_PRICE_TOKENS,
+      fanClubDays: FAN_CLUB_DAYS,
+      creatorUsdPerToken: CREATOR_USD_PER_TOKEN,
+      packs: TOKEN_PACKS,
+      transactions,
+      payouts,
+    });
+  });
+
+  app.post('/api/sway/tokens/buy', auth, (req, res) => {
+    const me = viewer(req);
+    const packId = String(req.body?.packId || '');
+    const pack = TOKEN_PACKS.find((item) => item.id === packId);
+    if (!pack) return res.status(400).json({ error: 'Paquete de tokens inválido.' });
+    ensureWallet(me.id);
+    db().prepare("UPDATE token_wallets SET balance = balance + ?, updated_at = datetime('now') WHERE user_id = ?").run(pack.tokens, me.id);
+    db().prepare(
+      "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, note) VALUES (?, 'buy', ?, ?, ?)"
+    ).run(me.id, pack.tokens, pack.priceUsd, `Compra paquete ${pack.label} (${pack.tokens} tokens)`);
+    res.json({
+      ok: true,
+      pack,
+      wallet: walletOf(me.id),
+    });
+  });
+
+  app.post('/api/sway/fan/:id/subscribe', auth, (req, res) => {
+    const me = viewer(req);
+    const creator = rowById(Number(req.params.id));
+    if (!creator) return res.status(404).json({ error: 'Perfil no encontrado.' });
+    if (creator.id === me.id) return res.status(400).json({ error: 'No puedes suscribirte a tu propio perfil.' });
+    const w = walletOf(me.id);
+    if (w.balance < FAN_CLUB_PRICE_TOKENS) {
+      return res.status(402).json({
+        error: `Necesitas ${FAN_CLUB_PRICE_TOKENS} tokens para unirte al Fan Club.`,
+        needTokens: FAN_CLUB_PRICE_TOKENS,
+        balance: w.balance,
+      });
+    }
+    ensureWallet(creator.id);
+    const current = activeFanMembership(me.id, creator.id);
+    const baseMs = current.active && current.expiresAt ? Math.max(Date.now(), Date.parse(current.expiresAt)) : Date.now();
+    const expiresAt = new Date(baseMs + FAN_CLUB_DAYS * 24 * 60 * 60 * 1000).toISOString();
+    db().prepare("UPDATE token_wallets SET balance = balance - ?, updated_at = datetime('now') WHERE user_id = ?").run(FAN_CLUB_PRICE_TOKENS, me.id);
+    db().prepare("UPDATE token_wallets SET earned_tokens = earned_tokens + ?, updated_at = datetime('now') WHERE user_id = ?").run(FAN_CLUB_PRICE_TOKENS, creator.id);
+    db().prepare(
+      `INSERT INTO fan_memberships (fan_id, creator_id, expires_at, updated_at)
+       VALUES (?, ?, ?, datetime('now'))
+       ON CONFLICT(fan_id, creator_id) DO UPDATE SET expires_at = excluded.expires_at, updated_at = datetime('now')`
+    ).run(me.id, creator.id, expiresAt);
+    db().prepare(
+      "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'fan_spend', ?, ?, ?, ?)"
+    ).run(me.id, -FAN_CLUB_PRICE_TOKENS, Number((FAN_CLUB_PRICE_TOKENS * 0.1).toFixed(2)), creator.id, `Fan Club de ${creator.alias} (30 días)`);
+    db().prepare(
+      "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'fan_earn', ?, ?, ?, ?)"
+    ).run(creator.id, FAN_CLUB_PRICE_TOKENS, Number((FAN_CLUB_PRICE_TOKENS * CREATOR_USD_PER_TOKEN).toFixed(2)), me.id, `Nuevo fan: ${me.alias} (30 días)`);
+    res.json({
+      ok: true,
+      expiresAt,
+      wallet: walletOf(me.id),
+      profile: publicProfile(creator, me.id),
+    });
+  });
+
+  app.post('/api/sway/payout/request', auth, (req, res) => {
+    const me = viewer(req);
+    const w = walletOf(me.id);
+    if (w.earnedUsd < MIN_PAYOUT_USD) {
+      return res.status(400).json({ error: `El mínimo de retiro es $${MIN_PAYOUT_USD} USD (${Math.round(MIN_PAYOUT_USD / CREATOR_USD_PER_TOKEN)} tokens).` });
+    }
+    db().prepare('INSERT INTO payout_requests (creator_id, tokens, usd_amount, status) VALUES (?, ?, ?, ?)').run(
+      me.id,
+      w.earnedTokens,
+      w.earnedUsd,
+      'pending'
+    );
+    db().prepare("UPDATE token_wallets SET earned_tokens = 0, updated_at = datetime('now') WHERE user_id = ?").run(me.id);
+    db().prepare(
+      "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, note) VALUES (?, 'payout', ?, ?, ?)"
+    ).run(me.id, -w.earnedTokens, w.earnedUsd, 'Solicitud de retiro registrada');
+    res.json({ ok: true, wallet: walletOf(me.id) });
   });
 
   app.delete('/api/sway/posts/:id', auth, (req, res) => {
@@ -3465,11 +3781,15 @@ function postCard(post: PostRow, viewerId: number) {
         (db().prepare('SELECT 1 AS ok FROM feed_follows WHERE follower_id = ? AND followed_id = ?').get(viewerId, author.id) as { ok: number } | undefined)?.ok
       )
     : false;
-  const media = parsePostMedia(post);
+  const visibility: 'public' | 'private' | 'fans' =
+    post.visibility === 'private' ? 'private' : post.visibility === 'fans' ? 'fans' : 'public';
+  const fanAccess = visibility !== 'fans' || isAuthor || activeFanMembership(viewerId, author.id).active;
+  const locked = visibility === 'fans' && !fanAccess;
+  const media = locked ? [] : parsePostMedia(post);
   const primary = media[0];
   return {
     id: post.id,
-    body: post.body,
+    body: locked ? '' : post.body,
     at: post.created_at,
     author: {
       id: author.id,
@@ -3490,11 +3810,12 @@ function postCard(post: PostRow, viewerId: number) {
     dislikes: isAuthor ? dislikes.n : null,
     mine: (mine?.kind === 'like' || mine?.kind === 'dislike') ? mine.kind : null,
     saved: Boolean(savedRow?.ok),
-    comments,
+    comments: locked ? [] : comments,
     media,
     mediaUrl: primary?.url || '',
     mediaKind: primary?.kind || '',
-    visibility: post.visibility === 'private' ? 'private' : 'public',
-    album: Boolean(post.album) && media.filter((item) => item.kind === 'image').length >= 2,
+    visibility,
+    locked,
+    album: !locked && Boolean(post.album) && media.filter((item) => item.kind === 'image').length >= 2,
   };
 }

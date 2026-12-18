@@ -69,6 +69,36 @@ export interface SwayPerson {
   planSeeking?: 'hoy' | 'semana' | null;
   planLabel?: string;
   planUntil?: string;
+  fanClubPrice?: number;
+  fanCount?: number;
+  isFan?: boolean;
+  fanExpiresAt?: string | null;
+  hasFanContent?: boolean;
+  tokenBalance?: number;
+  earnedTokens?: number;
+  earnedUsd?: number;
+}
+
+export interface SwayTokenPack {
+  id: 'small' | 'medium' | 'large';
+  label: string;
+  tokens: number;
+  priceUsd: number;
+  unitPrice: string;
+}
+
+export interface SwayWallet {
+  balance: number;
+  earnedTokens: number;
+  earnedUsd: number;
+  minPayoutUsd: number;
+  canRequestPayout: boolean;
+  fanClubPrice?: number;
+  fanClubDays?: number;
+  creatorUsdPerToken?: number;
+  packs?: SwayTokenPack[];
+  transactions?: { id: number; kind: string; tokens: number; usdAmount: number; peerId?: number | null; note: string; createdAt: string }[];
+  payouts?: { id: number; tokens: number; usdAmount: number; status: string; createdAt: string }[];
 }
 
 export interface SwayPostMedia {
@@ -107,7 +137,8 @@ export interface SwayPost {
   media?: SwayPostMedia[];
   mediaUrl?: string;
   mediaKind?: '' | 'image' | 'video';
-  visibility?: 'public' | 'private';
+  visibility?: 'public' | 'private' | 'fans';
+  locked?: boolean;
   /** True when two photos are grouped as one gallery album. */
   album?: boolean;
 }
@@ -375,9 +406,21 @@ export const swayApi = {
     media?: SwayPostMedia[];
     mediaUrl?: string;
     mediaKind?: '' | 'image' | 'video';
-    visibility?: 'public' | 'private';
+    visibility?: 'public' | 'private' | 'fans';
     album?: boolean;
   }) => call<{ post: SwayPost }>('/api/sway/posts', { method: 'POST', body: JSON.stringify(body) }),
+  wallet: () => call<SwayWallet>('/api/sway/wallet'),
+  buyTokens: (packId: 'small' | 'medium' | 'large') =>
+    call<{ ok: boolean; pack: SwayTokenPack; wallet: SwayWallet }>('/api/sway/tokens/buy', {
+      method: 'POST',
+      body: JSON.stringify({ packId }),
+    }),
+  subscribeFan: (creatorId: number) =>
+    call<{ ok: boolean; expiresAt: string; wallet: SwayWallet; profile: SwayPerson }>(`/api/sway/fan/${creatorId}/subscribe`, {
+      method: 'POST',
+    }),
+  requestPayout: () =>
+    call<{ ok: boolean; wallet: SwayWallet }>('/api/sway/payout/request', { method: 'POST' }),
   deletePost: (id: number) =>
     call<{ ok: boolean; id: number }>(`/api/sway/posts/${id}`, { method: 'DELETE' }),
   pinPost: (id: number, pinned?: boolean) =>

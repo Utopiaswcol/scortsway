@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BadgeCheck, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Images, MapPin, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ShieldCheck, Smile, ThumbsDown, ThumbsUp, Trash2, Users, X } from 'lucide-react';
+import { BadgeCheck, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Coins, Crown, Images, Lock, MapPin, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ShieldCheck, Smile, ThumbsDown, ThumbsUp, Trash2, Users, X } from 'lucide-react';
 import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
 import { SwayIdentity } from './SwayIdentity';
 import { SwayPrefs, type SeekGender } from './SwayPrefs';
-import { loadToken, saveToken, swayApi, type SwayEvent, type SwayInboxThread, type SwayMessage, type SwayMessageMedia, type SwayPerson, type SwayPost, type SwayPostMedia, type SwayProfileType } from '../sway/client';
+import { loadToken, saveToken, swayApi, type SwayEvent, type SwayInboxThread, type SwayMessage, type SwayMessageMedia, type SwayPerson, type SwayPost, type SwayPostMedia, type SwayProfileType, type SwayWallet } from '../sway/client';
 import { BONDS, INTERESTS, LIMITS, PRACTICES, bondLabel, readAffinity, type Taste } from '../sway/affinity';
 import { questionsFor } from '../sway/questions';
 import { questionsForAdaptive } from '../sway/adaptive';
@@ -2138,6 +2138,247 @@ function LegalConsentScreen({
   );
 }
 
+function TokenWalletModal({
+  onClose,
+  onUpdated,
+}: {
+  onClose: () => void;
+  onUpdated?: (wallet: SwayWallet) => void;
+}) {
+  const [wallet, setWallet] = useState<SwayWallet | null>(null);
+  const [busyPack, setBusyPack] = useState<string>('');
+  const [payoutBusy, setPayoutBusy] = useState(false);
+  const [note, setNote] = useState('');
+
+  useEffect(() => {
+    swayApi.wallet().then(setWallet).catch(() => setNote('No se pudo cargar tu saldo.'));
+  }, []);
+
+  const buy = async (packId: 'small' | 'medium' | 'large') => {
+    if (busyPack) return;
+    setBusyPack(packId);
+    setNote('');
+    try {
+      const res = await swayApi.buyTokens(packId);
+      const next = await swayApi.wallet();
+      setWallet(next);
+      onUpdated?.(res.wallet);
+      setNote(`+${res.pack.tokens} tokens acreditados.`);
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo completar la compra.');
+    } finally {
+      setBusyPack('');
+    }
+  };
+
+  const requestPayout = async () => {
+    if (payoutBusy || !wallet?.canRequestPayout) return;
+    setPayoutBusy(true);
+    setNote('');
+    try {
+      const res = await swayApi.requestPayout();
+      const next = await swayApi.wallet();
+      setWallet(next);
+      onUpdated?.(res.wallet);
+      setNote('Solicitud de retiro registrada.');
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo solicitar el retiro.');
+    } finally {
+      setPayoutBusy(false);
+    }
+  };
+
+  const packs = wallet?.packs || [
+    { id: 'small' as const, label: 'Pequeño', tokens: 100, priceUsd: 9.99, unitPrice: '$0.10' },
+    { id: 'medium' as const, label: 'Medio', tokens: 500, priceUsd: 44.99, unitPrice: '$0.09' },
+    { id: 'large' as const, label: 'Grande', tokens: 1000, priceUsd: 79.99, unitPrice: '$0.08' },
+  ];
+  const earnedUsd = wallet?.earnedUsd ?? 0;
+  const minPayout = wallet?.minPayoutUsd ?? 50;
+  const progress = Math.min(100, Math.round((earnedUsd / minPayout) * 100));
+
+  const modal = (
+    <div
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050d1a]/78 px-4 backdrop-blur-[4px]"
+      role="dialog"
+      aria-modal="true"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[86dvh] w-full max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#5b8fe8]/35 bg-gradient-to-b from-[#132b4d] to-[#0b1d36] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Coins className="h-5 w-5 text-[#6b9eff]" strokeWidth={1.8} />
+            <h2 className="font-sway text-[1.45rem] leading-none">Tokens y saldo</h2>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/25 p-1.5 text-[#e8eef6]/70">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="mt-4 rounded-[1rem] border border-[#5b8fe8]/28 bg-[#0a182e]/80 px-4 py-3">
+          <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#6b9eff]/80">Tu saldo disponible</p>
+          <p className="mt-1 font-sway text-[1.85rem] leading-none text-[#e8eef6]">
+            {wallet ? `${wallet.balance} tokens` : '…'}
+          </p>
+          <p className="mt-1 text-[0.72rem] text-[#e8eef6]/50">1 token ≈ $0.10 USD · Fan Club: 150 tokens / 30 días</p>
+        </div>
+
+        <div className="mt-4">
+          <p className="text-[0.7rem] uppercase tracking-[0.14em] text-[#e8eef6]/55">Comprar paquetes</p>
+          <div className="mt-2 space-y-2">
+            {packs.map((pack) => (
+              <button
+                key={pack.id}
+                type="button"
+                disabled={Boolean(busyPack)}
+                onClick={() => void buy(pack.id)}
+                className="flex w-full items-center justify-between rounded-[0.95rem] border border-[#8aa0bc]/25 bg-[#0f2442]/80 px-3.5 py-3 text-left transition-colors hover:border-[#6b9eff]/60 disabled:opacity-50"
+              >
+                <div>
+                  <p className="text-[0.95rem] font-medium text-[#e8eef6]">{pack.label} · {pack.tokens} tokens</p>
+                  <p className="text-[0.72rem] text-[#e8eef6]/52">{pack.unitPrice} por token</p>
+                </div>
+                <span className="rounded-lg bg-[#2e6fff] px-3 py-1.5 text-[0.84rem] font-medium text-white">
+                  {busyPack === pack.id ? '…' : `$${pack.priceUsd.toFixed(2)}`}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-4 rounded-[1rem] border border-[#8aa0bc]/22 bg-[#0a182e]/70 px-4 py-3">
+          <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#6b9eff]/80">Saldo de creadora</p>
+          <div className="mt-1.5 flex items-baseline justify-between gap-2">
+            <p className="font-sway text-[1.45rem] leading-none text-[#e8eef6]">
+              ${earnedUsd.toFixed(2)} USD
+            </p>
+            <p className="text-[0.74rem] text-[#e8eef6]/58">{wallet?.earnedTokens ?? 0} tokens recibidos</p>
+          </div>
+          <p className="mt-1 text-[0.7rem] text-[#e8eef6]/48">Recibes $0.05 por cada token gastado en tu Fan Club.</p>
+          <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+            <div className="h-full rounded-full bg-[#2e6fff]" style={{ width: `${progress}%` }} />
+          </div>
+          <div className="mt-1.5 flex items-center justify-between text-[0.68rem] text-[#e8eef6]/52">
+            <span>Progreso para retiro</span>
+            <span>Mínimo ${minPayout} USD</span>
+          </div>
+          <button
+            type="button"
+            disabled={!wallet?.canRequestPayout || payoutBusy}
+            onClick={() => void requestPayout()}
+            className="mt-3 flex h-10 w-full items-center justify-center rounded-xl border border-[#5b8fe8]/40 bg-[#152d52] text-[0.84rem] text-[#e8eef6] disabled:opacity-40"
+          >
+            {payoutBusy ? 'Procesando…' : wallet?.canRequestPayout ? 'Solicitar retiro' : `Faltan $${Math.max(0, minPayout - earnedUsd).toFixed(2)} USD para retirar`}
+          </button>
+        </div>
+
+        {note && <p className="mt-3 text-center text-[0.8rem] text-[#a8d4b4]">{note}</p>}
+      </div>
+    </div>
+  );
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
+}
+
+function FanSubscribeModal({
+  creator,
+  onClose,
+  onBuyTokens,
+  onSubscribed,
+}: {
+  creator: SwayPerson;
+  onClose: () => void;
+  onBuyTokens: () => void;
+  onSubscribed: (profile: SwayPerson, wallet: SwayWallet) => void;
+}) {
+  const [balance, setBalance] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const price = creator.fanClubPrice || 150;
+
+  useEffect(() => {
+    swayApi.wallet().then((w) => setBalance(w.balance)).catch(() => setBalance(0));
+  }, []);
+
+  const hasEnough = balance !== null && balance >= price;
+
+  const confirm = async () => {
+    if (busy || !hasEnough) return;
+    setBusy(true);
+    setNote('');
+    try {
+      const res = await swayApi.subscribeFan(creator.id);
+      onSubscribed(res.profile, res.wallet);
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo completar la suscripción.');
+      setBusy(false);
+    }
+  };
+
+  const modal = (
+    <div
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050d1a]/78 px-5 backdrop-blur-[4px]"
+      role="dialog"
+      aria-modal="true"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-sm rounded-[1.25rem] border border-[#5b8fe8]/35 bg-gradient-to-b from-[#132b4d] to-[#0b1d36] px-5 py-6 text-center text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-[#5b8fe8]/45 bg-[#1b3a66] text-[#6b9eff]">
+          <Crown className="h-5 w-5" strokeWidth={1.8} />
+        </div>
+        <h2 className="mt-3 font-sway text-[1.5rem] leading-tight">
+          {creator.isFan ? `Renovar Fan Club de ${creator.alias}` : `Ser fan de ${creator.alias}`}
+        </h2>
+        <p className="mt-2.5 text-[0.86rem] leading-relaxed text-[#e8eef6]/74">
+          Desbloquea todo el contenido marcado como <span className="text-[#e8eef6]">Solo Fans</span> durante 30 días por <span className="font-medium text-[#6b9eff]">{price} tokens</span>.
+        </p>
+
+        <div className="mt-4 rounded-[0.95rem] border border-[#8aa0bc]/22 bg-[#0a182e]/75 px-4 py-2.5 text-[0.82rem] text-[#e8eef6]/80">
+          Tu saldo actual:{' '}
+          <span className="font-medium text-[#e8eef6]">{balance === null ? '…' : `${balance} tokens`}</span>
+        </div>
+
+        {note && <p className="mt-3 text-[0.78rem] text-[#e8a0a0]">{note}</p>}
+
+        <div className="mt-5 space-y-2">
+          {hasEnough ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void confirm()}
+              className="flex h-11 w-full items-center justify-center rounded-xl bg-[#2e6fff] text-[0.95rem] font-medium text-white shadow-[0_8px_22px_rgba(46,111,255,0.38)] disabled:opacity-50"
+            >
+              {busy ? 'Desbloqueando…' : `Confirmar · ${price} tokens`}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onBuyTokens}
+              className="flex h-11 w-full items-center justify-center rounded-xl bg-[#2e6fff] text-[0.95rem] font-medium text-white shadow-[0_8px_22px_rgba(46,111,255,0.38)]"
+            >
+              Comprar tokens
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+            className="flex h-10 w-full items-center justify-center rounded-xl border border-[#8aa0bc]/28 text-[0.86rem] text-[#e8eef6]/75"
+          >
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
+}
+
 function ProfilePhotoPromptModal({
   onLater,
   onSaved,
@@ -2537,6 +2778,8 @@ function ProfileView({
   const [safetyNote, setSafetyNote] = useState('');
   const [safetyBusy, setSafetyBusy] = useState(false);
   const [profileMuted, setProfileMuted] = useState(false);
+  const [walletOpen, setWalletOpen] = useState(false);
+  const [fanModalOpen, setFanModalOpen] = useState(false);
   const conexionesRef = useRef<HTMLDivElement>(null);
   const invitacionesRef = useRef<HTMLDivElement>(null);
   const load = () => swayApi.profile(id).then((next) => {
@@ -2566,6 +2809,8 @@ function ProfileView({
     setSafetyNote('');
     setSafetyBusy(false);
     setProfileMuted(false);
+    setWalletOpen(false);
+    setFanModalOpen(false);
     onOverlayChange?.(false);
     load().catch((err) => {
       setData(null);
@@ -2574,10 +2819,10 @@ function ProfileView({
   }, [id]);
   useEffect(() => {
     onOverlayChange?.(
-      galleryAdd || lightbox != null || faceOpen || verifyInfoOpen || verifyOpen || knowOpen || editEvent != null || createEventOpen || safetyOpen
+      galleryAdd || lightbox != null || faceOpen || verifyInfoOpen || verifyOpen || knowOpen || editEvent != null || createEventOpen || safetyOpen || walletOpen || fanModalOpen
     );
     return () => onOverlayChange?.(false);
-  }, [galleryAdd, lightbox, faceOpen, verifyInfoOpen, verifyOpen, knowOpen, editEvent, createEventOpen, safetyOpen, onOverlayChange]);
+  }, [galleryAdd, lightbox, faceOpen, verifyInfoOpen, verifyOpen, knowOpen, editEvent, createEventOpen, safetyOpen, walletOpen, fanModalOpen, onOverlayChange]);
   useEffect(() => {
     if (panel !== 'posts' || focusPostId == null) return;
     const node = document.getElementById(`sway-post-${focusPostId}`);
@@ -2824,6 +3069,78 @@ function ProfileView({
         />
       )}
 
+      {mine && (
+        <div className="sway-card relative mt-3.5 rounded-[1.05rem] px-4 py-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="inline-flex items-center gap-1.5 text-[0.68rem] tracking-[0.12em] text-[#6b9eff]/80">
+              <Coins className="h-3.5 w-3.5" strokeWidth={1.7} />
+              TOKENS Y FAN CLUB
+            </p>
+            <button
+              type="button"
+              onClick={() => setWalletOpen(true)}
+              className="rounded-lg bg-[#2e6fff] px-3 py-1 text-[0.76rem] font-medium text-white"
+            >
+              Comprar tokens
+            </button>
+          </div>
+          <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+            <div className="rounded-[0.8rem] border border-[#8aa0bc]/18 bg-black/25 px-3 py-2">
+              <p className="text-[0.66rem] text-[#e8eef6]/50">Tu saldo</p>
+              <p className="mt-0.5 font-sway text-[1.25rem] leading-none text-[#e8eef6]">
+                {person.tokenBalance ?? 0} tokens
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setWalletOpen(true)}
+              className="rounded-[0.8rem] border border-[#8aa0bc]/18 bg-black/25 px-3 py-2 text-left"
+            >
+              <p className="text-[0.66rem] text-[#e8eef6]/50">Saldo creadora</p>
+              <p className="mt-0.5 font-sway text-[1.25rem] leading-none text-[#e8eef6]">
+                ${(person.earnedUsd ?? 0).toFixed(2)} <span className="text-[0.7rem] text-[#e8eef6]/50">({person.earnedTokens ?? 0}t)</span>
+              </p>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!mine && (
+        <div className="relative z-10 mt-3.5">
+          {person.isFan ? (
+            <div className="flex items-center justify-between gap-2 rounded-[0.95rem] border border-[#5b8fe8]/40 bg-[#122a4d]/70 px-3.5 py-2.5">
+              <div className="min-w-0">
+                <p className="inline-flex items-center gap-1.5 text-[0.82rem] font-medium text-[#9cc0ff]">
+                  <Crown className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
+                  Fan activo · Solo Fans desbloqueado
+                </p>
+                {person.fanExpiresAt && (
+                  <p className="mt-0.5 text-[0.7rem] text-[#e8eef6]/55">
+                    Vence {new Date(person.fanExpiresAt).toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setFanModalOpen(true)}
+                className="shrink-0 rounded-lg border border-[#5b8fe8]/45 px-2.5 py-1 text-[0.74rem] text-[#e8eef6]/85"
+              >
+                Renovar
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setFanModalOpen(true)}
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-[#2e6fff] text-[0.92rem] font-medium tracking-[0.02em] text-white shadow-[0_8px_22px_rgba(46,111,255,0.3)]"
+            >
+              <Crown className="h-4 w-4" strokeWidth={1.8} />
+              Ser fan · {person.fanClubPrice || 150} tokens (30 días)
+            </button>
+          )}
+        </div>
+      )}
+
       {!mine && status === 'pending_in' && (
         <div className="relative z-10 mt-4 space-y-2.5">
           <p className="text-center text-[0.78rem] tracking-[0.04em] text-[#9bb6e8]/85">Quiere conectar contigo</p>
@@ -3053,6 +3370,7 @@ function ProfileView({
             <div key={post.id} id={`sway-post-${post.id}`} className={focusPostId === post.id ? 'rounded-[1.25rem] ring-1 ring-[#6b9eff]/45' : undefined}>
               <PostCard
                 post={post}
+                onUnlockFan={!mine ? () => setFanModalOpen(true) : undefined}
                 onChange={applyPostChange}
                 onRemove={(postId) => setData({ ...data, posts: data.posts.filter((item) => item.id !== postId) })}
               />
@@ -3312,6 +3630,28 @@ function ProfileView({
       )}
       {faceOpen && !mine && (
         <ProfileFaceLightbox person={person} onClose={() => setFaceOpen(false)} />
+      )}
+      {walletOpen && (
+        <TokenWalletModal
+          onClose={() => setWalletOpen(false)}
+          onUpdated={() => {
+            void load();
+          }}
+        />
+      )}
+      {fanModalOpen && !mine && (
+        <FanSubscribeModal
+          creator={person}
+          onClose={() => setFanModalOpen(false)}
+          onBuyTokens={() => {
+            setFanModalOpen(false);
+            setWalletOpen(true);
+          }}
+          onSubscribed={() => {
+            setFanModalOpen(false);
+            void load();
+          }}
+        />
       )}
       {verifyInfoOpen && mine && (
         <VerifyExplainModal
@@ -4342,12 +4682,14 @@ function PostCard({
   onRemove,
   onHideAuthor,
   onOpen,
+  onUnlockFan,
 }: {
   post: SwayPost;
   onChange: (post: SwayPost) => void;
   onRemove?: (id: number) => void;
   onHideAuthor?: (authorId: number) => void;
   onOpen?: () => void;
+  onUnlockFan?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -4508,6 +4850,12 @@ function PostCard({
           </span>
         </button>
         <div className="flex shrink-0 items-start gap-1.5">
+          {post.visibility === 'fans' && (
+            <span className="inline-flex items-center gap-1 rounded-md border border-[#5b8fe8]/50 bg-[#152d52]/80 px-2 py-1 text-[0.62rem] tracking-[0.12em] text-[#9cc0ff]">
+              <Crown className="h-3 w-3" strokeWidth={1.8} />
+              SOLO FANS
+            </span>
+          )}
           {post.pinned && (
             <span className="inline-flex items-center gap-1 rounded-md border border-[#6b9eff]/55 bg-[#6b9eff]/12 px-2.5 py-1 text-[0.68rem] tracking-[0.14em] text-[#6b9eff]">
               <Pin className="h-3.5 w-3.5" strokeWidth={1.7} fill="currentColor" fillOpacity={0.35} />
@@ -4584,7 +4932,26 @@ function PostCard({
           </>,
           document.body
         )}
-      {media.length === 1 && media[0].kind === 'image' && (
+      {post.locked ? (
+        <div className="mx-3.5 mt-3 rounded-[1rem] border border-[#5b8fe8]/30 bg-gradient-to-b from-[#122848]/90 to-[#0a182e]/95 px-4 py-6 text-center">
+          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-[#5b8fe8]/40 bg-[#1b3a66]/80 text-[#6b9eff]">
+            <Lock className="h-4 w-4" strokeWidth={1.8} />
+          </div>
+          <p className="mt-2.5 font-sway text-[1.25rem] leading-tight text-[#e8eef6]">Contenido Solo Fans</p>
+          <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#e8eef6]/68">
+            Hazte fan de {post.author.alias} por 150 tokens (30 días) para desbloquear todo su contenido exclusivo.
+          </p>
+          <button
+            type="button"
+            onClick={onUnlockFan || onOpen}
+            className="mt-4 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#2e6fff] px-4 text-[0.86rem] font-medium text-white shadow-[0_6px_18px_rgba(46,111,255,0.35)]"
+          >
+            <Crown className="h-3.5 w-3.5" strokeWidth={1.8} />
+            Ser fan · 150 tokens
+          </button>
+        </div>
+      ) : null}
+      {!post.locked && media.length === 1 && media[0].kind === 'image' && (
         <div className="relative mt-3 px-1">
           <img src={media[0].url} alt="" className="max-h-[28rem] w-full rounded-[0.85rem] object-cover" />
           {post.pinned && (
@@ -5328,10 +5695,12 @@ function VisibilityPick({
   value,
   onChange,
   context = 'post',
+  allowFans = false,
 }: {
-  value: 'public' | 'private';
-  onChange: (next: 'public' | 'private') => void;
+  value: 'public' | 'private' | 'fans';
+  onChange: (next: 'public' | 'private' | 'fans') => void;
   context?: 'post' | 'gallery' | 'event';
+  allowFans?: boolean;
 }) {
   const gallery = context === 'gallery';
   const event = context === 'event';
@@ -5382,6 +5751,25 @@ function VisibilityPick({
                 : 'Solo en tu perfil, solo conexiones'}
           </p>
         </button>
+        {allowFans && (
+          <button
+            type="button"
+            onClick={() => onChange('fans')}
+            className={`col-span-2 rounded-[0.95rem] px-3 py-3 text-left transition-shadow ${
+              value === 'fans'
+                ? 'border border-[#5b8fe8]/80 bg-[#152d52]/75 shadow-[0_0_0_1px_rgba(91,143,232,0.3)]'
+                : 'border border-[#8aa0bc]/18 bg-black/25'
+            }`}
+          >
+            <p className="inline-flex items-center gap-1.5 font-sway text-[1.25rem] leading-none text-[#e8eef6]">
+              <Crown className="h-4 w-4 text-[#6b9eff]" strokeWidth={1.7} />
+              Solo Fans
+            </p>
+            <p className="mt-1.5 text-[0.68rem] leading-snug text-[#e8eef6]/58">
+              Exclusivo para fans activos de tu Fan Club (150 tokens / 30 días).
+            </p>
+          </button>
+        )}
       </div>
     </section>
   );
@@ -6044,7 +6432,7 @@ function EventCompose({ mode, onClose, onCreated }: { mode: Mode; onClose: () =>
 function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: SwayPerson; mode: Mode; onClose: () => void; onPosted: () => void }) {
   const [note, setNote] = useState('');
   const [body, setBody] = useState('');
-  const [visibility, setVisibility] = useState<'public' | 'private'>('public');
+  const [visibility, setVisibility] = useState<'public' | 'private' | 'fans'>('public');
   const [media, setMedia] = useState<SwayPostMedia[]>([]);
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
@@ -6101,7 +6489,7 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2"><X className="h-4 w-4" /></button>
         </div>
         <div className="mt-4 space-y-4">
-          <VisibilityPick value={visibility} onChange={setVisibility} />
+          <VisibilityPick value={visibility} onChange={setVisibility} allowFans />
           <div>
             <div className="mb-2 flex items-center justify-between gap-3">
               <p className="text-[0.68rem] tracking-[0.14em] text-[#e8eef6]/45">TEXTO</p>
