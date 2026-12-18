@@ -1054,7 +1054,7 @@ const FAN_CLUB_PRICE_TOKENS = 150;
 const FAN_CLUB_MIN_TOKENS = 50;
 const FAN_CLUB_MAX_TOKENS = 500;
 const EXCLUSIVE_MIN_TOKENS = 20;
-const EXCLUSIVE_MAX_TOKENS = 2000;
+const EXCLUSIVE_MAX_TOKENS = 500;
 const FAN_CLUB_DAYS = 30;
 const CREATOR_USD_PER_TOKEN = 0.05;
 const MIN_PAYOUT_USD = 50;
@@ -1244,6 +1244,22 @@ function seedFanClubDemo(javierId: number | null) {
     }
   }
 
+  const demoFanConfig: { email: string; enabled: number; price: number }[] = [
+    { email: 'felipe@sway.local', enabled: 1, price: 200 },
+    { email: 'valentina@sway.local', enabled: 1, price: 150 },
+    { email: 'sofia@sway.local', enabled: 1, price: 120 },
+    { email: 'camila@sway.local', enabled: 1, price: 100 },
+    { email: 'andres@sway.local', enabled: 1, price: 150 },
+    { email: TEST_EMAIL, enabled: 1, price: 150 },
+  ];
+  for (const cfg of demoFanConfig) {
+    const cid = idOf(cfg.email);
+    if (!cid) continue;
+    db().prepare(
+      'UPDATE profiles SET fan_club_enabled = ?, fan_club_price = CASE WHEN fan_club_price = 150 THEN ? ELSE fan_club_price END WHERE id = ?'
+    ).run(cfg.enabled, cfg.price, cid);
+  }
+
   const exclusives: { email: string; body: string; img: string; price: number }[] = [
     {
       email: 'valentina@sway.local',
@@ -1256,6 +1272,12 @@ function seedFanClubDemo(javierId: number | null) {
       body: 'Foto especial de nuestra escapada — contenido exclusivo individual.',
       img: 'https://picsum.photos/seed/sway-excl-felipe-1/900/1100',
       price: 75,
+    },
+    {
+      email: 'sofia@sway.local',
+      body: 'Retrato íntimo de estudio — contenido exclusivo permanente.',
+      img: 'https://picsum.photos/seed/sway-excl-sofia-1/900/1100',
+      price: 40,
     },
   ];
   for (const ex of exclusives) {
@@ -2679,8 +2701,11 @@ export function mountSway(app: Express) {
     const visible = rows.filter((post) => {
       if (hiddenIds.has(post.id)) return false;
       if (blockedIds.has(post.author_id)) return false;
-      if ((post.visibility || 'public') === 'private') return false;
+      const vis = post.visibility || 'public';
+      // Solo Fans y Exclusivo solo aparecen en el perfil del usuario, no en el feed principal.
+      if (vis === 'fans' || vis === 'exclusive') return false;
       if (post.author_id === me.id) return tab !== 'conexiones' && tab !== 'seguidos';
+      if (vis === 'private') return connectedIds.has(post.author_id);
       const author = rowById(post.author_id);
       if (!author) return false;
       // Público: solo perfiles que el autor eligió en «Busco y soy visible para» (+ prefs del viewer).

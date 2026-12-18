@@ -1677,7 +1677,9 @@ function Card({ person, onOpen }: { person: SwayPerson; onOpen: () => void; show
               <p className="sway-name font-sway text-[1.3rem] leading-[1.12] tracking-[0.01em] text-[#e8eef6]">
                 {person.alias}
               </p>
-              <Checks person={person} compact />
+              <div className="mt-1.5">
+                <Checks person={person} compact />
+              </div>
               <p
                 className={`mt-2 text-[0.8rem] tracking-[0.03em] ${
                   kind.startsWith('Pareja') ? 'text-[#6b9eff]/85' : 'text-[#e8eef6]/58'
@@ -1685,13 +1687,13 @@ function Card({ person, onOpen }: { person: SwayPerson; onOpen: () => void; show
               >
                 {kind}
               </p>
-              <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.72rem] tracking-[0.03em] text-[#e8eef6]/42">
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.74rem] tracking-[0.03em] text-[#e8eef6]/50">
                 <span className="inline-flex items-center gap-1">
                   <MapPin className="h-3 w-3 shrink-0 opacity-75" strokeWidth={1.25} />
                   {person.city}
                 </span>
                 {person.online && (
-                  <span className="inline-flex items-center gap-1 text-[#6ee7a8]">
+                  <span className="inline-flex items-center gap-1 font-medium text-[#6ee7a8]">
                     <span className="h-1.5 w-1.5 rounded-full bg-[#3ddc84]" aria-hidden />
                     Activo
                   </span>
@@ -1703,6 +1705,17 @@ function Card({ person, onOpen }: { person: SwayPerson; onOpen: () => void; show
                 <p className="sway-affinity text-[2.4rem] leading-none tracking-tight">{pct}%</p>
               )}
               <p className="mt-1 text-[0.52rem] tracking-[0.14em] text-[#cfe0ff]/85">AFINIDAD</p>
+              {(() => {
+                const tags = [...(person.styles || []), ...(person.interests || [])]
+                  .filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx)
+                  .slice(0, 2);
+                if (tags.length === 0) return null;
+                return (
+                  <p className="mt-1.5 max-w-[8.5rem] truncate text-[0.68rem] text-[#9cc0ff]/88">
+                    {tags.join(' · ')}
+                  </p>
+                );
+              })()}
             </div>
           </div>
           {topBars.length > 0 && (
@@ -3255,7 +3268,7 @@ function ProfileView({
       )}
 
       {mine && (
-        <div className="mt-5 space-y-4">
+        <div className="mt-6 space-y-5">
           <div className="sway-card relative rounded-[1.15rem] px-4 py-4">
             <div className="flex items-center justify-between gap-3">
               <p className="inline-flex items-center gap-1.5 text-xs font-medium tracking-[0.1em] text-[#6b9eff]">
@@ -4520,8 +4533,8 @@ function GalleryAddSheet({
       setNote(`El texto puede tener hasta ${POST_BODY_MAX} caracteres.`);
       return;
     }
-    if (visibility === 'exclusive' && (!Number.isFinite(priceTokens) || priceTokens < 20 || priceTokens > 2000)) {
-      setNote('El precio del contenido exclusivo debe ser mínimo 20 tokens.');
+    if (visibility === 'exclusive' && (!Number.isFinite(priceTokens) || priceTokens < 20 || priceTokens > 500)) {
+      setNote('El precio del contenido exclusivo debe estar entre 20 y 500 tokens.');
       return;
     }
     setBusy(true);
@@ -4551,8 +4564,8 @@ function GalleryAddSheet({
           <div>
             <p className="text-[0.62rem] tracking-[0.2em] text-[#6b9eff]/85">GALERÍA</p>
             <h2 className="mt-1 font-sway text-[2.35rem] leading-none text-[#e8eef6]">Añadir medios</h2>
-            <p className="mt-2 max-w-[17rem] text-[0.72rem] leading-snug text-[#e8eef6]/45">
-              Máx. 2 fotos o 1 vídeo ≤15 s. Con dos fotos puedes marcar Álbum para que se vean juntas.
+            <p className="mt-2 max-w-[17rem] text-[0.74rem] leading-snug text-[#e8eef6]/50">
+              Máx. 2 fotos o 1 vídeo ({visibility === 'fans' || visibility === 'exclusive' ? '≤60 s en contenido de pago' : '≤15 s'}). Con dos fotos puedes marcar Álbum.
             </p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2">
@@ -4566,7 +4579,14 @@ function GalleryAddSheet({
             <p className="mt-1 text-[0.86rem] text-[#e8eef6]/78">{statusLabel}</p>
           </div>
 
-          <MediaSlots media={media} setMedia={setMedia} reading={reading} setReading={setReading} setNote={setNote} />
+          <MediaSlots
+            media={media}
+            setMedia={setMedia}
+            reading={reading}
+            setReading={setReading}
+            setNote={setNote}
+            maxVideoSeconds={visibility === 'fans' || visibility === 'exclusive' ? 60 : 15}
+          />
 
           <div>
             <div className="mb-2 flex items-center justify-between gap-3">
@@ -6358,18 +6378,18 @@ function VisibilityPick({
         <div className="mt-3 rounded-[0.9rem] border border-[#5b8fe8]/35 bg-[#0a182e]/85 px-3.5 py-3">
           <div className="flex items-center justify-between gap-2">
             <label className="block text-xs font-medium text-[#9cc0ff]">Personalizado</label>
-            <span className="text-[0.7rem] text-[#e8eef6]/55">Mínimo 20 tokens</span>
+            <span className="text-[0.7rem] text-[#e8eef6]/55">Entre 20 y 500 tokens</span>
           </div>
           <div className="mt-2 flex items-center gap-2.5">
             <input
               type="number"
               inputMode="numeric"
               min={20}
-              max={2000}
+              max={500}
               value={priceTokens || ''}
               onChange={(e) => {
                 const raw = e.target.value.replace(/[^\d]/g, '');
-                onPriceChange(raw ? Math.min(2000, Number(raw)) : 0);
+                onPriceChange(raw ? Math.min(500, Number(raw)) : 0);
               }}
               placeholder="Ej. 35"
               aria-label="Precio personalizado en tokens"
@@ -6640,6 +6660,7 @@ function MediaSlots({
   setReading,
   setNote,
   optional,
+  maxVideoSeconds = 15,
 }: {
   media: SwayPostMedia[];
   setMedia: React.Dispatch<React.SetStateAction<SwayPostMedia[]>>;
@@ -6647,13 +6668,15 @@ function MediaSlots({
   setReading: (value: boolean) => void;
   setNote: (value: string) => void;
   optional?: boolean;
+  maxVideoSeconds?: number;
 }) {
   const hasVideo = media.some((item) => item.kind === 'video');
   const photoCount = media.filter((item) => item.kind === 'image').length;
+  const maxBytes = maxVideoSeconds > 15 ? 25 * 1024 * 1024 : 8 * 1024 * 1024;
   const mediaHint = reading
     ? 'Cargando archivo…'
     : hasVideo
-      ? '1 vídeo · máx. 15 s'
+      ? `1 vídeo · máx. ${maxVideoSeconds} s`
       : photoCount > 0
         ? `${photoCount}/2 fotos`
         : optional
@@ -6663,7 +6686,7 @@ function MediaSlots({
   const takeFile = async (file: File | undefined, kind: 'image' | 'video') => {
     setNote('');
     if (!file) return;
-    if (file.size > 8 * 1024 * 1024) {
+    if (file.size > maxBytes) {
       setNote('El archivo es demasiado grande.');
       return;
     }
@@ -6673,14 +6696,14 @@ function MediaSlots({
         return;
       }
       if (hasVideo) {
-        setNote('Solo 1 vídeo (máx. 15 s).');
+        setNote(`Solo 1 vídeo (máx. ${maxVideoSeconds} s).`);
         return;
       }
       setReading(true);
       try {
         const seconds = await videoSeconds(file);
-        if (!Number.isFinite(seconds) || seconds > 15.05) {
-          setNote('El vídeo puede durar hasta 15 segundos.');
+        if (!Number.isFinite(seconds) || seconds > maxVideoSeconds + 0.05) {
+          setNote(`El vídeo puede durar hasta ${maxVideoSeconds} segundos.`);
           return;
         }
         setMedia([{ url: await readAsData(file), kind: 'video' }]);
@@ -6717,8 +6740,8 @@ function MediaSlots({
           <p className="text-[0.68rem] tracking-[0.18em] text-[#e8eef6]/55">
             {optional ? 'MEDIO (OPCIONAL)' : 'MEDIO'}
           </p>
-          <p className="mt-1.5 text-[0.68rem] leading-snug text-[#e8eef6]/40">
-            Máx. 2 fotos o 1 vídeo ≤15 s. Sin mezclar.
+          <p className="mt-1.5 text-[0.68rem] leading-snug text-[#e8eef6]/48">
+            Máx. 2 fotos o 1 vídeo ≤{maxVideoSeconds} s. Sin mezclar.
           </p>
         </div>
         <span className="shrink-0 text-[0.7rem] tabular-nums text-[#e8eef6]/40">{mediaHint}</span>
@@ -7074,8 +7097,8 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
       setNote('Máximo 2 fotos por post.');
       return;
     }
-    if (visibility === 'exclusive' && (!Number.isFinite(priceTokens) || priceTokens < 20 || priceTokens > 2000)) {
-      setNote('El precio del contenido exclusivo debe ser mínimo 20 tokens.');
+    if (visibility === 'exclusive' && (!Number.isFinite(priceTokens) || priceTokens < 20 || priceTokens > 500)) {
+      setNote('El precio del contenido exclusivo debe estar entre 20 y 500 tokens.');
       return;
     }
     setBusy(true);
@@ -7132,6 +7155,7 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
             reading={reading}
             setReading={setReading}
             setNote={setNote}
+            maxVideoSeconds={visibility === 'fans' || visibility === 'exclusive' ? 60 : 15}
           />
           {note && <p className="text-sm text-[#a8c0e0]">{note}</p>}
           <button type="button" className="sway-clay h-12 w-full rounded-2xl" disabled={busy || reading} onClick={() => void publish()}>

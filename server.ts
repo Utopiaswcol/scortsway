@@ -82,7 +82,7 @@ async function startServer() {
     next();
   });
 
-  app.use(express.json({ limit: "20mb" }));
+  app.use(express.json({ limit: "35mb" }));
   mountSway(app);
 
   // API Route: Upload and Sanitize Media (EXIF Purge + WebP + SHA-256)
