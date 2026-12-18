@@ -1225,7 +1225,7 @@ function AffinityQuiz({ guestType, onDone, onGuestDone, onExit }: {
         }}
       />
       <div className="relative pt-10 text-center">
-        <p className="text-[0.72rem] tracking-[0.22em] text-[#8aa0bc]/85">PREGUNTA {step + 1} DE {total}</p>
+        <p className="text-[0.8rem] tracking-[0.2em] text-[#9bb6e8]/90">PREGUNTA {step + 1} DE {total}</p>
         <div className="mx-auto mt-3 h-px w-[88%] overflow-hidden bg-[#8aa0bc]/25">
           <div className="h-full bg-[#6b9eff]/70 transition-[width] duration-500 ease-out" style={{ width: `${Math.max(8, progress * 100)}%` }} />
         </div>
@@ -1233,15 +1233,15 @@ function AffinityQuiz({ guestType, onDone, onGuestDone, onExit }: {
 
       <div
         key={current?.id || step}
-        className={`relative mt-[11%] flex flex-1 flex-col items-center ${phase === 'leaving' ? 'opacity-0 translate-y-[-6px]' : 'opacity-100 translate-y-0'} transition-all duration-[340ms] ease-out`}
+        className={`relative mt-[9%] flex flex-1 flex-col items-center ${phase === 'leaving' ? 'opacity-0 translate-y-[-6px]' : 'opacity-100 translate-y-0'} transition-all duration-[340ms] ease-out`}
       >
         <h1
-          className="max-w-[20rem] text-center font-sway text-[clamp(1.55rem,6.4vw,1.9rem)] font-medium leading-[1.25] tracking-[0.01em] text-[#e8eef6]"
+          className="max-w-[22rem] text-center font-sway text-[clamp(1.65rem,6.8vw,2rem)] font-medium leading-[1.26] tracking-[0.01em] text-[#e8eef6]"
           style={{ textShadow: '0 0 18px rgba(232,238,246,0.18)' }}
         >
           {current?.prompt}
         </h1>
-        <div className="mt-10 flex w-full flex-col items-center gap-3.5">
+        <div className="mt-9 flex w-full flex-col items-center gap-3.5">
           {(current?.options || []).map((label, index) => {
             const on = picked === index;
             return (
@@ -1250,7 +1250,7 @@ function AffinityQuiz({ guestType, onDone, onGuestDone, onExit }: {
                 type="button"
                 disabled={busy}
                 onClick={() => select(index)}
-                className={`sway-select flex min-h-[3.2rem] w-[88%] max-w-[22rem] items-center justify-center px-4 py-3 text-center font-sway text-[0.98rem] leading-snug ${
+                className={`sway-select flex min-h-[3.5rem] w-[92%] max-w-[23rem] items-center justify-center px-5 py-3.5 text-center font-sway text-[1.08rem] leading-snug ${
                   on ? 'sway-select-on' : ''
                 }`}
               >
@@ -1262,7 +1262,7 @@ function AffinityQuiz({ guestType, onDone, onGuestDone, onExit }: {
         {error && <p className="mt-5 text-sm text-[#a8c0e0]">{error}</p>}
       </div>
 
-      <p className="relative mb-8 mt-auto text-center text-[0.78rem] tracking-[0.08em] text-[#8aa0bc]/75">
+      <p className="relative mb-8 mt-auto text-center text-[0.84rem] tracking-[0.06em] text-[#9bb6e8]/80">
         Bloque 1 • Afinidad de estilo
       </p>
     </div>
@@ -7244,19 +7244,19 @@ function AdaptiveFlow({ type, onDone }: { type: ProfilePick; onDone: (profile: S
         }}
       />
       <div className="relative pt-10 text-center">
-        <p className="text-[0.72rem] tracking-[0.22em] text-[#8aa0bc]/85">PREGUNTA {Math.min(step + 1, total)} DE {total}</p>
+        <p className="text-[0.8rem] tracking-[0.2em] text-[#9bb6e8]/90">PREGUNTA {Math.min(step + 1, total)} DE {total}</p>
         <div className="mx-auto mt-3 h-px w-[88%] overflow-hidden bg-[#8aa0bc]/25">
           <div className="h-full bg-[#e8d5c0]/70 transition-[width] duration-500 ease-out" style={{ width: `${Math.max(8, progress * 100)}%` }} />
         </div>
       </div>
       <div
         key={`${current?.key || step}`}
-        className={`relative mt-[11%] flex flex-1 flex-col items-center ${phase === 'leaving' ? 'opacity-0 -translate-y-1.5' : 'opacity-100 translate-y-0'} transition-all duration-[340ms] ease-out`}
+        className={`relative mt-[9%] flex flex-1 flex-col items-center ${phase === 'leaving' ? 'opacity-0 -translate-y-1.5' : 'opacity-100 translate-y-0'} transition-all duration-[340ms] ease-out`}
       >
-        <h1 className="max-w-[20rem] text-center font-sway text-[clamp(1.45rem,6vw,1.85rem)] font-medium leading-[1.28] text-[#e8eef6]" style={{ textShadow: '0 0 18px rgba(232,238,246,0.18)' }}>
+        <h1 className="max-w-[22rem] text-center font-sway text-[clamp(1.6rem,6.5vw,1.95rem)] font-medium leading-[1.28] text-[#e8eef6]" style={{ textShadow: '0 0 18px rgba(232,238,246,0.18)' }}>
           {current?.prompt}
         </h1>
-        {current?.max === 2 && <p className="mt-3 text-[0.78rem] tracking-[0.08em] text-[#8aa0bc]/70">Hasta dos</p>}
+        {current?.max === 2 && <p className="mt-3 text-[0.86rem] tracking-[0.06em] text-[#9bb6e8]/80">Hasta dos</p>}
         <div className="mt-8 flex w-full flex-col items-center gap-3.5">
           {(current?.options || []).map((label) => {
             const on = current?.max === 2 ? picks.includes(label) : (current?.key === 'follow' ? follow === label : women === label);
@@ -7266,7 +7266,7 @@ function AdaptiveFlow({ type, onDone }: { type: ProfilePick; onDone: (profile: S
                 type="button"
                 disabled={busy}
                 onClick={() => (current?.max === 2 ? togglePick(label) : chooseOne(label))}
-                className={`sway-select flex min-h-[3.2rem] w-[88%] max-w-[22rem] items-center justify-center px-4 py-3 text-center font-sway text-[0.98rem] leading-snug ${on ? 'sway-select-on' : ''}`}
+                className={`sway-select flex min-h-[3.5rem] w-[92%] max-w-[23rem] items-center justify-center px-5 py-3.5 text-center font-sway text-[1.08rem] leading-snug ${on ? 'sway-select-on' : ''}`}
               >
                 {label}
               </button>
@@ -7276,7 +7276,7 @@ function AdaptiveFlow({ type, onDone }: { type: ProfilePick; onDone: (profile: S
         {hint && <p className="mt-4 text-sm text-[#a8c0e0]">{hint}</p>}
         {error && <p className="mt-4 text-sm text-[#a8c0e0]">{error}</p>}
         {current?.max === 2 && (
-          <button type="button" disabled={busy || picks.length < 1} onClick={continuePicks} className="sway-select sway-select-on mt-8 flex h-12 w-[88%] max-w-[22rem] items-center justify-center font-sway text-[1.02rem] disabled:opacity-40">
+          <button type="button" disabled={busy || picks.length < 1} onClick={continuePicks} className="sway-select sway-select-on mt-8 flex h-12 w-[92%] max-w-[23rem] items-center justify-center font-sway text-[1.08rem] disabled:opacity-40">
             Continuar
           </button>
         )}
