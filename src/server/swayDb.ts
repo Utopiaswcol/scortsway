@@ -57,6 +57,7 @@ interface ProfileRow {
   partner_email?: string;
   department?: string;
   age_band?: string;
+  couple_composition?: string;
 }
 
 /** Soft onboarding: one quick profile peek on Explore, then complete-profile gate. */
@@ -338,6 +339,7 @@ function migrate() {
   add('interests', "interests TEXT NOT NULL DEFAULT '[]'");
   add('taste_version', 'taste_version INTEGER NOT NULL DEFAULT 0');
   add('profile_type', "profile_type TEXT NOT NULL DEFAULT ''");
+  add('couple_composition', "couple_composition TEXT NOT NULL DEFAULT ''");
   add('partner_alias', "partner_alias TEXT NOT NULL DEFAULT ''");
   add('partner_email', "partner_email TEXT NOT NULL DEFAULT ''");
   add('age_band', "age_band TEXT NOT NULL DEFAULT ''");
@@ -1118,6 +1120,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     alias: row.alias,
     role: row.role,
     profileType: (row.profile_type || '') as ProfileType,
+    coupleComposition: (row.couple_composition || '') as '' | 'hombre_mujer' | 'dos_mujeres' | 'dos_hombres',
     quizDone: row.taste_version >= 2 || (db().prepare('SELECT COUNT(*) AS n FROM affinity_answers WHERE user_id = ? AND block = ?').get(row.id, QUIZ_BLOCK) as { n: number }).n >= 8,
     prefsDone: Boolean(row.prefs_done) && seekGenders.length > 0,
     adaptiveDone: Boolean(row.adaptive_done),
@@ -1501,12 +1504,13 @@ export function mountSway(app: Express) {
     if (!PROFILE_TYPES.includes(type as (typeof PROFILE_TYPES)[number])) {
       return res.status(400).json({ error: 'Elige qué eres antes de crear la cuenta.' });
     }
-    if (type === 'pareja') {
-      const partnerShape = validateNick(partnerNick);
-      if (!partnerShape.ok) return res.status(400).json({ error: partnerShape.message || 'Confirma el nick de pareja.', field: 'partnerNick' });
-      if (nickTaken(partnerNick) || partnerNick.toLowerCase() === nick.toLowerCase()) {
-        return res.status(400).json({ error: 'Ya está en uso', field: 'partnerNick' });
-      }
+    const COUPLE_COMPOSITIONS = ['hombre_mujer', 'dos_mujeres', 'dos_hombres'] as const;
+    const coupleCompositionRaw = String(body.coupleComposition || '').trim().toLowerCase();
+    const coupleComposition = COUPLE_COMPOSITIONS.includes(coupleCompositionRaw as (typeof COUPLE_COMPOSITIONS)[number])
+      ? coupleCompositionRaw
+      : '';
+    if (type === 'pareja' && !coupleComposition) {
+      return res.status(400).json({ error: 'Elige la composición de la pareja.', field: 'coupleComposition' });
     }
     const partnerEmailRaw = String(body.partnerEmail || '').trim();
     let partnerEmail = '';
@@ -1525,6 +1529,13 @@ export function mountSway(app: Express) {
     const partnerAgeBand = String(body.partnerAgeBand || '').trim();
     const bandMap: Record<string, { min: number; max: number }> = {
       '18-24': { min: 18, max: 24 },
+      '25-29': { min: 25, max: 29 },
+      '30-34': { min: 30, max: 34 },
+      '35-39': { min: 35, max: 39 },
+      '40-44': { min: 40, max: 44 },
+      '45-49': { min: 45, max: 49 },
+      '50+': { min: 50, max: 70 },
+      // Legacy ranges kept for compatibility.
       '25-34': { min: 25, max: 34 },
       '35-44': { min: 35, max: 44 },
       '45-54': { min: 45, max: 54 },
@@ -1551,7 +1562,7 @@ export function mountSway(app: Express) {
       return res.status(400).json({ error: 'Completa las preguntas de afinidad antes de crear la cuenta.' });
     }
     const taste = tasteFromAnswers(type as ProfilePick, rawAnswers);
-    const alias = type === 'pareja' ? `${nick} & ${partnerNick}` : nick;
+    const alias = nick;
     const placeLabel = `${city} – ${department}`;
     try {
       const id = insertUser(email.email!, hashPassword(password), 0, {
@@ -1568,7 +1579,7 @@ export function mountSway(app: Express) {
         seek_age_max: 0,
         prefs_done: 0,
         styles: JSON.stringify(taste.styles),
-        bio: type === 'pareja' ? `${nick} y ${partnerNick}. En ${placeLabel}.` : `En ${placeLabel}.`,
+        bio: `En ${placeLabel}.`,
         photo: '',
         affinity: 0,
         axes: '[]',
@@ -1587,11 +1598,12 @@ export function mountSway(app: Express) {
         preview_ids: '[]',
         adaptive_done: 0
       });
-      db().prepare(`UPDATE profiles SET partner_alias = ?, partner_email = ?, age_band = ?, department = ? WHERE id = ?`).run(
-        type === 'pareja' ? partnerNick : '',
+      db().prepare(`UPDATE profiles SET partner_alias = ?, partner_email = ?, age_band = ?, department = ?, couple_composition = ? WHERE id = ?`).run(
+        '',
         type === 'pareja' ? partnerEmail : '',
         ageBandLabel,
         department,
+        type === 'pareja' ? coupleComposition : '',
         id
       );
       const save = db().prepare(`INSERT INTO affinity_answers (user_id, block, q_index, question_id, option_index, option_label)

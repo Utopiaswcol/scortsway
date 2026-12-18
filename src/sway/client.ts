@@ -1,5 +1,7 @@
 export type SwayProfileType = 'hombre' | 'mujer' | 'pareja' | '';
 
+export type SwayCoupleComposition = 'hombre_mujer' | 'dos_mujeres' | 'dos_hombres' | '';
+
 export type SwaySeekGender = 'hombres' | 'mujeres' | 'parejas';
 
 export interface SwayPerson {
@@ -7,6 +9,7 @@ export interface SwayPerson {
   alias: string;
   role: 'solo_male' | 'solo_female' | 'couple';
   profileType: SwayProfileType;
+  coupleComposition?: SwayCoupleComposition;
   quizDone: boolean;
   prefsDone: boolean;
   adaptiveDone: boolean;

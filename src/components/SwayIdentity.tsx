@@ -8,13 +8,23 @@ import { QuitSignupControl } from './QuitSignupControl';
 
 const AGE_BANDS = [
   { id: '18-24', label: '18–24' },
-  { id: '25-34', label: '25–34' },
-  { id: '35-44', label: '35–44' },
-  { id: '45-54', label: '45–54' },
-  { id: '55+', label: '55+' },
+  { id: '25-29', label: '25–29' },
+  { id: '30-34', label: '30–34' },
+  { id: '35-39', label: '35–39' },
+  { id: '40-44', label: '40–44' },
+  { id: '45-49', label: '45–49' },
+  { id: '50+', label: '50+' },
 ] as const;
 
 type AgeBandId = (typeof AGE_BANDS)[number]['id'];
+
+const COUPLE_COMPOSITIONS = [
+  { id: 'hombre_mujer', label: 'Hombre y Mujer' },
+  { id: 'dos_mujeres', label: 'Dos mujeres' },
+  { id: 'dos_hombres', label: 'Dos hombres' },
+] as const;
+
+type CoupleCompositionId = (typeof COUPLE_COMPOSITIONS)[number]['id'];
 
 const quizBackdrop =
   'radial-gradient(ellipse 120% 90% at 8% -10%, rgba(46,111,255,0.34) 0%, rgba(18,40,68,0.2) 34%, transparent 60%), linear-gradient(180deg, #16325a 0%, #122844 28%, #0b1d36 62%, #0a1628 100%)';
@@ -213,6 +223,7 @@ export function SwayIdentity({
   const [showPassword, setShowPassword] = useState(false);
   const [ageBand, setAgeBand] = useState<AgeBandId | ''>('');
   const [partnerAgeBand, setPartnerAgeBand] = useState<AgeBandId | ''>('');
+  const [coupleComposition, setCoupleComposition] = useState<CoupleCompositionId | ''>('');
   const [placeQuery, setPlaceQuery] = useState('');
   const [place, setPlace] = useState<{ m: string; d: string } | null>(null);
   const [attempted, setAttempted] = useState(false);
@@ -262,13 +273,17 @@ export function SwayIdentity({
   const strength = passwordStrength(password);
 
   const ageReady = Boolean(ageBand) && (!couple || Boolean(partnerAgeBand));
+  const compositionReady = !couple || Boolean(coupleComposition);
   const placeReady = Boolean(place);
-  const ready = nickReady && emailReady && passwordReady && ageReady && placeReady && answers.length >= 8;
+  const ready = nickReady && emailReady && passwordReady && compositionReady && ageReady && placeReady && answers.length >= 8;
 
   const ageLabel = (id: AgeBandId | '') => AGE_BANDS.find((item) => item.id === id)?.label || '';
+  const compositionLabel = (id: CoupleCompositionId | '') =>
+    COUPLE_COMPOSITIONS.find((item) => item.id === id)?.label || '';
 
   const soft = {
     nick: !nickReady ? 'Confirma tu Nick para continuar' : '',
+    composition: couple && !coupleComposition ? 'Elige la composición de la pareja' : '',
     email: !emailTrim
       ? 'Escribe tu correo para continuar'
       : !emailValid
@@ -317,6 +332,7 @@ export function SwayIdentity({
         nick: confirmedNick,
         partnerNick: '',
         partnerEmail: couple && showPartnerEmail ? partnerEmailTrim : '',
+        coupleComposition: couple ? coupleComposition : '',
         ageBand,
         partnerAgeBand: couple ? partnerAgeBand : '',
         city: place.m,
@@ -377,6 +393,33 @@ export function SwayIdentity({
           onConfirm={setConfirmedNick}
           invite={invite(soft.nick)}
         />
+
+        {couple && (
+          <div className="w-full">
+            <p className="mb-2.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">COMPOSICIÓN DE LA PAREJA</p>
+            <div className="flex flex-wrap justify-center gap-2">
+              {COUPLE_COMPOSITIONS.map((item) => {
+                const on = coupleComposition === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      softVibrate();
+                      setCoupleComposition(item.id);
+                    }}
+                    className={`sway-select min-h-[2.6rem] px-3.5 py-2 font-sway text-[0.95rem] ${
+                      on ? 'sway-select-on' : ''
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+            <Guide show={Boolean(invite(soft.composition))}>{invite(soft.composition)}</Guide>
+          </div>
+        )}
 
         <div className="w-full space-y-2.5">
           <p className="mb-1 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">CORREO</p>
@@ -537,6 +580,11 @@ export function SwayIdentity({
           <p className="text-center text-[0.78rem] tracking-[0.16em] text-[#d8c4a8]/75">CONFIRMACIÓN</p>
           <div className="space-y-1 text-center font-sway text-[1.05rem] leading-relaxed text-[#e8eef6]/92">
             <p>{nickReady ? confirmedNick : '—'}</p>
+            {couple && (
+              <p className="text-[0.95rem] text-[#e8eef6]/75">
+                {coupleComposition ? `Pareja · ${compositionLabel(coupleComposition)}` : '—'}
+              </p>
+            )}
             <p className="text-[0.95rem] text-[#e8eef6]/75">
               {ageReady
                 ? (couple
@@ -563,6 +611,7 @@ export function SwayIdentity({
           {attempted && !ready && (
             <p className={softHintClass}>
               {soft.nick
+                || soft.composition
                 || soft.email
                 || soft.partnerEmail
                 || soft.password

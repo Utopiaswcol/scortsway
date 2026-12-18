@@ -77,6 +77,97 @@ export const SwayProduct: React.FC = () => {
   /** Soft Explore peek ended: force Completar perfil before more navigation. */
   const [mustComplete, setMustComplete] = useState(false);
 
+  type NavSnapshot = {
+    gate: Gate;
+    tab: MainAppTab;
+    openId: number | null;
+    chatId: number | null;
+    notices: boolean;
+    settings: boolean;
+    sheet: boolean;
+    adaptiveOn: boolean;
+  };
+  const navKeyOf = (s: NavSnapshot) =>
+    `${s.gate}|${s.tab}|${s.openId ?? ''}|${s.chatId ?? ''}|${s.notices ? 1 : 0}|${s.settings ? 1 : 0}|${s.sheet ? 1 : 0}|${s.adaptiveOn ? 1 : 0}`;
+  const navInitRef = useRef(false);
+  const navLastKeyRef = useRef('');
+  const navFromPopRef = useRef(false);
+  const navReplaceNextRef = useRef(false);
+  const navStackRef = useRef<NavSnapshot[]>([]);
+
+  const goBackOr = (fallback: () => void) => {
+    if (navStackRef.current.length > 1) {
+      window.history.back();
+      return;
+    }
+    fallback();
+  };
+
+  useEffect(() => {
+    const snap: NavSnapshot = { gate, tab, openId, chatId, notices, settings, sheet, adaptiveOn };
+    const key = navKeyOf(snap);
+    if (!navInitRef.current) {
+      navInitRef.current = true;
+      navLastKeyRef.current = key;
+      navStackRef.current = [snap];
+      try {
+        window.history.replaceState({ swayNav: 1, idx: 0, snap }, '');
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
+    if (navFromPopRef.current) {
+      navFromPopRef.current = false;
+      navLastKeyRef.current = key;
+      return;
+    }
+    if (key === navLastKeyRef.current) return;
+    navLastKeyRef.current = key;
+    if (navReplaceNextRef.current) {
+      navReplaceNextRef.current = false;
+      navStackRef.current = [snap];
+      try {
+        window.history.replaceState({ swayNav: 1, idx: 0, snap }, '');
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
+    const nextIdx = navStackRef.current.length;
+    navStackRef.current = [...navStackRef.current, snap];
+    try {
+      window.history.pushState({ swayNav: 1, idx: nextIdx, snap }, '');
+    } catch {
+      /* ignore */
+    }
+  }, [gate, tab, openId, chatId, notices, settings, sheet, adaptiveOn]);
+
+  useEffect(() => {
+    const onPop = (event: PopStateEvent) => {
+      const payload = event.state as { swayNav?: number; idx?: number; snap?: NavSnapshot } | null;
+      if (!payload || payload.swayNav !== 1 || !payload.snap) return;
+      const target = payload.snap;
+      const authed = Boolean(loadToken());
+      const nextGate: Gate = !authed && target.gate === 'app' ? 'cover' : target.gate;
+      navFromPopRef.current = true;
+      const idx = typeof payload.idx === 'number' && payload.idx >= 0 ? payload.idx : 0;
+      navStackRef.current = navStackRef.current.slice(0, idx + 1);
+      if (navStackRef.current.length === 0) navStackRef.current = [{ ...target, gate: nextGate }];
+      setChildOverlay(false);
+      setGate(nextGate);
+      setTab(target.tab);
+      setOpenId(target.openId);
+      setChatId(target.chatId);
+      setNotices(target.notices);
+      setSettings(target.settings);
+      setSheet(target.sheet);
+      setAdaptiveOn(target.adaptiveOn);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
   const refreshNoticeUnread = () => {
     if (!loadToken()) {
       setNoticeUnread(0);
@@ -98,6 +189,7 @@ export const SwayProduct: React.FC = () => {
     swayApi.me().then((data) => {
       setMe(data.profile);
       setCanSuper(data.canSuper);
+      navReplaceNextRef.current = true;
       setGate(routeAfterAuth(data.profile, data.canSuper));
       const open = sessionStorage.getItem('sway_preview_open');
       if (
@@ -151,9 +243,11 @@ export const SwayProduct: React.FC = () => {
   const leavePerson = () => {
     // Returning to Explore after the first quick view stays allowed.
     clearPreview();
-    setOpenId(null);
     setChildOverlay(false);
-    setTab('explore');
+    goBackOr(() => {
+      setOpenId(null);
+      setTab('explore');
+    });
   };
 
   const enter = (
@@ -166,6 +260,7 @@ export const SwayProduct: React.FC = () => {
     setError('');
     setDraftType('');
     setDraftAnswers([]);
+    navReplaceNextRef.current = true;
     if (opts?.tab) setTab(opts.tab);
     setGate(routeAfterAuth(session.profile, session.canSuper));
   };
@@ -186,6 +281,7 @@ export const SwayProduct: React.FC = () => {
     setChatId(null);
     try { sessionStorage.removeItem(HONESTY_KEY); } catch { /* ignore */ }
     clearPreview();
+    navReplaceNextRef.current = true;
     setGate('login');
   };
 
@@ -204,7 +300,7 @@ export const SwayProduct: React.FC = () => {
       />
     );
   }
-  if (gate === 'login') return <Login onBack={() => setGate('cover')} onDone={enter} />;
+  if (gate === 'login') return <Login onBack={() => goBackOr(() => setGate('cover'))} onDone={enter} />;
   if (gate === 'who' || (gate === 'identity' && !draftType) || (gate === 'taste' && !me && !draftType)) {
     return (
       <WhoAreYou
@@ -344,6 +440,7 @@ export const SwayProduct: React.FC = () => {
     saveToken('');
     setMe(null);
     setCanSuper(false);
+    navReplaceNextRef.current = true;
     setGate('cover');
     setMode('user');
     setTab('feed');
@@ -370,8 +467,8 @@ export const SwayProduct: React.FC = () => {
           <Chat
             personId={chatId}
             mine={me!.id}
-            onBack={() => setChatId(null)}
-            onGone={() => setChatId(null)}
+            onBack={() => goBackOr(() => setChatId(null))}
+            onGone={() => goBackOr(() => setChatId(null))}
           />
         )}
         {chatId === null && openId !== null && (
@@ -484,7 +581,7 @@ export const SwayProduct: React.FC = () => {
       {notices && (
         <Notices
           onClose={() => {
-            setNotices(false);
+            goBackOr(() => setNotices(false));
             refreshNoticeUnread();
           }}
           onOpen={(id) => {
@@ -502,7 +599,7 @@ export const SwayProduct: React.FC = () => {
       {settings && me && (
         <SettingsScreen
           person={me}
-          onClose={() => setSettings(false)}
+          onClose={() => goBackOr(() => setSettings(false))}
           onProfile={(next) => {
             setMe(next);
             setProfileRev((value) => value + 1);
@@ -514,7 +611,7 @@ export const SwayProduct: React.FC = () => {
         <Compose
           mode={mode}
           person={me}
-          onClose={() => setSheet(false)}
+          onClose={() => goBackOr(() => setSheet(false))}
           onPosted={() => {
             setSheet(false);
             if (sheetOrigin === 'profile') {
@@ -1113,8 +1210,13 @@ function kindOf(role: SwayPerson['role']) {
   return role === 'couple' ? 'Pareja' : role === 'solo_female' ? 'Mujer' : 'Hombre';
 }
 
-function typeLabel(person: Pick<SwayPerson, 'role' | 'profileType'>) {
-  if (person.profileType === 'pareja') return 'Pareja';
+function typeLabel(person: Pick<SwayPerson, 'role' | 'profileType' | 'coupleComposition'>) {
+  if (person.profileType === 'pareja' || person.role === 'couple') {
+    if (person.coupleComposition === 'hombre_mujer') return 'Pareja · Hombre y Mujer';
+    if (person.coupleComposition === 'dos_mujeres') return 'Pareja · Dos mujeres';
+    if (person.coupleComposition === 'dos_hombres') return 'Pareja · Dos hombres';
+    return 'Pareja';
+  }
   if (person.profileType === 'mujer') return 'Mujer';
   if (person.profileType === 'hombre') return 'Hombre';
   return kindOf(person.role);
@@ -1492,7 +1594,7 @@ function Card({ person, onOpen }: { person: SwayPerson; onOpen: () => void; show
               <Checks person={person} compact />
               <p
                 className={`mt-2 text-[0.8rem] tracking-[0.03em] ${
-                  kind === 'Pareja' ? 'text-[#6b9eff]/85' : 'text-[#e8eef6]/58'
+                  kind.startsWith('Pareja') ? 'text-[#6b9eff]/85' : 'text-[#e8eef6]/58'
                 }`}
               >
                 {kind}
@@ -2215,7 +2317,7 @@ function ProfileView({
         )}
         <div className="min-w-0 flex-1 pt-0.5">
           <h1 className="sway-name font-sway text-[2.05rem] leading-[1.1] tracking-[0.01em] text-[#e8eef6]">{person.alias}</h1>
-          <p className={`mt-2 text-[0.88rem] tracking-[0.02em] ${kind === 'Pareja' ? 'text-[#5b8fe8]/85' : 'text-[#e8eef6]/52'}`}>{kind}</p>
+          <p className={`mt-2 text-[0.88rem] tracking-[0.02em] ${kind.startsWith('Pareja') ? 'text-[#5b8fe8]/85' : 'text-[#e8eef6]/52'}`}>{kind}</p>
           <p className="mt-1.5 text-[0.92rem] tracking-[0.02em] text-[#e8eef6]/62">{person.city} · {age}</p>
           <Checks person={person} />
         </div>
