@@ -48,6 +48,7 @@ export interface SwayPerson {
   iKnowThem?: boolean;
   verificationNote: string;
   active: boolean;
+  online?: boolean;
   /** none | pending_out | pending_in | connected */
   connectionStatus: 'none' | 'pending_out' | 'pending_in' | 'connected';
   connected: boolean;
@@ -149,6 +150,7 @@ export interface SwayInboxThread {
   at: string;
   unread: boolean;
   muted?: boolean;
+  online?: boolean;
   affinity: number | null;
 }
 
@@ -425,6 +427,7 @@ export const swayApi = {
       messages: SwayMessage[];
       alias: string;
       photo: string;
+      online?: boolean;
       spamNotice?: boolean;
       muted?: boolean;
       mutedUntil?: string;

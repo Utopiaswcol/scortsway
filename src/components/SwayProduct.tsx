@@ -1685,9 +1685,17 @@ function Card({ person, onOpen }: { person: SwayPerson; onOpen: () => void; show
               >
                 {kind}
               </p>
-              <p className="mt-1.5 inline-flex items-center gap-1 text-[0.72rem] tracking-[0.03em] text-[#e8eef6]/42">
-                <MapPin className="h-3 w-3 shrink-0 opacity-75" strokeWidth={1.25} />
-                {person.city}
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.72rem] tracking-[0.03em] text-[#e8eef6]/42">
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="h-3 w-3 shrink-0 opacity-75" strokeWidth={1.25} />
+                  {person.city}
+                </span>
+                {person.online && (
+                  <span className="inline-flex items-center gap-1 text-[#6ee7a8]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#3ddc84]" aria-hidden />
+                    Activo
+                  </span>
+                )}
               </p>
             </div>
             <div className="shrink-0 self-start pt-0.5 text-right">
@@ -2744,38 +2752,42 @@ function ProfileView({
     <div className="relative px-5 pb-sway-nav pt-5">
       <div className={`pointer-events-none absolute inset-0 sway-type-${tone}`} />
       <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-48" />
-      <div className="absolute right-5 top-5 z-20 flex items-center gap-2">
-        {mine && onSettings && (
-          <button
-            type="button"
-            onClick={onSettings}
-            aria-label="Configuración"
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-[#8aa0bc]/28 text-[#e8eef6]/80"
-          >
-            <Settings className="h-[1.05rem] w-[1.05rem]" strokeWidth={1.6} />
-          </button>
-        )}
-        {!mine && (
-          <button
-            type="button"
-            onClick={() => {
-              setSafetyNote('');
-              setSafetyOpen(true);
-            }}
-            aria-label="Más opciones"
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-[#8aa0bc]/28 text-[#e8eef6]/70"
-          >
-            <MoreHorizontal className="h-[1.05rem] w-[1.05rem]" strokeWidth={1.6} />
-          </button>
-        )}
-        {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
-      </div>
-      {onBack && (
-        <div className="relative mb-3 flex min-h-[2.5rem] items-center pr-24">
-          <button type="button" onClick={onBack} className="text-sm text-[#5b8fe8]">Volver</button>
+      <div className="relative z-20 mb-3 flex min-h-[2.5rem] items-center justify-between gap-2">
+        <div>
+          {onBack && (
+            <button type="button" onClick={onBack} className="text-sm text-[#5b8fe8]">
+              Volver
+            </button>
+          )}
         </div>
-      )}
-      <div className="relative flex gap-4">
+        <div className="flex shrink-0 items-center gap-2">
+          {mine && onSettings && (
+            <button
+              type="button"
+              onClick={onSettings}
+              aria-label="Configuración"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#8aa0bc]/28 text-[#e8eef6]/80"
+            >
+              <Settings className="h-[1.05rem] w-[1.05rem]" strokeWidth={1.6} />
+            </button>
+          )}
+          {!mine && (
+            <button
+              type="button"
+              onClick={() => {
+                setSafetyNote('');
+                setSafetyOpen(true);
+              }}
+              aria-label="Más opciones"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#8aa0bc]/28 text-[#e8eef6]/70"
+            >
+              <MoreHorizontal className="h-[1.05rem] w-[1.05rem]" strokeWidth={1.6} />
+            </button>
+          )}
+          {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
+        </div>
+      </div>
+      <div className="relative flex items-center gap-4">
         {mine ? (
           <OwnProfilePhoto
             person={person}
@@ -2787,17 +2799,17 @@ function ProfileView({
         ) : (
           <Face person={person} size="h-[6.75rem] w-[6.75rem]" onOpen={() => setFaceOpen(true)} />
         )}
-        <div className="min-w-0 flex-1 pt-0.5">
+        <div className="min-w-0 flex-1">
+          <p className={`text-[0.8rem] tracking-[0.04em] ${kind.startsWith('Pareja') ? 'text-[#5b8fe8]/90' : 'text-[#e8eef6]/58'}`}>
+            {kind}
+          </p>
           <h1
-            className={`sway-name truncate font-sway text-[2.05rem] leading-[1.1] tracking-[0.01em] text-[#e8eef6] ${
-              !onBack ? 'pr-[6.25rem]' : ''
-            }`}
+            className="sway-name mt-1 truncate font-sway text-[2rem] leading-[1.12] tracking-[0.01em] text-[#e8eef6]"
             title={person.alias}
           >
             {person.alias}
           </h1>
-          <p className={`mt-2 text-[0.88rem] tracking-[0.02em] ${kind.startsWith('Pareja') ? 'text-[#5b8fe8]/85' : 'text-[#e8eef6]/52'}`}>{kind}</p>
-          <p className="mt-1.5 text-[0.92rem] tracking-[0.02em] text-[#e8eef6]/62">{person.city} · {age}</p>
+          <p className="mt-1.5 text-[0.9rem] tracking-[0.02em] text-[#e8eef6]/62">{person.city} · {age}</p>
           <Checks person={person} />
         </div>
       </div>
@@ -4836,6 +4848,7 @@ function Chat({
   const [lines, setLines] = useState<SwayMessage[]>([]);
   const [alias, setAlias] = useState('');
   const [photo, setPhoto] = useState('');
+  const [online, setOnline] = useState(false);
   const [text, setText] = useState('');
   const [draftMedia, setDraftMedia] = useState<SwayMessageMedia[]>([]);
   const [error, setError] = useState('');
@@ -4858,6 +4871,7 @@ function Chat({
       setLines(data.messages);
       setAlias(data.alias);
       setPhoto(data.photo);
+      setOnline(Boolean(data.online));
       setSpamNotice(Boolean(data.spamNotice));
       setMuted(Boolean(data.muted));
       setThreadMuted(Boolean(data.threadMuted));
@@ -5032,8 +5046,15 @@ function Chat({
               <p className="truncate font-sway text-2xl leading-none">{alias}</p>
               <p className="shrink-0 text-[11px] tabular-nums text-white/40">{text.length}/280</p>
             </div>
-            <p className="mt-1 text-[11px] text-white/45">
-              {threadMuted ? 'Silenciada · toca para opciones' : 'Toca para opciones'}
+            <p className="mt-1 flex items-center gap-1.5 text-[11px] text-white/45">
+              {online && (
+                <span className="inline-flex items-center gap-1 text-[#6ee7a8]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#3ddc84]" aria-hidden />
+                  En línea
+                </span>
+              )}
+              {online && <span className="text-white/25">·</span>}
+              <span>{threadMuted ? 'Silenciada · toca para opciones' : 'Toca para opciones'}</span>
             </p>
           </div>
         </button>
@@ -6340,10 +6361,13 @@ function Inbox({ onOpen, onNotify, noticeUnread = 0 }: { onOpen: (id: number) =>
                     setMenuNote('');
                     setMenuThread(thread);
                   }}
-                  className="min-w-0 truncate text-left font-sway text-[1.2rem] leading-none text-[#e8eef6]"
+                  className="inline-flex min-w-0 items-center gap-1.5 text-left font-sway text-[1.2rem] leading-none text-[#e8eef6]"
                 >
-                  {thread.alias}
-                  {thread.muted ? <span className="ml-2 text-[0.62rem] tracking-[0.04em] text-[#e8eef6]/40">Silenciada</span> : null}
+                  <span className="truncate">{thread.alias}</span>
+                  {thread.online && (
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-[#3ddc84]" title="Activo" aria-label="Activo" />
+                  )}
+                  {thread.muted ? <span className="shrink-0 text-[0.62rem] tracking-[0.04em] text-[#e8eef6]/40">Silenciada</span> : null}
                 </button>
                 {thread.unread && <span className="h-2 w-2 shrink-0 rounded-full bg-[#6b9eff]" />}
               </div>

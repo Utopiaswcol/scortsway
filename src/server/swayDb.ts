@@ -58,6 +58,7 @@ interface ProfileRow {
   department?: string;
   age_band?: string;
   couple_composition?: string;
+  last_active_at?: string;
 }
 
 /** Soft onboarding: one quick profile peek on Explore, then complete-profile gate. */
@@ -340,6 +341,7 @@ function migrate() {
   add('taste_version', 'taste_version INTEGER NOT NULL DEFAULT 0');
   add('profile_type', "profile_type TEXT NOT NULL DEFAULT ''");
   add('couple_composition', "couple_composition TEXT NOT NULL DEFAULT ''");
+  add('last_active_at', "last_active_at TEXT NOT NULL DEFAULT ''");
   add('partner_alias', "partner_alias TEXT NOT NULL DEFAULT ''");
   add('partner_email', "partner_email TEXT NOT NULL DEFAULT ''");
   add('age_band', "age_band TEXT NOT NULL DEFAULT ''");
@@ -1156,6 +1158,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     iKnowThem,
     verificationNote: note,
     active: Boolean(row.active),
+    online: isRecentlyActive(row),
     connectionStatus: link as ConnectionKind,
     connected,
     limited: false,
@@ -1436,11 +1439,35 @@ function packMessage(row: MessageRow, viewerId: number) {
   };
 }
 
+const ACTIVE_WINDOW_MS = 10 * 60 * 1000;
+const touchCache = new Map<number, number>();
+
+function touchActive(id: number) {
+  const now = Date.now();
+  const prev = touchCache.get(id) || 0;
+  if (now - prev < 60_000) return;
+  touchCache.set(id, now);
+  try {
+    db().prepare('UPDATE profiles SET last_active_at = ? WHERE id = ?').run(new Date(now).toISOString(), id);
+  } catch {
+    /* ignore */
+  }
+}
+
+function isRecentlyActive(row: ProfileRow): boolean {
+  if (row.last_active_at) {
+    const ts = Date.parse(row.last_active_at);
+    if (Number.isFinite(ts)) return Date.now() - ts <= ACTIVE_WINDOW_MS;
+  }
+  return Boolean(row.active) && row.id % 3 === 0;
+}
+
 function auth(req: Request, res: Response, next: NextFunction) {
   const id = readToken(req.header('authorization'));
   if (!id) return res.status(401).json({ error: 'Entra de nuevo.' });
   const row = rowById(id);
   if (!row) return res.status(401).json({ error: 'Entra de nuevo.' });
+  touchActive(row.id);
   (req as Request & { sway?: ProfileRow }).sway = row;
   next();
 }
@@ -2790,6 +2817,7 @@ export function mountSway(app: Express) {
       chatOpen: true,
       alias: other.alias,
       photo: other.photo,
+      online: isRecentlyActive(other),
       spamNotice: streak >= SPAM_STREAK,
       muted: limit.muted,
       mutedUntil: limit.mutedUntil,
@@ -3155,6 +3183,7 @@ export function mountSway(app: Express) {
         at: row.at,
         unread,
         muted: isMuted,
+        online: isRecentlyActive(peer),
         affinity: readAffinity(myTaste, tasteOf(peer)).score,
       });
       if (threads.length >= 40) break;
