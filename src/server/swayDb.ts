@@ -627,15 +627,16 @@ const CANON: Record<string, { alias: string; city: string; ageMin: number; ageMa
     ageMin: 43,
     ageMax: 43,
     bio: 'Hombre en Bogotá. Soft swap y cenas con calma. Busco pareja o mujer con acuerdo claro.',
-    photo: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=800&q=80',
+    // Reserved high slots so demo portraits (0–39) never collide with canon.
+    photo: 'https://randomuser.me/api/portraits/men/85.jpg',
     app: 1,
     users: 1
   },
-  'felipe@sway.local': { alias: 'Felipe & Juliana', city: 'Bogotá', ageMin: 32, ageMax: 35, bio: 'Felipe (35) y Juliana (32). Cenas, vino y encuentros privados. La conversación va primero.', photo: 'https://images.unsplash.com/photo-1522529599102-193c0d76b5b6?auto=format&fit=crop&w=800&q=80', app: 1, users: 1 },
-  'valentina@sway.local': { alias: 'Valentina', city: 'Bogotá', ageMin: 29, ageMax: 29, bio: 'Diseñadora. Me gusta la conversación larga y el acuerdo escrito antes de vernos.', photo: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=800&q=80', app: 1, users: 1 },
-  'camila@sway.local': { alias: 'Camila', city: 'Bogotá', ageMin: 31, ageMax: 31, bio: 'Organizo tardes pequeñas en La Candelaria. Poca gente, luz baja, sin apuro.', photo: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=800&q=80', app: 1, users: 0 },
-  'laura@sway.local': { alias: 'Laura & Andrés', city: 'Bogotá', ageMin: 34, ageMax: 38, bio: 'Casa en Chapinero. Cena de ocho, copa de vino, y cada quien decide hasta dónde.', photo: 'https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=800&q=80', app: 1, users: 1 },
-  'andres@sway.local': { alias: 'Andrés', city: 'Bogotá', ageMin: 36, ageMax: 36, bio: 'Perfil todavía sin la verificación de la app. Puede mirar. Escribir espera esa marca.', photo: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=800&q=80', app: 0, users: 1 }
+  'felipe@sway.local': { alias: 'Felipe & Juliana', city: 'Bogotá', ageMin: 32, ageMax: 35, bio: 'Felipe (35) y Juliana (32). Cenas, vino y encuentros privados. La conversación va primero.', photo: 'https://picsum.photos/seed/sway-canon-felipe/800/800', app: 1, users: 1 },
+  'valentina@sway.local': { alias: 'Valentina', city: 'Bogotá', ageMin: 29, ageMax: 29, bio: 'Diseñadora. Me gusta la conversación larga y el acuerdo escrito antes de vernos.', photo: 'https://randomuser.me/api/portraits/women/85.jpg', app: 1, users: 1 },
+  'camila@sway.local': { alias: 'Camila', city: 'Bogotá', ageMin: 31, ageMax: 31, bio: 'Organizo tardes pequeñas en La Candelaria. Poca gente, luz baja, sin apuro.', photo: 'https://randomuser.me/api/portraits/women/86.jpg', app: 1, users: 0 },
+  'laura@sway.local': { alias: 'Laura & Andrés', city: 'Bogotá', ageMin: 34, ageMax: 38, bio: 'Casa en Chapinero. Cena de ocho, copa de vino, y cada quien decide hasta dónde.', photo: 'https://picsum.photos/seed/sway-canon-laura/800/800', app: 1, users: 1 },
+  'andres@sway.local': { alias: 'Andrés', city: 'Bogotá', ageMin: 36, ageMax: 36, bio: 'Perfil todavía sin la verificación de la app. Puede mirar. Escribir espera esa marca.', photo: 'https://randomuser.me/api/portraits/men/86.jpg', app: 0, users: 1 }
 };
 
 function tasteByAlias(alias: string) {
@@ -888,7 +889,7 @@ function furnish() {
     ensurePerson(
       'sofia@sway.local', 'Sofía', 'Medellín', 30, 30,
       'En Medellín. Conversación larga, vino y un acuerdo claro antes de vernos.',
-      'https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?auto=format&fit=crop&w=800&q=80',
+      'https://randomuser.me/api/portraits/women/87.jpg',
       sofiaTaste,
       ['Busca parejas', 'Busca hombres', 'Más de dos, según el momento']
     );
@@ -897,7 +898,7 @@ function furnish() {
     ensurePerson(
       'marina@sway.local', 'Marina & Leo', 'Cali', 33, 36,
       'Pareja en Cali. Casa en calma, los dos participan, y cada quien dice hasta dónde.',
-      'https://images.unsplash.com/photo-1522673607200-164d1b6ce486?auto=format&fit=crop&w=800&q=80',
+      'https://picsum.photos/seed/sway-canon-marina/800/800',
       { ...caliTaste, seeks: ['Mujer', 'Pareja'] },
       ['Mujeres solas', 'Otras parejas', 'Ambos participan']
     );

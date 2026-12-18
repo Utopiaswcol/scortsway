@@ -89,97 +89,19 @@ const COUPLE_NAMES = [
   'Carlos & Manuela', 'Luis & Lorena', 'Pablo & Sara', 'Andrés & Claudia',
 ];
 
-const MALE_PHOTOS = [
-  'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1463453091185-61582044d556?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1539579156438-275a3cb17eea?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1552374196-1ab2a937643c?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1566492031773-4f4e44671857?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1583864697804-e63ff780956b?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1504257432389-52343af06c20?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1496345875659-11f7dd282d1d?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1528892954713-f1a6e0d146e8?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1531427186611-ecfd6d936c79?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1488161628813-04466f872be2?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1499996860823-5214fcc73f3d?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1527980965255-d3b416303d12?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1615109398623-88346a601842?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1618886614638-80e3c103d31a?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1599566150163-29194dcaad36?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1633332755192-727a05c4013d?auto=format&fit=crop&w=800&q=80',
-];
+/** Unique face URLs — never reuse the same portrait across demo profiles. */
+function uniqueFacePhoto(type: ProfileType, slot: number): string {
+  const n = Math.abs(slot) % 100;
+  if (type === 'hombre') return `https://randomuser.me/api/portraits/men/${n}.jpg`;
+  if (type === 'mujer') return `https://randomuser.me/api/portraits/women/${n}.jpg`;
+  // Couples: deterministic unique image per slot (not shared with solo faces).
+  return `https://picsum.photos/seed/sway-couple-${slot}/800/800`;
+}
 
-const FEMALE_PHOTOS = [
-  'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1488426862026-3ee34a7d66df?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1520813792240-56fc4a3765a7?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1502823403499-6ccfcf4fb453?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1525134479668-1bee5c7efb65?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1502685104226-ee32379fefbe?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1548142813-c348350df52b?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1592621385612-4d7129426424?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1607746882042-944635dfe10e?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1619895862022-09114b4ac4b4?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1554151228-14d9def656e4?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1546961329-78bef0414d7c?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1557053910-d9eadeed1c58?auto=format&fit=crop&w=800&q=80',
-];
-
-const COUPLE_PHOTOS = [
-  'https://images.unsplash.com/photo-1522529599102-193c0d76b5b6?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1522673607200-164d1b6ce486?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1511988617509-a57c8a288659?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1529333166437-7750a6dd5a70?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1520763185298-1b434c919102?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1606800052052-a08af8348860?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1529636798458-92182e662485?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1518199266791-5375a83190b7?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1494774157368-9e508b6b7c3a?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1516589091380-5d8e87df6999?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1469371670807-013ccf25f16a?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1474552226712-ac0f0961a954?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1513271778271-3f2f0c0d1e2f?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=800&q=80',
-];
-
-const LIFESTYLE = [
-  'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1519710164239-da123dc03ef4?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1514933651103-005eec06c04b?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1470337458703-46ad1756a187?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1551218808-94e220e084d2?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1559339352-11d035aa65de?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=900&q=80',
-  'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1470337458703-46ad1756a187?auto=format&fit=crop&w=900&q=80',
-  'https://images.unsplash.com/photo-1528605105345-5344ea20e269?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1521017432531-fbd92d768814?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=800&q=80',
-];
+/** Gallery / post extras — also unique per seed so albums don't look cloned. */
+function uniqueScenePhoto(seed: string): string {
+  return `https://picsum.photos/seed/${encodeURIComponent(seed)}/900/900`;
+}
 
 const BIO_OPENERS: Record<ProfileType, string[]> = {
   hombre: [
@@ -313,6 +235,9 @@ export interface DemoSpec {
 export function buildDemoSpecs(): DemoSpec[] {
   const specs: DemoSpec[] = [];
   let nameOffset = 0;
+  let maleSlot = 0;
+  let femaleSlot = 0;
+  let coupleSlot = 0;
   for (const city of CITIES) {
     for (let i = 1; i <= 40; i++) {
       const type: ProfileType = i % 3 === 1 ? 'hombre' : i % 3 === 2 ? 'mujer' : 'pareja';
@@ -331,9 +256,13 @@ export function buildDemoSpecs(): DemoSpec[] {
       const bio = `${pick(BIO_OPENERS[type], variant).replace('{city}', city.name)} ${
         variant % 2 === 0 ? 'Gustos propios y sin prisa.' : 'Cada encuentro es distinto.'
       }`;
-      const photoPool = type === 'hombre' ? MALE_PHOTOS : type === 'mujer' ? FEMALE_PHOTOS : COUPLE_PHOTOS;
-      // Spread faces across the pool so neighboring cards rarely share the same photo.
-      const photo = photoPool[(variant * 3 + i + nameOffset) % photoPool.length];
+      // One unique portrait per profile — never reuse across the demo room.
+      const photo =
+        type === 'hombre'
+          ? uniqueFacePhoto('hombre', maleSlot++)
+          : type === 'mujer'
+            ? uniqueFacePhoto('mujer', femaleSlot++)
+            : uniqueFacePhoto('pareja', coupleSlot++);
       specs.push({
         email: emailFor(city.slug, i, type),
         alias: uniqueAlias,
@@ -366,7 +295,12 @@ function ensurePost(
   const mediaKind = mediaUrl ? 'image' : '';
   const mediaJson = mediaUrl ? JSON.stringify([{ url: mediaUrl, kind: 'image' }]) : '[]';
   const exists = handle.prepare('SELECT id FROM posts WHERE author_id = ? AND body = ?').get(authorId, body) as { id: number } | undefined;
-  if (exists) return exists.id;
+  if (exists) {
+    handle.prepare(
+      'UPDATE posts SET media_url = ?, media_kind = ?, media = ?, visibility = ?, album = ? WHERE id = ?'
+    ).run(mediaUrl, mediaKind, mediaJson, visibility, album, exists.id);
+    return exists.id;
+  }
   return Number(
     handle.prepare(
       'INSERT INTO posts (author_id, body, media_url, media_kind, media, visibility, album) VALUES (?, ?, ?, ?, ?, ?, ?)'
@@ -541,26 +475,26 @@ export function furnishDemoProfiles(handle: DatabaseSync, hooks: DemoSeedHooks) 
     const authorId = idByEmail.get(spec.email);
     if (!authorId) continue;
     const variant = idx;
-    // Varied galleries: some sparse, some rich; always distinct lifestyle shots.
+    // Varied galleries: unique scene seeds so albums aren't cloned.
     const gallery: string[] = [spec.photo];
     const extraCount = variant % 5; // 0..4 extras
     for (let g = 0; g < extraCount; g++) {
-      gallery.push(pick(LIFESTYLE, variant * 2 + g + 1));
+      gallery.push(uniqueScenePhoto(`sway-gal-${authorId}-${g}`));
     }
-    if (variant % 7 === 0) gallery.push(pick(LIFESTYLE, variant + 9));
+    if (variant % 7 === 0) gallery.push(uniqueScenePhoto(`sway-gal-extra-${authorId}`));
     ensureGallery(handle, authorId, [...new Set(gallery)]);
 
     const tag = `${spec.alias.split(/[_\s·]/)[0]} · ${spec.city}`;
     const postA = `${pick(POST_TEXT, variant)} — ${tag}`;
     const postB = `${pick(POST_TEXT, variant + 5)} (${spec.city})`;
-    ensurePost(handle, authorId, postA, variant % 2 === 0 ? pick(LIFESTYLE, variant) : '', 'public');
-    ensurePost(handle, authorId, postB, variant % 3 === 0 ? pick(LIFESTYLE, variant + 4) : '', 'public');
+    ensurePost(handle, authorId, postA, variant % 2 === 0 ? uniqueScenePhoto(`sway-post-a-${authorId}`) : '', 'public');
+    ensurePost(handle, authorId, postB, variant % 3 === 0 ? uniqueScenePhoto(`sway-post-b-${authorId}`) : '', 'public');
     if (variant % 3 === 1) {
       ensurePost(
         handle,
         authorId,
         `Privado · ${tag}: algo solo para quienes ya conectamos.`,
-        pick(LIFESTYLE, variant + 2),
+        uniqueScenePhoto(`sway-post-priv-${authorId}`),
         'private'
       );
     }
@@ -569,7 +503,7 @@ export function furnishDemoProfiles(handle: DatabaseSync, hooks: DemoSeedHooks) 
         handle,
         authorId,
         `Álbum · ${tag}`,
-        pick(LIFESTYLE, variant + 1),
+        uniqueScenePhoto(`sway-post-album-${authorId}`),
         'public',
         1
       );
@@ -600,7 +534,7 @@ export function furnishDemoProfiles(handle: DatabaseSync, hooks: DemoSeedHooks) 
     ensureMessage(handle, idA, idB, lines[0]);
     ensureMessage(handle, idB, idA, lines[1] || 'Me parece bien. Hablemos con calma.');
     if (i % 14 === 0) {
-      const media = JSON.stringify([{ url: pick(LIFESTYLE, i), kind: 'image', blur: true }]);
+      const media = JSON.stringify([{ url: uniqueScenePhoto(`sway-chat-blur-${idA}-${idB}`), kind: 'image', blur: true }]);
       ensureMessage(handle, idA, idB, 'Te comparto una foto en blur hasta que digas.', media, 'delivered', '');
     }
   }
@@ -654,7 +588,7 @@ export function furnishDemoProfiles(handle: DatabaseSync, hooks: DemoSeedHooks) 
     const hostSpec = specs.find((s) => s.city === ev.city && s.type === 'pareja') || specs.find((s) => s.city === ev.city);
     const hostId = hostSpec ? idByEmail.get(hostSpec.email) : allIds[ei];
     if (!hostId) continue;
-    const mediaUrl = pick(LIFESTYLE, ei + 2);
+    const mediaUrl = uniqueScenePhoto(`sway-event-${hostId}-${ei}`);
     ensureEvent(
       hostId, ev.city, ev.title, ev.day, ev.audience, ev.spots, mediaUrl,
       `Plan en ${ev.city}: ambiente sexosfera, poca gente, acuerdo claro. Sin dirección pública.`
@@ -709,7 +643,7 @@ export function enrichTestAccount(
       ensureMessage(handle, viewerId, peerId, lines[1] || 'Me late. Hablemos con calma.');
     }
     if (i % 4 === 0) {
-      const media = JSON.stringify([{ url: pick(LIFESTYLE, i + 3), kind: 'image' }]);
+      const media = JSON.stringify([{ url: uniqueScenePhoto(`sway-chat-test-${peerId}`), kind: 'image' }]);
       ensureMessage(handle, peerId, viewerId, 'Te dejo una foto. Dime si la abrimos.', media, 'delivered', 'pending');
     }
   }
