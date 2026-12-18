@@ -1048,6 +1048,123 @@ function furnish() {
     enrichTestAccount(db(), javier, { upsertConnection }, demoIds);
   }
   seedFanClubDemo(javier);
+  seedDistriSexAccounts();
+}
+
+function seedDistriSexAccounts() {
+  const idOf = (email: string) =>
+    (db().prepare('SELECT id FROM users WHERE email = ?').get(email) as { id: number } | undefined)?.id ?? null;
+
+  const allAudience = JSON.stringify(['hombre', 'mujer', 'pareja']);
+  const accounts: {
+    email: string;
+    alias: string;
+    type: 'hombre' | 'mujer';
+    role: 'solo_male' | 'solo_female';
+    city: string;
+    ageMin: number;
+    ageMax: number;
+    bio: string;
+    photo: string;
+    taste: Taste;
+    posts: { body: string; img: string }[];
+  }[] = [
+    {
+      email: 'distisexmen@sway.com',
+      alias: 'DistriSex Men',
+      type: 'hombre',
+      role: 'solo_male',
+      city: 'Medellín',
+      ageMin: 30,
+      ageMax: 35,
+      bio: 'Buena conversación, vino y conexiones reales sin afán.',
+      photo: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=900&q=80',
+      taste: {
+        role: 'solo_male',
+        seeks: ['Mujer', 'Pareja', 'Hombre'],
+        styles: ['Soft Swap', 'Cena'],
+        bond: 'solo_selectivo',
+        limits: ['Preservativo', 'Derecho a parar', 'Sin fotos'],
+        interests: ['Cena', 'Vino', 'Conversación', 'Música'],
+      },
+      posts: [
+        {
+          body: 'Noche tranquila en Medellín. Abierto a conocer gente con buena energía.',
+          img: 'https://images.unsplash.com/photo-1514933651103-005eec06c04b?auto=format&fit=crop&w=1000&q=80',
+        },
+        {
+          body: 'Vino y buena música para empezar el fin de semana.',
+          img: 'https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?auto=format&fit=crop&w=1000&q=80',
+        },
+      ],
+    },
+    {
+      email: 'distrisexella@sway.com',
+      alias: 'DistriSex Ella',
+      type: 'mujer',
+      role: 'solo_female',
+      city: 'Medellín',
+      ageMin: 27,
+      ageMax: 32,
+      bio: 'Elegante, curiosa y selectiva. Me gustan los planes con química y discreción.',
+      photo: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=900&q=80',
+      taste: {
+        role: 'solo_female',
+        seeks: ['Pareja', 'Hombre', 'Mujer'],
+        styles: ['Soft Swap', 'Cena'],
+        bond: 'unicornio',
+        limits: ['Preservativo', 'Derecho a parar', 'Sin fotos'],
+        interests: ['Cena', 'Vino', 'Arte', 'Conversación'],
+      },
+      posts: [
+        {
+          body: 'Atardecer y copa en la terraza. Buscando planes con buena química.',
+          img: 'https://images.unsplash.com/photo-1519671482749-fd09be7ccebf?auto=format&fit=crop&w=1000&q=80',
+        },
+        {
+          body: 'Un poco de arte y café antes de que caiga la noche.',
+          img: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=1000&q=80',
+        },
+      ],
+    },
+  ];
+
+  for (const acc of accounts) {
+    let uid = idOf(acc.email);
+    if (!uid) {
+      uid = insertUser(
+        acc.email,
+        hashPassword('DistriSex123'),
+        0,
+        person(acc.alias, acc.city, acc.ageMin, acc.ageMax, acc.bio, acc.photo, acc.taste, 1, 0, 1, acc.type)
+      );
+    }
+    db().prepare(
+      `UPDATE profiles SET
+         alias = ?, role = ?, profile_type = ?, city = ?, age_min = ?, age_max = ?, bio = ?,
+         photo = CASE WHEN photo = '' THEN ? ELSE photo END,
+         seeks = ?, styles = ?, bond = ?, limits = ?, interests = ?,
+         seek_genders = ?, visible_to = ?, seek_age_min = 18, seek_age_max = 80,
+         prefs_done = 1, adaptive_done = 1, preview_used = 1, preview_profile_seen = 1,
+         taste_version = 2, active = 1
+       WHERE id = ?`
+    ).run(
+      acc.alias, acc.role, acc.type, acc.city, acc.ageMin, acc.ageMax, acc.bio, acc.photo,
+      JSON.stringify(acc.taste.seeks), JSON.stringify(acc.taste.styles), acc.taste.bond,
+      JSON.stringify(acc.taste.limits), JSON.stringify(acc.taste.interests),
+      allAudience, allAudience, uid
+    );
+    ensureWallet(uid);
+    const existing = (db().prepare('SELECT COUNT(*) AS n FROM posts WHERE author_id = ?').get(uid) as { n: number }).n;
+    if (existing === 0) {
+      for (const item of acc.posts) {
+        const media = JSON.stringify([{ url: item.img, kind: 'image' }]);
+        db().prepare(
+          "INSERT INTO posts (author_id, body, media_url, media_kind, media, visibility, pinned, album, price_tokens) VALUES (?, ?, ?, 'image', ?, 'public', 0, 0, 0)"
+        ).run(uid, item.body, item.img, media);
+      }
+    }
+  }
 }
 
 const FAN_CLUB_PRICE_TOKENS = 150;
