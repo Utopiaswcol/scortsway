@@ -2332,7 +2332,7 @@ function TokenWalletModal({
         </div>
 
         <div className="mt-4 rounded-[1rem] border border-[#8aa0bc]/22 bg-[#0a182e]/70 px-4 py-3">
-          <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#6b9eff]/80">Saldo de creadora</p>
+          <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#6b9eff]/80">Saldo de creador</p>
           <div className="mt-1.5 flex items-baseline justify-between gap-2">
             <p className="font-sway text-[1.45rem] leading-none text-[#e8eef6]">
               ${earnedUsd.toFixed(2)} USD
@@ -2531,6 +2531,247 @@ function MyFansModal({
                 <ChevronRight className="h-4 w-4 shrink-0 text-[#e8eef6]/40" />
               </button>
             ))}
+        </div>
+      </div>
+    </div>
+  );
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
+}
+
+function TokenHistoryModal({ onClose }: { onClose: () => void }) {
+  const [wallet, setWallet] = useState<SwayWallet | null>(null);
+  const [note, setNote] = useState('');
+
+  useEffect(() => {
+    swayApi
+      .wallet()
+      .then(setWallet)
+      .catch(() => setNote('No se pudo cargar el historial de tokens.'));
+  }, []);
+
+  const txs = wallet?.transactions || [];
+  const modal = (
+    <div
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050d1a]/78 px-4 backdrop-blur-[4px]"
+      role="dialog"
+      aria-modal="true"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#5b8fe8]/35 bg-gradient-to-b from-[#132b4d] to-[#0b1d36] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Coins className="h-5 w-5 text-[#6b9eff]" strokeWidth={1.8} />
+            <h2 className="font-sway text-[1.4rem] leading-none">Historial de tokens</h2>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/25 p-1.5 text-[#e8eef6]/70">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <p className="mt-1.5 text-xs text-[#e8eef6]/58">Compras, gastos en contenido, propinas e ingresos por Fan Club.</p>
+
+        {note && <p className="mt-3 text-xs text-[#e8a0a0]">{note}</p>}
+
+        <div className="mt-4 space-y-2">
+          {!wallet && !note && <p className="py-5 text-center text-sm text-[#e8eef6]/50">Cargando…</p>}
+          {wallet && txs.length === 0 && (
+            <p className="rounded-[0.95rem] border border-[#8aa0bc]/18 bg-[#0a182e]/65 px-4 py-5 text-center text-sm text-[#e8eef6]/55">
+              Aún no tienes movimientos de tokens.
+            </p>
+          )}
+          {txs.map((tx) => {
+            const positive = tx.tokens > 0;
+            return (
+              <div
+                key={tx.id}
+                className="flex items-center justify-between gap-3 rounded-[0.9rem] border border-[#8aa0bc]/20 bg-[#0a182e]/75 px-3.5 py-2.5"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs leading-snug text-[#e8eef6]/88">{tx.note || tx.kind}</p>
+                  <p className="mt-0.5 text-[0.68rem] text-[#e8eef6]/45">
+                    {new Date(tx.createdAt).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                  </p>
+                </div>
+                <span className={`shrink-0 text-sm font-medium tabular-nums ${positive ? 'text-[#6ee7a8]' : 'text-[#e8a0a0]'}`}>
+                  {positive ? `+${tx.tokens}t` : `${tx.tokens}t`}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
+}
+
+function PayoutSettingsModal({
+  onClose,
+  onUpdated,
+}: {
+  onClose: () => void;
+  onUpdated?: (wallet: SwayWallet) => void;
+}) {
+  const [wallet, setWallet] = useState<SwayWallet | null>(null);
+  const [method, setMethod] = useState('');
+  const [account, setAccount] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [payoutBusy, setPayoutBusy] = useState(false);
+  const [note, setNote] = useState('');
+
+  useEffect(() => {
+    swayApi
+      .wallet()
+      .then((w) => {
+        setWallet(w);
+        setMethod(w.payoutMethod || '');
+        setAccount(w.payoutAccount || '');
+      })
+      .catch(() => setNote('No se pudo cargar la configuración de retiro.'));
+  }, []);
+
+  const earnedUsd = wallet?.earnedUsd ?? 0;
+  const minPayout = wallet?.minPayoutUsd ?? 50;
+  const progress = Math.min(100, Math.round((earnedUsd / minPayout) * 100));
+  const methods = ['Nequi', 'Daviplata', 'Bancolombia', 'PayPal', 'Cuenta bancaria'];
+
+  const saveMethod = async () => {
+    if (saving) return;
+    setSaving(true);
+    setNote('');
+    try {
+      await swayApi.savePayoutSettings(method, account.trim());
+      const next = await swayApi.wallet();
+      setWallet(next);
+      onUpdated?.(next);
+      setNote('Método de retiro guardado.');
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo guardar el método.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const requestPayout = async () => {
+    if (payoutBusy || !wallet?.canRequestPayout) return;
+    if (!method || account.trim().length < 4) {
+      setNote('Configura primero tu método y cuenta de retiro.');
+      return;
+    }
+    setPayoutBusy(true);
+    setNote('');
+    try {
+      await swayApi.savePayoutSettings(method, account.trim());
+      const res = await swayApi.requestPayout();
+      const next = await swayApi.wallet();
+      setWallet(next);
+      onUpdated?.(res.wallet);
+      setNote('Solicitud de retiro registrada.');
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo solicitar el retiro.');
+    } finally {
+      setPayoutBusy(false);
+    }
+  };
+
+  const modal = (
+    <div
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050d1a]/78 px-4 backdrop-blur-[4px]"
+      role="dialog"
+      aria-modal="true"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[86dvh] w-full max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#5b8fe8]/35 bg-gradient-to-b from-[#132b4d] to-[#0b1d36] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Coins className="h-5 w-5 text-[#6b9eff]" strokeWidth={1.8} />
+            <h2 className="font-sway text-[1.4rem] leading-none">Ajustes de pago / retiro</h2>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/25 p-1.5 text-[#e8eef6]/70">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="mt-4 rounded-[1rem] border border-[#8aa0bc]/22 bg-[#0a182e]/75 px-4 py-3">
+          <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#6b9eff]/80">Saldo de creador</p>
+          <div className="mt-1.5 flex items-baseline justify-between gap-2">
+            <p className="font-sway text-[1.55rem] leading-none text-[#e8eef6]">${earnedUsd.toFixed(2)} USD</p>
+            <p className="text-xs text-[#e8eef6]/58">{wallet?.earnedTokens ?? 0} tokens recibidos</p>
+          </div>
+          <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#1a3356]">
+            <div className="h-full rounded-full bg-[#2e6fff] transition-all" style={{ width: `${progress}%` }} />
+          </div>
+          <p className="mt-1.5 text-[0.72rem] text-[#e8eef6]/58">
+            Progreso hacia el mínimo de retiro: ${earnedUsd.toFixed(2)} / ${minPayout} USD ({progress}%)
+          </p>
+        </div>
+
+        <div className="mt-4 space-y-3">
+          <div>
+            <p className="text-xs font-medium text-[#9cc0ff]">Método de retiro</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {methods.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => {
+                    setMethod(item);
+                    setNote('');
+                  }}
+                  className={`rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
+                    method === item
+                      ? 'border-[#6b9eff] bg-[#2e6fff]/25 text-[#e8eef6]'
+                      : 'border-[#8aa0bc]/25 bg-black/25 text-[#e8eef6]/70'
+                  }`}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs text-[#e8eef6]/75">
+              Número de cuenta, teléfono o correo {method ? `(${method})` : ''}
+            </label>
+            <input
+              type="text"
+              maxLength={120}
+              value={account}
+              onChange={(e) => {
+                setAccount(e.target.value);
+                setNote('');
+              }}
+              placeholder="Ej. 3001234567 o correo@ejemplo.com"
+              className="mt-1.5 h-10 w-full rounded-xl border border-[#6b9eff]/45 bg-[#071326] px-3 text-sm text-[#e8eef6] outline-none placeholder:text-[#e8eef6]/35 focus:border-[#6b9eff]"
+            />
+          </div>
+
+          {note && <p className="text-xs text-[#a8d4b4]">{note}</p>}
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void saveMethod()}
+              className="h-10 flex-1 rounded-xl border border-[#5b8fe8]/45 bg-[#152d52]/80 text-xs font-medium text-[#e8eef6] disabled:opacity-50"
+            >
+              {saving ? 'Guardando…' : 'Guardar método'}
+            </button>
+            <button
+              type="button"
+              disabled={payoutBusy || !wallet?.canRequestPayout}
+              onClick={() => void requestPayout()}
+              className="h-10 flex-1 rounded-xl bg-[#2e6fff] text-xs font-medium text-white disabled:opacity-40"
+            >
+              {payoutBusy ? 'Enviando…' : `Solicitar retiro`}
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -3208,6 +3449,8 @@ function ProfileView({
   const [fanToggleBusy, setFanToggleBusy] = useState(false);
   const [fanToggleNote, setFanToggleNote] = useState('');
   const [gearMenuOpen, setGearMenuOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [payoutOpen, setPayoutOpen] = useState(false);
   const [tipOpen, setTipOpen] = useState(false);
   const [tipNotice, setTipNotice] = useState('');
   const [fanPriceNote, setFanPriceNote] = useState('');
@@ -3516,8 +3759,8 @@ function ProfileView({
       )}
 
       {mine && (
-        <div className="mt-4 space-y-3">
-          <div className="sway-card relative rounded-[1.05rem] px-3.5 py-3">
+        <div className="mt-3 space-y-2.5">
+          <div className="sway-card relative rounded-[1.05rem] px-3.5 py-2.5">
             <div className="flex items-center justify-between gap-2.5">
               <div className="flex items-center gap-3 min-w-0">
                 <button
@@ -3531,8 +3774,8 @@ function ProfileView({
                   </p>
                   <p className="mt-0.5 font-sway text-[1.15rem] leading-none text-[#e8eef6]">
                     {person.tokenBalance ?? 0}t
-                    <span className="ml-2 text-xs font-sans text-[#e8eef6]/60">
-                      · ${(person.earnedUsd ?? 0).toFixed(2)} creadora
+                    <span className="ml-2 text-xs font-sans text-[#e8eef6]/65">
+                      · ${(person.earnedUsd ?? 0).toFixed(2)} ingresos
                     </span>
                   </p>
                 </button>
@@ -3547,7 +3790,7 @@ function ProfileView({
             </div>
           </div>
 
-          <div className="sway-card relative rounded-[1.05rem] px-3.5 py-3">
+          <div className="sway-card relative rounded-[1.05rem] px-3.5 py-2.5">
             <div className="flex items-center justify-between gap-2.5">
               <div className="min-w-0">
                 <p className="inline-flex items-center gap-1.5 text-sm font-medium text-[#e8eef6]">
@@ -3908,20 +4151,20 @@ function ProfileView({
         </div>
       )}
       {mine && (
-        <div className="relative mt-3.5 grid grid-cols-3 gap-2">
+        <div className="relative mt-2.5 grid grid-cols-3 gap-2">
           <button
             type="button"
             onClick={() => {
               setPanel('conexiones');
               setScrollSection('conexiones');
             }}
-            className={`sway-card rounded-[0.85rem] px-2.5 py-2.5 text-left ${panel === 'conexiones' ? 'ring-1 ring-[#6b9eff]/45' : ''}`}
+            className={`sway-card rounded-[0.8rem] px-2.5 py-2 text-left ${panel === 'conexiones' ? 'ring-1 ring-[#6b9eff]/45' : ''}`}
           >
-            <p className="inline-flex items-center gap-1.5 font-sway text-[1.35rem] leading-none text-[#e8eef6]">
+            <p className="inline-flex items-center gap-1.5 font-sway text-[1.3rem] leading-none text-[#e8eef6]">
               <Users className="h-3.5 w-3.5 shrink-0 text-[#6b9eff]" strokeWidth={1.7} />
               {person.connectionsCount ?? connectionsPeople.length}
             </p>
-            <p className="mt-1 truncate text-[0.64rem] tracking-[0.06em] text-[#e8eef6]/58">Conexiones</p>
+            <p className="mt-1 truncate text-[0.64rem] tracking-[0.06em] text-[#e8eef6]/60">Conexiones</p>
           </button>
           <button
             type="button"
@@ -3929,24 +4172,24 @@ function ProfileView({
               setPanel('invitaciones');
               setScrollSection('invitaciones');
             }}
-            className={`sway-card rounded-[0.85rem] px-2.5 py-2.5 text-left ${panel === 'invitaciones' ? 'ring-1 ring-[#6b9eff]/45' : ''}`}
+            className={`sway-card rounded-[0.8rem] px-2.5 py-2 text-left ${panel === 'invitaciones' ? 'ring-1 ring-[#6b9eff]/45' : ''}`}
           >
-            <p className="inline-flex items-center gap-1.5 font-sway text-[1.35rem] leading-none text-[#e8eef6]">
+            <p className="inline-flex items-center gap-1.5 font-sway text-[1.3rem] leading-none text-[#e8eef6]">
               <Bell className="h-3.5 w-3.5 shrink-0 text-[#6b9eff]" strokeWidth={1.7} />
               {person.pendingInvitesCount ?? pendingInvitesPeople.length}
             </p>
-            <p className="mt-1 truncate text-[0.64rem] tracking-[0.06em] text-[#e8eef6]/58">Invitaciones</p>
+            <p className="mt-1 truncate text-[0.64rem] tracking-[0.06em] text-[#e8eef6]/60">Invitaciones</p>
           </button>
           <button
             type="button"
             onClick={() => setMyFansOpen(true)}
-            className="sway-card rounded-[0.85rem] px-2.5 py-2.5 text-left hover:border-[#5b8fe8]/45"
+            className="sway-card rounded-[0.8rem] px-2.5 py-2 text-left hover:border-[#5b8fe8]/45"
           >
-            <p className="inline-flex items-center gap-1.5 font-sway text-[1.35rem] leading-none text-[#e8eef6]">
+            <p className="inline-flex items-center gap-1.5 font-sway text-[1.3rem] leading-none text-[#e8eef6]">
               <Crown className="h-3.5 w-3.5 shrink-0 text-[#6b9eff]" strokeWidth={1.7} />
               {person.fanClubEnabled === false ? 'Off' : (person.fanCount ?? 0)}
             </p>
-            <p className="mt-1 truncate text-[0.64rem] tracking-[0.06em] text-[#9cc0ff]/80">Fans activos</p>
+            <p className="mt-1 truncate text-[0.64rem] tracking-[0.06em] text-[#9cc0ff]/85">Fans activos</p>
           </button>
         </div>
       )}
@@ -4391,7 +4634,7 @@ function ProfileView({
                       type="button"
                       onClick={() => {
                         setGearMenuOpen(false);
-                        setWalletOpen(true);
+                        setHistoryOpen(true);
                       }}
                       className="flex w-full items-center justify-between rounded-xl border border-[#8aa0bc]/20 bg-[#0a182e]/75 px-4 py-3 text-left text-sm text-[#e8eef6] hover:border-[#5b8fe8]/50"
                     >
@@ -4402,7 +4645,7 @@ function ProfileView({
                       type="button"
                       onClick={() => {
                         setGearMenuOpen(false);
-                        setWalletOpen(true);
+                        setPayoutOpen(true);
                       }}
                       className="flex w-full items-center justify-between rounded-xl border border-[#8aa0bc]/20 bg-[#0a182e]/75 px-4 py-3 text-left text-sm text-[#e8eef6] hover:border-[#5b8fe8]/50"
                     >
@@ -4450,6 +4693,17 @@ function ProfileView({
               document.body
             )
           : null)}
+      {historyOpen && mine && <TokenHistoryModal onClose={() => setHistoryOpen(false)} />}
+      {payoutOpen && mine && (
+        <PayoutSettingsModal
+          onClose={() => setPayoutOpen(false)}
+          onUpdated={(w) => {
+            const next = { ...person, tokenBalance: w.balance, earnedTokens: w.earnedTokens, earnedUsd: w.earnedUsd };
+            setData({ ...data, profile: next });
+            onSelf?.(next);
+          }}
+        />
+      )}
       {tipOpen && !mine && (
         <TipTokensModal
           creator={person}

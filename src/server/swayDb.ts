@@ -62,6 +62,8 @@ interface ProfileRow {
   fan_club_price?: number;
   fan_club_enabled?: number;
   fan_club_bio?: string;
+  payout_method?: string;
+  payout_account?: string;
 }
 
 /** Soft onboarding: one quick profile peek on Explore, then complete-profile gate. */
@@ -163,6 +165,8 @@ function db() {
   if (database) return database;
   fs.mkdirSync(dataDir, { recursive: true });
   database = new DatabaseSync(dbPath);
+  database.exec('PRAGMA journal_mode = WAL');
+  database.exec('PRAGMA busy_timeout = 5000');
   database.exec('PRAGMA foreign_keys = ON');
   database.exec(`
     CREATE TABLE IF NOT EXISTS users (
@@ -349,6 +353,8 @@ function migrate() {
   add('fan_club_price', 'fan_club_price INTEGER NOT NULL DEFAULT 150');
   add('fan_club_enabled', 'fan_club_enabled INTEGER NOT NULL DEFAULT 1');
   add('fan_club_bio', "fan_club_bio TEXT NOT NULL DEFAULT ''");
+  add('payout_method', "payout_method TEXT NOT NULL DEFAULT ''");
+  add('payout_account', "payout_account TEXT NOT NULL DEFAULT ''");
   const postCols = new Set(
     (db().prepare('PRAGMA table_info(posts)').all() as { name: string }[]).map((c) => c.name)
   );
@@ -559,6 +565,13 @@ function migrate() {
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       PRIMARY KEY (user_id, post_id)
     );
+    CREATE INDEX IF NOT EXISTS idx_posts_author_created ON posts(author_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_posts_visibility ON posts(visibility);
+    CREATE INDEX IF NOT EXISTS idx_messages_pair ON messages(sender_id, recipient_id);
+    CREATE INDEX IF NOT EXISTS idx_connections_pair ON connections(from_id, to_id, status);
+    CREATE INDEX IF NOT EXISTS idx_fan_memberships_creator ON fan_memberships(creator_id, expires_at);
+    CREATE INDEX IF NOT EXISTS idx_token_tx_user ON token_transactions(user_id, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_payout_creator ON payout_requests(creator_id, id DESC);
   `);
   migrateFollowsToConnections();
   // Legacy follows → connections; keep table shell, clear orphan rows.
@@ -3098,7 +3111,7 @@ export function mountSway(app: Express) {
     db().prepare('INSERT OR IGNORE INTO post_unlocks (user_id, post_id, tokens) VALUES (?, ?, ?)').run(me.id, post.id, price);
     db().prepare(
       "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'post_spend', ?, ?, ?, ?)"
-    ).run(me.id, -price, Number((price * 0.1).toFixed(2)), post.author_id, `Contenido exclusivo de ${author?.alias || 'creadora'}`);
+    ).run(me.id, -price, Number((price * 0.1).toFixed(2)), post.author_id, `Contenido exclusivo de ${author?.alias || 'creador'}`);
     db().prepare(
       "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'post_earn', ?, ?, ?, ?)"
     ).run(post.author_id, price, Number((price * CREATOR_USD_PER_TOKEN).toFixed(2)), me.id, `Desbloqueo exclusivo por ${me.alias}`);
@@ -3132,10 +3145,25 @@ export function mountSway(app: Express) {
       fanClubEnabled: fanClubEnabledOf(me),
       fanClubDays: FAN_CLUB_DAYS,
       creatorUsdPerToken: CREATOR_USD_PER_TOKEN,
+      payoutMethod: String(me.payout_method || ''),
+      payoutAccount: String(me.payout_account || ''),
       packs: TOKEN_PACKS,
       transactions,
       payouts,
     });
+  });
+
+  app.post('/api/sway/payout/settings', auth, (req, res) => {
+    const me = viewer(req);
+    const allowedMethods = ['Nequi', 'Daviplata', 'Bancolombia', 'PayPal', 'Cuenta bancaria', ''];
+    const rawMethod = String(req.body?.method || '').trim();
+    const method = allowedMethods.includes(rawMethod) ? rawMethod : '';
+    const account = String(req.body?.account || '').trim().slice(0, 120);
+    if (method && account.length < 4) {
+      return res.status(400).json({ error: 'Escribe el número o correo de tu método de retiro.' });
+    }
+    db().prepare('UPDATE profiles SET payout_method = ?, payout_account = ? WHERE id = ?').run(method, account, me.id);
+    res.json({ ok: true, payoutMethod: method, payoutAccount: account });
   });
 
   app.post('/api/sway/tokens/buy', auth, (req, res) => {

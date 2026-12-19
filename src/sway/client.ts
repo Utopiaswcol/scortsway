@@ -98,6 +98,8 @@ export interface SwayWallet {
   fanClubPrice?: number;
   fanClubEnabled?: boolean;
   fanClubDays?: number;
+  payoutMethod?: string;
+  payoutAccount?: string;
   creatorUsdPerToken?: number;
   packs?: SwayTokenPack[];
   transactions?: { id: number; kind: string; tokens: number; usdAmount: number; peerId?: number | null; note: string; createdAt: string }[];
@@ -432,6 +434,11 @@ export const swayApi = {
     }),
   requestPayout: () =>
     call<{ ok: boolean; wallet: SwayWallet }>('/api/sway/payout/request', { method: 'POST' }),
+  savePayoutSettings: (method: string, account: string) =>
+    call<{ ok: boolean; payoutMethod: string; payoutAccount: string }>('/api/sway/payout/settings', {
+      method: 'POST',
+      body: JSON.stringify({ method, account }),
+    }),
   updateFanPrice: (price: number, bio?: string) =>
     call<{ ok: boolean; fanClubPrice: number; fanClubBio?: string; profile: SwayPerson }>('/api/sway/account/fan-price', {
       method: 'POST',
