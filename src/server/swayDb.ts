@@ -2054,8 +2054,8 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/signup', (req, res) => {
     const ipHash = hashClientIp(req);
-    const rl = checkRateLimit(`signup:${ipHash}`, 8, 60 * 60 * 1000);
-    if (!rl.ok) {
+    const rl = checkRateLimit('signup', ipHash, 8, 60 * 60 * 1000);
+    if (!rl.allowed) {
       return res.status(429).json({ error: 'Demasiados registros recientes desde esta red. Intenta más tarde.' });
     }
     const body = req.body || {};
@@ -2879,8 +2879,8 @@ export function mountSway(app: Express) {
     const other = rowById(id);
     if (!other || other.suspended || id === me.id) return res.status(400).json({ error: 'No puedes conectar con este perfil.' });
     if (isBlockedEitherWay(me.id, id)) return res.status(403).json({ error: 'No es posible conectar con este perfil.' });
-    const rl = checkRateLimit(`connect:${me.id}`, 30, 15 * 60 * 1000);
-    if (!rl.ok) return res.status(429).json({ error: 'Demasiadas solicitudes de conexión. Espera unos minutos.' });
+    const rl = checkRateLimit('connect', String(me.id), 30, 15 * 60 * 1000);
+    if (!rl.allowed) return res.status(429).json({ error: 'Demasiadas solicitudes de conexión. Espera unos minutos.' });
     const state = connectionState(me.id, id);
     if (state === 'connected' || state === 'pending_out') {
       return res.json({ profile: packPeerProfile(id, me.id) });
@@ -3174,8 +3174,8 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/posts', auth, (req, res) => {
     const me = viewer(req);
-    const rl = checkRateLimit(`post:${me.id}`, 12, 10 * 60 * 1000);
-    if (!rl.ok) {
+    const rl = checkRateLimit('post', String(me.id), 12, 10 * 60 * 1000);
+    if (!rl.allowed) {
       return res.status(429).json({ error: 'Estás publicando muy rápido. Espera unos minutos.' });
     }
     const rawBody = String(req.body?.body || '').trim();

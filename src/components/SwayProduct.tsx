@@ -3585,8 +3585,8 @@ function ProfileView({
     status === 'connected'
       ? 'border-[#6a9e7a]/75 bg-[#1a2a1e]/55 text-[#a8d4b4]'
       : status === 'pending_out'
-        ? 'border-[#5b8fe8]/70 bg-[#152848]/55 text-[#9bb6e8]'
-        : 'sway-outline text-[#e8eef6]';
+        ? 'border-[#6b9eff]/45 bg-[#1a3358]/50 text-[#9cc0ff]'
+        : 'sway-outline bg-transparent text-[#e8eef6]';
   const onConnectTap = async () => {
     if (connectBusy || status === 'pending_in') return;
     setConnectBusy(true);
@@ -4079,7 +4079,7 @@ function ProfileView({
               type="button"
               disabled={connectBusy}
               onClick={() => void onInviteRespond('reject')}
-              className="h-12 rounded-2xl border border-[#3d7eff]/55 bg-[#122844]/45 text-[0.92rem] tracking-[0.04em] text-[#a8c0e0] disabled:opacity-50"
+              className="sway-outline h-12 rounded-2xl text-[0.92rem] tracking-[0.04em] text-[#e8eef6] disabled:opacity-50"
             >
               {connectBusy ? '…' : 'Rechazar'}
             </button>
