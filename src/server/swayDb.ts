@@ -3046,7 +3046,8 @@ export function mountSway(app: Express) {
         return res.status(400).json({ error: `El precio del contenido exclusivo debe estar entre ${EXCLUSIVE_MIN_TOKENS} y ${EXCLUSIVE_MAX_TOKENS} tokens.` });
       }
     }
-    const sanitized = sanitizePostMedia(req.body?.media, req.body?.mediaUrl, req.body?.mediaKind);
+    const maxPhotos = visibility === 'fans' || visibility === 'exclusive' ? 3 : 2;
+    const sanitized = sanitizePostMedia(req.body?.media, req.body?.mediaUrl, req.body?.mediaKind, maxPhotos);
     if (sanitized.ok === false) return res.status(400).json({ error: sanitized.error });
     const media = sanitized.media;
     if (media.length === 0 && body.length < 2) {
@@ -3124,7 +3125,8 @@ export function mountSway(app: Express) {
     ).all(me.id);
     res.json({
       ...w,
-      fanClubPrice: FAN_CLUB_PRICE_TOKENS,
+      fanClubPrice: fanClubPriceOf(me),
+      fanClubEnabled: fanClubEnabledOf(me),
       fanClubDays: FAN_CLUB_DAYS,
       creatorUsdPerToken: CREATOR_USD_PER_TOKEN,
       packs: TOKEN_PACKS,
@@ -4013,7 +4015,8 @@ function parseEventMedia(event: {
 function sanitizePostMedia(
   rawMedia: unknown,
   legacyUrl?: unknown,
-  legacyKind?: unknown
+  legacyKind?: unknown,
+  maxPhotos = MAX_POST_PHOTOS
 ): { ok: true; media: PostMediaItem[] } | { ok: false; error: string } {
   let raw: unknown = rawMedia;
   if (raw == null && legacyUrl) {
@@ -4023,7 +4026,7 @@ function sanitizePostMedia(
   }
   if (raw == null) return { ok: true, media: [] };
   if (!Array.isArray(raw)) return { ok: false, error: 'El medio del post no es válido.' };
-  if (raw.length > MAX_POST_PHOTOS) return { ok: false, error: 'Máximo 2 fotos o 1 vídeo.' };
+  if (raw.length > maxPhotos) return { ok: false, error: `Máximo ${maxPhotos} fotos o 1 vídeo.` };
   const media: PostMediaItem[] = [];
   let hasVideo = false;
   let hasImage = false;
@@ -4050,7 +4053,7 @@ function sanitizePostMedia(
     media.push({ url, kind });
   }
   if (hasVideo && media.length !== 1) return { ok: false, error: 'Exactamente 1 vídeo por post.' };
-  if (hasImage && media.length > MAX_POST_PHOTOS) return { ok: false, error: 'Máximo 2 fotos por post.' };
+  if (hasImage && media.length > maxPhotos) return { ok: false, error: `Máximo ${maxPhotos} fotos por post.` };
   return { ok: true, media };
 }
 

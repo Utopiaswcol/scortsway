@@ -649,6 +649,7 @@ export const SwayProduct: React.FC = () => {
               onNotify={() => setNotices(true)}
               noticeUnread={noticeUnread}
               onSettings={() => setSettings(true)}
+              onLogout={logout}
             />
           </div>
         )}
@@ -2278,7 +2279,13 @@ function TokenWalletModal({
           <p className="mt-1 font-sway text-[1.85rem] leading-none text-[#e8eef6]">
             {wallet ? `${wallet.balance} tokens` : '…'}
           </p>
-          <p className="mt-1 text-[0.72rem] text-[#e8eef6]/50">1 token ≈ $0.10 USD · Fan Club: 150 tokens / 30 días</p>
+          <p className="mt-1 text-[0.72rem] text-[#e8eef6]/55">1 token ≈ $0.10 USD</p>
+          <p className="mt-1.5 inline-flex items-center gap-1.5 text-[0.78rem] font-medium text-[#9cc0ff]">
+            <Crown className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
+            {wallet?.fanClubEnabled === false
+              ? 'Fan Club desactivado'
+              : `Tu Fan Club: ${wallet?.fanClubPrice ?? 150} tokens / ${wallet?.fanClubDays ?? 30} días`}
+          </p>
         </div>
 
         <div className="mt-4">
@@ -2967,6 +2974,7 @@ function ProfileView({
   onNotify,
   noticeUnread = 0,
   onSettings,
+  onLogout,
 }: {
   id: number;
   mode: Mode;
@@ -2982,6 +2990,7 @@ function ProfileView({
   onNotify?: () => void;
   noticeUnread?: number;
   onSettings?: () => void;
+  onLogout?: () => void;
 }) {
   const [data, setData] = useState<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; saved: SwayPost[]; chatOpen: boolean } | null>(null);
   const [panel, setPanel] = useState<'posts' | 'galeria' | 'eventos' | 'gusta' | 'guardados' | 'conexiones' | 'invitaciones'>('posts');
@@ -3016,6 +3025,8 @@ function ProfileView({
   const [fanPriceDraft, setFanPriceDraft] = useState('150');
   const [fanPriceBusy, setFanPriceBusy] = useState(false);
   const [fanToggleBusy, setFanToggleBusy] = useState(false);
+  const [fanToggleNote, setFanToggleNote] = useState('');
+  const [gearMenuOpen, setGearMenuOpen] = useState(false);
   const [fanPriceNote, setFanPriceNote] = useState('');
   const conexionesRef = useRef<HTMLDivElement>(null);
   const invitacionesRef = useRef<HTMLDivElement>(null);
@@ -3247,10 +3258,21 @@ function ProfileView({
           )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          {mine && (
+            <button
+              type="button"
+              onClick={() => setWalletOpen(true)}
+              aria-label="Tokens y saldo"
+              className="inline-flex h-9 items-center gap-1 rounded-full border border-[#5b8fe8]/40 bg-[#122844]/80 px-2.5 text-xs font-medium tabular-nums text-[#e8eef6]"
+            >
+              <Coins className="h-3.5 w-3.5 text-[#6b9eff]" strokeWidth={1.8} />
+              {person.tokenBalance ?? 0}t
+            </button>
+          )}
           {mine && onSettings && (
             <button
               type="button"
-              onClick={onSettings}
+              onClick={() => setGearMenuOpen(true)}
               aria-label="Configuración"
               className="flex h-10 w-10 items-center justify-center rounded-full border border-[#8aa0bc]/28 text-[#e8eef6]/80"
             >
@@ -3382,7 +3404,12 @@ function ProfileView({
                       const res = await swayApi.updateFanClub(next);
                       setData({ ...data, profile: res.profile });
                       onSelf?.(res.profile);
-                      if (!next) setFanPriceEditing(false);
+                      if (!next) {
+                        setFanPriceEditing(false);
+                        setFanToggleNote('Los fans actuales mantendrán el acceso hasta que termine su membresía.');
+                      } else {
+                        setFanToggleNote('');
+                      }
                     } catch {
                       // ignore
                     } finally {
@@ -3403,6 +3430,12 @@ function ProfileView({
                 </button>
               </div>
             </div>
+
+            {(fanToggleNote || person.fanClubEnabled === false) && (
+              <p className="mt-2 text-[0.72rem] leading-snug text-[#9bb6e8]/80">
+                {fanToggleNote || 'Los fans actuales mantendrán el acceso hasta que termine su membresía.'}
+              </p>
+            )}
 
             {person.fanClubEnabled !== false && fanPriceEditing && (
               <div className="mt-3 rounded-[0.9rem] border border-[#5b8fe8]/30 bg-[#0a182e]/85 px-3.5 py-3">
@@ -3654,7 +3687,10 @@ function ProfileView({
             }}
             className={`sway-card rounded-[0.85rem] px-2.5 py-2.5 text-left ${panel === 'conexiones' ? 'ring-1 ring-[#6b9eff]/45' : ''}`}
           >
-            <p className="font-sway text-[1.35rem] leading-none text-[#e8eef6]">{person.connectionsCount ?? connectionsPeople.length}</p>
+            <p className="inline-flex items-center gap-1.5 font-sway text-[1.35rem] leading-none text-[#e8eef6]">
+              <Users className="h-3.5 w-3.5 shrink-0 text-[#6b9eff]" strokeWidth={1.7} />
+              {person.connectionsCount ?? connectionsPeople.length}
+            </p>
             <p className="mt-1 truncate text-[0.64rem] tracking-[0.06em] text-[#e8eef6]/58">Conexiones</p>
           </button>
           <button
@@ -3665,7 +3701,10 @@ function ProfileView({
             }}
             className={`sway-card rounded-[0.85rem] px-2.5 py-2.5 text-left ${panel === 'invitaciones' ? 'ring-1 ring-[#6b9eff]/45' : ''}`}
           >
-            <p className="font-sway text-[1.35rem] leading-none text-[#e8eef6]">{person.pendingInvitesCount ?? pendingInvitesPeople.length}</p>
+            <p className="inline-flex items-center gap-1.5 font-sway text-[1.35rem] leading-none text-[#e8eef6]">
+              <Bell className="h-3.5 w-3.5 shrink-0 text-[#6b9eff]" strokeWidth={1.7} />
+              {person.pendingInvitesCount ?? pendingInvitesPeople.length}
+            </p>
             <p className="mt-1 truncate text-[0.64rem] tracking-[0.06em] text-[#e8eef6]/58">Invitaciones</p>
           </button>
           <button
@@ -3673,7 +3712,8 @@ function ProfileView({
             onClick={() => setMyFansOpen(true)}
             className="sway-card rounded-[0.85rem] px-2.5 py-2.5 text-left hover:border-[#5b8fe8]/45"
           >
-            <p className="inline-flex items-center gap-1 font-sway text-[1.35rem] leading-none text-[#e8eef6]">
+            <p className="inline-flex items-center gap-1.5 font-sway text-[1.35rem] leading-none text-[#e8eef6]">
+              <Crown className="h-3.5 w-3.5 shrink-0 text-[#6b9eff]" strokeWidth={1.7} />
               {person.fanClubEnabled === false ? 'Off' : (person.fanCount ?? 0)}
             </p>
             <p className="mt-1 truncate text-[0.64rem] tracking-[0.06em] text-[#9cc0ff]/80">Fans activos</p>
@@ -4075,6 +4115,97 @@ function ProfileView({
           onOpenPerson={(personId) => onOpen?.(personId)}
         />
       )}
+      {gearMenuOpen && mine &&
+        (typeof document !== 'undefined'
+          ? createPortal(
+              <div
+                className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050d1a]/78 px-4 backdrop-blur-[4px]"
+                role="dialog"
+                aria-modal="true"
+                onClick={() => setGearMenuOpen(false)}
+              >
+                <div
+                  className="w-full max-w-sm rounded-[1.25rem] border border-[#5b8fe8]/35 bg-gradient-to-b from-[#132b4d] to-[#0b1d36] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <Settings className="h-4 w-4 text-[#6b9eff]" strokeWidth={1.8} />
+                      <h2 className="font-sway text-[1.35rem] leading-none">Configuración</h2>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setGearMenuOpen(false)}
+                      aria-label="Cerrar"
+                      className="rounded-full border border-[#8aa0bc]/25 p-1.5 text-[#e8eef6]/70"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <div className="mt-4 space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGearMenuOpen(false);
+                        setWalletOpen(true);
+                      }}
+                      className="flex w-full items-center justify-between rounded-xl border border-[#8aa0bc]/20 bg-[#0a182e]/75 px-4 py-3 text-left text-sm text-[#e8eef6] hover:border-[#5b8fe8]/50"
+                    >
+                      <span>Historial de tokens</span>
+                      <ChevronRight className="h-4 w-4 text-[#e8eef6]/45" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGearMenuOpen(false);
+                        setWalletOpen(true);
+                      }}
+                      className="flex w-full items-center justify-between rounded-xl border border-[#8aa0bc]/20 bg-[#0a182e]/75 px-4 py-3 text-left text-sm text-[#e8eef6] hover:border-[#5b8fe8]/50"
+                    >
+                      <span>Ajustes de pago / retiro</span>
+                      <ChevronRight className="h-4 w-4 text-[#e8eef6]/45" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGearMenuOpen(false);
+                        setMyFansOpen(true);
+                      }}
+                      className="flex w-full items-center justify-between rounded-xl border border-[#8aa0bc]/20 bg-[#0a182e]/75 px-4 py-3 text-left text-sm text-[#e8eef6] hover:border-[#5b8fe8]/50"
+                    >
+                      <span>Mi Club de Fans</span>
+                      <ChevronRight className="h-4 w-4 text-[#e8eef6]/45" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGearMenuOpen(false);
+                        onSettings?.();
+                      }}
+                      className="flex w-full items-center justify-between rounded-xl border border-[#8aa0bc]/20 bg-[#0a182e]/75 px-4 py-3 text-left text-sm text-[#e8eef6] hover:border-[#5b8fe8]/50"
+                    >
+                      <span>Ajustes y Privacidad</span>
+                      <ChevronRight className="h-4 w-4 text-[#e8eef6]/45" />
+                    </button>
+                    {onLogout && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGearMenuOpen(false);
+                          onLogout();
+                        }}
+                        className="flex w-full items-center justify-between rounded-xl border border-[#e8a0a0]/35 bg-[#2a1218]/65 px-4 py-3 text-left text-sm text-[#e8a0a0]"
+                      >
+                        <span>Cerrar sesión</span>
+                        <ChevronRight className="h-4 w-4 text-[#e8a0a0]/60" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>,
+              document.body
+            )
+          : null)}
       {exclusivePost && (
         <ExclusiveUnlockModal
           post={exclusivePost}
@@ -4541,8 +4672,9 @@ function GalleryAddSheet({
       setNote('Exactamente 1 vídeo.');
       return;
     }
-    if (photoCount > 2) {
-      setNote('Máximo 2 fotos.');
+    const maxPhotos = visibility === 'fans' || visibility === 'exclusive' ? 3 : 2;
+    if (photoCount > maxPhotos) {
+      setNote(`Máximo ${maxPhotos} fotos.`);
       return;
     }
     if (asAlbum && photoCount !== 2) {
@@ -4586,7 +4718,9 @@ function GalleryAddSheet({
             <p className="text-[0.62rem] tracking-[0.2em] text-[#6b9eff]/85">GALERÍA</p>
             <h2 className="mt-1 font-sway text-[2.35rem] leading-none text-[#e8eef6]">Añadir medios</h2>
             <p className="mt-2 max-w-[17rem] text-[0.74rem] leading-snug text-[#e8eef6]/50">
-              Máx. 2 fotos o 1 vídeo ({visibility === 'fans' || visibility === 'exclusive' ? '≤60 s en contenido de pago' : '≤15 s'}). Con dos fotos puedes marcar Álbum.
+              {visibility === 'fans' || visibility === 'exclusive'
+                ? 'Máx. 3 fotos o 1 vídeo ≤60 s en contenido de pago. Sin mezclar.'
+                : 'Máx. 2 fotos o 1 vídeo ≤15 s. Con dos fotos puedes marcar Álbum.'}
             </p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2">
@@ -4606,6 +4740,7 @@ function GalleryAddSheet({
             reading={reading}
             setReading={setReading}
             setNote={setNote}
+            maxPhotos={visibility === 'fans' || visibility === 'exclusive' ? 3 : 2}
             maxVideoSeconds={visibility === 'fans' || visibility === 'exclusive' ? 60 : 15}
           />
 
@@ -6711,6 +6846,7 @@ function MediaSlots({
   setReading,
   setNote,
   optional,
+  maxPhotos = 2,
   maxVideoSeconds = 15,
 }: {
   media: SwayPostMedia[];
@@ -6719,6 +6855,7 @@ function MediaSlots({
   setReading: (value: boolean) => void;
   setNote: (value: string) => void;
   optional?: boolean;
+  maxPhotos?: number;
   maxVideoSeconds?: number;
 }) {
   const hasVideo = media.some((item) => item.kind === 'video');
@@ -6729,7 +6866,7 @@ function MediaSlots({
     : hasVideo
       ? `1 vídeo · máx. ${maxVideoSeconds} s`
       : photoCount > 0
-        ? `${photoCount}/2 fotos`
+        ? `${photoCount}/${maxPhotos} fotos`
         : optional
           ? 'Sin medio · opcional'
           : 'Sin medio';
@@ -6766,17 +6903,17 @@ function MediaSlots({
       return;
     }
     if (hasVideo) {
-      setNote('Fotos o vídeo, no los dos. Máx. 2 fotos o 1 vídeo.');
+      setNote(`Fotos o vídeo, no los dos. Máx. ${maxPhotos} fotos o 1 vídeo.`);
       return;
     }
-    if (photoCount >= 2) {
-      setNote('Máximo 2 fotos.');
+    if (photoCount >= maxPhotos) {
+      setNote(`Máximo ${maxPhotos} fotos.`);
       return;
     }
     setReading(true);
     try {
       const url = await readAsData(file);
-      setMedia((prev) => [...prev.filter((item) => item.kind === 'image'), { url, kind: 'image' }].slice(0, 2));
+      setMedia((prev) => [...prev.filter((item) => item.kind === 'image'), { url, kind: 'image' }].slice(0, maxPhotos));
     } catch (err) {
       setNote(err instanceof Error ? err.message : 'No se pudo leer el archivo.');
     } finally {
@@ -6792,7 +6929,7 @@ function MediaSlots({
             {optional ? 'MEDIO (OPCIONAL)' : 'MEDIO'}
           </p>
           <p className="mt-1.5 text-[0.68rem] leading-snug text-[#e8eef6]/48">
-            Máx. 2 fotos o 1 vídeo ≤{maxVideoSeconds} s. Sin mezclar.
+            Máx. {maxPhotos} fotos o 1 vídeo ≤{maxVideoSeconds} s. Sin mezclar.
           </p>
         </div>
         <span className="shrink-0 text-[0.7rem] tabular-nums text-[#e8eef6]/40">{mediaHint}</span>
@@ -6832,13 +6969,13 @@ function MediaSlots({
           </div>
         )}
         <div className="flex gap-2">
-          <label className={`sway-select flex h-11 flex-1 items-center justify-center font-sway text-[0.98rem] ${hasVideo || photoCount >= 2 ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}>
-            {photoCount > 0 ? `Foto ${photoCount}/2` : 'Fotos'}
+          <label className={`sway-select flex h-11 flex-1 items-center justify-center font-sway text-[0.98rem] ${hasVideo || photoCount >= maxPhotos ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}>
+            {photoCount > 0 ? `Foto ${photoCount}/${maxPhotos}` : 'Fotos'}
             <input
               type="file"
               accept="image/*"
               className="sr-only"
-              disabled={hasVideo || photoCount >= 2}
+              disabled={hasVideo || photoCount >= maxPhotos}
               onChange={(event) => { void takeFile(event.target.files?.[0], 'image'); event.target.value = ''; }}
             />
           </label>
@@ -7144,8 +7281,9 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
       setNote('Exactamente 1 vídeo por post.');
       return;
     }
-    if (photoCount > 2) {
-      setNote('Máximo 2 fotos por post.');
+    const maxPhotos = visibility === 'fans' || visibility === 'exclusive' ? 3 : 2;
+    if (photoCount > maxPhotos) {
+      setNote(`Máximo ${maxPhotos} fotos por post.`);
       return;
     }
     if (visibility === 'exclusive' && (!Number.isFinite(priceTokens) || priceTokens < 20 || priceTokens > 500)) {
@@ -7206,6 +7344,7 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
             reading={reading}
             setReading={setReading}
             setNote={setNote}
+            maxPhotos={visibility === 'fans' || visibility === 'exclusive' ? 3 : 2}
             maxVideoSeconds={visibility === 'fans' || visibility === 'exclusive' ? 60 : 15}
           />
           {note && <p className="text-sm text-[#a8c0e0]">{note}</p>}

@@ -95,6 +95,7 @@ export interface SwayWallet {
   minPayoutUsd: number;
   canRequestPayout: boolean;
   fanClubPrice?: number;
+  fanClubEnabled?: boolean;
   fanClubDays?: number;
   creatorUsdPerToken?: number;
   packs?: SwayTokenPack[];
