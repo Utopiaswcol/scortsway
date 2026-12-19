@@ -1,3 +1,5 @@
+import { cityName } from './cityName';
+
 export type ColombiaPlace = { m: string; d: string };
 export const COLOMBIA_PLACES: ColombiaPlace[] = [
   { m: 'Medellín', d: 'Antioquia' },
@@ -1166,7 +1168,10 @@ function foldPlace(value: string) {
 }
 
 export function formatPlace(place: { m: string; d: string }) {
-  return `${place.m} – ${place.d}`;
+  const cleanM = cityName(place.m) || place.m;
+  const cleanD = cityName(place.d) || place.d;
+  if (foldPlace(cleanM) === foldPlace(cleanD)) return cleanM;
+  return `${cleanM} – ${place.d}`;
 }
 
 export function searchColombiaPlaces(query: string, limit = 8): { m: string; d: string; hint?: string }[] {

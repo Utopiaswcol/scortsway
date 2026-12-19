@@ -2815,20 +2815,38 @@ export function mountSway(app: Express) {
     const blockedIds = new Set(
       (db().prepare('SELECT blocked_id AS id FROM blocks WHERE blocker_id = ?').all(me.id) as { id: number }[]).map((row) => row.id)
     );
+    const paidCountByAuthor = new Map<number, number>();
     const visible = rows.filter((post) => {
       if (hiddenIds.has(post.id)) return false;
       if (blockedIds.has(post.author_id)) return false;
       const vis = post.visibility || 'public';
-      // Solo Fans y Exclusivo solo aparecen en el perfil del usuario, no en el feed principal.
-      if (vis === 'fans' || vis === 'exclusive') return false;
-      if (post.author_id === me.id) return tab !== 'conexiones' && tab !== 'seguidos';
+      const isPaid = vis === 'fans' || vis === 'exclusive';
+      if (post.author_id === me.id) {
+        if (tab === 'conexiones' || tab === 'seguidos') return false;
+        if (isPaid) {
+          const count = paidCountByAuthor.get(post.author_id) || 0;
+          if (count >= 1) return false;
+          paidCountByAuthor.set(post.author_id, count + 1);
+        }
+        return true;
+      }
       if (vis === 'private') return connectedIds.has(post.author_id);
       const author = rowById(post.author_id);
       if (!author) return false;
-      // Público: solo perfiles que el autor eligió en «Busco y soy visible para» (+ prefs del viewer).
+      // Público y de pago: solo perfiles compatibles en «Busco y soy visible para» (+ prefs del viewer).
       if (!canSeePublicInFeed(author, me)) return false;
-      if (tab === 'conexiones' || tab === 'seguidos') return connectedIds.has(post.author_id);
-      return connectedIds.has(post.author_id) || readAffinity(tasteOf(me), tasteOf(author)).score >= 70;
+      const allowed =
+        tab === 'conexiones' || tab === 'seguidos'
+          ? connectedIds.has(post.author_id)
+          : connectedIds.has(post.author_id) || readAffinity(tasteOf(me), tasteOf(author)).score >= 70;
+      if (!allowed) return false;
+      if (isPaid) {
+        // Máximo 1 post de Solo Fans o Exclusivo por usuario en el feed principal.
+        const count = paidCountByAuthor.get(post.author_id) || 0;
+        if (count >= 1) return false;
+        paidCountByAuthor.set(post.author_id, count + 1);
+      }
+      return true;
     });
     res.json({ posts: visible.map((post) => postCard(post, me.id)), canHost });
   });

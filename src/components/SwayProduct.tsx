@@ -115,6 +115,16 @@ export const SwayProduct: React.FC = () => {
   const navFromPopRef = useRef(false);
   const navReplaceNextRef = useRef(false);
   const navStackRef = useRef<NavSnapshot[]>([]);
+  const navCurrentSnapRef = useRef<NavSnapshot>({
+    gate: 'cover',
+    tab: 'explore',
+    openId: null,
+    chatId: null,
+    notices: false,
+    settings: false,
+    sheet: false,
+    adaptiveOn: false,
+  });
 
   const goBackOr = (fallback: () => void) => {
     if (navStackRef.current.length > 1) {
@@ -126,13 +136,16 @@ export const SwayProduct: React.FC = () => {
 
   useEffect(() => {
     const snap: NavSnapshot = { gate, tab, openId, chatId, notices, settings, sheet, adaptiveOn };
+    navCurrentSnapRef.current = snap;
     const key = navKeyOf(snap);
     if (!navInitRef.current) {
       navInitRef.current = true;
       navLastKeyRef.current = key;
       navStackRef.current = [snap];
       try {
-        window.history.replaceState({ swayNav: 1, idx: 0, snap }, '');
+        // Sentinel entry prevents Android hardware Back from exiting the app or opening an external browser.
+        window.history.replaceState({ swayNav: 1, sentinel: true, idx: -1 }, '');
+        window.history.pushState({ swayNav: 1, idx: 0, snap }, '');
       } catch {
         /* ignore */
       }
@@ -165,14 +178,10 @@ export const SwayProduct: React.FC = () => {
   }, [gate, tab, openId, chatId, notices, settings, sheet, adaptiveOn]);
 
   useEffect(() => {
-    const onPop = (event: PopStateEvent) => {
-      const payload = event.state as { swayNav?: number; idx?: number; snap?: NavSnapshot } | null;
-      if (!payload || payload.swayNav !== 1 || !payload.snap) return;
-      const target = payload.snap;
+    const applySnap = (target: NavSnapshot, idx: number) => {
       const authed = Boolean(loadToken());
       const nextGate: Gate = !authed && target.gate === 'app' ? 'cover' : target.gate;
       navFromPopRef.current = true;
-      const idx = typeof payload.idx === 'number' && payload.idx >= 0 ? payload.idx : 0;
       navStackRef.current = navStackRef.current.slice(0, idx + 1);
       if (navStackRef.current.length === 0) navStackRef.current = [{ ...target, gate: nextGate }];
       setChildOverlay(false);
@@ -184,6 +193,32 @@ export const SwayProduct: React.FC = () => {
       setSettings(target.settings);
       setSheet(target.sheet);
       setAdaptiveOn(target.adaptiveOn);
+    };
+
+    const onPop = (event: PopStateEvent) => {
+      const payload = event.state as { swayNav?: number; sentinel?: boolean; idx?: number; snap?: NavSnapshot } | null;
+      if (payload && payload.swayNav === 1 && !payload.sentinel && payload.snap) {
+        const idx = typeof payload.idx === 'number' && payload.idx >= 0 ? payload.idx : 0;
+        applySnap(payload.snap, idx);
+        return;
+      }
+      // Caught the root sentinel or an unknown history state: stay inside the app!
+      const cur = navCurrentSnapRef.current;
+      const hasOverlay = Boolean(cur.openId || cur.chatId || cur.notices || cur.settings || cur.sheet || cur.adaptiveOn);
+      const fallbackSnap: NavSnapshot =
+        cur.gate === 'app' && (hasOverlay || cur.tab !== 'explore')
+          ? { gate: 'app', tab: 'explore', openId: null, chatId: null, notices: false, settings: false, sheet: false, adaptiveOn: false }
+          : cur.gate !== 'app' && cur.gate !== 'cover'
+            ? { ...cur, gate: 'cover' }
+            : cur;
+      try {
+        window.history.pushState({ swayNav: 1, idx: 0, snap: fallbackSnap }, '');
+      } catch {
+        /* ignore */
+      }
+      if (navKeyOf(fallbackSnap) !== navKeyOf(cur)) {
+        applySnap(fallbackSnap, 0);
+      }
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -2076,7 +2111,10 @@ function LegalConsentScreen({
         ))}
       </div>
 
-      <div className="mt-auto pt-8">
+      <div className="mt-auto pt-6">
+        <p className="mb-3.5 text-center text-[0.78rem] leading-relaxed text-[#9bb6e8]/80">
+          Tus datos están protegidos. Solo se usan para mejorar tu experiencia y la afinidad dentro de sexosfera.
+        </p>
         <button
           type="button"
           disabled={!allAccepted}
@@ -3504,14 +3542,16 @@ function ProfileView({
               )}
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={() => setFanModalOpen(true)}
-              className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-[#2e6fff] text-[0.92rem] font-medium tracking-[0.02em] text-white shadow-[0_8px_22px_rgba(46,111,255,0.3)]"
-            >
-              <Crown className="h-4 w-4" strokeWidth={1.8} />
-              Ser fan · {person.fanClubPrice || 150} tokens (30 días)
-            </button>
+            <div className="flex justify-start">
+              <button
+                type="button"
+                onClick={() => setFanModalOpen(true)}
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#2e6fff] px-4 text-[0.82rem] font-medium tracking-[0.01em] text-white shadow-[0_6px_16px_rgba(46,111,255,0.28)]"
+              >
+                <Crown className="h-3.5 w-3.5" strokeWidth={1.8} />
+                Ser fan · {person.fanClubPrice || 150}t / 30d
+              </button>
+            </div>
           )}
         </div>
       )}

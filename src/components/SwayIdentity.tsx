@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { swayApi, type SwaySession } from '../sway/client';
+import { cityName } from '../sway/cityName';
 import { formatPlace, searchColombiaPlaces } from '../sway/colombiaPlaces';
 import { validateNick } from '../sway/nickRules';
 import { passwordStrength, validatePassword } from '../sway/passwordRules';
@@ -281,6 +282,15 @@ export function SwayIdentity({
   const compositionLabel = (id: CoupleCompositionId | '') =>
     COUPLE_COMPOSITIONS.find((item) => item.id === id)?.label || '';
 
+  const coupleAgeLabels: [string, string] =
+    coupleComposition === 'hombre_mujer'
+      ? ['Hombre · Rango de edad', 'Mujer · Rango de edad']
+      : coupleComposition === 'dos_mujeres'
+        ? ['Mujer 1 · Rango de edad', 'Mujer 2 · Rango de edad']
+        : coupleComposition === 'dos_hombres'
+          ? ['Hombre 1 · Rango de edad', 'Hombre 2 · Rango de edad']
+          : ['Integrante 1 · Rango de edad', 'Integrante 2 · Rango de edad'];
+
   const soft = {
     nick: !nickReady ? 'Confirma tu Nick para continuar' : '',
     composition: couple && !coupleComposition ? 'Elige la composición de la pareja' : '',
@@ -301,8 +311,8 @@ export function SwayIdentity({
       : !passwordsMatch
         ? 'Las claves deben coincidir'
         : '',
-    age: !ageBand ? (couple ? 'Elige el rango de edad 1' : 'Elige tu rango de edad') : '',
-    partnerAge: couple && !partnerAgeBand ? 'Elige el rango de edad 2' : '',
+    age: !ageBand ? (couple ? `Elige ${coupleAgeLabels[0]}` : 'Elige tu rango de edad') : '',
+    partnerAge: couple && !partnerAgeBand ? `Elige ${coupleAgeLabels[1]}` : '',
     place: !place ? 'Selecciona tu ciudad o municipio' : '',
   };
 
@@ -513,7 +523,7 @@ export function SwayIdentity({
         </div>
 
         <AgePicker
-          label={couple ? 'RANGO DE EDAD 1' : 'RANGO DE EDAD'}
+          label={couple ? coupleAgeLabels[0] : 'RANGO DE EDAD'}
           value={ageBand}
           onChange={setAgeBand}
           invite={invite(soft.age)}
@@ -521,7 +531,7 @@ export function SwayIdentity({
 
         {couple && (
           <AgePicker
-            label="RANGO DE EDAD 2"
+            label={coupleAgeLabels[1]}
             value={partnerAgeBand}
             onChange={setPartnerAgeBand}
             invite={invite(soft.partnerAge)}
@@ -539,7 +549,7 @@ export function SwayIdentity({
               }}
               className="sway-select sway-select-on flex h-12 w-full items-center justify-center px-4 text-center font-sway text-[1rem]"
             >
-              {formatPlace(place)}
+              {cityName(place.m)}
             </button>
           ) : (
             <>
@@ -586,10 +596,10 @@ export function SwayIdentity({
                   {coupleComposition ? `Pareja · ${compositionLabel(coupleComposition)}` : 'Composición: —'}
                 </p>
                 <p className="text-[0.9rem] text-[#e8eef6]/72">
-                  Rango de edad 1: {ageBand ? ageLabel(ageBand) : '—'}
+                  {coupleAgeLabels[0]}: {ageBand ? ageLabel(ageBand) : '—'}
                 </p>
                 <p className="text-[0.9rem] text-[#e8eef6]/72">
-                  Rango de edad 2: {partnerAgeBand ? ageLabel(partnerAgeBand) : '—'}
+                  {coupleAgeLabels[1]}: {partnerAgeBand ? ageLabel(partnerAgeBand) : '—'}
                 </p>
               </>
             ) : (
@@ -597,7 +607,7 @@ export function SwayIdentity({
                 {ageBand ? ageLabel(ageBand) : '—'}
               </p>
             )}
-            <p className="text-[0.94rem] text-[#e8eef6]/75">{place ? formatPlace(place) : '—'}</p>
+            <p className="text-[0.94rem] text-[#e8eef6]/75">{place ? cityName(place.m) : '—'}</p>
           </div>
 
           {submitHint && <p className={softHintClass}>{submitHint}</p>}
