@@ -1887,45 +1887,49 @@ function PlanSeekControl({
           {note}
         </p>
       )}
-      {confirm && (
-        <div className="fixed inset-0 z-50 mx-auto flex max-w-md items-end bg-black/70" role="dialog" aria-modal="true">
-          <div className="sway-card w-full rounded-t-[1.35rem] border border-[#8aa0bc]/22 px-5 pb-8 pt-5">
-            <p className="text-[0.68rem] tracking-[0.12em] text-[#6b9eff]/80">CONFIRMAR</p>
-            <p className="mt-2 font-sway text-[1.55rem] leading-none text-[#e8eef6]">
-              {confirm === 'off'
-                ? '¿Apagar busca plan?'
-                : confirm === 'hoy'
-                  ? '¿Buscar plan para hoy?'
-                  : '¿Buscar plan esta semana?'}
-            </p>
-            <p className="mt-3 text-sm leading-relaxed text-[#e8eef6]/62">
-              {confirm === 'off'
-                ? 'Se quita el aviso de tu perfil y de Explorar.'
-                : confirm === 'hoy'
-                  ? 'Quedará marcado «Buscando plan: Hoy» en tu perfil y en Explorar hasta el final del día (Bogotá).'
-                  : 'Quedará marcado «Buscando plan: Esta semana» en tu perfil y en Explorar hasta el domingo (Bogotá).'}
-            </p>
-            <div className="mt-5 grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => setConfirm(null)}
-                className="sway-outline h-12 rounded-2xl disabled:opacity-50"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void apply(confirm === 'off' ? '' : confirm)}
-                className="sway-clay h-12 rounded-2xl disabled:opacity-50"
-              >
-                {busy ? '…' : 'Confirmar'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {confirm &&
+        (typeof document !== 'undefined'
+          ? createPortal(
+              <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/72 px-4" role="dialog" aria-modal="true">
+                <div className="sway-card w-full max-w-sm rounded-[1.35rem] border border-[#8aa0bc]/25 px-5 py-5">
+                  <p className="text-[0.68rem] tracking-[0.12em] text-[#6b9eff]/80">CONFIRMAR</p>
+                  <p className="mt-2 font-sway text-[1.55rem] leading-none text-[#e8eef6]">
+                    {confirm === 'off'
+                      ? '¿Apagar busca plan?'
+                      : confirm === 'hoy'
+                        ? '¿Buscar plan para hoy?'
+                        : '¿Buscar plan esta semana?'}
+                  </p>
+                  <p className="mt-3 text-sm leading-relaxed text-[#e8eef6]/68">
+                    {confirm === 'off'
+                      ? 'Se quita el aviso de tu perfil y de Explorar.'
+                      : confirm === 'hoy'
+                        ? 'Quedará marcado «Buscando plan: Hoy» en tu perfil y en Explorar hasta el final del día (Bogotá).'
+                        : 'Quedará marcado «Buscando plan: Esta semana» en tu perfil y en Explorar hasta el domingo (Bogotá).'}
+                  </p>
+                  <div className="mt-5 grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setConfirm(null)}
+                      className="sway-outline h-11 rounded-2xl disabled:opacity-50"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void apply(confirm === 'off' ? '' : confirm)}
+                      className="sway-clay h-11 rounded-2xl disabled:opacity-50"
+                    >
+                      {busy ? '…' : 'Confirmar'}
+                    </button>
+                  </div>
+                </div>
+              </div>,
+              document.body
+            )
+          : null)}
     </div>
   );
 }
@@ -2901,9 +2905,9 @@ function KnowPersonSheet({
       setBusy(false);
     }
   };
-  return (
-    <div className="fixed inset-0 z-50 mx-auto flex max-w-md items-end bg-black/70" role="dialog" aria-modal="true">
-      <div className="sway-card w-full rounded-t-[1.35rem] border border-[#8aa0bc]/22 px-5 pb-8 pt-5">
+  const modal = (
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/72 px-4 backdrop-blur-[3px]" role="dialog" aria-modal="true">
+      <div className="sway-card max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-[1.35rem] border border-[#8aa0bc]/25 px-5 py-5">
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
             <p className="text-[0.68rem] tracking-[0.12em] text-[#5b9aff]/80">COMUNIDAD</p>
@@ -2916,7 +2920,7 @@ function KnowPersonSheet({
         <p className="rounded-2xl border border-[#5b9aff]/35 bg-[#122844]/55 px-3.5 py-3 text-sm leading-relaxed text-[#e8eef6]/82">
           {COMMUNITY_CLAUSE}
         </p>
-        <p className="mt-3 text-[0.72rem] leading-relaxed text-[#e8eef6]/45">
+        <p className="mt-3 text-[0.72rem] leading-relaxed text-[#e8eef6]/50">
           Esto no es el ✅ oficial. Es una afirmación tuya visible como «Conocido por la comunidad».
         </p>
         <label className="mt-4 flex items-start gap-2.5 text-sm text-[#e8eef6]/78">
@@ -2932,7 +2936,7 @@ function KnowPersonSheet({
           type="button"
           disabled={!agreed || busy}
           onClick={() => void confirm()}
-          className="sway-clay mt-4 flex h-12 w-full items-center justify-center rounded-2xl disabled:opacity-45"
+          className="sway-clay mt-4 flex h-11 w-full items-center justify-center rounded-2xl disabled:opacity-45"
         >
           {busy ? 'Guardando…' : 'Confirmar'}
         </button>
@@ -2940,6 +2944,7 @@ function KnowPersonSheet({
       </div>
     </div>
   );
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
 }
 
 function ageRange(person: Pick<SwayPerson, 'ageMin' | 'ageMax'>) {
@@ -3306,98 +3311,52 @@ function ProfileView({
       )}
 
       {mine && (
-        <div className="mt-6 space-y-5">
-          <div className="sway-card relative rounded-[1.15rem] px-4 py-4">
-            <div className="flex items-center justify-between gap-3">
-              <p className="inline-flex items-center gap-1.5 text-xs font-medium tracking-[0.1em] text-[#6b9eff]">
-                <Coins className="h-4 w-4" strokeWidth={1.7} />
-                TOKENS Y SALDO
-              </p>
-              <button
-                type="button"
-                onClick={() => setWalletOpen(true)}
-                className="rounded-xl bg-[#2e6fff] px-3.5 py-1.5 text-xs font-medium text-white"
-              >
-                Comprar tokens
-              </button>
-            </div>
-            <div className="mt-3.5 grid grid-cols-2 gap-3">
-              <div className="rounded-[0.9rem] border border-[#8aa0bc]/20 bg-black/25 px-3.5 py-3">
-                <p className="text-xs text-[#e8eef6]/65">Tu saldo</p>
-                <p className="mt-1 font-sway text-[1.35rem] leading-none text-[#e8eef6]">
-                  {person.tokenBalance ?? 0} tokens
-                </p>
+        <div className="mt-4 space-y-3">
+          <div className="sway-card relative rounded-[1.05rem] px-3.5 py-3">
+            <div className="flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setWalletOpen(true)}
+                  className="min-w-0 text-left"
+                >
+                  <p className="inline-flex items-center gap-1 text-[0.68rem] font-medium tracking-[0.08em] text-[#6b9eff]">
+                    <Coins className="h-3.5 w-3.5" strokeWidth={1.7} />
+                    TOKENS
+                  </p>
+                  <p className="mt-0.5 font-sway text-[1.15rem] leading-none text-[#e8eef6]">
+                    {person.tokenBalance ?? 0}t
+                    <span className="ml-2 text-xs font-sans text-[#e8eef6]/60">
+                      · ${(person.earnedUsd ?? 0).toFixed(2)} creadora
+                    </span>
+                  </p>
+                </button>
               </div>
               <button
                 type="button"
                 onClick={() => setWalletOpen(true)}
-                className="rounded-[0.9rem] border border-[#8aa0bc]/20 bg-black/25 px-3.5 py-3 text-left"
+                className="shrink-0 rounded-xl bg-[#2e6fff] px-3 py-1.5 text-xs font-medium text-white"
               >
-                <p className="text-xs text-[#e8eef6]/65">Saldo creadora</p>
-                <p className="mt-1 font-sway text-[1.35rem] leading-none text-[#e8eef6]">
-                  ${(person.earnedUsd ?? 0).toFixed(2)}
-                </p>
-                <p className="mt-1 text-xs text-[#e8eef6]/55">{person.earnedTokens ?? 0} tokens recibidos</p>
+                Comprar
               </button>
             </div>
           </div>
 
-          <div className="sway-card relative rounded-[1.15rem] px-4 py-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
+          <div className="sway-card relative rounded-[1.05rem] px-3.5 py-3">
+            <div className="flex items-center justify-between gap-2.5">
+              <div className="min-w-0">
                 <p className="inline-flex items-center gap-1.5 text-sm font-medium text-[#e8eef6]">
-                  <Crown className="h-4 w-4 text-[#6b9eff]" strokeWidth={1.8} />
+                  <Crown className="h-3.5 w-3.5 shrink-0 text-[#6b9eff]" strokeWidth={1.8} />
                   Fan Club
-                </p>
-                <p className="mt-1 text-xs text-[#e8eef6]/68">
-                  {person.fanClubEnabled !== false
-                    ? 'Activado · Los usuarios pueden hacerse fans de tu perfil'
-                    : 'Desactivado · No se muestra «Ser fan» ni puedes publicar Solo Fans'}
+                  <span className="text-xs font-normal text-[#e8eef6]/65">
+                    {person.fanClubEnabled !== false
+                      ? `· ${person.fanClubPrice || 150}t / 30d`
+                      : '· Desactivado'}
+                  </span>
                 </p>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={person.fanClubEnabled !== false}
-                aria-label="Activar o desactivar Fan Club"
-                disabled={fanToggleBusy}
-                onClick={async () => {
-                  const next = person.fanClubEnabled === false;
-                  setFanToggleBusy(true);
-                  try {
-                    const res = await swayApi.updateFanClub(next);
-                    setData({ ...data, profile: res.profile });
-                    onSelf?.(res.profile);
-                    if (!next) setFanPriceEditing(false);
-                  } catch {
-                    // ignore
-                  } finally {
-                    setFanToggleBusy(false);
-                  }
-                }}
-                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors disabled:opacity-50 ${
-                  person.fanClubEnabled !== false
-                    ? 'border-[#6b9eff]/70 bg-[#2e6fff]'
-                    : 'border-[#8aa0bc]/35 bg-[#0a182e]'
-                }`}
-              >
-                <span
-                  className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                    person.fanClubEnabled !== false ? 'translate-x-6' : 'translate-x-1'
-                  }`}
-                />
-              </button>
-            </div>
-
-            {person.fanClubEnabled !== false && (
-              <>
-                <div className="mt-3.5 flex items-center justify-between gap-3 border-t border-[#8aa0bc]/16 pt-3.5">
-                  <div>
-                    <p className="text-sm font-medium text-[#e8eef6]">Precio de tu Fan Club</p>
-                    <p className="mt-1 text-[0.86rem] text-[#e8eef6]/72">
-                      {person.fanClubPrice || 150} tokens / 30 días
-                    </p>
-                  </div>
+              <div className="flex shrink-0 items-center gap-2">
+                {person.fanClubEnabled !== false && (
                   <button
                     type="button"
                     onClick={() => {
@@ -3405,114 +3364,126 @@ function ProfileView({
                       setFanPriceNote('');
                       setFanPriceEditing((v) => !v);
                     }}
-                    className="rounded-xl border border-[#5b8fe8]/45 bg-[#152d52]/70 px-3.5 py-1.5 text-xs font-medium text-[#e8eef6]"
+                    className="rounded-lg border border-[#5b8fe8]/45 bg-[#152d52]/70 px-2.5 py-1 text-[0.72rem] font-medium text-[#e8eef6]"
                   >
                     {fanPriceEditing ? 'Cerrar' : 'Editar'}
                   </button>
-                </div>
-                {fanPriceEditing && (
-                  <div className="mt-3.5 rounded-[0.9rem] border border-[#5b8fe8]/30 bg-[#0a182e]/85 px-3.5 py-3">
-                    <p className="text-xs text-[#e8eef6]/78">Define un precio entre 50 y 500 tokens por 30 días:</p>
-                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                      {[100, 150, 200, 300].map((preset) => {
-                        const active = Number(fanPriceDraft) === preset;
-                        return (
-                          <button
-                            key={preset}
-                            type="button"
-                            onClick={() => {
-                              setFanPriceDraft(String(preset));
-                              setFanPriceNote('');
-                            }}
-                            className={`rounded-lg border px-3 py-1.5 text-xs transition-colors ${
-                              active
-                                ? 'border-[#6b9eff] bg-[#2e6fff]/25 text-[#e8eef6]'
-                                : 'border-[#8aa0bc]/25 bg-black/25 text-[#e8eef6]/70'
-                            }`}
-                          >
-                            {preset}t
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <div className="mt-3 flex items-end justify-between gap-2.5">
-                      <div className="min-w-0 flex-1">
-                        <label className="mb-1.5 block text-xs font-medium text-[#9cc0ff]">
-                          Personalizado
-                        </label>
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="number"
-                            inputMode="numeric"
-                            min={50}
-                            max={500}
-                            value={fanPriceDraft}
-                            onChange={(e) => {
-                              setFanPriceDraft(e.target.value);
-                              setFanPriceNote('');
-                            }}
-                            placeholder="Ej. 180"
-                            aria-label="Precio personalizado en tokens"
-                            className="h-10 w-28 rounded-xl border border-[#6b9eff]/55 bg-[#071326] px-3 text-center text-base font-medium text-[#e8eef6] outline-none focus:border-[#6b9eff]"
-                          />
-                          <span className="text-xs text-[#e8eef6]/68">tokens</span>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={fanPriceBusy}
-                        onClick={async () => {
-                          const val = Math.round(Number(fanPriceDraft));
-                          if (!Number.isFinite(val) || val < 50 || val > 500) {
-                            setFanPriceNote('Usa entre 50 y 500 tokens.');
-                            return;
-                          }
-                          setFanPriceBusy(true);
-                          setFanPriceNote('');
-                          try {
-                            const res = await swayApi.updateFanPrice(val);
-                            setData({ ...data, profile: res.profile });
-                            onSelf?.(res.profile);
-                            setFanPriceNote(`Guardado: ${res.fanClubPrice} tokens / 30 días.`);
-                            setFanPriceEditing(false);
-                          } catch (err) {
-                            setFanPriceNote(err instanceof Error ? err.message : 'No se pudo guardar.');
-                          } finally {
-                            setFanPriceBusy(false);
-                          }
-                        }}
-                        className="h-10 shrink-0 rounded-xl bg-[#2e6fff] px-4 text-xs font-medium text-white disabled:opacity-45"
-                      >
-                        {fanPriceBusy ? '…' : 'Guardar'}
-                      </button>
-                    </div>
-                    {fanPriceNote && <p className="mt-2 text-xs text-[#a8d4b4]">{fanPriceNote}</p>}
-                  </div>
                 )}
-              </>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={person.fanClubEnabled !== false}
+                  aria-label="Activar o desactivar Fan Club"
+                  disabled={fanToggleBusy}
+                  onClick={async () => {
+                    const next = person.fanClubEnabled === false;
+                    setFanToggleBusy(true);
+                    try {
+                      const res = await swayApi.updateFanClub(next);
+                      setData({ ...data, profile: res.profile });
+                      onSelf?.(res.profile);
+                      if (!next) setFanPriceEditing(false);
+                    } catch {
+                      // ignore
+                    } finally {
+                      setFanToggleBusy(false);
+                    }
+                  }}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:opacity-50 ${
+                    person.fanClubEnabled !== false
+                      ? 'border-[#6b9eff]/70 bg-[#2e6fff]'
+                      : 'border-[#8aa0bc]/35 bg-[#0a182e]'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                      person.fanClubEnabled !== false ? 'translate-x-5' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+
+            {person.fanClubEnabled !== false && fanPriceEditing && (
+              <div className="mt-3 rounded-[0.9rem] border border-[#5b8fe8]/30 bg-[#0a182e]/85 px-3.5 py-3">
+                <p className="text-xs text-[#e8eef6]/78">Define un precio entre 50 y 500 tokens por 30 días:</p>
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  {[100, 150, 200, 300].map((preset) => {
+                    const active = Number(fanPriceDraft) === preset;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => {
+                          setFanPriceDraft(String(preset));
+                          setFanPriceNote('');
+                        }}
+                        className={`rounded-lg border px-3 py-1.5 text-xs transition-colors ${
+                          active
+                            ? 'border-[#6b9eff] bg-[#2e6fff]/25 text-[#e8eef6]'
+                            : 'border-[#8aa0bc]/25 bg-black/25 text-[#e8eef6]/70'
+                        }`}
+                      >
+                        {preset}t
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-3 flex items-end justify-between gap-2.5">
+                  <div className="min-w-0 flex-1">
+                    <label className="mb-1.5 block text-xs font-medium text-[#9cc0ff]">
+                      Personalizado
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={50}
+                        max={500}
+                        value={fanPriceDraft}
+                        onChange={(e) => {
+                          setFanPriceDraft(e.target.value);
+                          setFanPriceNote('');
+                        }}
+                        placeholder="Ej. 180"
+                        aria-label="Precio personalizado en tokens"
+                        className="h-10 w-28 rounded-xl border border-[#6b9eff]/55 bg-[#071326] px-3 text-center text-base font-medium text-[#e8eef6] outline-none focus:border-[#6b9eff]"
+                      />
+                      <span className="text-xs text-[#e8eef6]/68">tokens</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={fanPriceBusy}
+                    onClick={async () => {
+                      const val = Math.round(Number(fanPriceDraft));
+                      if (!Number.isFinite(val) || val < 50 || val > 500) {
+                        setFanPriceNote('Usa entre 50 y 500 tokens.');
+                        return;
+                      }
+                      setFanPriceBusy(true);
+                      setFanPriceNote('');
+                      try {
+                        const res = await swayApi.updateFanPrice(val);
+                        setData({ ...data, profile: res.profile });
+                        onSelf?.(res.profile);
+                        setFanPriceNote(`Guardado: ${res.fanClubPrice} tokens / 30 días.`);
+                        setFanPriceEditing(false);
+                      } catch (err) {
+                        setFanPriceNote(err instanceof Error ? err.message : 'No se pudo guardar.');
+                      } finally {
+                        setFanPriceBusy(false);
+                      }
+                    }}
+                    className="h-10 shrink-0 rounded-xl bg-[#2e6fff] px-4 text-xs font-medium text-white disabled:opacity-45"
+                  >
+                    {fanPriceBusy ? '…' : 'Guardar'}
+                  </button>
+                </div>
+                {fanPriceNote && <p className="mt-2 text-xs text-[#a8d4b4]">{fanPriceNote}</p>}
+              </div>
             )}
           </div>
-
-          {person.fanClubEnabled !== false && (
-            <button
-              type="button"
-              onClick={() => setMyFansOpen(true)}
-              className="sway-card relative flex w-full items-center justify-between gap-3 rounded-[1.15rem] px-4 py-4 text-left transition-colors hover:border-[#5b8fe8]/45"
-            >
-              <div>
-                <p className="inline-flex items-center gap-1.5 text-sm font-medium text-[#e8eef6]">
-                  <Crown className="h-4 w-4 text-[#6b9eff]" strokeWidth={1.8} />
-                  Mi club de fans
-                </p>
-                <p className="mt-1 text-[0.86rem] text-[#e8eef6]/72">
-                  {person.fanCount ?? 0} {(person.fanCount ?? 0) === 1 ? 'fan activo' : 'fans activos'} · Solo visible para ti
-                </p>
-              </div>
-              <span className="shrink-0 rounded-xl border border-[#5b8fe8]/45 bg-[#152d52]/70 px-3.5 py-1.5 text-xs font-medium text-[#e8eef6]">
-                Ver
-              </span>
-            </button>
-          )}
         </div>
       )}
 
@@ -3674,17 +3645,17 @@ function ProfileView({
         </div>
       )}
       {mine && (
-        <div className="relative mt-3.5 grid grid-cols-2 gap-2.5">
+        <div className="relative mt-3.5 grid grid-cols-3 gap-2">
           <button
             type="button"
             onClick={() => {
               setPanel('conexiones');
               setScrollSection('conexiones');
             }}
-            className={`sway-card rounded-[0.85rem] px-3 py-2 text-left ${panel === 'conexiones' ? 'ring-1 ring-[#6b9eff]/40' : ''}`}
+            className={`sway-card rounded-[0.85rem] px-2.5 py-2.5 text-left ${panel === 'conexiones' ? 'ring-1 ring-[#6b9eff]/45' : ''}`}
           >
-            <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/42">CONEXIONES</p>
-            <p className="mt-0.5 font-sway text-[1.35rem] leading-none text-[#e8eef6]">{person.connectionsCount ?? connectionsPeople.length}</p>
+            <p className="font-sway text-[1.35rem] leading-none text-[#e8eef6]">{person.connectionsCount ?? connectionsPeople.length}</p>
+            <p className="mt-1 truncate text-[0.64rem] tracking-[0.06em] text-[#e8eef6]/58">Conexiones</p>
           </button>
           <button
             type="button"
@@ -3692,15 +3663,25 @@ function ProfileView({
               setPanel('invitaciones');
               setScrollSection('invitaciones');
             }}
-            className={`sway-card rounded-[0.85rem] px-3 py-2 text-left ${panel === 'invitaciones' ? 'ring-1 ring-[#6b9eff]/40' : ''}`}
+            className={`sway-card rounded-[0.85rem] px-2.5 py-2.5 text-left ${panel === 'invitaciones' ? 'ring-1 ring-[#6b9eff]/45' : ''}`}
           >
-            <p className="text-[0.58rem] tracking-[0.12em] text-[#e8eef6]/42">INVITACIONES PENDIENTES</p>
-            <p className="mt-0.5 font-sway text-[1.35rem] leading-none text-[#e8eef6]">{person.pendingInvitesCount ?? pendingInvitesPeople.length}</p>
+            <p className="font-sway text-[1.35rem] leading-none text-[#e8eef6]">{person.pendingInvitesCount ?? pendingInvitesPeople.length}</p>
+            <p className="mt-1 truncate text-[0.64rem] tracking-[0.06em] text-[#e8eef6]/58">Invitaciones</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMyFansOpen(true)}
+            className="sway-card rounded-[0.85rem] px-2.5 py-2.5 text-left hover:border-[#5b8fe8]/45"
+          >
+            <p className="inline-flex items-center gap-1 font-sway text-[1.35rem] leading-none text-[#e8eef6]">
+              {person.fanClubEnabled === false ? 'Off' : (person.fanCount ?? 0)}
+            </p>
+            <p className="mt-1 truncate text-[0.64rem] tracking-[0.06em] text-[#9cc0ff]/80">Fans activos</p>
           </button>
         </div>
       )}
       {!person.self && (
-        <section className="sway-card relative mt-5 rounded-[1.15rem] px-4 py-4">
+        <section className="sway-card relative mt-4 rounded-[1.15rem] px-4 py-4">
           <p className="sway-kicker">Afinidad</p>
           <p className="sway-affinity mt-1.5 text-[3rem] leading-none">{affinityPct(person.affinity)}%</p>
           {topBars.length > 0 && (
@@ -3720,6 +3701,13 @@ function ProfileView({
           {!limited && person.reason && <AffinityReason text={person.reason} />}
         </section>
       )}
+      <div className="relative mt-4">
+        {mine ? (
+          <BioLine bio={person.bio} onSaved={(next) => { setData({ ...data, profile: next }); onSelf?.(next); }} />
+        ) : (
+          !limited && person.bio && <p className="text-sm leading-relaxed text-[#e8eef6]/75">{person.bio}</p>
+        )}
+      </div>
       {!limited && <TasteTags person={person} showInterests={Boolean(mine)} />}
       {limited && (
         <div className="sway-card relative mt-5 rounded-[1.15rem] px-4 py-4 text-center">
@@ -3749,13 +3737,6 @@ function ProfileView({
       {editing && !mine && viewer && mode === 'super' && (
         <Editor person={person} viewer={viewer} onSaved={(next) => { setData({ ...data, profile: next }); setEditing(false); }} />
       )}
-      <div className="relative mt-6">
-        {mine ? (
-          <BioLine bio={person.bio} onSaved={(next) => { setData({ ...data, profile: next }); onSelf?.(next); }} />
-        ) : (
-          !limited && person.bio && <p className="text-sm leading-relaxed text-[#e8eef6]/70">{person.bio}</p>
-        )}
-      </div>
       <div className="relative -mx-5 mt-7 overflow-x-auto border-b border-[#8aa0bc]/18 text-sm scrollbar-none">
         <div className="flex min-w-max gap-5 px-5 pr-8">
           {tabs.map(([tabId, label]) => (
@@ -4598,8 +4579,8 @@ function GalleryAddSheet({
   };
 
   return (
-    <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col justify-end bg-black/75">
-      <div className="max-h-[90dvh] overflow-y-auto rounded-t-[1.55rem] border border-[#6b9eff]/22 bg-[linear-gradient(180deg,#102038_0%,#0a1628_48%,#120506_100%)] px-5 pb-safe pt-5">
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 px-3 py-5">
+      <div className="max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-[1.4rem] border border-[#6b9eff]/25 bg-[linear-gradient(180deg,#102038_0%,#0a1628_48%,#120506_100%)] px-5 pb-6 pt-5">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-[0.62rem] tracking-[0.2em] text-[#6b9eff]/85">GALERÍA</p>
@@ -4943,7 +4924,22 @@ function TasteEditor({ person, onSaved, onCancel }: { person: SwayPerson; onSave
           ))}
         </div>
       </div>
-      <Choice title="Prácticas" options={[...PRACTICES]} selected={styles} onToggle={(value) => toggle(styles, value, setStyles)} />
+      <Choice
+        title="Prácticas"
+        options={
+          person.profileType === 'pareja' || person.role === 'couple'
+            ? [
+                ...['Full Swap', 'Soft Swap', 'Tríos'].filter((item) => (PRACTICES as readonly string[]).includes(item)),
+                ...PRACTICES.filter((item) => !['Full Swap', 'Soft Swap', 'Tríos'].includes(item)),
+              ]
+            : [
+                ...PRACTICES.filter((item) => !['Full Swap', 'Soft Swap'].includes(item)),
+                ...['Soft Swap', 'Full Swap'].filter((item) => (PRACTICES as readonly string[]).includes(item)),
+              ]
+        }
+        selected={styles}
+        onToggle={(value) => toggle(styles, value, setStyles)}
+      />
       <Choice title="Relación" options={BONDS.map((item) => item.label)} selected={[bondLabel(bond)]} onToggle={(label) => setBond(BONDS.find((item) => item.label === label)?.id || bond)} />
       <Choice title="Acuerdos" options={[...LIMITS]} selected={limits} onToggle={(value) => toggle(limits, value, setLimits)} />
       <Choice title="Intereses" options={[...INTERESTS]} selected={interests} onToggle={(value) => toggle(interests, value, setInterests)} />
@@ -4979,7 +4975,22 @@ function Editor({ person, viewer, onSaved }: { person: SwayPerson; viewer: SwayP
       <input className="sway-field" value={alias} onChange={(event) => setAlias(event.target.value)} />
       <textarea className="sway-field h-24 py-2" value={bio} onChange={(event) => setBio(event.target.value)} />
       <Choice title="Buscan" options={['Pareja', 'Hombre', 'Mujer']} selected={seeks} onToggle={(value) => toggle(seeks, value, setSeeks)} />
-      <Choice title="Prácticas" options={[...PRACTICES]} selected={styles} onToggle={(value) => toggle(styles, value, setStyles)} />
+      <Choice
+        title="Prácticas"
+        options={
+          person.profileType === 'pareja' || person.role === 'couple'
+            ? [
+                ...['Full Swap', 'Soft Swap', 'Tríos'].filter((item) => (PRACTICES as readonly string[]).includes(item)),
+                ...PRACTICES.filter((item) => !['Full Swap', 'Soft Swap', 'Tríos'].includes(item)),
+              ]
+            : [
+                ...PRACTICES.filter((item) => !['Full Swap', 'Soft Swap'].includes(item)),
+                ...['Soft Swap', 'Full Swap'].filter((item) => (PRACTICES as readonly string[]).includes(item)),
+              ]
+        }
+        selected={styles}
+        onToggle={(value) => toggle(styles, value, setStyles)}
+      />
       <Choice title="Relación" options={BONDS.map((item) => item.label)} selected={[bondLabel(bond)]} onToggle={(label) => setBond(BONDS.find((item) => item.label === label)?.id || bond)} />
       <Choice title="Acuerdos" options={[...LIMITS]} selected={limits} onToggle={(value) => toggle(limits, value, setLimits)} />
       <Choice title="Intereses" options={[...INTERESTS]} selected={interests} onToggle={(value) => toggle(interests, value, setInterests)} />
@@ -6888,9 +6899,9 @@ function EventEditSheet({
     }
   };
   return (
-    <div className="fixed inset-0 z-50 mx-auto flex max-w-md items-end bg-[#0a1628]/55 backdrop-blur-[2px]" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0a1628]/65 px-3 py-5 backdrop-blur-[3px]" role="dialog" aria-modal="true">
       <div
-        className="sway-card max-h-[88dvh] w-full overflow-y-auto rounded-t-[1.35rem] border border-[#8aa0bc]/25 px-5 pb-[max(1.2rem,env(safe-area-inset-bottom))] pt-5"
+        className="sway-card max-h-[86dvh] w-full max-w-md overflow-y-auto rounded-[1.35rem] border border-[#8aa0bc]/25 px-5 py-5"
         style={{ background: 'linear-gradient(180deg, #3a1a1c 0%, #102038 100%)' }}
       >
         <div className="mb-4 flex items-center justify-between">
@@ -7012,8 +7023,8 @@ function EventCompose({ mode, onClose, onCreated }: { mode: Mode; onClose: () =>
   };
 
   return (
-    <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col justify-end bg-black/75">
-      <div className="max-h-[92dvh] overflow-y-auto rounded-t-[1.6rem] border border-[#6b9eff]/28 bg-[linear-gradient(180deg,#102038_0%,#0a1628_42%,#081422_100%)] px-5 pb-8 pt-5">
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 px-3 py-5">
+      <div className="max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-[1.4rem] border border-[#6b9eff]/28 bg-[linear-gradient(180deg,#102038_0%,#0a1628_42%,#081422_100%)] px-5 pb-6 pt-5">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-[0.62rem] tracking-[0.22em] text-[#6b9eff]/85">NUEVO EVENTO</p>
@@ -7158,8 +7169,8 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
   };
 
   return (
-    <div className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col justify-end bg-black/70">
-      <div className="max-h-[88dvh] overflow-y-auto rounded-t-3xl border border-[#8aa0bc]/20 bg-[#1a090c] px-5 pb-8 pt-5">
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/72 px-3 py-5">
+      <div className="max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-[1.4rem] border border-[#8aa0bc]/22 bg-[#1a090c] px-5 pb-6 pt-5">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="font-sway text-3xl text-[#e8eef6]">Publicar post</h2>
