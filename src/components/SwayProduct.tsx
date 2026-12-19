@@ -618,6 +618,7 @@ export const SwayProduct: React.FC = () => {
         {chatId === null && openId === null && tab === 'explore' && (
           <Explore
             mode={mode}
+            viewer={me}
             city={cityName(me?.city || 'Bogotá')}
             initialPlan={explorePlan}
             onInitialPlanConsumed={() => setExplorePlan('')}
@@ -1517,8 +1518,26 @@ function OwnProfilePhoto({
   );
 }
 
+function sharedAffinityTags(viewer: SwayPerson | null | undefined, person: SwayPerson) {
+  const pAll = [...(person.styles || []), ...(person.interests || [])].filter(
+    (v, i, arr) => Boolean(v) && arr.indexOf(v) === i
+  );
+  if (viewer) {
+    const vSet = new Set([...(viewer.styles || []), ...(viewer.interests || [])]);
+    const shared = pAll.filter((item) => vSet.has(item));
+    if (shared.length >= 2) {
+      return { tags: shared.slice(0, 2), line: `Comparten ${shared[0]} y ${shared[1]}` };
+    }
+    if (shared.length === 1) {
+      return { tags: [shared[0]], line: `Comparten ${shared[0]}` };
+    }
+  }
+  return { tags: pAll.slice(0, 2), line: '' };
+}
+
 function Explore({
   mode,
+  viewer,
   city,
   initialPlan = '',
   onInitialPlanConsumed,
@@ -1527,6 +1546,7 @@ function Explore({
   noticeUnread = 0,
 }: {
   mode: Mode;
+  viewer?: SwayPerson | null;
   city: string;
   initialPlan?: 'hoy' | 'semana' | '';
   onInitialPlanConsumed?: () => void;
@@ -1660,7 +1680,7 @@ function Explore({
             </p>
           )}
           {people.map((person) => (
-            <Card key={person.id} person={person} onOpen={() => onOpen(person.id)} />
+            <Card key={person.id} person={person} viewer={viewer} onOpen={() => onOpen(person.id)} />
           ))}
         </div>
       </div>
@@ -1682,10 +1702,11 @@ function Pill({ on, onClick, children, compact = false }: { on: boolean; onClick
   );
 }
 
-function Card({ person, onOpen }: { person: SwayPerson; onOpen: () => void; showAffinityLabel?: boolean }) {
+function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPerson | null; onOpen: () => void; showAffinityLabel?: boolean }) {
   const kind = typeLabel(person);
   const tone = typeKey(person);
   const pct = affinityPct(person.affinity);
+  const shared = sharedAffinityTags(viewer, person);
   const topBars = [...(person.bars || [])]
     .sort((a, b) => b.value - a.value)
     .slice(0, 2)
@@ -1741,17 +1762,16 @@ function Card({ person, onOpen }: { person: SwayPerson; onOpen: () => void; show
                 <p className="sway-affinity text-[2.4rem] leading-none tracking-tight">{pct}%</p>
               )}
               <p className="mt-1 text-[0.52rem] tracking-[0.14em] text-[#cfe0ff]/85">AFINIDAD</p>
-              {(() => {
-                const tags = [...(person.styles || []), ...(person.interests || [])]
-                  .filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx)
-                  .slice(0, 2);
-                if (tags.length === 0) return null;
-                return (
-                  <p className="mt-1.5 max-w-[8.5rem] truncate text-[0.68rem] text-[#9cc0ff]/88">
-                    {tags.join(' · ')}
-                  </p>
-                );
-              })()}
+              {shared.tags.length > 0 && (
+                <p className="mt-1.5 max-w-[9rem] truncate text-[0.68rem] font-medium text-[#9cc0ff]/92">
+                  {shared.tags.join(' · ')}
+                </p>
+              )}
+              {shared.line && (
+                <p className="mt-0.5 max-w-[9rem] truncate text-[0.62rem] text-[#e8eef6]/58">
+                  {shared.line}
+                </p>
+              )}
             </div>
           </div>
           {topBars.length > 0 && (
@@ -2518,6 +2538,166 @@ function MyFansModal({
   return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
 }
 
+function TipTokensModal({
+  creator,
+  onClose,
+  onBuyTokens,
+  onSent,
+}: {
+  creator: SwayPerson;
+  onClose: () => void;
+  onBuyTokens: () => void;
+  onSent: (wallet: SwayWallet, tokens: number) => void;
+}) {
+  const [balance, setBalance] = useState<number | null>(null);
+  const [amount, setAmount] = useState<number>(20);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+
+  useEffect(() => {
+    swayApi.wallet().then((w) => setBalance(w.balance)).catch(() => setBalance(0));
+  }, []);
+
+  const validAmount = Number.isFinite(amount) && amount >= 5 && amount <= 5000;
+  const hasEnough = balance !== null && validAmount && balance >= amount;
+
+  const send = async () => {
+    if (busy) return;
+    if (!validAmount) {
+      setNote('Envía entre 5 y 5000 tokens.');
+      return;
+    }
+    setBusy(true);
+    setNote('');
+    try {
+      const res = await swayApi.tipTokens(creator.id, Math.round(amount), message.trim());
+      onSent(res.wallet, res.tokens);
+      onClose();
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudieron enviar los tokens.');
+      setBusy(false);
+    }
+  };
+
+  const modal = (
+    <div
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050d1a]/78 px-4 backdrop-blur-[4px]"
+      role="dialog"
+      aria-modal="true"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[86dvh] w-full max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#5b8fe8]/35 bg-gradient-to-b from-[#132b4d] to-[#0b1d36] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Coins className="h-5 w-5 text-[#6b9eff]" strokeWidth={1.8} />
+            <h2 className="font-sway text-[1.4rem] leading-none">Enviar tokens</h2>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/25 p-1.5 text-[#e8eef6]/70">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <p className="mt-2 text-xs leading-relaxed text-[#e8eef6]/68">
+          Apoya directamente a <span className="text-[#e8eef6]">{creator.alias}</span> sin necesidad de unirte al Fan Club.
+        </p>
+
+        <div className="mt-3.5 rounded-[0.95rem] border border-[#8aa0bc]/22 bg-[#0a182e]/75 px-3.5 py-2.5 text-xs text-[#e8eef6]/80">
+          Tu saldo disponible:{' '}
+          <span className="font-medium text-[#e8eef6]">{balance === null ? '…' : `${balance} tokens`}</span>
+        </div>
+
+        <div className="mt-3.5">
+          <p className="text-xs font-medium text-[#9cc0ff]">Cantidad</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {[20, 50, 100, 200].map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => {
+                  setAmount(preset);
+                  setNote('');
+                }}
+                className={`rounded-lg border px-3 py-1.5 text-xs transition-colors ${
+                  amount === preset
+                    ? 'border-[#6b9eff] bg-[#2e6fff]/25 text-[#e8eef6]'
+                    : 'border-[#8aa0bc]/25 bg-black/25 text-[#e8eef6]/70'
+                }`}
+              >
+                {preset}t
+              </button>
+            ))}
+          </div>
+          <div className="mt-2.5 flex items-center gap-2">
+            <input
+              type="number"
+              inputMode="numeric"
+              min={5}
+              max={5000}
+              value={amount || ''}
+              onChange={(e) => {
+                const raw = e.target.value.replace(/[^\d]/g, '');
+                setAmount(raw ? Math.min(5000, Number(raw)) : 0);
+                setNote('');
+              }}
+              placeholder="Ej. 30"
+              aria-label="Cantidad personalizada de tokens"
+              className="h-10 w-28 rounded-xl border border-[#6b9eff]/55 bg-[#071326] px-3 text-center text-base font-medium text-[#e8eef6] outline-none focus:border-[#6b9eff]"
+            />
+            <span className="text-xs text-[#e8eef6]/62">tokens (mín. 5)</span>
+          </div>
+        </div>
+
+        <div className="mt-3.5">
+          <label className="block text-xs text-[#e8eef6]/70">Mensaje opcional</label>
+          <input
+            type="text"
+            maxLength={140}
+            value={message}
+            onChange={(e) => setMessage(e.target.value.slice(0, 140))}
+            placeholder="Escribe una nota corta…"
+            className="mt-1.5 h-10 w-full rounded-xl border border-[#8aa0bc]/30 bg-[#071326] px-3 text-sm text-[#e8eef6] outline-none placeholder:text-[#e8eef6]/35 focus:border-[#6b9eff]"
+          />
+        </div>
+
+        {note && <p className="mt-2.5 text-xs text-[#e8a0a0]">{note}</p>}
+
+        <div className="mt-4 space-y-2">
+          {balance !== null && validAmount && !hasEnough ? (
+            <button
+              type="button"
+              onClick={onBuyTokens}
+              className="flex h-11 w-full items-center justify-center rounded-xl bg-[#2e6fff] text-sm font-medium text-white"
+            >
+              Comprar tokens
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={busy || !hasEnough}
+              onClick={() => void send()}
+              className="flex h-11 w-full items-center justify-center rounded-xl bg-[#2e6fff] text-sm font-medium text-white shadow-[0_8px_22px_rgba(46,111,255,0.35)] disabled:opacity-45"
+            >
+              {busy ? 'Enviando…' : `Enviar ${validAmount ? amount : 0} tokens`}
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+            className="flex h-10 w-full items-center justify-center rounded-xl border border-[#8aa0bc]/28 text-xs text-[#e8eef6]/75"
+          >
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
+}
+
 function FanSubscribeModal({
   creator,
   onClose,
@@ -3023,10 +3203,13 @@ function ProfileView({
   const [fanPriceEditing, setFanPriceEditing] = useState(false);
   const [exclusivePost, setExclusivePost] = useState<SwayPost | null>(null);
   const [fanPriceDraft, setFanPriceDraft] = useState('150');
+  const [fanBioDraft, setFanBioDraft] = useState('');
   const [fanPriceBusy, setFanPriceBusy] = useState(false);
   const [fanToggleBusy, setFanToggleBusy] = useState(false);
   const [fanToggleNote, setFanToggleNote] = useState('');
   const [gearMenuOpen, setGearMenuOpen] = useState(false);
+  const [tipOpen, setTipOpen] = useState(false);
+  const [tipNotice, setTipNotice] = useState('');
   const [fanPriceNote, setFanPriceNote] = useState('');
   const conexionesRef = useRef<HTMLDivElement>(null);
   const invitacionesRef = useRef<HTMLDivElement>(null);
@@ -3383,6 +3566,7 @@ function ProfileView({
                     type="button"
                     onClick={() => {
                       setFanPriceDraft(String(person.fanClubPrice || 150));
+                      setFanBioDraft(person.fanClubBio || '');
                       setFanPriceNote('');
                       setFanPriceEditing((v) => !v);
                     }}
@@ -3462,6 +3646,22 @@ function ProfileView({
                     );
                   })}
                 </div>
+                <div className="mt-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-xs font-medium text-[#9cc0ff]">
+                      Descripción de tu Fan Club
+                    </label>
+                    <span className="text-[0.68rem] tabular-nums text-[#e8eef6]/48">{fanBioDraft.length}/140</span>
+                  </div>
+                  <textarea
+                    rows={2}
+                    maxLength={140}
+                    value={fanBioDraft}
+                    onChange={(e) => setFanBioDraft(e.target.value.slice(0, 140))}
+                    placeholder="Explica qué hace especial tu Fan Club"
+                    className="mt-1.5 w-full resize-none rounded-xl border border-[#6b9eff]/45 bg-[#071326] px-3 py-2 text-xs leading-relaxed text-[#e8eef6] outline-none placeholder:text-[#e8eef6]/38 focus:border-[#6b9eff]"
+                  />
+                </div>
                 <div className="mt-3 flex items-end justify-between gap-2.5">
                   <div className="min-w-0 flex-1">
                     <label className="mb-1.5 block text-xs font-medium text-[#9cc0ff]">
@@ -3497,7 +3697,7 @@ function ProfileView({
                       setFanPriceBusy(true);
                       setFanPriceNote('');
                       try {
-                        const res = await swayApi.updateFanPrice(val);
+                        const res = await swayApi.updateFanPrice(val, fanBioDraft.trim());
                         setData({ ...data, profile: res.profile });
                         onSelf?.(res.profile);
                         setFanPriceNote(`Guardado: ${res.fanClubPrice} tokens / 30 días.`);
@@ -3520,8 +3720,8 @@ function ProfileView({
         </div>
       )}
 
-      {!mine && (person.fanClubEnabled !== false || person.isFan) && (
-        <div className="relative z-10 mt-3.5">
+      {!mine && (
+        <div className="relative z-10 mt-3.5 space-y-2">
           {person.isFan ? (
             <div className="flex items-center justify-between gap-2 rounded-[0.95rem] border border-[#5b8fe8]/40 bg-[#122a4d]/70 px-3.5 py-2.5">
               <div className="min-w-0">
@@ -3535,28 +3735,58 @@ function ProfileView({
                   </p>
                 )}
               </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {person.fanClubEnabled !== false && (
+                  <button
+                    type="button"
+                    onClick={() => setFanModalOpen(true)}
+                    className="rounded-lg border border-[#5b8fe8]/45 px-2.5 py-1 text-[0.74rem] text-[#e8eef6]/85"
+                  >
+                    Renovar
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTipNotice('');
+                    setTipOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#5b8fe8]/40 bg-[#0d1f3a]/80 px-2.5 py-1 text-[0.74rem] text-[#cfe0ff]"
+                >
+                  <Coins className="h-3 w-3 text-[#6b9eff]" strokeWidth={1.8} />
+                  Enviar tokens
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
               {person.fanClubEnabled !== false && (
                 <button
                   type="button"
                   onClick={() => setFanModalOpen(true)}
-                  className="shrink-0 rounded-lg border border-[#5b8fe8]/45 px-2.5 py-1 text-[0.74rem] text-[#e8eef6]/85"
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#2e6fff] px-4 text-[0.82rem] font-medium tracking-[0.01em] text-white shadow-[0_6px_16px_rgba(46,111,255,0.28)]"
                 >
-                  Renovar
+                  <Crown className="h-3.5 w-3.5" strokeWidth={1.8} />
+                  Ser fan · {person.fanClubPrice || 150}t / 30d
                 </button>
               )}
-            </div>
-          ) : (
-            <div className="flex justify-start">
               <button
                 type="button"
-                onClick={() => setFanModalOpen(true)}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#2e6fff] px-4 text-[0.82rem] font-medium tracking-[0.01em] text-white shadow-[0_6px_16px_rgba(46,111,255,0.28)]"
+                onClick={() => {
+                  setTipNotice('');
+                  setTipOpen(true);
+                }}
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[#5b8fe8]/42 bg-[#122844]/75 px-3.5 text-[0.8rem] font-medium text-[#cfe0ff]"
               >
-                <Crown className="h-3.5 w-3.5" strokeWidth={1.8} />
-                Ser fan · {person.fanClubPrice || 150}t / 30d
+                <Coins className="h-3.5 w-3.5 text-[#6b9eff]" strokeWidth={1.8} />
+                Enviar tokens
               </button>
             </div>
           )}
+          {person.fanClubEnabled !== false && person.fanClubBio && (
+            <p className="text-xs leading-relaxed text-[#e8eef6]/68">{person.fanClubBio}</p>
+          )}
+          {tipNotice && <p className="text-xs text-[#a8d4b4]">{tipNotice}</p>}
         </div>
       )}
 
@@ -3724,6 +3954,20 @@ function ProfileView({
         <section className="sway-card relative mt-4 rounded-[1.15rem] px-4 py-4">
           <p className="sway-kicker">Afinidad</p>
           <p className="sway-affinity mt-1.5 text-[3rem] leading-none">{affinityPct(person.affinity)}%</p>
+          {(() => {
+            const shared = sharedAffinityTags(viewer, person);
+            if (shared.tags.length === 0 && !shared.line) return null;
+            return (
+              <div className="mt-2">
+                {shared.tags.length > 0 && (
+                  <p className="text-xs font-medium text-[#9cc0ff]">{shared.tags.join(' · ')}</p>
+                )}
+                {shared.line && (
+                  <p className="mt-0.5 text-xs text-[#e8eef6]/68">{shared.line}</p>
+                )}
+              </div>
+            );
+          })()}
           {topBars.length > 0 && (
             <div className="mt-3.5 space-y-2">
               {topBars.map((bar) => (
@@ -4206,6 +4450,20 @@ function ProfileView({
               document.body
             )
           : null)}
+      {tipOpen && !mine && (
+        <TipTokensModal
+          creator={person}
+          onClose={() => setTipOpen(false)}
+          onBuyTokens={() => {
+            setTipOpen(false);
+            setWalletOpen(true);
+          }}
+          onSent={(w, tokens) => {
+            setTipNotice(`Enviaste ${tokens} tokens a ${person.alias}.`);
+            if (viewer) onViewer?.({ ...viewer, tokenBalance: w.balance });
+          }}
+        />
+      )}
       {exclusivePost && (
         <ExclusiveUnlockModal
           post={exclusivePost}

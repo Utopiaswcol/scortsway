@@ -71,6 +71,7 @@ export interface SwayPerson {
   planUntil?: string;
   fanClubPrice?: number;
   fanClubEnabled?: boolean;
+  fanClubBio?: string;
   fanCount?: number | null;
   isFan?: boolean;
   fanExpiresAt?: string | null;
@@ -431,10 +432,15 @@ export const swayApi = {
     }),
   requestPayout: () =>
     call<{ ok: boolean; wallet: SwayWallet }>('/api/sway/payout/request', { method: 'POST' }),
-  updateFanPrice: (price: number) =>
-    call<{ ok: boolean; fanClubPrice: number; profile: SwayPerson }>('/api/sway/account/fan-price', {
+  updateFanPrice: (price: number, bio?: string) =>
+    call<{ ok: boolean; fanClubPrice: number; fanClubBio?: string; profile: SwayPerson }>('/api/sway/account/fan-price', {
       method: 'POST',
-      body: JSON.stringify({ price }),
+      body: JSON.stringify({ price, ...(bio !== undefined ? { bio } : {}) }),
+    }),
+  tipTokens: (id: number, tokens: number, message?: string) =>
+    call<{ ok: boolean; tokens: number; wallet: SwayWallet }>(`/api/sway/tokens/tip/${id}`, {
+      method: 'POST',
+      body: JSON.stringify({ tokens, message: message || '' }),
     }),
   updateFanClub: (enabled: boolean) =>
     call<{ ok: boolean; fanClubEnabled: boolean; profile: SwayPerson }>('/api/sway/account/fan-club', {

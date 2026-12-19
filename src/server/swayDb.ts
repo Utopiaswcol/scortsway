@@ -61,6 +61,7 @@ interface ProfileRow {
   last_active_at?: string;
   fan_club_price?: number;
   fan_club_enabled?: number;
+  fan_club_bio?: string;
 }
 
 /** Soft onboarding: one quick profile peek on Explore, then complete-profile gate. */
@@ -347,6 +348,7 @@ function migrate() {
   add('last_active_at', "last_active_at TEXT NOT NULL DEFAULT ''");
   add('fan_club_price', 'fan_club_price INTEGER NOT NULL DEFAULT 150');
   add('fan_club_enabled', 'fan_club_enabled INTEGER NOT NULL DEFAULT 1');
+  add('fan_club_bio', "fan_club_bio TEXT NOT NULL DEFAULT ''");
   const postCols = new Set(
     (db().prepare('PRAGMA table_info(posts)').all() as { name: string }[]).map((c) => c.name)
   );
@@ -1593,6 +1595,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     gallery,
     fanClubPrice: fanClubPriceOf(row),
     fanClubEnabled: fanClubEnabledOf(row),
+    fanClubBio: String(row.fan_club_bio || '').trim(),
     fanCount: mine ? fanCountOf(row.id) : null,
     isFan: mine ? false : activeFanMembership(viewerId, row.id).active,
     fanExpiresAt: mine ? null : activeFanMembership(viewerId, row.id).expiresAt,
@@ -3158,9 +3161,43 @@ export function mountSway(app: Express) {
     if (!Number.isFinite(price) || price < FAN_CLUB_MIN_TOKENS || price > FAN_CLUB_MAX_TOKENS) {
       return res.status(400).json({ error: `El precio debe estar entre ${FAN_CLUB_MIN_TOKENS} y ${FAN_CLUB_MAX_TOKENS} tokens.` });
     }
-    db().prepare('UPDATE profiles SET fan_club_price = ? WHERE id = ?').run(price, me.id);
+    const bioProvided = typeof req.body?.bio === 'string';
+    const bio = bioProvided ? String(req.body.bio).trim().slice(0, 140) : String(me.fan_club_bio || '').trim();
+    db().prepare('UPDATE profiles SET fan_club_price = ?, fan_club_bio = ? WHERE id = ?').run(price, bio, me.id);
     const updated = rowById(me.id)!;
-    res.json({ ok: true, fanClubPrice: fanClubPriceOf(updated), profile: publicProfile(updated, me.id) });
+    res.json({ ok: true, fanClubPrice: fanClubPriceOf(updated), fanClubBio: bio, profile: publicProfile(updated, me.id) });
+  });
+
+  app.post('/api/sway/tokens/tip/:id', auth, (req, res) => {
+    const me = viewer(req);
+    const creator = rowById(Number(req.params.id));
+    if (!creator) return res.status(404).json({ error: 'Perfil no encontrado.' });
+    if (creator.id === me.id) return res.status(400).json({ error: 'No puedes enviarte tokens a ti mismo.' });
+    const tokens = Math.round(Number(req.body?.tokens));
+    if (!Number.isFinite(tokens) || tokens < 5 || tokens > 5000) {
+      return res.status(400).json({ error: 'Envía entre 5 y 5000 tokens.' });
+    }
+    const message = String(req.body?.message || '').trim().slice(0, 140);
+    const w = walletOf(me.id);
+    if (w.balance < tokens) {
+      return res.status(402).json({
+        error: `No tienes saldo suficiente. Necesitas ${tokens} tokens.`,
+        needTokens: tokens,
+        balance: w.balance,
+      });
+    }
+    ensureWallet(creator.id);
+    db().prepare("UPDATE token_wallets SET balance = balance - ?, updated_at = datetime('now') WHERE user_id = ?").run(tokens, me.id);
+    db().prepare("UPDATE token_wallets SET earned_tokens = earned_tokens + ?, updated_at = datetime('now') WHERE user_id = ?").run(tokens, creator.id);
+    const spendNote = message ? `Propina a ${creator.alias}: ${message}` : `Propina a ${creator.alias}`;
+    const earnNote = message ? `Propina de ${me.alias}: ${message}` : `Propina de ${me.alias}`;
+    db().prepare(
+      "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'tip_spend', ?, ?, ?, ?)"
+    ).run(me.id, -tokens, Number((tokens * 0.1).toFixed(2)), creator.id, spendNote);
+    db().prepare(
+      "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'tip_earn', ?, ?, ?, ?)"
+    ).run(creator.id, tokens, Number((tokens * CREATOR_USD_PER_TOKEN).toFixed(2)), me.id, earnNote);
+    res.json({ ok: true, tokens, wallet: walletOf(me.id) });
   });
 
   app.post('/api/sway/account/fan-club', auth, (req, res) => {
