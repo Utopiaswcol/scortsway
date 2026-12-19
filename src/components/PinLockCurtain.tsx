@@ -117,7 +117,7 @@ export const PinLockCurtain: React.FC<PinLockCurtainProps> = ({
   };
 
   return (
-    <div className="relative min-h-screen w-full bg-[#08101c] overflow-hidden">
+    <div className="relative min-h-screen w-full bg-[#0c0c0c] overflow-hidden">
       {/* Contenido de la Aplicación (Completamente desenfocado si está bloqueado) */}
       <div
         className={`transition-all duration-300 ease-in-out ${
@@ -132,14 +132,14 @@ export const PinLockCurtain: React.FC<PinLockCurtainProps> = ({
         <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-black/95 p-6 text-white select-none backdrop-blur-2xl">
           <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-56" />
           <div className="relative flex w-full max-w-xs flex-col items-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#5b8fe8]/70">
-              <Lock className="h-6 w-6 text-[#5b8fe8]" strokeWidth={1.6} />
+            <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#C17A4A]/70">
+              <Lock className="h-6 w-6 text-[#C17A4A]" strokeWidth={1.6} />
             </span>
-            <h2 className="sr-only">sexosfera</h2>
+            <h2 className="sr-only">Scortsway</h2>
             <div className="mt-5 flex justify-center">
               <SexosferaWordmark size="lg" />
             </div>
-            <span className="mt-3 h-px w-16 bg-gradient-to-r from-transparent via-[#5b8fe8] to-transparent" />
+            <span className="mt-3 h-px w-16 bg-gradient-to-r from-transparent via-[#C17A4A] to-transparent" />
             <p className="mt-3 text-sm text-white/60">Cuatro dígitos.</p>
 
             <div className="mt-6 flex items-center gap-3">
@@ -149,16 +149,16 @@ export const PinLockCurtain: React.FC<PinLockCurtainProps> = ({
                   <div
                     key={index}
                     className={`flex h-8 w-8 items-center justify-center rounded-full border font-sway text-lg transition-all ${
-                      filled ? 'border-[#3d7eff] bg-[#3d7eff]/25 text-white' : 'border-[#5b8fe8]/40 bg-transparent'
+                      filled ? 'border-[#d49262] bg-[#d49262]/25 text-white' : 'border-[#C17A4A]/40 bg-transparent'
                     }`}
                   >
-                    {showPin && filled ? enteredPin[index] : filled ? <span className="h-2 w-2 rounded-full bg-[#3d7eff]" /> : null}
+                    {showPin && filled ? enteredPin[index] : filled ? <span className="h-2 w-2 rounded-full bg-[#d49262]" /> : null}
                   </div>
                 );
               })}
             </div>
 
-            {errorMsg && <p className="mt-4 text-sm text-[#3d7eff]">{errorMsg}</p>}
+            {errorMsg && <p className="mt-4 text-sm text-[#d49262]">{errorMsg}</p>}
 
             <div className="mt-6 grid w-full max-w-[240px] grid-cols-3 gap-3">
               {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((num) => (
@@ -166,7 +166,7 @@ export const PinLockCurtain: React.FC<PinLockCurtainProps> = ({
                   key={num}
                   type="button"
                   onClick={() => handleKeyPress(num)}
-                  className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.03] font-sway text-3xl active:border-[#5b8fe8]"
+                  className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.03] font-sway text-3xl active:border-[#C17A4A]"
                 >
                   {num}
                 </button>
@@ -174,7 +174,7 @@ export const PinLockCurtain: React.FC<PinLockCurtainProps> = ({
               <button
                 type="button"
                 onClick={() => setShowPin(!showPin)}
-                className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl text-[#5b8fe8]"
+                className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl text-[#C17A4A]"
                 aria-label="Mostrar/Ocultar dígitos"
               >
                 {showPin ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
@@ -182,14 +182,14 @@ export const PinLockCurtain: React.FC<PinLockCurtainProps> = ({
               <button
                 type="button"
                 onClick={() => handleKeyPress('0')}
-                className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.03] font-sway text-3xl active:border-[#5b8fe8]"
+                className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.03] font-sway text-3xl active:border-[#C17A4A]"
               >
                 0
               </button>
               <button
                 type="button"
                 onClick={handleDelete}
-                className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl text-[#5b8fe8]"
+                className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl text-[#C17A4A]"
                 aria-label="Borrar dígito"
               >
                 <Delete className="h-5 w-5" />

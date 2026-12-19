@@ -211,7 +211,7 @@ export const AsyncKycModal: React.FC<AsyncKycModalProps> = ({
         {/* Member Status Cards Phase 1 & Phase 2 */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {/* Member A Card */}
-          <div className="bg-[#08101c] border border-white/10 rounded-2xl p-3 space-y-2">
+          <div className="bg-[#0c0c0c] border border-white/10 rounded-2xl p-3 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-300">Miembro A</span>
               {kycStatus?.memberA ? (
@@ -257,7 +257,7 @@ export const AsyncKycModal: React.FC<AsyncKycModalProps> = ({
           </div>
 
           {/* Member B Card */}
-          <div className="bg-[#08101c] border border-white/10 rounded-2xl p-3 space-y-2">
+          <div className="bg-[#0c0c0c] border border-white/10 rounded-2xl p-3 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-300">Miembro B</span>
               {kycStatus?.bothVerified ? (
@@ -410,7 +410,7 @@ export const AsyncKycModal: React.FC<AsyncKycModalProps> = ({
               Escribe estas 12 palabras en un papel de forma confidencial. Permiten restaurar tus chats cifrados E2EE y bóveda privada en cualquier nuevo dispositivo si borras la memoria local.
             </p>
 
-            <div className="grid grid-cols-3 gap-2 bg-[#08101c] p-3 rounded-2xl border border-white/10 font-mono text-xs">
+            <div className="grid grid-cols-3 gap-2 bg-[#0c0c0c] p-3 rounded-2xl border border-white/10 font-mono text-xs">
               {seedPhrase.split(' ').map((word, idx) => (
                 <div key={idx} className="bg-slate-900/90 border border-white/5 rounded-lg p-1.5 text-center">
                   <span className="text-[9px] text-slate-500 block">{idx + 1}</span>

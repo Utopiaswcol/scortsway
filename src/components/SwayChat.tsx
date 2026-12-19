@@ -44,9 +44,9 @@ export const SwayChat: React.FC<SwayChatProps> = ({ person, onBack }) => {
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-black text-white">
       <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-40" />
-      <header className="relative flex items-center gap-3 border-b border-[#5b8fe8]/30 px-4 py-3">
+      <header className="relative flex items-center gap-3 border-b border-[#C17A4A]/30 px-4 py-3">
         <button type="button" onClick={onBack} aria-label="Volver">
-          <ChevronLeft className="h-5 w-5 text-[#5b8fe8]" />
+          <ChevronLeft className="h-5 w-5 text-[#C17A4A]" />
         </button>
         <ChatFace alias={person.alias} photo={person.publicImage} />
         <div>
@@ -56,7 +56,7 @@ export const SwayChat: React.FC<SwayChatProps> = ({ person, onBack }) => {
       </header>
       <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
         {thread.couple && (
-          <p className="rounded-2xl border border-[#5b8fe8]/30 px-3 py-2 text-sm text-[#5b8fe8]">
+          <p className="rounded-2xl border border-[#C17A4A]/30 px-3 py-2 text-sm text-[#C17A4A]">
             {locked
               ? 'Enviado. El chat se abre cuando los dos confirmen.'
               : 'Este mensaje lo ven los dos. El chat queda abierto cuando los dos aceptan.'}
@@ -96,7 +96,7 @@ function ChatFace({ alias, photo }: { alias: string; photo?: string }) {
     return <img src={photo} alt="" onError={() => setOk(false)} className="sway-ring h-10 w-10 shrink-0 rounded-full object-cover" />;
   }
   return (
-    <span className="sway-ring flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1a3358] font-sway text-lg text-[#5b8fe8]">
+    <span className="sway-ring flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#2a221c] font-sway text-lg text-[#C17A4A]">
       {letter.toUpperCase()}
     </span>
   );

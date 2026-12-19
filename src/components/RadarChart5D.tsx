@@ -76,7 +76,7 @@ export const RadarChart5D: React.FC<RadarChart5DProps> = ({
         </div>
 
         {/* Toggle Buttons */}
-        <div className="flex items-center bg-[#08101c] border border-white/[0.1] p-1 rounded-xl gap-1 self-stretch sm:self-auto">
+        <div className="flex items-center bg-[#0c0c0c] border border-white/[0.1] p-1 rounded-xl gap-1 self-stretch sm:self-auto">
           <button
             onClick={() => setViewMode('radar')}
             className={`flex-1 sm:flex-initial px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all flex items-center justify-center space-x-1 cursor-pointer ${

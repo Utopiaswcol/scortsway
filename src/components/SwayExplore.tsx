@@ -81,7 +81,7 @@ export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = 
           Descubre por afinidad, ciudad y tipo. La búsqueda por nombre está en Conexiones.
         </p>
         <label className="relative mt-4 block">
-          <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6b9eff]/55" strokeWidth={1.25} />
+          <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C17A4A]/55" strokeWidth={1.25} />
           <input
             className="sway-field sway-field-search"
             placeholder="Buscar ciudad"
@@ -171,7 +171,7 @@ function Card({
             className="sway-ring h-[4.75rem] w-[4.75rem] shrink-0 rounded-full object-cover"
           />
         ) : (
-          <span className="sway-ring flex h-[4.75rem] w-[4.75rem] shrink-0 items-center justify-center rounded-full bg-[#1a3358] font-sway text-xl text-[#5b8fe8]">
+          <span className="sway-ring flex h-[4.75rem] w-[4.75rem] shrink-0 items-center justify-center rounded-full bg-[#2a221c] font-sway text-xl text-[#C17A4A]">
             {person.alias.slice(0, 1)}
           </span>
         )}
@@ -185,7 +185,7 @@ function Card({
                   Verificado
                 </span>
               )}
-              <p className={`mt-3 text-[0.88rem] tracking-[0.02em] ${kind === 'Pareja' ? 'text-[#5b8fe8]/80' : 'text-[#e8eef6]/55'}`}>
+              <p className={`mt-3 text-[0.88rem] tracking-[0.02em] ${kind === 'Pareja' ? 'text-[#C17A4A]/80' : 'text-[#e8eef6]/55'}`}>
                 {kind}
               </p>
               <p className="mt-2 inline-flex items-center gap-1 text-[0.78rem] tracking-[0.03em] text-[#e8eef6]/38">
@@ -196,7 +196,7 @@ function Card({
             <div className="shrink-0 self-start pt-0.5 text-right">
               <p className="sway-affinity text-[2.55rem] leading-none">{person.affinityPercentage}%</p>
               {showAffinityLabel && (
-                <p className="mt-1.5 text-[0.58rem] tracking-[0.12em] text-[#6b9eff]/65">Afinidad</p>
+                <p className="mt-1.5 text-[0.58rem] tracking-[0.12em] text-[#C17A4A]/65">Afinidad</p>
               )}
             </div>
           </div>

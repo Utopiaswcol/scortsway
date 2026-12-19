@@ -58,22 +58,22 @@ export const InteractionNotificationDrawer: React.FC<InteractionNotificationDraw
       <div className="flex h-full w-full max-w-md flex-col">
         <div className="flex items-start justify-between px-4 pb-3 pt-4">
           <div>
-            <h2 className="font-sway text-4xl text-[#3d7eff]">Avisos</h2>
-            <p className="mt-1 text-sm text-white/60">Lo que llega se queda dentro de sexosfera.</p>
+            <h2 className="font-sway text-4xl text-[#d49262]">Avisos</h2>
+            <p className="mt-1 text-sm text-white/60">Lo que llega se queda dentro de Scortsway.</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-white/15 p-2 text-[#5b8fe8]">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-white/15 p-2 text-[#C17A4A]">
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {actionFeedback && (
-          <p className="mx-4 mb-3 rounded-2xl border border-[#5b8fe8]/40 px-3 py-2 text-sm text-[#5b8fe8]">{actionFeedback}</p>
+          <p className="mx-4 mb-3 rounded-2xl border border-[#C17A4A]/40 px-3 py-2 text-sm text-[#C17A4A]">{actionFeedback}</p>
         )}
 
         <div className="flex-1 space-y-3 overflow-y-auto px-4 pb-8">
           {notifications.length === 0 ? (
             <div className="py-16 text-center">
-              <Bell className="mx-auto h-6 w-6 text-[#5b8fe8]" />
+              <Bell className="mx-auto h-6 w-6 text-[#C17A4A]" />
               <p className="mt-3 text-sm text-white/60">Todavía no llega nada.</p>
             </div>
           ) : (
@@ -91,7 +91,7 @@ export const InteractionNotificationDrawer: React.FC<InteractionNotificationDraw
                       }}
                       className="sway-ring h-12 w-12 rounded-full object-cover"
                     />
-                    <span className="sway-ring hidden h-12 w-12 items-center justify-center rounded-full bg-[#1a3358] font-sway text-lg text-[#5b8fe8]">
+                    <span className="sway-ring hidden h-12 w-12 items-center justify-center rounded-full bg-[#2a221c] font-sway text-lg text-[#C17A4A]">
                       {plainName(notif.senderAlias).slice(0, 1)}
                     </span>
                   </span>
@@ -101,9 +101,9 @@ export const InteractionNotificationDrawer: React.FC<InteractionNotificationDraw
                       <span className="shrink-0 text-[11px] text-white/40">{notif.timestamp}</span>
                     </div>
                     <p className="mt-1 flex items-center gap-1 text-sm text-white/70">
-                      {notif.type === 'KEY_REQUEST' && <Key className="h-3.5 w-3.5 text-[#5b8fe8]" />}
-                      {(notif.type === 'REACTION_LIKE' || notif.type === 'REACTION_FLIRT') && <Heart className="h-3.5 w-3.5 text-[#3d7eff]" />}
-                      {notif.type === 'CHAT_INVITE' && <MessageSquare className="h-3.5 w-3.5 text-[#5b8fe8]" />}
+                      {notif.type === 'KEY_REQUEST' && <Key className="h-3.5 w-3.5 text-[#C17A4A]" />}
+                      {(notif.type === 'REACTION_LIKE' || notif.type === 'REACTION_FLIRT') && <Heart className="h-3.5 w-3.5 text-[#d49262]" />}
+                      {notif.type === 'CHAT_INVITE' && <MessageSquare className="h-3.5 w-3.5 text-[#C17A4A]" />}
                       {noticeText(notif.type)}
                     </p>
                   </div>
@@ -112,7 +112,7 @@ export const InteractionNotificationDrawer: React.FC<InteractionNotificationDraw
                 {notif.type === 'KEY_REQUEST' && (
                   <div className="mt-3 flex gap-2">
                     {notif.status === 'accepted' ? (
-                      <p className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-[#5b8fe8]/50 py-2 text-sm text-[#5b8fe8]">
+                      <p className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-[#C17A4A]/50 py-2 text-sm text-[#C17A4A]">
                         <CheckCircle2 className="h-4 w-4" />
                         Aceptado
                       </p>
@@ -142,7 +142,7 @@ export const InteractionNotificationDrawer: React.FC<InteractionNotificationDraw
                   >
                     Ver en Explorar
                   </button>
-                  <button type="button" onClick={() => handleStartChat(notif)} className="text-[#3d7eff]">
+                  <button type="button" onClick={() => handleStartChat(notif)} className="text-[#d49262]">
                     Mensaje
                   </button>
                 </div>

@@ -591,7 +591,7 @@ export function furnishDemoProfiles(handle: DatabaseSync, hooks: DemoSeedHooks) 
     const mediaUrl = uniqueScenePhoto(`sway-event-${hostId}-${ei}`);
     ensureEvent(
       hostId, ev.city, ev.title, ev.day, ev.audience, ev.spots, mediaUrl,
-      `Plan en ${ev.city}: ambiente sexosfera, poca gente, acuerdo claro. Sin dirección pública.`
+      `Plan en ${ev.city}: ambiente Scortsway, poca gente, acuerdo claro. Sin dirección pública.`
     );
   }
 

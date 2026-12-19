@@ -1,6 +1,6 @@
-# sexosfera
+# Scortsway
 
-Privado. Claro. Deseado. La sala de Bogotá.
+Privado. Discreto. Directorio de modelos.
 
 ## Correrla en este computador
 

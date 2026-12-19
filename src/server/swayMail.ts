@@ -2,21 +2,21 @@ import nodemailer from 'nodemailer';
 
 /** Send a plain-text recovery email. Returns true when a transport accepted the message. */
 export async function sendRecoveryEmail(to: string, code: string): Promise<{ ok: boolean; reason?: string }> {
-  const subject = 'Recuperar tu cuenta · sexosfera';
+  const subject = 'Recuperar tu cuenta · Scortsway';
   const text = [
-    'Recibimos una solicitud para recuperar tu cuenta en sexosfera.',
+    'Recibimos una solicitud para recuperar tu cuenta en Scortsway.',
     '',
     `Tu código de recuperación es: ${code}`,
     '',
     'Es válido por 30 minutos. Si no pediste esto, ignora este correo.',
     '',
-    '— sexosfera',
+    '— Scortsway',
   ].join('\n');
 
   const resendKey = String(process.env.RESEND_API_KEY || '').trim();
   const from =
     String(process.env.MAIL_FROM || process.env.SMTP_FROM || '').trim() ||
-    'sexosfera <onboarding@resend.dev>';
+    'Scortsway <onboarding@resend.dev>';
 
   if (resendKey) {
     try {
@@ -54,7 +54,7 @@ export async function sendRecoveryEmail(to: string, code: string): Promise<{ ok:
         auth: { user, pass },
       });
       await transporter.sendMail({
-        from: from.includes('@') ? from : `"sexosfera" <${user}>`,
+        from: from.includes('@') ? from : `"Scortsway" <${user}>`,
         to,
         subject,
         text,

@@ -59,7 +59,7 @@ export const VideoPlayer15s: React.FC<VideoPlayer15sProps> = ({
   };
 
   return (
-    <div className="relative w-full aspect-[9/16] max-h-[520px] rounded-3xl overflow-hidden bg-[#08101c] border border-white/10 shadow-2xl select-none group">
+    <div className="relative w-full aspect-[9/16] max-h-[520px] rounded-3xl overflow-hidden bg-[#0c0c0c] border border-white/10 shadow-2xl select-none group">
       {/* Simulated High Definition 15s Loop Canvas Container */}
       <div className="relative w-full h-full bg-slate-950 flex items-center justify-center overflow-hidden">
         <img
@@ -71,7 +71,7 @@ export const VideoPlayer15s: React.FC<VideoPlayer15sProps> = ({
         />
 
         {/* Ambient Dark Gradient Overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#08101c] via-transparent to-black/60 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0c0c0c] via-transparent to-black/60 pointer-events-none" />
 
         {/* Top Badges Bar */}
         <div className="absolute top-3 left-3 right-3 flex items-center justify-between z-20">

@@ -5,6 +5,7 @@ import { formatPlace, searchColombiaPlaces } from '../sway/colombiaPlaces';
 import { validateNick } from '../sway/nickRules';
 import { passwordStrength, validatePassword } from '../sway/passwordRules';
 import type { ProfilePick } from '../sway/questions';
+import { MODEL_SERVICES } from '../sway/services';
 import { QuitSignupControl } from './QuitSignupControl';
 
 const AGE_BANDS = [
@@ -28,7 +29,7 @@ const COUPLE_COMPOSITIONS = [
 type CoupleCompositionId = (typeof COUPLE_COMPOSITIONS)[number]['id'];
 
 const quizBackdrop =
-  'radial-gradient(ellipse 120% 90% at 8% -10%, rgba(46,111,255,0.34) 0%, rgba(18,40,68,0.2) 34%, transparent 60%), linear-gradient(180deg, #16325a 0%, #122844 28%, #0b1d36 62%, #0a1628 100%)';
+  'radial-gradient(ellipse 120% 90% at 8% -10%, rgba(193,122,74,0.34) 0%, rgba(18,40,68,0.2) 34%, transparent 60%), linear-gradient(180deg, #1a1614 0%, #1c1816 28%, #12100e 62%, #0c0c0c 100%)';
 
 const softHintClass = 'mt-1.5 text-center text-[0.82rem] leading-snug tracking-[0.02em] text-[#e2c4b0]/78';
 
@@ -203,15 +204,18 @@ function AgePicker({
 export function SwayIdentity({
   profileType,
   answers,
+  profileKind = 'modelo',
   onDone,
   onExit,
 }: {
   profileType: ProfilePick;
   answers: number[];
+  profileKind?: 'modelo' | 'cliente';
   onDone: (session: SwaySession) => void;
   onExit?: () => void;
 }) {
-  const couple = profileType === 'pareja';
+  const client = profileKind === 'cliente';
+  const couple = !client && profileType === 'pareja';
   const [nick, setNick] = useState('');
   const [confirmedNick, setConfirmedNick] = useState('');
   const [email, setEmail] = useState('');
@@ -225,6 +229,7 @@ export function SwayIdentity({
   const [ageBand, setAgeBand] = useState<AgeBandId | ''>('');
   const [partnerAgeBand, setPartnerAgeBand] = useState<AgeBandId | ''>('');
   const [coupleComposition, setCoupleComposition] = useState<CoupleCompositionId | ''>('');
+  const [services, setServices] = useState<string[]>([]);
   const [placeQuery, setPlaceQuery] = useState('');
   const [place, setPlace] = useState<{ m: string; d: string } | null>(null);
   const [attempted, setAttempted] = useState(false);
@@ -273,10 +278,11 @@ export function SwayIdentity({
   const passwordReady = passwordCheck.ok && passwordsMatch;
   const strength = passwordStrength(password);
 
-  const ageReady = Boolean(ageBand) && (!couple || Boolean(partnerAgeBand));
+  const ageReady = client || (Boolean(ageBand) && (!couple || Boolean(partnerAgeBand)));
   const compositionReady = !couple || Boolean(coupleComposition);
-  const placeReady = Boolean(place);
-  const ready = nickReady && emailReady && passwordReady && compositionReady && ageReady && placeReady && answers.length >= 8;
+  const placeReady = client || Boolean(place);
+  const servicesReady = client || services.length > 0;
+  const ready = nickReady && emailReady && passwordReady && compositionReady && ageReady && placeReady && servicesReady && (client || answers.length >= 8);
 
   const ageLabel = (id: AgeBandId | '') => AGE_BANDS.find((item) => item.id === id)?.label || '';
   const compositionLabel = (id: CoupleCompositionId | '') =>
@@ -314,6 +320,7 @@ export function SwayIdentity({
     age: !ageBand ? (couple ? `Elige ${coupleAgeLabels[0]}` : 'Elige tu rango de edad') : '',
     partnerAge: couple && !partnerAgeBand ? `Elige ${coupleAgeLabels[1]}` : '',
     place: !place ? 'Selecciona tu ciudad o municipio' : '',
+    services: !client && services.length === 0 ? 'Elige al menos un servicio' : '',
   };
 
   const invite = (message: string) => (attempted && message ? message : '');
@@ -328,7 +335,7 @@ export function SwayIdentity({
   };
 
   const submit = async () => {
-    if (!ready || !place || !ageBand) {
+    if (!ready || (!client && (!place || !ageBand))) {
       setAttempted(true);
       return;
     }
@@ -336,7 +343,12 @@ export function SwayIdentity({
     setBusy(true);
     setSubmitHint('');
     try {
-      onDone(await swayApi.signup({
+      onDone(await swayApi.signup(client ? {
+        email: emailTrim,
+        password,
+        nick: confirmedNick,
+        profileKind: 'cliente',
+      } : {
         email: emailTrim,
         password,
         nick: confirmedNick,
@@ -345,9 +357,11 @@ export function SwayIdentity({
         coupleComposition: couple ? coupleComposition : '',
         ageBand,
         partnerAgeBand: couple ? partnerAgeBand : '',
-        city: place.m,
-        department: place.d,
+        city: place!.m,
+        department: place!.d,
         profileType,
+        profileKind: 'modelo',
+        services,
         answers,
       }));
     } catch (err) {
@@ -386,9 +400,11 @@ export function SwayIdentity({
           className="mx-auto max-w-[18rem] font-sway text-[clamp(1.7rem,6.8vw,2.05rem)] font-medium leading-[1.2] tracking-[0.01em]"
           style={{ textShadow: '0 0 18px rgba(232,238,246,0.18)' }}
         >
-          ¿Cómo quieres que te conozcan?
+          {client ? 'Crea tu acceso' : '¿Cómo quieres que te conozcan?'}
         </h1>
-        <p className="mt-2.5 text-[0.95rem] text-[#e8eef6]/72">Esto es lo que verán los demás.</p>
+        <p className="mt-2.5 text-[0.95rem] text-[#e8eef6]/72">
+          {client ? 'Solo nick y nivel de usuario registrado.' : 'Esto es lo que verán los demás.'}
+        </p>
       </div>
 
       <div className="relative mt-6 space-y-5">
@@ -522,6 +538,33 @@ export function SwayIdentity({
           <Guide show={Boolean(invite(soft.password))}>{invite(soft.password)}</Guide>
         </div>
 
+        {!client && (
+          <div className="w-full">
+            <p className="mb-2.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">SERVICIOS</p>
+            <div className="flex flex-wrap justify-center gap-2">
+              {MODEL_SERVICES.map((service) => {
+                const on = services.includes(service);
+                return (
+                  <button
+                    key={service}
+                    type="button"
+                    onClick={() => {
+                      softVibrate();
+                      setServices((list) => (on ? list.filter((item) => item !== service) : [...list, service]));
+                    }}
+                    className={`sway-chip ${on ? 'sway-chip-on' : ''}`}
+                  >
+                    {service}
+                  </button>
+                );
+              })}
+            </div>
+            <Guide show={Boolean(invite(soft.services))}>{invite(soft.services)}</Guide>
+          </div>
+        )}
+
+        {!client && (
+        <>
         <AgePicker
           label={couple ? coupleAgeLabels[0] : 'RANGO DE EDAD'}
           value={ageBand}
@@ -585,12 +628,16 @@ export function SwayIdentity({
           )}
           <Guide show={Boolean(invite(soft.place))}>{invite(soft.place)}</Guide>
         </div>
+        </>
+        )}
 
         <div className="space-y-3.5 border-t border-[#8aa0bc]/20 pt-5">
           <p className="text-center text-[0.78rem] tracking-[0.16em] text-[#d8c4a8]/75">CONFIRMACIÓN</p>
           <div className="space-y-1.5 text-center font-sway text-[1.02rem] leading-relaxed text-[#e8eef6]/92">
             <p>{nickReady ? confirmedNick : '—'}</p>
-            {couple ? (
+            {client ? (
+              <p className="text-[0.94rem] text-[#e8eef6]/75">Usuario registrado</p>
+            ) : couple ? (
               <>
                 <p className="text-[0.94rem] text-[#e8eef6]/78">
                   {coupleComposition ? `Pareja · ${compositionLabel(coupleComposition)}` : 'Composición: —'}
@@ -607,7 +654,7 @@ export function SwayIdentity({
                 {ageBand ? ageLabel(ageBand) : '—'}
               </p>
             )}
-            <p className="text-[0.94rem] text-[#e8eef6]/75">{place ? cityName(place.m) : '—'}</p>
+            {!client && <p className="text-[0.94rem] text-[#e8eef6]/75">{place ? cityName(place.m) : '—'}</p>}
           </div>
 
           {submitHint && <p className={softHintClass}>{submitHint}</p>}
@@ -621,7 +668,7 @@ export function SwayIdentity({
               ready && !busy ? 'sway-select-on' : 'opacity-55'
             }`}
           >
-            {busy ? 'Entrando…' : 'Entrar a sexosfera'}
+            {busy ? 'Entrando…' : 'Entrar a Scortsway'}
           </button>
           {attempted && !ready && (
             <p className={softHintClass}>
@@ -633,6 +680,7 @@ export function SwayIdentity({
                 || soft.age
                 || soft.partnerAge
                 || soft.place
+                || soft.services
                 || 'Completa lo que falta arriba — con calma.'}
             </p>
           )}

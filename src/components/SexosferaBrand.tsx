@@ -1,68 +1,51 @@
 import React from 'react';
 
-/** Exact brand assets extracted from the provided sexosfera references. */
+/** Temporary Scortsway wordmark while the new brand assets are prepared. */
 export const SEXOSFERA_MARK_SRC = '/brand/sexosfera-mark.png';
 export const SEXOSFERA_WORDMARK_SRC = '/brand/sexosfera-wordmark.png';
 
 type BrandSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
-const MARK_H: Record<BrandSize, string> = {
-  xs: 'h-6',
-  sm: 'h-8',
-  md: 'h-11',
-  lg: 'h-16',
-  xl: 'h-[5.25rem]',
+const WORD_SIZE: Record<BrandSize, string> = {
+  xs: 'text-[0.95rem]',
+  sm: 'text-[1.15rem]',
+  md: 'text-[1.45rem]',
+  lg: 'text-[1.85rem]',
+  xl: 'text-[2.35rem]',
 };
 
-const WORD_H: Record<BrandSize, string> = {
-  xs: 'h-4',
-  sm: 'h-5',
-  md: 'h-7',
-  lg: 'h-9',
-  xl: 'h-11',
-};
-
-/** Principal logo: exact X mark (blue tip + green dot). Keep aspect ratio. */
 export function SexosferaMark({
   className = '',
   size = 'md',
-  title = 'sexosfera',
+  title = 'Scortsway',
 }: {
   className?: string;
   size?: BrandSize;
   title?: string;
 }) {
   return (
-    <img
-      src={SEXOSFERA_MARK_SRC}
-      alt={title}
-      draggable={false}
-      className={`${MARK_H[size]} w-auto shrink-0 object-contain ${className}`}
-    />
+    <span className={`font-sway tracking-[0.08em] text-[#C17A4A] ${WORD_SIZE[size]} ${className}`} aria-label={title}>
+      {title}
+    </span>
   );
 }
 
-/** Exact united wordmark “seXosfera” — never split into se + mark + osfera. */
 export function SexosferaWordmark({
   className = '',
   size = 'lg',
-  title = 'sexosfera',
+  title = 'Scortsway',
 }: {
   className?: string;
   size?: BrandSize;
   title?: string;
 }) {
   return (
-    <img
-      src={SEXOSFERA_WORDMARK_SRC}
-      alt={title}
-      draggable={false}
-      className={`${WORD_H[size]} w-auto max-w-full shrink-0 object-contain ${className}`}
-    />
+    <span className={`font-sway tracking-[0.12em] text-[#f3ebe3] ${WORD_SIZE[size]} ${className}`} aria-label={title}>
+      {title}
+    </span>
   );
 }
 
-/** Welcome / splash: full united wordmark only. */
 export function SexosferaLockup({
   className = '',
   wordSize = 'xl',
@@ -78,7 +61,6 @@ export function SexosferaLockup({
   );
 }
 
-/** App header: X mark only (no wordmark text). */
 export function SexosferaHeaderBrand({ className = '' }: { className?: string }) {
   return (
     <div className={`flex items-center ${className}`}>

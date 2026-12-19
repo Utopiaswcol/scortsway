@@ -242,7 +242,7 @@ function LegacyApp() {
           <SwayJoin onDone={finishJoin} onBack={() => setJoining(false)} />
         )}
         {doorOpen && (
-        <div className="w-full h-dvh bg-[#0a1628] text-[#e8eef6] font-sans selection:bg-[#1e4fcc] selection:text-[#e8eef6] flex flex-row overflow-hidden">
+        <div className="w-full h-dvh bg-[#0c0c0c] text-[#e8eef6] font-sans selection:bg-[#1e4fcc] selection:text-[#e8eef6] flex flex-row overflow-hidden">
           {/* PC Left Desktop Sidebar (Visible on md and above) */}
           {isDevMode && <DesktopSidebar
             activeTab={activeTab}
@@ -519,8 +519,8 @@ function LegacyApp() {
             )}
             {planFor && (
               <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 px-4 pb-8" onClick={() => setPlanFor(null)}>
-                <div className="w-full max-w-md rounded-3xl border border-[#5b8fe8]/30 bg-[#0a1628] p-5 text-white" onClick={(e) => e.stopPropagation()}>
-                  <p className="sway-kicker">sexosfera</p>
+                <div className="w-full max-w-md rounded-3xl border border-[#C17A4A]/30 bg-[#0c0c0c] p-5 text-white" onClick={(e) => e.stopPropagation()}>
+                  <p className="sway-kicker">Scortsway</p>
                   <p className="mt-2 font-sway text-3xl">El plan</p>
                   <p className="mt-2 text-sm leading-relaxed text-white/75">
                     Escribirle a {planFor.alias} abre el plan. Quince conversaciones nuevas al mes. Contestar no se cobra. El cobro real entra con Wompi al publicar. Aquí el plan queda activo en este teléfono.
@@ -528,7 +528,7 @@ function LegacyApp() {
                   <button type="button" className="sway-clay mt-4 h-12 w-full rounded-2xl" onClick={() => activatePlan('mes')}>
                     20.000 al mes
                   </button>
-                  <button type="button" className="mt-2 h-12 w-full rounded-2xl border border-[#5b8fe8]/70" onClick={() => activatePlan('ano')}>
+                  <button type="button" className="mt-2 h-12 w-full rounded-2xl border border-[#C17A4A]/70" onClick={() => activatePlan('ano')}>
                     180.000 al año
                   </button>
                 </div>
@@ -536,8 +536,8 @@ function LegacyApp() {
             )}
             {cupoLleno && (
               <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 px-4 pb-8" onClick={() => setCupoLleno(false)}>
-                <div className="w-full max-w-md rounded-3xl border border-[#5b8fe8]/30 bg-[#0a1628] p-5 text-white" onClick={(e) => e.stopPropagation()}>
-                  <p className="sway-kicker">sexosfera</p>
+                <div className="w-full max-w-md rounded-3xl border border-[#C17A4A]/30 bg-[#0c0c0c] p-5 text-white" onClick={(e) => e.stopPropagation()}>
+                  <p className="sway-kicker">Scortsway</p>
                   <p className="mt-2 font-sway text-3xl">Cupo del mes</p>
                   <p className="mt-2 text-sm leading-relaxed text-white/75">
                     Ya usaste las quince conversaciones nuevas. Se renuevan con el mes. Las que ya abriste siguen abiertas, y contestar no se cobra.

@@ -38,7 +38,7 @@ export const SwayProfile: React.FC<SwayProfileProps> = ({ person, mine, mineNote
       <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-56" />
       <div className={`relative px-5 pb-28 ${onBack ? 'pt-4' : 'pt-6'}`}>
         {onBack && (
-          <button type="button" onClick={onBack} className="mb-5 flex items-center gap-1 text-sm text-[#5b8fe8]">
+          <button type="button" onClick={onBack} className="mb-5 flex items-center gap-1 text-sm text-[#C17A4A]">
             <ChevronLeft className="h-4 w-4" />
             Explorar
           </button>
@@ -53,7 +53,7 @@ export const SwayProfile: React.FC<SwayProfileProps> = ({ person, mine, mineNote
               className="sway-ring h-[6.5rem] w-[6.5rem] shrink-0 rounded-full object-cover"
             />
           ) : (
-            <div className="sway-ring flex h-[6.5rem] w-[6.5rem] shrink-0 items-center justify-center rounded-full bg-[#1a3358] font-sway text-3xl text-[#5b8fe8]">
+            <div className="sway-ring flex h-[6.5rem] w-[6.5rem] shrink-0 items-center justify-center rounded-full bg-[#2a221c] font-sway text-3xl text-[#C17A4A]">
               {initials(person.alias)}
             </div>
           )}
@@ -63,11 +63,11 @@ export const SwayProfile: React.FC<SwayProfileProps> = ({ person, mine, mineNote
               {marks > 0 && (
                 <span className="mt-2 flex shrink-0 gap-0.5">
                   <BadgeCheck className="h-4 w-4 text-[#3b82f6]" />
-                  {marks > 1 && <BadgeCheck className="h-4 w-4 text-[#3d7eff]" />}
+                  {marks > 1 && <BadgeCheck className="h-4 w-4 text-[#d49262]" />}
                 </span>
               )}
             </div>
-            <p className={`mt-1 text-sm ${person.role === 'couple' ? 'text-[#5b8fe8]' : 'text-white/80'}`}>
+            <p className={`mt-1 text-sm ${person.role === 'couple' ? 'text-[#C17A4A]' : 'text-white/80'}`}>
               {person.role === 'couple' ? 'Pareja' : person.role === 'solo_female' ? 'Mujer' : 'Hombre'}
             </p>
             <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-white/75">
@@ -81,7 +81,7 @@ export const SwayProfile: React.FC<SwayProfileProps> = ({ person, mine, mineNote
             {mine && person.tagline && person.tagline !== cityOf(person.location) && (
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {person.tagline.split('·').map((taste) => taste.trim()).filter(Boolean).map((taste) => (
-                  <span key={taste} className="rounded-full border border-[#5b8fe8]/35 px-2.5 py-1 text-[11px] text-white/80">
+                  <span key={taste} className="rounded-full border border-[#C17A4A]/35 px-2.5 py-1 text-[11px] text-white/80">
                     {taste}
                   </span>
                 ))}
@@ -96,7 +96,7 @@ export const SwayProfile: React.FC<SwayProfileProps> = ({ person, mine, mineNote
               <div className="min-w-[8.5rem]">
                 <p className="sway-kicker">Afinidad de estilo</p>
                 <p className="mt-2 font-sway text-7xl leading-none text-[#c56a45]">{affinity}%</p>
-                <span className="mt-3 block h-px w-10 bg-[#5b8fe8]/80" />
+                <span className="mt-3 block h-px w-10 bg-[#C17A4A]/80" />
               </div>
               {voice && (
                 <p className="max-w-[46%] pb-2 text-sm leading-snug text-white/70">{voice}</p>
@@ -122,7 +122,7 @@ export const SwayProfile: React.FC<SwayProfileProps> = ({ person, mine, mineNote
           <button
             type="button"
             onClick={onMessage}
-            className="mt-6 flex h-[3.25rem] w-full items-center justify-center gap-2 rounded-2xl border border-[#5b8fe8]/70 bg-black/40 text-lg tracking-wide"
+            className="mt-6 flex h-[3.25rem] w-full items-center justify-center gap-2 rounded-2xl border border-[#C17A4A]/70 bg-black/40 text-lg tracking-wide"
           >
             <Pencil className="h-4 w-4" />
             Mensaje
@@ -130,7 +130,7 @@ export const SwayProfile: React.FC<SwayProfileProps> = ({ person, mine, mineNote
         )}
 
         {mine && (
-          <p className="mt-6 rounded-3xl border border-[#5b8fe8]/30 px-4 py-4 text-sm leading-relaxed text-white/70">
+          <p className="mt-6 rounded-3xl border border-[#C17A4A]/30 px-4 py-4 text-sm leading-relaxed text-white/70">
             {mineNote || 'Puedes recibir y contestar sin el plan. Escribir primero, a quien aún no te escribió, es el plan.'}
           </p>
         )}
@@ -176,14 +176,14 @@ export const SwayProfile: React.FC<SwayProfileProps> = ({ person, mine, mineNote
             <p className="text-xs text-white/40">{album.count === 0 ? 'Vacío' : `${album.count} ${album.count === 1 ? 'foto' : 'fotos'}`}</p>
           </div>
           {album.count === 0 && (
-            <div className="mt-3 flex h-24 items-center justify-center rounded-2xl border border-dashed border-[#5b8fe8]/40 text-sm text-white/45">
+            <div className="mt-3 flex h-24 items-center justify-center rounded-2xl border border-dashed border-[#C17A4A]/40 text-sm text-white/45">
               Sin fotos todavía
             </div>
           )}
           {album.count > 0 && (
             <div className="mt-3 grid grid-cols-3 gap-2">
               {(album.open ? [0] : Array.from({ length: Math.min(album.count, 3) }, (_, index) => index)).map((index) => (
-                <div key={index} className={`relative h-24 overflow-hidden rounded-2xl border bg-[#1a120f] ${album.open ? 'border-[#5b8fe8]/50' : 'border-white/10'}`}>
+                <div key={index} className={`relative h-24 overflow-hidden rounded-2xl border bg-[#1a120f] ${album.open ? 'border-[#C17A4A]/50' : 'border-white/10'}`}>
                   {person.publicImage && (
                     <img
                       src={person.publicImage}
@@ -193,8 +193,8 @@ export const SwayProfile: React.FC<SwayProfileProps> = ({ person, mine, mineNote
                   )}
                   {!album.open && (
                     <div className="absolute inset-0 flex items-center justify-center bg-black/55">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-full border border-[#5b8fe8]/60 bg-black/50">
-                        <Lock className="h-3.5 w-3.5 text-[#5b8fe8]" />
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C17A4A]/60 bg-black/50">
+                        <Lock className="h-3.5 w-3.5 text-[#C17A4A]" />
                       </span>
                     </div>
                   )}
@@ -208,13 +208,13 @@ export const SwayProfile: React.FC<SwayProfileProps> = ({ person, mine, mineNote
             </p>
           )}
           {!mine && album.open && (
-            <p className="mt-3 text-sm text-[#5b8fe8]">El álbum está abierto.</p>
+            <p className="mt-3 text-sm text-[#C17A4A]">El álbum está abierto.</p>
           )}
           {!mine && !album.open && (
             albumAsked ? (
-              <p className="mt-3 text-sm text-[#5b8fe8]">Pedido. Se abre cuando contesten.</p>
+              <p className="mt-3 text-sm text-[#C17A4A]">Pedido. Se abre cuando contesten.</p>
             ) : (
-              <button type="button" onClick={() => setAlbumAsked(true)} className="mt-3 h-11 w-full rounded-2xl border border-[#5b8fe8]/50 text-sm text-[#5b8fe8]">
+              <button type="button" onClick={() => setAlbumAsked(true)} className="mt-3 h-11 w-full rounded-2xl border border-[#C17A4A]/50 text-sm text-[#C17A4A]">
                 Pedir el álbum
               </button>
             )

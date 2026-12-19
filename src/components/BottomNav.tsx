@@ -54,9 +54,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     const Icon = icon;
     return (
       <button type="button" onClick={() => go(tab)} className="flex flex-1 flex-col items-center gap-0.5 py-1">
-        <Icon className={`h-[1.15rem] w-[1.15rem] ${on ? 'text-[#6b9eff]' : 'text-[#e8eef6]/42'}`} strokeWidth={1.25} />
-        <span className={`text-[9px] tracking-[0.04em] ${on ? 'text-[#6b9eff]' : 'text-[#e8eef6]/38'}`}>{label}</span>
-        <span className={`mt-0.5 h-px w-3 rounded-full ${on ? 'bg-[#6b9eff]/80' : 'bg-transparent'}`} />
+        <Icon className={`h-[1.15rem] w-[1.15rem] ${on ? 'text-[#C17A4A]' : 'text-[#e8eef6]/42'}`} strokeWidth={1.25} />
+        <span className={`text-[9px] tracking-[0.04em] ${on ? 'text-[#C17A4A]' : 'text-[#e8eef6]/38'}`}>{label}</span>
+        <span className={`mt-0.5 h-px w-3 rounded-full ${on ? 'bg-[#C17A4A]/80' : 'bg-transparent'}`} />
       </button>
     );
   };
@@ -65,14 +65,14 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#8aa0bc]/18 bg-[linear-gradient(180deg,rgba(26,8,10,0.55)_0%,rgba(18,4,6,0.92)_55%,rgba(14,3,5,0.98)_100%)] pb-safe pt-1.5 backdrop-blur-xl">
       <div className="mx-auto flex max-w-md items-end px-1.5">
         <button type="button" onClick={() => (onInicio ? onInicio() : home())} className="flex flex-1 flex-col items-center gap-0.5 py-1">
-          <Home className={`h-[1.15rem] w-[1.15rem] ${!doorActive && activeTab === 'feed' ? 'text-[#6b9eff]' : 'text-[#e8eef6]/42'}`} strokeWidth={1.25} />
-          <span className={`text-[9px] tracking-[0.04em] ${!doorActive && activeTab === 'feed' ? 'text-[#6b9eff]' : 'text-[#e8eef6]/38'}`}>Inicio</span>
-          <span className={`mt-0.5 h-px w-3 rounded-full ${!doorActive && activeTab === 'feed' ? 'bg-[#6b9eff]/80' : 'bg-transparent'}`} />
+          <Home className={`h-[1.15rem] w-[1.15rem] ${!doorActive && activeTab === 'feed' ? 'text-[#C17A4A]' : 'text-[#e8eef6]/42'}`} strokeWidth={1.25} />
+          <span className={`text-[9px] tracking-[0.04em] ${!doorActive && activeTab === 'feed' ? 'text-[#C17A4A]' : 'text-[#e8eef6]/38'}`}>Inicio</span>
+          <span className={`mt-0.5 h-px w-3 rounded-full ${!doorActive && activeTab === 'feed' ? 'bg-[#C17A4A]/80' : 'bg-transparent'}`} />
         </button>
         <button type="button" onClick={home} className="flex flex-1 flex-col items-center gap-0.5 py-1">
-          <Search className={`h-[1.15rem] w-[1.15rem] ${!doorActive && activeTab === 'explore' ? 'text-[#6b9eff]' : 'text-[#e8eef6]/42'}`} strokeWidth={1.25} />
-          <span className={`text-[9px] tracking-[0.04em] ${!doorActive && activeTab === 'explore' ? 'text-[#6b9eff]' : 'text-[#e8eef6]/38'}`}>Explorar</span>
-          <span className={`mt-0.5 h-px w-3 rounded-full ${!doorActive && activeTab === 'explore' ? 'bg-[#6b9eff]/80' : 'bg-transparent'}`} />
+          <Search className={`h-[1.15rem] w-[1.15rem] ${!doorActive && activeTab === 'explore' ? 'text-[#C17A4A]' : 'text-[#e8eef6]/42'}`} strokeWidth={1.25} />
+          <span className={`text-[9px] tracking-[0.04em] ${!doorActive && activeTab === 'explore' ? 'text-[#C17A4A]' : 'text-[#e8eef6]/38'}`}>Explorar</span>
+          <span className={`mt-0.5 h-px w-3 rounded-full ${!doorActive && activeTab === 'explore' ? 'bg-[#C17A4A]/80' : 'bg-transparent'}`} />
         </button>
         <button
           type="button"
@@ -84,7 +84,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           className={`-mt-5 flex h-11 w-11 flex-col items-center justify-center rounded-full border bg-[#2a1216]/95 transition-shadow ${
             doorActive
               ? 'border-[#d4af37]/85 shadow-[0_0_0_1px_rgba(212,175,55,0.35),0_0_18px_rgba(200,133,78,0.35)]'
-              : 'border-[#5b8fe8]/55 shadow-[0_0_16px_rgba(200,133,78,0.22)]'
+              : 'border-[#C17A4A]/55 shadow-[0_0_16px_rgba(200,133,78,0.22)]'
           }`}
           aria-label="Publicar"
         >

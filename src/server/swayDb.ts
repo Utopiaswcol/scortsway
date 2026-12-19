@@ -9,6 +9,7 @@ import { applyAdaptive, normalizeAdaptive, phrasesFrom, type AdaptiveAnswers } f
 import { cityName, sameCity } from '../sway/cityName';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
+import { defaultServicesFor, parseProfileKind, parseServices, type ProfileKind } from '../sway/services';
 import { enrichTestAccount, furnishDemoProfiles } from './demoSeed';
 import { sendRecoveryEmail } from './swayMail';
 import {
@@ -76,6 +77,9 @@ interface ProfileRow {
   fan_club_bio?: string;
   payout_method?: string;
   payout_account?: string;
+  profile_kind?: string;
+  services?: string;
+  user_level?: string;
 }
 
 /** Soft onboarding: one quick profile peek on Explore, then complete-profile gate. */
@@ -406,6 +410,18 @@ function migrate() {
   add('adaptive_done', 'adaptive_done INTEGER NOT NULL DEFAULT 0');
   add('plan_seeking', "plan_seeking TEXT NOT NULL DEFAULT ''");
   add('plan_until', "plan_until TEXT NOT NULL DEFAULT ''");
+  add('profile_kind', "profile_kind TEXT NOT NULL DEFAULT 'modelo'");
+  add('services', "services TEXT NOT NULL DEFAULT '[]'");
+  add('user_level', "user_level TEXT NOT NULL DEFAULT 'registrado'");
+  db().prepare(`UPDATE profiles SET profile_kind = 'modelo' WHERE profile_kind IS NULL OR profile_kind = ''`).run();
+  db().prepare(`UPDATE profiles SET user_level = 'registrado' WHERE user_level IS NULL OR user_level = ''`).run();
+  const emptyServices = db().prepare(`SELECT id, services, profile_kind FROM profiles`).all() as { id: number; services: string; profile_kind: string }[];
+  const stampServices = db().prepare('UPDATE profiles SET services = ? WHERE id = ?');
+  for (const row of emptyServices) {
+    if (parseProfileKind(row.profile_kind) !== 'modelo') continue;
+    if (parseServices(row.services).length > 0) continue;
+    stampServices.run(JSON.stringify(defaultServicesFor(row.id)), row.id);
+  }
   // Migrate single preview id into the allow-list so soft onboarding keeps working.
   const previewBackfill = db().prepare(`SELECT id, preview_profile_id, preview_ids FROM profiles WHERE preview_profile_id > 0`).all() as { id: number; preview_profile_id: number; preview_ids: string }[];
   const stampPreview = db().prepare('UPDATE profiles SET preview_ids = ? WHERE id = ?');
@@ -1603,7 +1619,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     && db().prepare(`SELECT 1 AS ok FROM verifications WHERE subject_id = ? AND author_id = ? AND kind = 'user'`).get(row.id, viewerId)
   );
   const note = [
-    row.verified_app ? '✅ Oficial: sexosfera revisó la foto con tu nick escrito junto al rostro.' : '',
+    row.verified_app ? '✅ Oficial: Scortsway revisó la foto con tu nick escrito junto al rostro.' : '',
     verificationStatus === 'pending' ? 'Tu pedido de verificación oficial está en revisión.' : '',
     verificationStatus === 'rejected' ? 'El último pedido de verificación no pasó. Puedes enviar otra foto.' : '',
     voices.length === 1
@@ -1638,6 +1654,9 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     id: row.id,
     alias: row.alias,
     role: row.role,
+    profileKind: parseProfileKind(row.profile_kind),
+    services: parseProfileKind(row.profile_kind) === 'modelo' ? parseServices(row.services) : [],
+    userLevel: String(row.user_level || 'registrado'),
     profileType: (row.profile_type || '') as ProfileType,
     coupleComposition: (row.couple_composition || '') as '' | 'hombre_mujer' | 'dos_mujeres' | 'dos_hombres',
     quizDone: row.taste_version >= 2 || (db().prepare('SELECT COUNT(*) AS n FROM affinity_answers WHERE user_id = ? AND block = ?').get(row.id, QUIZ_BLOCK) as { n: number }).n >= 8,
@@ -2071,6 +2090,52 @@ export function mountSway(app: Express) {
     const nickShape = validateNick(nick);
     if (!nickShape.ok) return res.status(400).json({ error: nickShape.message || 'Confirma tu nick.', field: 'nick' });
     if (nickTaken(nick)) return res.status(400).json({ error: 'Ya está en uso', field: 'nick' });
+    const profileKind: ProfileKind = parseProfileKind(body.profileKind);
+    if (profileKind === 'cliente') {
+      try {
+        const id = insertUser(email.email!, hashPassword(password), 0, {
+          alias: nick,
+          role: 'solo_male',
+          profile_type: '',
+          city: '',
+          age_min: 18,
+          age_max: 70,
+          seeks: '[]',
+          seek_genders: '[]',
+          visible_to: '[]',
+          seek_age_min: 18,
+          seek_age_max: 70,
+          prefs_done: 1,
+          styles: '[]',
+          bio: '',
+          photo: '',
+          affinity: 0,
+          axes: '[]',
+          bond: 'social',
+          limits: '[]',
+          interests: '[]',
+          taste_version: 2,
+          verified_app: 0,
+          verified_users: 0,
+          active: 1,
+          adaptive_answers: '',
+          style_phrases: '[]',
+          preview_profile_seen: 1,
+          preview_used: 1,
+          preview_profile_id: 0,
+          preview_ids: '[]',
+          adaptive_done: 1,
+          plan_seeking: '',
+          plan_until: ''
+        });
+        db().prepare(`UPDATE profiles SET profile_kind = 'cliente', services = '[]', user_level = 'registrado' WHERE id = ?`).run(id);
+        const row = rowById(id)!;
+        logSecurityEvent(id, 'signup', req);
+        return res.json({ token: sign(id, row.token_version), profile: publicProfile(row, id), canSuper: false });
+      } catch {
+        return res.status(400).json({ error: 'Este correo ya está en uso', field: 'email' });
+      }
+    }
     const partnerNick = String(body.partnerNick || '').trim();
     const type = String(body.profileType || '').trim().toLowerCase();
     if (!PROFILE_TYPES.includes(type as (typeof PROFILE_TYPES)[number])) {
@@ -2176,6 +2241,11 @@ export function mountSway(app: Express) {
         ageBandLabel,
         department,
         type === 'pareja' ? coupleComposition : '',
+        id
+      );
+      const services = parseServices(body.services);
+      db().prepare(`UPDATE profiles SET profile_kind = 'modelo', services = ?, user_level = 'registrado' WHERE id = ?`).run(
+        JSON.stringify(services.length > 0 ? services : defaultServicesFor(id)),
         id
       );
       const save = db().prepare(`INSERT INTO affinity_answers (user_id, block, q_index, question_id, option_index, option_label)
@@ -2451,13 +2521,22 @@ export function mountSway(app: Express) {
     const planFilter = String(req.query.plan || '').trim().toLowerCase();
     const planMode = planFilter === 'hoy' || planFilter === 'semana' ? planFilter : '';
     const verified = req.query.verified === '1';
-    const usePrefs = req.query.prefs !== '0';
+    const explore = req.query.explore === '1';
+    const kindQuery = String(req.query.kind || '').trim().toLowerCase();
+    const forceModelo = explore || kindQuery === 'modelo' || kindQuery === '';
+    const kindFilter: ProfileKind | 'all' = kindQuery === 'all' && !explore ? 'all' : kindQuery === 'cliente' && !explore ? 'cliente' : 'modelo';
+    const wantedServices = parseServices(String(req.query.services || ''));
+    const ageMinQ = Number(req.query.ageMin);
+    const ageMaxQ = Number(req.query.ageMax);
+    const usePrefs = !explore && req.query.prefs !== '0';
     const seeAll = Boolean(me.is_super) && req.header('x-sway-mode') === 'super';
     const blockedSet = blockedIdsBothWays(me.id);
     const rows = db().prepare(`SELECT u.email, u.is_super, u.suspended, p.* FROM profiles p JOIN users u ON u.id = p.id
       WHERE p.id != ? AND u.suspended = 0 AND (? = '' OR p.role = ?) AND (? = 0 OR p.verified_app = 1) AND (? = 1 OR p.active = 1)`
     ).all(me.id, role, role, verified ? 1 : 0, seeAll ? 1 : 0) as ProfileRow[];
-    const [from, to] = band === '18-30' ? [18, 30] : band === '31-40' ? [31, 40] : band === '41' ? [41, 80] : [0, 200];
+    const [from, to] = Number.isFinite(ageMinQ) && Number.isFinite(ageMaxQ) && ageMinQ > 0 && ageMaxQ > 0
+      ? [Math.max(18, Math.min(ageMinQ, ageMaxQ)), Math.max(ageMinQ, ageMaxQ)]
+      : band === '18-30' ? [18, 30] : band === '31-40' ? [31, 40] : band === '41' ? [41, 80] : [0, 200];
     const myGenders = parseSeekGenders(me.seek_genders);
     const allowedRoles = new Set(
       usePrefs && myGenders.length > 0
@@ -2470,10 +2549,16 @@ export function mountSway(app: Express) {
     const people = rows
       .filter((row) => {
         if (blockedSet.has(row.id)) return false;
+        const rowKind = parseProfileKind(row.profile_kind);
+        if (forceModelo && kindFilter !== 'all' && rowKind !== kindFilter) return false;
         if (city && !sameCity(row.city, city)) return false;
         if (style) {
           const styles = parseList(row.styles);
           if (!styles.includes(style)) return false;
+        }
+        if (wantedServices.length > 0) {
+          const offered = parseServices(row.services);
+          if (!wantedServices.some((item) => offered.includes(item))) return false;
         }
         if (!(row.age_max >= from && row.age_min <= to)) return false;
         if (!allowedRoles.has(row.role)) return false;
@@ -2972,31 +3057,16 @@ export function mountSway(app: Express) {
       if (blockedIds.has(post.author_id)) return false;
       const vis = post.visibility || 'public';
       const isPaid = vis === 'fans' || vis === 'exclusive';
-      if (post.author_id === me.id) {
-        if (tab === 'conexiones' || tab === 'seguidos') return false;
-        if (isPaid) {
-          const count = paidCountByAuthor.get(post.author_id) || 0;
-          if (count >= 1) return false;
-          paidCountByAuthor.set(post.author_id, count + 1);
-        }
-        return true;
-      }
-      if (vis === 'private') return connectedIds.has(post.author_id);
       const author = rowById(post.author_id);
       if (!author) return false;
-      // Público y de pago: solo perfiles compatibles en «Busco y soy visible para» (+ prefs del viewer).
-      if (!canSeePublicInFeed(author, me)) return false;
-      const allowed =
-        tab === 'conexiones' || tab === 'seguidos'
-          ? connectedIds.has(post.author_id)
-          : connectedIds.has(post.author_id) || readAffinity(tasteOf(me), tasteOf(author)).score >= 70;
-      if (!allowed) return false;
-      if (isPaid) {
-        // Máximo 1 post de Solo Fans o Exclusivo por usuario en el feed principal.
-        const count = paidCountByAuthor.get(post.author_id) || 0;
-        if (count >= 1) return false;
-        paidCountByAuthor.set(post.author_id, count + 1);
+      if (parseProfileKind(author.profile_kind) !== 'modelo') return false;
+      if (vis !== 'public') return false;
+      if (post.author_id === me.id) {
+        if (tab === 'conexiones' || tab === 'seguidos') return false;
+        return true;
       }
+      if (vis !== 'public') return false;
+      if (tab === 'conexiones' || tab === 'seguidos') return connectedIds.has(post.author_id);
       return true;
     });
     res.json({ posts: visible.map((post) => postCard(post, me.id)), canHost });
@@ -4110,7 +4180,7 @@ export function mountSway(app: Express) {
     const rows = db().prepare(`SELECT u.email, u.is_super, p.* FROM profiles p JOIN users u ON u.id = p.id WHERE p.id != ? AND p.active = 1`).all(me.id) as ProfileRow[];
     const people = rows
       .map((row) => publicProfile(row, me.id))
-      .filter((person) => person.planSeeking === 'hoy')
+      .filter((person) => person.profileKind === 'modelo' && person.planSeeking === 'hoy')
       .sort((a, b) => b.affinity - a.affinity)
       .slice(0, 16);
     res.json({ people });

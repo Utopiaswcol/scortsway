@@ -4,10 +4,15 @@ export type SwayCoupleComposition = 'hombre_mujer' | 'dos_mujeres' | 'dos_hombre
 
 export type SwaySeekGender = 'hombres' | 'mujeres' | 'parejas';
 
+export type SwayProfileKind = 'modelo' | 'cliente';
+
 export interface SwayPerson {
   id: number;
   alias: string;
   role: 'solo_male' | 'solo_female' | 'couple';
+  profileKind: SwayProfileKind;
+  services: string[];
+  userLevel: string;
   profileType: SwayProfileType;
   coupleComposition?: SwayCoupleComposition;
   quizDone: boolean;
@@ -352,7 +357,7 @@ export const swayApi = {
     seekAgeMax: number;
   }) =>
     call<{ profile: SwayPerson }>('/api/sway/prefs', { method: 'POST', body: JSON.stringify(body) }),
-  people: (query: { city?: string; role?: string; plan?: 'hoy' | 'semana'; verified?: boolean; style?: string; band?: string; usePrefs?: boolean }, mode?: 'user' | 'super') => {
+  people: (query: { city?: string; role?: string; plan?: 'hoy' | 'semana'; verified?: boolean; style?: string; band?: string; usePrefs?: boolean; kind?: SwayProfileKind | 'all'; services?: string[]; ageMin?: number; ageMax?: number; explore?: boolean }, mode?: 'user' | 'super') => {
     const params = new URLSearchParams();
     if (query.city) params.set('city', query.city);
     if (query.role) params.set('role', query.role);
@@ -360,7 +365,13 @@ export const swayApi = {
     if (query.style) params.set('style', query.style);
     if (query.band) params.set('band', query.band);
     if (query.verified) params.set('verified', '1');
-    if (query.usePrefs !== false) params.set('prefs', '1');
+    if (query.usePrefs === false) params.set('prefs', '0');
+    else params.set('prefs', '1');
+    if (query.kind) params.set('kind', query.kind);
+    if (query.services?.length) params.set('services', query.services.join(','));
+    if (query.ageMin) params.set('ageMin', String(query.ageMin));
+    if (query.ageMax) params.set('ageMax', String(query.ageMax));
+    if (query.explore) params.set('explore', '1');
     return call<{ people: SwayPerson[] }>(`/api/sway/people?${params}`, {}, mode);
   },
   profile: (id: number) => call<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; saved: SwayPost[]; chatOpen: boolean; viewer?: SwayPerson }>(`/api/sway/profiles/${id}`),

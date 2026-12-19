@@ -131,7 +131,7 @@ export const MemoryProtectedImage: React.FC<MemoryProtectedImageProps> = ({
         const ctx = canvas.getContext('2d');
         if (ctx) {
           // Rellenar canvas con píxeles negros puros para sobreescribir memoria de GPU
-          ctx.fillStyle = '#08101c';
+          ctx.fillStyle = '#0c0c0c';
           ctx.fillRect(0, 0, canvas.width, canvas.height);
         }
         canvas.width = 1;
@@ -146,9 +146,9 @@ export const MemoryProtectedImage: React.FC<MemoryProtectedImageProps> = ({
   }, [src, watermarkText]);
 
   return (
-    <div className={`relative inline-block overflow-hidden bg-[#08101c] select-none ${className}`}>
+    <div className={`relative inline-block overflow-hidden bg-[#0c0c0c] select-none ${className}`}>
       {loading && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#08101c] text-amber-400 p-4 space-y-2 z-10">
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0c0c0c] text-amber-400 p-4 space-y-2 z-10">
           <Loader2 className="w-6 h-6 animate-spin" />
           <span className="text-[10px] font-mono tracking-wider uppercase text-slate-400">
             Descargando binario a RAM...
@@ -157,7 +157,7 @@ export const MemoryProtectedImage: React.FC<MemoryProtectedImageProps> = ({
       )}
 
       {errorMsg && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#08101c] text-rose-400 p-4 space-y-2 z-10 border border-rose-900/50 rounded-2xl">
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0c0c0c] text-rose-400 p-4 space-y-2 z-10 border border-rose-900/50 rounded-2xl">
           <ShieldAlert className="w-8 h-8 text-rose-500" />
           <span className="text-xs font-bold text-center">{errorMsg}</span>
         </div>

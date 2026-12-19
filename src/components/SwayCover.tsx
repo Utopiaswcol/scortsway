@@ -9,7 +9,7 @@ interface SwayCoverProps {
 
 export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate }) => {
   return (
-    <div className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-hidden bg-[#08101c]">
+    <div className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-hidden bg-[#0c0c0c]">
       <div className="relative w-full shrink-0" style={{ aspectRatio: '576 / 520' }}>
         <img
           src="/sway-cover-art.jpg"
@@ -32,28 +32,28 @@ export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate }) => {
           }}
           aria-hidden
         />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[28%] bg-gradient-to-b from-transparent via-[#08101c]/45 to-[#08101c]" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[28%] bg-gradient-to-b from-transparent via-[#0c0c0c]/45 to-[#0c0c0c]" />
       </div>
 
       <div className="relative z-10 -mt-[5%] flex min-h-0 flex-1 flex-col items-center px-[10.8%] pb-[max(1.4rem,env(safe-area-inset-bottom))]">
-        <h1 className="sr-only">sexosfera</h1>
+        <h1 className="sr-only">Scortsway</h1>
         <SexosferaLockup wordSize="xl" className="mt-1 w-full max-w-[16.5rem]" />
 
         <p className="mt-[7%] font-sway text-[clamp(0.95rem,4.1vw,1.08rem)] font-medium leading-none tracking-[0.02em] text-[#d5dde8]">
-          Privado. Claro. Deseado.
+          Privado. Discreto.
         </p>
 
         <button
           type="button"
           onClick={onCreate}
-          className="mt-[7.8%] flex h-[6.2%] min-h-[3.35rem] w-[56.5%] max-w-[20.3rem] items-center justify-center rounded-[0.7rem] border border-[#1a4068] bg-[#123056] font-sway text-[clamp(1.02rem,4.4vw,1.15rem)] font-medium tracking-[0.01em] text-[#eef3fa]"
+          className="mt-[7.8%] flex h-[6.2%] min-h-[3.35rem] w-[56.5%] max-w-[20.3rem] items-center justify-center rounded-[0.7rem] border border-[#1a4068] bg-[#2a1e18] font-sway text-[clamp(1.02rem,4.4vw,1.15rem)] font-medium tracking-[0.01em] text-[#eef3fa]"
         >
           Crear cuenta
         </button>
         <button
           type="button"
           onClick={onEnter}
-          className="mt-[2.2%] flex h-[5.6%] min-h-[3.15rem] w-[56.5%] max-w-[20.3rem] items-center justify-center rounded-[0.7rem] border border-[#2a4468] bg-[#0e1a30] font-sway text-[clamp(1.02rem,4.4vw,1.15rem)] font-medium tracking-[0.01em] text-[#d5dde8]"
+          className="mt-[2.2%] flex h-[5.6%] min-h-[3.15rem] w-[56.5%] max-w-[20.3rem] items-center justify-center rounded-[0.7rem] border border-[#2a4468] bg-[#161311] font-sway text-[clamp(1.02rem,4.4vw,1.15rem)] font-medium tracking-[0.01em] text-[#d5dde8]"
         >
           Entrar
         </button>
@@ -79,7 +79,7 @@ export function SwayMural({ className = 'h-[68%] w-full' }: { className?: string
       preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"
     >
-      <rect width="390" height="640" fill="#08101c" />
+      <rect width="390" height="640" fill="#0c0c0c" />
       <g opacity="0.55">
         <path d="M28 150 C70 40, 150 70, 168 168 C186 266, 120 250, 96 188 C72 126, 70 210, 28 150 Z" fill="#1e4fcc" />
         <path d="M118 168 C150 120, 196 150, 188 214 C180 278, 112 250, 118 168 Z" fill="#1c3a52" />

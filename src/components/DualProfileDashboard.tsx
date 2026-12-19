@@ -226,7 +226,7 @@ export const DualProfileDashboard: React.FC<DualProfileDashboardProps> = ({
           </div>
 
           {/* Identity Switcher */}
-          <div className="bg-[#08101c] p-1.5 rounded-2xl border border-white/[0.08] flex items-center space-x-1 shrink-0 shadow-inner overflow-x-auto no-scrollbar">
+          <div className="bg-[#0c0c0c] p-1.5 rounded-2xl border border-white/[0.08] flex items-center space-x-1 shrink-0 shadow-inner overflow-x-auto no-scrollbar">
             <button
               onClick={() => {
                 haptics.selection();
@@ -275,7 +275,7 @@ export const DualProfileDashboard: React.FC<DualProfileDashboardProps> = ({
         </div>
 
         {/* Master Studio Mode Switcher Bar */}
-        <div className="bg-[#08101c] p-3 rounded-2xl border border-amber-500/30 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-inner">
+        <div className="bg-[#0c0c0c] p-3 rounded-2xl border border-amber-500/30 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-inner">
           <div className="flex items-center space-x-2">
             <Sliders className="w-4 h-4 text-amber-400 animate-pulse shrink-0" />
             <span className="text-xs font-mono font-bold text-slate-200">
@@ -331,7 +331,7 @@ export const DualProfileDashboard: React.FC<DualProfileDashboardProps> = ({
             }`}
           >
             {/* Card Main Image */}
-            <div className="relative h-[380px] w-full bg-[#08101c] overflow-hidden group">
+            <div className="relative h-[380px] w-full bg-[#0c0c0c] overflow-hidden group">
               <img
                 src={activeData.publicImage}
                 alt={activeData.alias}
@@ -410,7 +410,7 @@ export const DualProfileDashboard: React.FC<DualProfileDashboardProps> = ({
 
             {/* Bóveda Strip in Card */}
             <div className="p-4 space-y-3">
-              <div className="bg-[#08101c] p-3.5 rounded-2xl border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-inner">
+              <div className="bg-[#0c0c0c] p-3.5 rounded-2xl border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-inner">
                 <div className="flex items-center space-x-3">
                   <div className="p-2.5 rounded-xl bg-amber-950/50 text-amber-400 border border-amber-800/60 shrink-0">
                     <Lock className="w-4 h-4 text-amber-400" />
@@ -463,7 +463,7 @@ export const DualProfileDashboard: React.FC<DualProfileDashboardProps> = ({
             </div>
 
             {/* Radar Chart Display */}
-            <div className="bg-[#08101c] p-4 rounded-2xl border border-white/[0.08]">
+            <div className="bg-[#0c0c0c] p-4 rounded-2xl border border-white/[0.08]">
               <RadarChart5D
                 vectorA={activeData.vector5D}
                 vectorB={activeData.vector5D}
@@ -474,7 +474,7 @@ export const DualProfileDashboard: React.FC<DualProfileDashboardProps> = ({
 
             {/* Interactive Sliders in Direct Edit Mode */}
             {editStudioMode === 'direct_edit' && (
-              <div className="space-y-3 bg-[#08101c] p-4 rounded-2xl border border-amber-500/20">
+              <div className="space-y-3 bg-[#0c0c0c] p-4 rounded-2xl border border-amber-500/20">
                 <h4 className="text-xs font-mono font-bold text-amber-300 uppercase tracking-wider border-b border-white/5 pb-2">
                   Ajusta tus 5 Dimensiones Relacionales:
                 </h4>
@@ -546,7 +546,7 @@ export const DualProfileDashboard: React.FC<DualProfileDashboardProps> = ({
                     </span>
                   </div>
                   {editStudioMode === 'direct_edit' ? (
-                    <div className="space-y-2 bg-[#08101c] p-3 rounded-2xl border border-amber-500/40">
+                    <div className="space-y-2 bg-[#0c0c0c] p-3 rounded-2xl border border-amber-500/40">
                       <div className="flex items-center justify-between text-[10px] text-amber-300 font-bold">
                         <span>⚠️ Solicitud de Cambio Sujeta a Auditoría Admin (24h)</span>
                       </div>
@@ -589,7 +589,7 @@ export const DualProfileDashboard: React.FC<DualProfileDashboardProps> = ({
                     </div>
                   ) : (
                     <div className="space-y-2">
-                      <div className="p-2.5 bg-[#08101c] rounded-xl text-white font-bold border border-white/5 flex items-center justify-between">
+                      <div className="p-2.5 bg-[#0c0c0c] rounded-xl text-white font-bold border border-white/5 flex items-center justify-between">
                         <span>{activeData.alias}</span>
                         <span className="text-[10px] font-mono text-amber-400 bg-amber-950/60 px-2 py-0.5 rounded border border-amber-800">
                           AETHEL VIP PASS
@@ -632,7 +632,7 @@ export const DualProfileDashboard: React.FC<DualProfileDashboardProps> = ({
                         type="text"
                         value={activeData.location}
                         onChange={(e) => updateActiveProfile({ location: e.target.value })}
-                        className="w-full bg-[#08101c] border border-amber-500/40 rounded-xl px-3 py-2 text-white font-bold outline-none focus:border-amber-400"
+                        className="w-full bg-[#0c0c0c] border border-amber-500/40 rounded-xl px-3 py-2 text-white font-bold outline-none focus:border-amber-400"
                       />
                       <div className="flex gap-1.5">
                         <button
@@ -660,7 +660,7 @@ export const DualProfileDashboard: React.FC<DualProfileDashboardProps> = ({
                       </div>
                     </div>
                   ) : (
-                    <div className="p-2.5 bg-[#08101c] rounded-xl text-white font-bold border border-white/5 flex items-center justify-between">
+                    <div className="p-2.5 bg-[#0c0c0c] rounded-xl text-white font-bold border border-white/5 flex items-center justify-between">
                       <span>{activeData.location}</span>
                       <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800">
                         {liveAvailabilityStatus === 'connect_today' ? '🟢 Conecta Hoy' : '✈️ Escapada FDS'}
@@ -680,10 +680,10 @@ export const DualProfileDashboard: React.FC<DualProfileDashboardProps> = ({
                     rows={3}
                     value={activeData.bio}
                     onChange={(e) => updateActiveProfile({ bio: e.target.value })}
-                    className="w-full bg-[#08101c] border border-amber-500/40 rounded-xl p-3 text-slate-200 outline-none focus:border-amber-400 leading-relaxed resize-none"
+                    className="w-full bg-[#0c0c0c] border border-amber-500/40 rounded-xl p-3 text-slate-200 outline-none focus:border-amber-400 leading-relaxed resize-none"
                   />
                 ) : (
-                  <p className="p-3 bg-[#08101c] rounded-xl text-slate-200 border border-white/5 leading-relaxed">
+                  <p className="p-3 bg-[#0c0c0c] rounded-xl text-slate-200 border border-white/5 leading-relaxed">
                     {activeData.bio}
                   </p>
                 )}
@@ -701,7 +701,7 @@ export const DualProfileDashboard: React.FC<DualProfileDashboardProps> = ({
                 </div>
 
                 {editStudioMode === 'direct_edit' ? (
-                  <div className="bg-[#08101c] p-3 rounded-2xl border border-amber-500/30 space-y-2">
+                  <div className="bg-[#0c0c0c] p-3 rounded-2xl border border-amber-500/30 space-y-2">
                     <p className="text-[11px] text-slate-400">
                       Selecciona las aficiones que definen a tu perfil (nada de espacios vacíos):
                     </p>
@@ -743,7 +743,7 @@ export const DualProfileDashboard: React.FC<DualProfileDashboardProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <p className="p-2.5 bg-[#08101c] rounded-xl text-amber-300 font-bold border border-white/5">
+                  <p className="p-2.5 bg-[#0c0c0c] rounded-xl text-amber-300 font-bold border border-white/5">
                     {activeData.hobbies}
                   </p>
                 )}
@@ -827,7 +827,7 @@ export const DualProfileDashboard: React.FC<DualProfileDashboardProps> = ({
                   Límites Duros &amp; Vetoes Innegociables:
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <label className="p-2.5 bg-[#08101c] rounded-xl border border-white/5 flex items-center space-x-2 cursor-pointer hover:border-rose-500/30">
+                  <label className="p-2.5 bg-[#0c0c0c] rounded-xl border border-white/5 flex items-center space-x-2 cursor-pointer hover:border-rose-500/30">
                     <input
                       type="checkbox"
                       checked={activeData.hardVetoes.condom_mandatory}
@@ -847,7 +847,7 @@ export const DualProfileDashboard: React.FC<DualProfileDashboardProps> = ({
                     </span>
                   </label>
 
-                  <label className="p-2.5 bg-[#08101c] rounded-xl border border-white/5 flex items-center space-x-2 cursor-pointer hover:border-rose-500/30">
+                  <label className="p-2.5 bg-[#0c0c0c] rounded-xl border border-white/5 flex items-center space-x-2 cursor-pointer hover:border-rose-500/30">
                     <input
                       type="checkbox"
                       checked={activeData.hardVetoes.no_single_men}
@@ -907,7 +907,7 @@ export const DualProfileDashboard: React.FC<DualProfileDashboardProps> = ({
             </div>
 
             {isPinLockEnabled && (
-              <div className="bg-[#08101c] p-4 rounded-2xl border border-white/[0.08] space-y-3">
+              <div className="bg-[#0c0c0c] p-4 rounded-2xl border border-white/[0.08] space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="text-xs text-slate-300 space-y-1">
                     <p className="font-bold">

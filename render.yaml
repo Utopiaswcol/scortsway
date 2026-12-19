@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: sw-e3ck
+    name: scortsway
     runtime: node
     plan: free
     region: oregon

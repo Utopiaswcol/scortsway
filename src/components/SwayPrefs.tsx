@@ -58,7 +58,7 @@ const DEFAULT_AGE_LO = 28;
 const DEFAULT_AGE_HI = 42;
 
 const quizBackdrop =
-  'radial-gradient(ellipse 120% 90% at 8% -10%, rgba(46,111,255,0.34) 0%, rgba(18,40,68,0.2) 34%, transparent 60%), linear-gradient(180deg, #16325a 0%, #122844 28%, #0b1d36 62%, #0a1628 100%)';
+  'radial-gradient(ellipse 120% 90% at 8% -10%, rgba(193,122,74,0.34) 0%, rgba(18,40,68,0.2) 34%, transparent 60%), linear-gradient(180deg, #1a1614 0%, #1c1816 28%, #12100e 62%, #0c0c0c 100%)';
 
 function softVibrate() {
   try {
@@ -120,7 +120,7 @@ function DualAgeSlider({
         onPointerUp={end}
         onPointerCancel={end}
       >
-        <div className="absolute left-0 right-0 top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-[#5b8fe8]/35" />
+        <div className="absolute left-0 right-0 top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-[#C17A4A]/35" />
         <div
           className="absolute top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-[#d4af37]/90"
           style={{ left: `${pct(lo)}%`, width: `${pct(hi) - pct(lo)}%` }}

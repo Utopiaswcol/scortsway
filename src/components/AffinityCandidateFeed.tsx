@@ -652,7 +652,7 @@ export const AffinityCandidateFeed: React.FC<AffinityCandidateFeedProps> = ({
                         haptics.selection();
                         setExpandedCandidate(currentCandidate);
                       }}
-                      className="relative h-[380px] sm:h-[420px] lg:h-[440px] w-full bg-[#08101c] overflow-hidden group cursor-pointer"
+                      className="relative h-[380px] sm:h-[420px] lg:h-[440px] w-full bg-[#0c0c0c] overflow-hidden group cursor-pointer"
                     >
                       <img
                         src={currentCandidate.publicImage}
@@ -834,7 +834,7 @@ export const AffinityCandidateFeed: React.FC<AffinityCandidateFeedProps> = ({
               <div className="flex items-center justify-between px-1 bg-[#0e0e14] p-2.5 rounded-2xl border border-white/[0.08]">
                 <button
                   onClick={handlePrev}
-                  className="px-4 py-2 bg-[#08101c] border border-white/[0.1] text-slate-300 rounded-xl hover:text-white transition-all active:scale-95 flex items-center space-x-1.5 text-xs font-bold cursor-pointer"
+                  className="px-4 py-2 bg-[#0c0c0c] border border-white/[0.1] text-slate-300 rounded-xl hover:text-white transition-all active:scale-95 flex items-center space-x-1.5 text-xs font-bold cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" />
                   <span>Anterior</span>
@@ -844,7 +844,7 @@ export const AffinityCandidateFeed: React.FC<AffinityCandidateFeedProps> = ({
                 </span>
                 <button
                   onClick={handleNext}
-                  className="px-4 py-2 bg-[#08101c] border border-white/[0.1] text-slate-300 rounded-xl hover:text-white transition-all active:scale-95 flex items-center space-x-1.5 text-xs font-bold cursor-pointer"
+                  className="px-4 py-2 bg-[#0c0c0c] border border-white/[0.1] text-slate-300 rounded-xl hover:text-white transition-all active:scale-95 flex items-center space-x-1.5 text-xs font-bold cursor-pointer"
                 >
                   <span>Siguiente</span>
                   <ChevronRight className="w-4 h-4" />
@@ -1164,7 +1164,7 @@ export const AffinityCandidateFeed: React.FC<AffinityCandidateFeedProps> = ({
 
                 return (
                   <div className="space-y-3">
-                    <div className="bg-[#08101c] p-4 sm:p-5 rounded-2xl border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
+                    <div className="bg-[#0c0c0c] p-4 sm:p-5 rounded-2xl border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
                       <div className="flex items-start space-x-3.5 min-w-0">
                         <div
                           className={`p-3 rounded-2xl border shrink-0 ${
@@ -1696,7 +1696,7 @@ export const AffinityCandidateFeed: React.FC<AffinityCandidateFeedProps> = ({
             </div>
 
             {/* OPCIÓN A: Mi Ubicación Base */}
-            <div className="space-y-3 bg-[#08101c] p-4 rounded-2xl border border-white/[0.08]">
+            <div className="space-y-3 bg-[#0c0c0c] p-4 rounded-2xl border border-white/[0.08]">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-mono font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-2">
                   <MapPin className="w-4 h-4 text-emerald-400" />
@@ -1722,7 +1722,7 @@ export const AffinityCandidateFeed: React.FC<AffinityCandidateFeedProps> = ({
             </div>
 
             {/* OPCIÓN B: Coincidencia por Destino de Viaje o Escapada (Modo Viajero) */}
-            <div className="space-y-3 bg-[#08101c] p-4 rounded-2xl border border-amber-500/20 shadow-lg">
+            <div className="space-y-3 bg-[#0c0c0c] p-4 rounded-2xl border border-amber-500/20 shadow-lg">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-mono font-bold text-amber-300 uppercase tracking-wider flex items-center gap-2">
                   <Compass className="w-4 h-4 text-amber-400" />
@@ -1793,7 +1793,7 @@ export const AffinityCandidateFeed: React.FC<AffinityCandidateFeedProps> = ({
             </div>
 
             {/* OPCIÓN C: Modo Cobertura Nacional */}
-            <div className="bg-[#08101c] p-4 rounded-2xl border border-white/[0.08] flex items-center justify-between gap-3">
+            <div className="bg-[#0c0c0c] p-4 rounded-2xl border border-white/[0.08] flex items-center justify-between gap-3">
               <div className="space-y-0.5">
                 <div className="flex items-center space-x-2 text-cyan-400 font-bold text-xs">
                   <Globe2 className="w-4 h-4 text-cyan-400" />

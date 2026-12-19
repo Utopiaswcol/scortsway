@@ -22,7 +22,7 @@ export const LEGAL_DOCUMENTS: LegalDocument[] = [
     sections: [
       {
         heading: '1. Edad mínima (18 años)',
-        body: 'El acceso y uso de sexosfera está estrictamente reservado para personas mayores de 18 años. Al crear una cuenta declaras y garantizas que cumples con la mayoría de edad legal en tu lugar de residencia.',
+        body: 'El acceso y uso de Scortsway está estrictamente reservado para personas mayores de 18 años. Al crear una cuenta declaras y garantizas que cumples con la mayoría de edad legal en tu lugar de residencia.',
       },
       {
         heading: '2. Reglas de contenido',
@@ -30,11 +30,11 @@ export const LEGAL_DOCUMENTS: LegalDocument[] = [
       },
       {
         heading: '3. Uso de tokens y Fan Club',
-        body: 'Los tokens son unidades virtuales de uso interno dentro de sexosfera para acceder a contenido exclusivo, suscribirse a un Fan Club por periodos de 30 días o enviar apoyo voluntario a otros perfiles. Los tokens no equivalen a dinero en efectivo ni generan intereses.',
+        body: 'Los tokens son unidades virtuales de uso interno dentro de Scortsway para acceder a contenido exclusivo, suscribirse a un Fan Club por periodos de 30 días o enviar apoyo voluntario a otros perfiles. Los tokens no equivalen a dinero en efectivo ni generan intereses.',
       },
       {
         heading: '4. Suspensión de cuentas',
-        body: 'sexosfera podrá limitar, suspender o cancelar cuentas que incumplan estas normas, presenten reportes verificados de mala conducta, intenten defraudar el sistema de tokens o pongan en riesgo la seguridad de la comunidad.',
+        body: 'Scortsway podrá limitar, suspender o cancelar cuentas que incumplan estas normas, presenten reportes verificados de mala conducta, intenten defraudar el sistema de tokens o pongan en riesgo la seguridad de la comunidad.',
       },
     ],
   },
@@ -74,7 +74,7 @@ export const LEGAL_DOCUMENTS: LegalDocument[] = [
       },
       {
         heading: '2. Preferencias de afinidad',
-        body: 'Autorizas voluntariamente el tratamiento de tus preferencias de estilo, prácticas, intereses, límites y tipo de conexión que selecciones dentro de la app, exclusivamente para mostrar perfiles compatibles y mejorar tu experiencia en sexosfera.',
+        body: 'Autorizas voluntariamente el tratamiento de tus preferencias de estilo, prácticas, intereses, límites y tipo de conexión que selecciones dentro de la app, exclusivamente para mostrar perfiles compatibles y mejorar tu experiencia en Scortsway.',
       },
     ],
   },
@@ -86,7 +86,7 @@ export const LEGAL_DOCUMENTS: LegalDocument[] = [
     sections: [
       {
         heading: '1. Confirmación de mayoría de edad',
-        body: 'sexosfera es una comunidad privada para adultos mayores de 18 años orientada a conexiones consensuadas. Al continuar confirmas que eres mayor de edad y que decides ingresar voluntariamente a un espacio donde otros adultos pueden compartir preferencias y contenido íntimo.',
+        body: 'Scortsway es una comunidad privada para adultos mayores de 18 años orientada a conexiones consensuadas. Al continuar confirmas que eres mayor de edad y que decides ingresar voluntariamente a un espacio donde otros adultos pueden compartir preferencias y contenido íntimo.',
       },
       {
         heading: '2. Responsabilidad y discreción',

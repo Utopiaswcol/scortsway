@@ -83,7 +83,7 @@ export const QuickProfileSwitchModal: React.FC<QuickProfileSwitchModalProps> = (
         </div>
 
         {/* PINs Callout Banner */}
-        <div className="p-3 bg-[#08101c] rounded-2xl border border-amber-500/30 space-y-2 text-xs">
+        <div className="p-3 bg-[#0c0c0c] rounded-2xl border border-amber-500/30 space-y-2 text-xs">
           <div className="flex items-center space-x-2 text-amber-300 font-mono font-bold">
             <Key className="w-4 h-4 text-amber-400 shrink-0" />
             <span>Claves de Acceso Directo por Rol:</span>
@@ -125,7 +125,7 @@ export const QuickProfileSwitchModal: React.FC<QuickProfileSwitchModalProps> = (
                 className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
                   selectedKey === profileKey
                     ? 'bg-[#151520] border-rose-500/60 shadow-lg'
-                    : 'bg-[#08101c] border-white/5 hover:border-white/20'
+                    : 'bg-[#0c0c0c] border-white/5 hover:border-white/20'
                 }`}
               >
                 <div className="flex items-center space-x-3 min-w-0">
@@ -186,7 +186,7 @@ export const QuickProfileSwitchModal: React.FC<QuickProfileSwitchModalProps> = (
                 value={inputPin}
                 onChange={(e) => handlePinInputChange(e.target.value)}
                 placeholder="1234"
-                className={`w-full bg-[#08101c] border rounded-xl px-3 py-2.5 text-center font-mono text-lg tracking-widest text-white focus:outline-none ${
+                className={`w-full bg-[#0c0c0c] border rounded-xl px-3 py-2.5 text-center font-mono text-lg tracking-widest text-white focus:outline-none ${
                   pinError ? 'border-rose-500 bg-rose-950/20' : 'border-white/10 focus:border-rose-500'
                 }`}
               />
