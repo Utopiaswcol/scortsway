@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -11,6 +11,15 @@ import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
 import { enrichTestAccount, furnishDemoProfiles } from './demoSeed';
 import { sendRecoveryEmail } from './swayMail';
+import {
+  SECURITY_EVENT_LABELS,
+  checkRateLimit,
+  clearFailures,
+  hashClientIp,
+  isLockedOut,
+  recordFailure,
+  withTx,
+} from './securityGuard';
 
 type ProfileType = 'hombre' | 'mujer' | 'pareja' | '';
 
@@ -20,6 +29,9 @@ interface ProfileRow {
   id: number;
   email: string;
   is_super: number;
+  token_version?: number;
+  suspended?: number;
+  suspended_reason?: string;
   alias: string;
   role: Role;
   profile_type: ProfileType;
@@ -166,7 +178,9 @@ function db() {
   fs.mkdirSync(dataDir, { recursive: true });
   database = new DatabaseSync(dbPath);
   database.exec('PRAGMA journal_mode = WAL');
+  database.exec('PRAGMA synchronous = NORMAL');
   database.exec('PRAGMA busy_timeout = 5000');
+  database.exec('PRAGMA temp_store = MEMORY');
   database.exec('PRAGMA foreign_keys = ON');
   database.exec(`
     CREATE TABLE IF NOT EXISTS users (
@@ -360,6 +374,18 @@ function migrate() {
   );
   if (!postCols.has('price_tokens')) {
     db().exec('ALTER TABLE posts ADD COLUMN price_tokens INTEGER NOT NULL DEFAULT 0');
+  }
+  const userCols = new Set(
+    (db().prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((c) => c.name)
+  );
+  if (!userCols.has('token_version')) {
+    db().exec('ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1');
+  }
+  if (!userCols.has('suspended')) {
+    db().exec('ALTER TABLE users ADD COLUMN suspended INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!userCols.has('suspended_reason')) {
+    db().exec("ALTER TABLE users ADD COLUMN suspended_reason TEXT NOT NULL DEFAULT ''");
   }
   add('partner_alias', "partner_alias TEXT NOT NULL DEFAULT ''");
   add('partner_email', "partner_email TEXT NOT NULL DEFAULT ''");
@@ -565,6 +591,14 @@ function migrate() {
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       PRIMARY KEY (user_id, post_id)
     );
+    CREATE TABLE IF NOT EXISTS security_audit_logs (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER,
+      event TEXT NOT NULL,
+      ip_hash TEXT NOT NULL DEFAULT '',
+      detail TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
     CREATE INDEX IF NOT EXISTS idx_posts_author_created ON posts(author_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_posts_visibility ON posts(visibility);
     CREATE INDEX IF NOT EXISTS idx_messages_pair ON messages(sender_id, recipient_id);
@@ -572,6 +606,10 @@ function migrate() {
     CREATE INDEX IF NOT EXISTS idx_fan_memberships_creator ON fan_memberships(creator_id, expires_at);
     CREATE INDEX IF NOT EXISTS idx_token_tx_user ON token_transactions(user_id, id DESC);
     CREATE INDEX IF NOT EXISTS idx_payout_creator ON payout_requests(creator_id, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_blocks_blocked ON blocks(blocked_id, blocker_id);
+    CREATE INDEX IF NOT EXISTS idx_user_reports_subject ON user_reports(subject_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_security_audit_user ON security_audit_logs(user_id, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_security_audit_event ON security_audit_logs(event, created_at DESC);
   `);
   migrateFollowsToConnections();
   // Legacy follows → connections; keep table shell, clear orphan rows.
@@ -652,13 +690,17 @@ function checkPassword(password: string, stored: string) {
   return prev.length === next.length && timingSafeEqual(prev, next);
 }
 
-function sign(id: number) {
-  const body = Buffer.from(JSON.stringify({ id, exp: Date.now() + 1000 * 60 * 60 * 12 })).toString('base64url');
+function sign(id: number, tokenVersion?: number) {
+  const tv =
+    typeof tokenVersion === 'number' && tokenVersion >= 1
+      ? tokenVersion
+      : ((db().prepare('SELECT token_version FROM users WHERE id = ?').get(id) as { token_version?: number } | undefined)?.token_version ?? 1);
+  const body = Buffer.from(JSON.stringify({ id, tv, exp: Date.now() + 1000 * 60 * 60 * 12 })).toString('base64url');
   const mac = createHmac('sha256', secret()).update(body).digest('base64url');
   return `${body}.${mac}`;
 }
 
-function readToken(header?: string) {
+function readToken(header?: string): { id: number; tv?: number } | null {
   if (!header?.startsWith('Bearer ')) return null;
   const token = header.slice(7);
   const [body, mac] = token.split('.');
@@ -667,9 +709,47 @@ function readToken(header?: string) {
   const a = Buffer.from(mac);
   const b = Buffer.from(expected);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
-  const payload = JSON.parse(Buffer.from(body, 'base64url').toString()) as { id: number; exp: number };
-  if (!payload.exp || payload.exp < Date.now()) return null;
-  return payload.id;
+  try {
+    const payload = JSON.parse(Buffer.from(body, 'base64url').toString()) as { id: number; tv?: number; exp: number };
+    if (!payload.id || !payload.exp || payload.exp < Date.now()) return null;
+    return { id: payload.id, tv: payload.tv };
+  } catch {
+    return null;
+  }
+}
+
+function logSecurityEvent(userId: number | null, event: string, req: Request, detail = '') {
+  try {
+    db().prepare(
+      'INSERT INTO security_audit_logs (user_id, event, ip_hash, detail) VALUES (?, ?, ?, ?)'
+    ).run(userId, event, hashClientIp(req), detail.slice(0, 180));
+  } catch {
+    /* audit logging never crashes user requests */
+  }
+}
+
+function isBlockedEitherWay(a: number, b: number): boolean {
+  if (a === b) return false;
+  const hit = db().prepare(
+    'SELECT 1 AS ok FROM blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?) LIMIT 1'
+  ).get(a, b, b, a) as { ok: number } | undefined;
+  return Boolean(hit?.ok);
+}
+
+function blockedIdsBothWays(userId: number): Set<number> {
+  const rows = db().prepare(
+    'SELECT CASE WHEN blocker_id = ? THEN blocked_id ELSE blocker_id END AS other_id FROM blocks WHERE blocker_id = ? OR blocked_id = ?'
+  ).all(userId, userId, userId) as { other_id: number }[];
+  return new Set(rows.map((r) => r.other_id));
+}
+
+function checkReportRiskThreshold(subjectId: number, req: Request) {
+  const count = (db().prepare(
+    "SELECT COUNT(DISTINCT reporter_id) AS n FROM user_reports WHERE subject_id = ? AND created_at >= datetime('now', '-24 hours')"
+  ).get(subjectId) as { n: number }).n;
+  if (count >= 3) {
+    logSecurityEvent(subjectId, 'high_risk_reports', req, `${count} reportes distintos en 24h`);
+  }
 }
 
 function insertUser(email: string, passwordHash: string, isSuper: number, profile: Omit<ProfileRow, 'id' | 'email' | 'is_super'>, demoSeed = 0) {
@@ -1494,7 +1574,7 @@ function readEmail(value: unknown) {
 }
 
 function rowById(id: number) {
-  return db().prepare(`SELECT u.email, u.is_super, p.* FROM profiles p JOIN users u ON u.id = p.id WHERE p.id = ?`).get(id) as ProfileRow | undefined;
+  return db().prepare(`SELECT u.email, u.is_super, u.token_version, u.suspended, u.suspended_reason, p.* FROM profiles p JOIN users u ON u.id = p.id WHERE p.id = ?`).get(id) as ProfileRow | undefined;
 }
 
 function publicProfile(row: ProfileRow, viewerId?: number) {
@@ -1911,10 +1991,18 @@ function isRecentlyActive(row: ProfileRow): boolean {
 }
 
 function auth(req: Request, res: Response, next: NextFunction) {
-  const id = readToken(req.header('authorization'));
-  if (!id) return res.status(401).json({ error: 'Entra de nuevo.' });
-  const row = rowById(id);
+  const tok = readToken(req.header('authorization'));
+  if (!tok) return res.status(401).json({ error: 'Entra de nuevo.' });
+  const row = rowById(tok.id);
   if (!row) return res.status(401).json({ error: 'Entra de nuevo.' });
+  const expectedTv = Number(row.token_version ?? 1);
+  const tokenTv = typeof tok.tv === 'number' ? tok.tv : 1;
+  if (tokenTv !== expectedTv) {
+    return res.status(401).json({ error: 'Tu sesión expiró por seguridad. Entra de nuevo.' });
+  }
+  if (row.suspended) {
+    return res.status(403).json({ error: 'Tu cuenta se encuentra suspendida temporalmente por seguridad.' });
+  }
   touchActive(row.id);
   (req as Request & { sway?: ProfileRow }).sway = row;
   next();
@@ -1937,6 +2025,8 @@ export function mountSway(app: Express) {
   app.get('/api/sway/health', (_req, res) => res.json({ ok: true }));
 
   app.get('/api/sway/nick', (req, res) => {
+    const rl = checkRateLimit('lookup', hashClientIp(req), 45, 60_000);
+    if (!rl.allowed) return res.status(429).json({ available: false, reason: 'rate', message: 'Demasiadas consultas. Espera unos segundos.' });
     const nick = String(req.query.q || '').trim();
     const shape = validateNick(nick);
     if (!shape.ok) {
@@ -1949,6 +2039,8 @@ export function mountSway(app: Express) {
   });
 
   app.get('/api/sway/email', (req, res) => {
+    const rl = checkRateLimit('lookup', hashClientIp(req), 45, 60_000);
+    if (!rl.allowed) return res.status(429).json({ available: false, reason: 'rate', message: 'Demasiadas consultas. Espera unos segundos.' });
     const raw = String(req.query.q || '').trim().toLowerCase();
     const parsed = readEmail(raw);
     if (parsed.error) {
@@ -1961,6 +2053,11 @@ export function mountSway(app: Express) {
   });
 
   app.post('/api/sway/signup', (req, res) => {
+    const ipHash = hashClientIp(req);
+    const rl = checkRateLimit(`signup:${ipHash}`, 8, 60 * 60 * 1000);
+    if (!rl.ok) {
+      return res.status(429).json({ error: 'Demasiados registros recientes desde esta red. Intenta más tarde.' });
+    }
     const body = req.body || {};
     const email = readEmail(body.email);
     if (email.error) return res.status(400).json({ error: email.error, field: 'email' });
@@ -2087,7 +2184,8 @@ export function mountSway(app: Express) {
         save.run(id, QUIZ_BLOCK, index, question.id, rawAnswers[index], question.options[rawAnswers[index]]);
       });
       const row = rowById(id)!;
-      res.json({ token: sign(id), profile: publicProfile(row, id), canSuper: false });
+      logSecurityEvent(id, 'signup', req);
+      res.json({ token: sign(id, row.token_version), profile: publicProfile(row, id), canSuper: false });
     } catch {
       res.status(400).json({ error: 'Este correo ya está en uso', field: 'email' });
     }
@@ -2244,14 +2342,38 @@ export function mountSway(app: Express) {
   app.post('/api/sway/login', (req, res) => {
     const email = String(req.body?.email || '').trim().toLowerCase();
     const password = String(req.body?.password || '');
-    const user = db().prepare('SELECT id, password_hash, is_super FROM users WHERE email = ?').get(email) as { id: number; password_hash: string; is_super: number } | undefined;
-    if (!user || !checkPassword(password, user.password_hash)) return res.status(401).json({ error: 'Correo o contraseña no coinciden.' });
+    const ipHash = hashClientIp(req);
+    const lockKey = `${ipHash}:${email}`;
+    const lock = isLockedOut('login_fail', lockKey, 8, 15 * 60_000);
+    if (lock.locked) {
+      logSecurityEvent(null, 'login_locked', req, email);
+      return res.status(429).json({ error: 'Demasiados intentos fallidos. Espera unos minutos antes de intentar de nuevo.' });
+    }
+    const user = db().prepare('SELECT id, password_hash, is_super, token_version, suspended FROM users WHERE email = ?').get(email) as {
+      id: number;
+      password_hash: string;
+      is_super: number;
+      token_version?: number;
+      suspended?: number;
+    } | undefined;
+    if (!user || !checkPassword(password, user.password_hash)) {
+      recordFailure('login_fail', lockKey, 15 * 60_000);
+      logSecurityEvent(user?.id ?? null, 'login_fail', req, email);
+      return res.status(401).json({ error: 'Correo o contraseña no coinciden.' });
+    }
+    if (user.suspended) {
+      return res.status(403).json({ error: 'Esta cuenta se encuentra suspendida temporalmente por seguridad.' });
+    }
+    clearFailures('login_fail', lockKey);
     const row = rowById(user.id)!;
-    res.json({ token: sign(user.id), profile: publicProfile(row, user.id), canSuper: Boolean(user.is_super) });
+    logSecurityEvent(user.id, 'login_ok', req);
+    res.json({ token: sign(user.id, user.token_version ?? 1), profile: publicProfile(row, user.id), canSuper: Boolean(user.is_super) });
   });
 
   /** Step 1: email + nick → send recovery instructions to that inbox. */
   app.post('/api/sway/recover', async (req, res) => {
+    const rl = checkRateLimit('recover', hashClientIp(req), 5, 15 * 60_000);
+    if (!rl.allowed) return res.status(429).json({ error: 'Espera unos minutos antes de solicitar otro código.' });
     const email = String(req.body?.email || '').trim().toLowerCase();
     const nick = String(req.body?.nick || '').trim();
     if (!email || !email.includes('@')) {
@@ -2265,13 +2387,14 @@ export function mountSway(app: Express) {
     if (!row || row.alias.trim().toLowerCase() !== nick.toLowerCase()) {
       return res.status(400).json({ error: 'No encontramos una cuenta con esos datos.' });
     }
-    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const code = String(randomInt(100000, 1000000));
     const codeHash = hashPassword(code);
     const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
     db().prepare('UPDATE password_resets SET used = 1 WHERE user_id = ? AND used = 0').run(row.id);
     db().prepare(
       'INSERT INTO password_resets (user_id, email, code_hash, expires_at) VALUES (?, ?, ?, ?)'
     ).run(row.id, email, codeHash, expiresAt);
+    logSecurityEvent(row.id, 'recover_request', req);
     const mailed = await sendRecoveryEmail(email, code);
     if (!mailed.ok) {
       return res.status(503).json({ error: mailed.reason || 'No pudimos enviar el correo. Intenta más tarde.' });
@@ -2281,6 +2404,8 @@ export function mountSway(app: Express) {
 
   /** Step 2: email + code from inbox + new password. */
   app.post('/api/sway/recover/confirm', (req, res) => {
+    const rl = checkRateLimit('recover_confirm', hashClientIp(req), 8, 15 * 60_000);
+    if (!rl.allowed) return res.status(429).json({ error: 'Demasiados intentos. Espera unos minutos.' });
     const email = String(req.body?.email || '').trim().toLowerCase();
     const code = String(req.body?.code || '').trim();
     const password = String(req.body?.password || '');
@@ -2306,8 +2431,9 @@ export function mountSway(app: Express) {
       db().prepare('UPDATE password_resets SET used = 1 WHERE id = ?').run(match.id);
       return res.status(400).json({ error: 'Código inválido o vencido.' });
     }
-    db().prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(password), match.user_id);
+    db().prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?').run(hashPassword(password), match.user_id);
     db().prepare('UPDATE password_resets SET used = 1 WHERE user_id = ?').run(match.user_id);
+    logSecurityEvent(match.user_id, 'recover_ok', req);
     res.json({ ok: true });
   });
 
@@ -2327,8 +2453,9 @@ export function mountSway(app: Express) {
     const verified = req.query.verified === '1';
     const usePrefs = req.query.prefs !== '0';
     const seeAll = Boolean(me.is_super) && req.header('x-sway-mode') === 'super';
-    const rows = db().prepare(`SELECT u.email, u.is_super, p.* FROM profiles p JOIN users u ON u.id = p.id
-      WHERE p.id != ? AND (? = '' OR p.role = ?) AND (? = 0 OR p.verified_app = 1) AND (? = 1 OR p.active = 1)`
+    const blockedSet = blockedIdsBothWays(me.id);
+    const rows = db().prepare(`SELECT u.email, u.is_super, u.suspended, p.* FROM profiles p JOIN users u ON u.id = p.id
+      WHERE p.id != ? AND u.suspended = 0 AND (? = '' OR p.role = ?) AND (? = 0 OR p.verified_app = 1) AND (? = 1 OR p.active = 1)`
     ).all(me.id, role, role, verified ? 1 : 0, seeAll ? 1 : 0) as ProfileRow[];
     const [from, to] = band === '18-30' ? [18, 30] : band === '31-40' ? [31, 40] : band === '41' ? [41, 80] : [0, 200];
     const myGenders = parseSeekGenders(me.seek_genders);
@@ -2342,6 +2469,7 @@ export function mountSway(app: Express) {
     const seekAgeMax = usePrefs && me.seek_age_max > 0 ? me.seek_age_max : 70;
     const people = rows
       .filter((row) => {
+        if (blockedSet.has(row.id)) return false;
         if (city && !sameCity(row.city, city)) return false;
         if (style) {
           const styles = parseList(row.styles);
@@ -2378,8 +2506,11 @@ export function mountSway(app: Express) {
 
   app.get('/api/sway/profiles/:id', auth, (req, res) => {
     const row = rowById(Number(req.params.id));
-    if (!row) return res.status(404).json({ error: 'No está en la sala.' });
+    if (!row || row.suspended) return res.status(404).json({ error: 'No está en la sala.' });
     let me = viewer(req);
+    if (row.id !== me.id && isBlockedEitherWay(me.id, row.id)) {
+      return res.status(404).json({ error: 'Este perfil no está disponible.' });
+    }
     if (row.id !== me.id && !me.adaptive_done) {
       const seen = previewIdsOf(me);
       if (seen.includes(row.id)) {
@@ -2509,8 +2640,10 @@ export function mountSway(app: Express) {
     }
     const shape = validatePassword(nextPassword);
     if (!shape.ok) return res.status(400).json({ error: shape.message, field: 'newPassword' });
-    db().prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(nextPassword), me.id);
-    res.json({ ok: true });
+    db().prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?').run(hashPassword(nextPassword), me.id);
+    const freshTv = (db().prepare('SELECT token_version FROM users WHERE id = ?').get(me.id) as { token_version: number }).token_version;
+    logSecurityEvent(me.id, 'password_change', req);
+    res.json({ ok: true, token: sign(me.id, freshTv) });
   });
 
   const MAX_PROFILE_PHOTO_CHARS = 4_500_000;
@@ -2744,7 +2877,10 @@ export function mountSway(app: Express) {
     const me = viewer(req);
     const id = Number(req.params.id);
     const other = rowById(id);
-    if (!other || id === me.id) return res.status(400).json({ error: 'No puedes conectar contigo.' });
+    if (!other || other.suspended || id === me.id) return res.status(400).json({ error: 'No puedes conectar con este perfil.' });
+    if (isBlockedEitherWay(me.id, id)) return res.status(403).json({ error: 'No es posible conectar con este perfil.' });
+    const rl = checkRateLimit(`connect:${me.id}`, 30, 15 * 60 * 1000);
+    if (!rl.ok) return res.status(429).json({ error: 'Demasiadas solicitudes de conexión. Espera unos minutos.' });
     const state = connectionState(me.id, id);
     if (state === 'connected' || state === 'pending_out') {
       return res.json({ profile: packPeerProfile(id, me.id) });
@@ -2763,7 +2899,8 @@ export function mountSway(app: Express) {
     const me = viewer(req);
     const id = Number(req.params.id);
     const other = rowById(id);
-    if (!other || id === me.id) return res.status(400).json({ error: 'Solicitud no válida.' });
+    if (!other || other.suspended || id === me.id) return res.status(400).json({ error: 'Solicitud no válida.' });
+    if (isBlockedEitherWay(me.id, id)) return res.status(403).json({ error: 'No es posible aceptar esta solicitud.' });
     if (connectionState(me.id, id) !== 'pending_in') {
       return res.status(400).json({ error: 'No hay solicitud pendiente.' });
     }
@@ -2828,9 +2965,7 @@ export function mountSway(app: Express) {
     const hiddenIds = new Set(
       (db().prepare('SELECT post_id AS id FROM hidden_posts WHERE user_id = ?').all(me.id) as { id: number }[]).map((row) => row.id)
     );
-    const blockedIds = new Set(
-      (db().prepare('SELECT blocked_id AS id FROM blocks WHERE blocker_id = ?').all(me.id) as { id: number }[]).map((row) => row.id)
-    );
+    const blockedIds = blockedIdsBothWays(me.id);
     const paidCountByAuthor = new Map<number, number>();
     const visible = rows.filter((post) => {
       if (hiddenIds.has(post.id)) return false;
@@ -3039,6 +3174,10 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/posts', auth, (req, res) => {
     const me = viewer(req);
+    const rl = checkRateLimit(`post:${me.id}`, 12, 10 * 60 * 1000);
+    if (!rl.ok) {
+      return res.status(429).json({ error: 'Estás publicando muy rápido. Espera unos minutos.' });
+    }
     const rawBody = String(req.body?.body || '').trim();
     if (rawBody.length > POST_BODY_MAX) {
       return res.status(400).json({ error: `El texto puede tener hasta ${POST_BODY_MAX} caracteres.` });
@@ -3091,31 +3230,39 @@ export function mountSway(app: Express) {
     const id = Number(req.params.id);
     const post = db().prepare('SELECT * FROM posts WHERE id = ?').get(id) as PostRow | undefined;
     if (!post) return res.status(404).json({ error: 'Ese post no está.' });
+    if (post.author_id !== me.id && isBlockedEitherWay(me.id, post.author_id)) {
+      return res.status(403).json({ error: 'Este contenido no está disponible.' });
+    }
     if (post.visibility !== 'exclusive') return res.status(400).json({ error: 'Este contenido no requiere desbloqueo individual.' });
     if (post.author_id === me.id || hasPostUnlock(me.id, post.id)) {
       return res.json({ ok: true, post: postCard(post, me.id), wallet: walletOf(me.id) });
     }
     const price = Math.max(EXCLUSIVE_MIN_TOKENS, Number(post.price_tokens) || 50);
-    const w = walletOf(me.id);
-    if (w.balance < price) {
+    const author = rowById(post.author_id);
+    const outcome = withTx(db(), () => {
+      if (hasPostUnlock(me.id, post.id)) return { ok: true as const, wallet: walletOf(me.id) };
+      const w = walletOf(me.id);
+      if (w.balance < price) return { ok: false as const, balance: w.balance };
+      ensureWallet(post.author_id);
+      db().prepare("UPDATE token_wallets SET balance = balance - ?, updated_at = datetime('now') WHERE user_id = ?").run(price, me.id);
+      db().prepare("UPDATE token_wallets SET earned_tokens = earned_tokens + ?, updated_at = datetime('now') WHERE user_id = ?").run(price, post.author_id);
+      db().prepare('INSERT OR IGNORE INTO post_unlocks (user_id, post_id, tokens) VALUES (?, ?, ?)').run(me.id, post.id, price);
+      db().prepare(
+        "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'post_spend', ?, ?, ?, ?)"
+      ).run(me.id, -price, Number((price * 0.1).toFixed(2)), post.author_id, `Contenido exclusivo de ${author?.alias || 'creador'}`);
+      db().prepare(
+        "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'post_earn', ?, ?, ?, ?)"
+      ).run(post.author_id, price, Number((price * CREATOR_USD_PER_TOKEN).toFixed(2)), me.id, `Desbloqueo exclusivo por ${me.alias}`);
+      return { ok: true as const, wallet: walletOf(me.id) };
+    });
+    if (!outcome.ok) {
       return res.status(402).json({
         error: `Necesitas ${price} tokens para desbloquear este contenido.`,
         needTokens: price,
-        balance: w.balance,
+        balance: outcome.balance,
       });
     }
-    const author = rowById(post.author_id);
-    ensureWallet(post.author_id);
-    db().prepare("UPDATE token_wallets SET balance = balance - ?, updated_at = datetime('now') WHERE user_id = ?").run(price, me.id);
-    db().prepare("UPDATE token_wallets SET earned_tokens = earned_tokens + ?, updated_at = datetime('now') WHERE user_id = ?").run(price, post.author_id);
-    db().prepare('INSERT OR IGNORE INTO post_unlocks (user_id, post_id, tokens) VALUES (?, ?, ?)').run(me.id, post.id, price);
-    db().prepare(
-      "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'post_spend', ?, ?, ?, ?)"
-    ).run(me.id, -price, Number((price * 0.1).toFixed(2)), post.author_id, `Contenido exclusivo de ${author?.alias || 'creador'}`);
-    db().prepare(
-      "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'post_earn', ?, ?, ?, ?)"
-    ).run(post.author_id, price, Number((price * CREATOR_USD_PER_TOKEN).toFixed(2)), me.id, `Desbloqueo exclusivo por ${me.alias}`);
-    res.json({ ok: true, post: postCard(post, me.id), wallet: walletOf(me.id) });
+    res.json({ ok: true, post: postCard(post, me.id), wallet: outcome.wallet });
   });
 
   app.get('/api/sway/my-fans', auth, (req, res) => {
@@ -3199,33 +3346,38 @@ export function mountSway(app: Express) {
   app.post('/api/sway/tokens/tip/:id', auth, (req, res) => {
     const me = viewer(req);
     const creator = rowById(Number(req.params.id));
-    if (!creator) return res.status(404).json({ error: 'Perfil no encontrado.' });
+    if (!creator || creator.suspended) return res.status(404).json({ error: 'Perfil no encontrado.' });
     if (creator.id === me.id) return res.status(400).json({ error: 'No puedes enviarte tokens a ti mismo.' });
+    if (isBlockedEitherWay(me.id, creator.id)) return res.status(403).json({ error: 'No puedes enviar tokens a este perfil.' });
     const tokens = Math.round(Number(req.body?.tokens));
     if (!Number.isFinite(tokens) || tokens < 5 || tokens > 5000) {
       return res.status(400).json({ error: 'Envía entre 5 y 5000 tokens.' });
     }
     const message = String(req.body?.message || '').trim().slice(0, 140);
-    const w = walletOf(me.id);
-    if (w.balance < tokens) {
+    const outcome = withTx(db(), () => {
+      const w = walletOf(me.id);
+      if (w.balance < tokens) return { ok: false as const, balance: w.balance };
+      ensureWallet(creator.id);
+      db().prepare("UPDATE token_wallets SET balance = balance - ?, updated_at = datetime('now') WHERE user_id = ?").run(tokens, me.id);
+      db().prepare("UPDATE token_wallets SET earned_tokens = earned_tokens + ?, updated_at = datetime('now') WHERE user_id = ?").run(tokens, creator.id);
+      const spendNote = message ? `Propina a ${creator.alias}: ${message}` : `Propina a ${creator.alias}`;
+      const earnNote = message ? `Propina de ${me.alias}: ${message}` : `Propina de ${me.alias}`;
+      db().prepare(
+        "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'tip_spend', ?, ?, ?, ?)"
+      ).run(me.id, -tokens, Number((tokens * 0.1).toFixed(2)), creator.id, spendNote);
+      db().prepare(
+        "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'tip_earn', ?, ?, ?, ?)"
+      ).run(creator.id, tokens, Number((tokens * CREATOR_USD_PER_TOKEN).toFixed(2)), me.id, earnNote);
+      return { ok: true as const, wallet: walletOf(me.id) };
+    });
+    if (!outcome.ok) {
       return res.status(402).json({
         error: `No tienes saldo suficiente. Necesitas ${tokens} tokens.`,
         needTokens: tokens,
-        balance: w.balance,
+        balance: outcome.balance,
       });
     }
-    ensureWallet(creator.id);
-    db().prepare("UPDATE token_wallets SET balance = balance - ?, updated_at = datetime('now') WHERE user_id = ?").run(tokens, me.id);
-    db().prepare("UPDATE token_wallets SET earned_tokens = earned_tokens + ?, updated_at = datetime('now') WHERE user_id = ?").run(tokens, creator.id);
-    const spendNote = message ? `Propina a ${creator.alias}: ${message}` : `Propina a ${creator.alias}`;
-    const earnNote = message ? `Propina de ${me.alias}: ${message}` : `Propina de ${me.alias}`;
-    db().prepare(
-      "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'tip_spend', ?, ?, ?, ?)"
-    ).run(me.id, -tokens, Number((tokens * 0.1).toFixed(2)), creator.id, spendNote);
-    db().prepare(
-      "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'tip_earn', ?, ?, ?, ?)"
-    ).run(creator.id, tokens, Number((tokens * CREATOR_USD_PER_TOKEN).toFixed(2)), me.id, earnNote);
-    res.json({ ok: true, tokens, wallet: walletOf(me.id) });
+    res.json({ ok: true, tokens, wallet: outcome.wallet });
   });
 
   app.post('/api/sway/account/fan-club', auth, (req, res) => {
@@ -3239,60 +3391,70 @@ export function mountSway(app: Express) {
   app.post('/api/sway/fan/:id/subscribe', auth, (req, res) => {
     const me = viewer(req);
     const creator = rowById(Number(req.params.id));
-    if (!creator) return res.status(404).json({ error: 'Perfil no encontrado.' });
+    if (!creator || creator.suspended) return res.status(404).json({ error: 'Perfil no encontrado.' });
     if (creator.id === me.id) return res.status(400).json({ error: 'No puedes suscribirte a tu propio perfil.' });
+    if (isBlockedEitherWay(me.id, creator.id)) return res.status(403).json({ error: 'Este perfil no está disponible.' });
     if (!fanClubEnabledOf(creator)) return res.status(400).json({ error: 'Este perfil no tiene Fan Club activo.' });
     const price = fanClubPriceOf(creator);
-    const w = walletOf(me.id);
-    if (w.balance < price) {
+    const outcome = withTx(db(), () => {
+      const w = walletOf(me.id);
+      if (w.balance < price) return { ok: false as const, balance: w.balance };
+      ensureWallet(creator.id);
+      const current = activeFanMembership(me.id, creator.id);
+      const baseMs = current.active && current.expiresAt ? Math.max(Date.now(), Date.parse(current.expiresAt)) : Date.now();
+      const expiresAt = new Date(baseMs + FAN_CLUB_DAYS * 24 * 60 * 60 * 1000).toISOString();
+      db().prepare("UPDATE token_wallets SET balance = balance - ?, updated_at = datetime('now') WHERE user_id = ?").run(price, me.id);
+      db().prepare("UPDATE token_wallets SET earned_tokens = earned_tokens + ?, updated_at = datetime('now') WHERE user_id = ?").run(price, creator.id);
+      db().prepare(
+        `INSERT INTO fan_memberships (fan_id, creator_id, expires_at, updated_at)
+         VALUES (?, ?, ?, datetime('now'))
+         ON CONFLICT(fan_id, creator_id) DO UPDATE SET expires_at = excluded.expires_at, updated_at = datetime('now')`
+      ).run(me.id, creator.id, expiresAt);
+      db().prepare(
+        "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'fan_spend', ?, ?, ?, ?)"
+      ).run(me.id, -price, Number((price * 0.1).toFixed(2)), creator.id, `Fan Club de ${creator.alias} (30 días)`);
+      db().prepare(
+        "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'fan_earn', ?, ?, ?, ?)"
+      ).run(creator.id, price, Number((price * CREATOR_USD_PER_TOKEN).toFixed(2)), me.id, `Nuevo fan: ${me.alias} (30 días)`);
+      return { ok: true as const, expiresAt, wallet: walletOf(me.id) };
+    });
+    if (!outcome.ok) {
       return res.status(402).json({
         error: `Necesitas ${price} tokens para unirte al Fan Club.`,
         needTokens: price,
-        balance: w.balance,
+        balance: outcome.balance,
       });
     }
-    ensureWallet(creator.id);
-    const current = activeFanMembership(me.id, creator.id);
-    const baseMs = current.active && current.expiresAt ? Math.max(Date.now(), Date.parse(current.expiresAt)) : Date.now();
-    const expiresAt = new Date(baseMs + FAN_CLUB_DAYS * 24 * 60 * 60 * 1000).toISOString();
-    db().prepare("UPDATE token_wallets SET balance = balance - ?, updated_at = datetime('now') WHERE user_id = ?").run(price, me.id);
-    db().prepare("UPDATE token_wallets SET earned_tokens = earned_tokens + ?, updated_at = datetime('now') WHERE user_id = ?").run(price, creator.id);
-    db().prepare(
-      `INSERT INTO fan_memberships (fan_id, creator_id, expires_at, updated_at)
-       VALUES (?, ?, ?, datetime('now'))
-       ON CONFLICT(fan_id, creator_id) DO UPDATE SET expires_at = excluded.expires_at, updated_at = datetime('now')`
-    ).run(me.id, creator.id, expiresAt);
-    db().prepare(
-      "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'fan_spend', ?, ?, ?, ?)"
-    ).run(me.id, -price, Number((price * 0.1).toFixed(2)), creator.id, `Fan Club de ${creator.alias} (30 días)`);
-    db().prepare(
-      "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'fan_earn', ?, ?, ?, ?)"
-    ).run(creator.id, price, Number((price * CREATOR_USD_PER_TOKEN).toFixed(2)), me.id, `Nuevo fan: ${me.alias} (30 días)`);
     res.json({
       ok: true,
-      expiresAt,
-      wallet: walletOf(me.id),
+      expiresAt: outcome.expiresAt,
+      wallet: outcome.wallet,
       profile: publicProfile(creator, me.id),
     });
   });
 
   app.post('/api/sway/payout/request', auth, (req, res) => {
     const me = viewer(req);
-    const w = walletOf(me.id);
-    if (w.earnedUsd < MIN_PAYOUT_USD) {
+    const outcome = withTx(db(), () => {
+      const w = walletOf(me.id);
+      if (w.earnedUsd < MIN_PAYOUT_USD) return { ok: false as const };
+      db().prepare('INSERT INTO payout_requests (creator_id, tokens, usd_amount, status) VALUES (?, ?, ?, ?)').run(
+        me.id,
+        w.earnedTokens,
+        w.earnedUsd,
+        'pending'
+      );
+      db().prepare("UPDATE token_wallets SET earned_tokens = 0, updated_at = datetime('now') WHERE user_id = ?").run(me.id);
+      db().prepare(
+        "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, note) VALUES (?, 'payout', ?, ?, ?)"
+      ).run(me.id, -w.earnedTokens, w.earnedUsd, 'Solicitud de retiro registrada');
+      return { ok: true as const, wallet: walletOf(me.id) };
+    });
+    if (!outcome.ok) {
       return res.status(400).json({ error: `El mínimo de retiro es $${MIN_PAYOUT_USD} USD (${Math.round(MIN_PAYOUT_USD / CREATOR_USD_PER_TOKEN)} tokens).` });
     }
-    db().prepare('INSERT INTO payout_requests (creator_id, tokens, usd_amount, status) VALUES (?, ?, ?, ?)').run(
-      me.id,
-      w.earnedTokens,
-      w.earnedUsd,
-      'pending'
-    );
-    db().prepare("UPDATE token_wallets SET earned_tokens = 0, updated_at = datetime('now') WHERE user_id = ?").run(me.id);
-    db().prepare(
-      "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, note) VALUES (?, 'payout', ?, ?, ?)"
-    ).run(me.id, -w.earnedTokens, w.earnedUsd, 'Solicitud de retiro registrada');
-    res.json({ ok: true, wallet: walletOf(me.id) });
+    logSecurityEvent(me.id, 'payout_request', req);
+    res.json({ ok: true, wallet: outcome.wallet });
   });
 
   app.delete('/api/sway/posts/:id', auth, (req, res) => {
@@ -3421,14 +3583,60 @@ export function mountSway(app: Express) {
     ).run(me.id, id);
     db().prepare('DELETE FROM feed_follows WHERE follower_id = ? AND followed_id = ?').run(me.id, id);
     db().prepare('DELETE FROM feed_follows WHERE follower_id = ? AND followed_id = ?').run(id, me.id);
+    db().prepare('DELETE FROM connections WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)').run(me.id, id, id, me.id);
     db().prepare(
       'INSERT INTO conversation_hides (user_id, peer_id) VALUES (?, ?) ON CONFLICT(user_id, peer_id) DO NOTHING'
     ).run(me.id, id);
+    logSecurityEvent(me.id, 'block_user', req, `id:${id}`);
     res.json({ ok: true, blocked: true, id });
+  });
+
+  app.get('/api/sway/security/blocked', auth, (req, res) => {
+    const me = viewer(req);
+    const rows = db().prepare(`
+      SELECT p.id, p.alias, p.photo, b.created_at AS createdAt
+      FROM blocks b JOIN profiles p ON p.id = b.blocked_id
+      WHERE b.blocker_id = ?
+      ORDER BY b.created_at DESC
+    `).all(me.id);
+    res.json({ blocked: rows });
+  });
+
+  app.post('/api/sway/security/unblock/:id', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id) || id === me.id) return res.status(400).json({ error: 'No válido.' });
+    db().prepare('DELETE FROM blocks WHERE blocker_id = ? AND blocked_id = ?').run(me.id, id);
+    logSecurityEvent(me.id, 'unblock_user', req, `id:${id}`);
+    res.json({ ok: true, id });
+  });
+
+  app.post('/api/sway/security/logout-all', auth, (req, res) => {
+    const me = viewer(req);
+    db().prepare('UPDATE users SET token_version = token_version + 1 WHERE id = ?').run(me.id);
+    const nextTv = (db().prepare('SELECT token_version FROM users WHERE id = ?').get(me.id) as { token_version: number }).token_version;
+    logSecurityEvent(me.id, 'session_revoke', req);
+    res.json({ ok: true, token: sign(me.id, nextTv) });
+  });
+
+  app.get('/api/sway/security/activity', auth, (req, res) => {
+    const me = viewer(req);
+    const rows = db().prepare(
+      'SELECT id, event, detail, created_at AS createdAt FROM security_audit_logs WHERE user_id = ? ORDER BY id DESC LIMIT 15'
+    ).all(me.id) as { id: number; event: string; detail: string; createdAt: string }[];
+    const items = rows.map((r) => ({
+      id: r.id,
+      event: r.event,
+      label: SECURITY_EVENT_LABELS[r.event] || r.event,
+      createdAt: r.createdAt,
+    }));
+    res.json({ activity: items });
   });
 
   app.post('/api/sway/users/:id/report', auth, (req, res) => {
     const me = viewer(req);
+    const rl = checkRateLimit('report', String(me.id), 10, 60 * 60_000);
+    if (!rl.allowed) return res.status(429).json({ error: 'Has enviado varios reportes recientemente. Espera un momento.' });
     const id = Number(req.params.id);
     if (!Number.isFinite(id) || id === me.id) return res.status(400).json({ error: 'No válido.' });
     if (!rowById(id)) return res.status(404).json({ error: 'No está en la sala.' });
@@ -3437,6 +3645,8 @@ export function mountSway(app: Express) {
     db().prepare(
       'INSERT INTO user_reports (reporter_id, subject_id, reason, kind) VALUES (?, ?, ?, ?)'
     ).run(me.id, id, reason || 'user', kind);
+    logSecurityEvent(me.id, 'report_user', req, `subject:${id}`);
+    checkReportRiskThreshold(id, req);
     res.json({ ok: true, id });
   });
 
@@ -3492,7 +3702,10 @@ export function mountSway(app: Express) {
   app.get('/api/sway/messages/:id', auth, (req, res) => {
     const me = viewer(req);
     const other = rowById(Number(req.params.id));
-    if (!other) return res.status(404).json({ error: 'No está en la sala.' });
+    if (!other || other.suspended) return res.status(404).json({ error: 'No está en la sala.' });
+    if (other.id !== me.id && isBlockedEitherWay(me.id, other.id)) {
+      return res.status(403).json({ error: 'Esta conversación no está disponible.' });
+    }
     if (other.id !== me.id && !canWrite(me, other)) {
       return res.status(403).json({ error: 'El chat se abre con ✅ Verificado (tuyo o suyo) o cuando están conectados.' });
     }
@@ -3523,8 +3736,13 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/messages/:id', auth, (req, res) => {
     const me = viewer(req);
+    const rl = checkRateLimit('message', String(me.id), 30, 60_000);
+    if (!rl.allowed) return res.status(429).json({ error: 'Estás enviando mensajes muy rápido. Espera unos segundos.' });
     const other = rowById(Number(req.params.id));
-    if (!other) return res.status(404).json({ error: 'No está en la sala.' });
+    if (!other || other.suspended) return res.status(404).json({ error: 'No está en la sala.' });
+    if (isBlockedEitherWay(me.id, other.id)) {
+      return res.status(403).json({ error: 'No puedes enviar mensajes a este perfil.' });
+    }
     if (!canWrite(me, other)) {
       return res.status(403).json({ error: 'El chat se abre con ✅ Verificado (tuyo o suyo) o cuando están conectados.' });
     }

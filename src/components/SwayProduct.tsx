@@ -197,6 +197,18 @@ export const SwayProduct: React.FC = () => {
     };
 
     const onPop = (event: PopStateEvent) => {
+      const mediaCloser = (window as Window & { __swayMediaCloser?: (() => void) | null }).__swayMediaCloser;
+      if (mediaCloser) {
+        mediaCloser();
+        const cur = navCurrentSnapRef.current;
+        const idx = Math.max(0, navStackRef.current.length - 1);
+        try {
+          window.history.pushState({ swayNav: 1, idx, snap: cur }, '');
+        } catch {
+          /* ignore */
+        }
+        return;
+      }
       const payload = event.state as { swayNav?: number; sentinel?: boolean; idx?: number; snap?: NavSnapshot } | null;
       if (payload && payload.swayNav === 1 && !payload.sentinel && payload.snap) {
         const idx = typeof payload.idx === 'number' && payload.idx >= 0 ? payload.idx : 0;
@@ -3438,6 +3450,7 @@ function ProfileView({
   const [connectBusy, setConnectBusy] = useState(false);
   const [galleryAdd, setGalleryAdd] = useState(false);
   const [lightbox, setLightbox] = useState<GalleryTile | null>(null);
+  const [mediaViewerOpen, setMediaViewerOpen] = useState(false);
   const [faceOpen, setFaceOpen] = useState(false);
   const [verifyInfoOpen, setVerifyInfoOpen] = useState(false);
   const [verifyOpen, setVerifyOpen] = useState(false);
@@ -3486,6 +3499,7 @@ function ProfileView({
     setConnectBusy(false);
     setGalleryAdd(false);
     setLightbox(null);
+    setMediaViewerOpen(false);
     setFaceOpen(false);
     setVerifyInfoOpen(false);
     setVerifyOpen(false);
@@ -3515,10 +3529,10 @@ function ProfileView({
   }, [id]);
   useEffect(() => {
     onOverlayChange?.(
-      galleryAdd || lightbox != null || faceOpen || verifyInfoOpen || verifyOpen || knowOpen || editEvent != null || createEventOpen || safetyOpen || walletOpen || fanModalOpen || myFansOpen || exclusivePost != null
+      galleryAdd || lightbox != null || mediaViewerOpen || faceOpen || verifyInfoOpen || verifyOpen || knowOpen || editEvent != null || createEventOpen || safetyOpen || walletOpen || fanModalOpen || myFansOpen || exclusivePost != null
     );
     return () => onOverlayChange?.(false);
-  }, [galleryAdd, lightbox, faceOpen, verifyInfoOpen, verifyOpen, knowOpen, editEvent, createEventOpen, safetyOpen, walletOpen, fanModalOpen, myFansOpen, exclusivePost, onOverlayChange]);
+  }, [galleryAdd, lightbox, mediaViewerOpen, faceOpen, verifyInfoOpen, verifyOpen, knowOpen, editEvent, createEventOpen, safetyOpen, walletOpen, fanModalOpen, myFansOpen, exclusivePost, onOverlayChange]);
   useEffect(() => {
     if (panel !== 'posts' || focusPostId == null) return;
     const node = document.getElementById(`sway-post-${focusPostId}`);
@@ -4314,6 +4328,7 @@ function ProfileView({
                 onUnlockFan={!mine ? () => setFanModalOpen(true) : undefined}
                 onChange={applyPostChange}
                 onRemove={(postId) => setData({ ...data, posts: data.posts.filter((item) => item.id !== postId) })}
+                onOverlayChange={setMediaViewerOpen}
               />
             </div>
           ))}
@@ -4514,6 +4529,7 @@ function ProfileView({
               }}
               onEdit={event.mine ? () => setEditEvent(event) : undefined}
               onOpenPerson={(personId) => onOpen?.(personId)}
+              onOverlayChange={setMediaViewerOpen}
             />
           ))}
           {!eventsLoading && myEvents.length === 0 && (
@@ -4550,6 +4566,7 @@ function ProfileView({
               post={post}
               onChange={applySavedChange}
               onOpen={() => onOpen?.(post.author.id)}
+              onOverlayChange={setMediaViewerOpen}
             />
           ))}
           {savedPosts.length === 0 && (
@@ -4976,6 +4993,154 @@ function galleryTilesFrom(person: SwayPerson, posts: SwayPost[]): GalleryTile[] 
   return tiles;
 }
 
+type MediaViewerItem = { url: string; kind: 'image' | 'video' };
+
+function useMediaViewerSession(onClose: () => void) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    const closer = () => onCloseRef.current();
+    const w = window as Window & { __swayMediaCloser?: (() => void) | null };
+    w.__swayMediaCloser = closer;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closer();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      if (w.__swayMediaCloser === closer) w.__swayMediaCloser = null;
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, []);
+}
+
+/** Full-screen photo / video viewer. Close returns to the post, gallery, or profile. */
+function MediaFullscreenViewer({
+  items,
+  startIndex = 0,
+  label,
+  onClose,
+  footer,
+  onIndexChange,
+}: {
+  items: MediaViewerItem[];
+  startIndex?: number;
+  label?: string;
+  onClose: () => void;
+  footer?: React.ReactNode;
+  onIndexChange?: (index: number) => void;
+}) {
+  const safeItems = items.filter((item) => item.url);
+  const [index, setIndex] = useState(() => Math.min(Math.max(0, startIndex), Math.max(0, safeItems.length - 1)));
+  const touchX = useRef<number | null>(null);
+  const current = safeItems[Math.min(index, Math.max(0, safeItems.length - 1))];
+  useMediaViewerSession(onClose);
+
+  useEffect(() => {
+    setIndex(Math.min(Math.max(0, startIndex), Math.max(0, safeItems.length - 1)));
+  }, [startIndex, safeItems.length]);
+
+  if (!current) return null;
+
+  const go = (next: number) => {
+    const clamped = Math.min(safeItems.length - 1, Math.max(0, next));
+    setIndex(clamped);
+    onIndexChange?.(clamped);
+  };
+
+  const sheet = (
+    <div
+      className="fixed inset-0 z-[140] flex flex-col bg-[#020814] text-[#e8eef6]"
+      role="dialog"
+      aria-modal="true"
+      aria-label={current.kind === 'video' ? 'Video a pantalla completa' : 'Foto a pantalla completa'}
+    >
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between px-3 pb-8 pt-[max(0.85rem,env(safe-area-inset-top))]"
+        style={{ background: 'linear-gradient(180deg, rgba(2,8,20,0.88) 0%, transparent 100%)' }}
+      >
+        <div className="pointer-events-auto min-w-0 px-1">
+          {label ? <p className="text-[0.68rem] tracking-[0.14em] text-[#6b9eff]/85">{label}</p> : null}
+          {safeItems.length > 1 ? (
+            <p className="mt-1 text-[0.68rem] text-[#e8eef6]/50">{index + 1} / {safeItems.length}</p>
+          ) : (
+            <p className="mt-1 text-[0.68rem] text-[#e8eef6]/42">{current.kind === 'video' ? 'Video' : 'Foto'}</p>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Cerrar"
+          className="pointer-events-auto rounded-full border border-[#8aa0bc]/35 bg-[#0a1628]/78 p-2.5 text-[#e8eef6] shadow-[0_8px_20px_rgba(0,0,0,0.4)] backdrop-blur-md"
+        >
+          <X className="h-5 w-5" strokeWidth={1.7} />
+        </button>
+      </div>
+
+      <div
+        className="relative flex min-h-0 flex-1 items-center justify-center"
+        onTouchStart={(event) => {
+          touchX.current = event.changedTouches[0]?.clientX ?? null;
+        }}
+        onTouchEnd={(event) => {
+          const start = touchX.current;
+          touchX.current = null;
+          if (start == null || safeItems.length < 2) return;
+          const end = event.changedTouches[0]?.clientX ?? start;
+          const delta = end - start;
+          if (delta > 48) go(index - 1);
+          if (delta < -48) go(index + 1);
+        }}
+      >
+        {current.kind === 'video' ? (
+          <video
+            key={current.url}
+            src={current.url}
+            controls
+            playsInline
+            autoPlay
+            className="h-full w-full bg-black object-contain"
+          />
+        ) : (
+          <img key={current.url} src={current.url} alt="" className="h-full w-full object-contain" />
+        )}
+        {safeItems.length > 1 && (
+          <>
+            <button
+              type="button"
+              aria-label="Anterior"
+              disabled={index <= 0}
+              onClick={() => go(index - 1)}
+              className="absolute left-2 z-10 rounded-full border border-[#8aa0bc]/35 bg-[#0a1628]/78 p-2.5 text-[#e8eef6] disabled:opacity-25"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              aria-label="Siguiente"
+              disabled={index >= safeItems.length - 1}
+              onClick={() => go(index + 1)}
+              className="absolute right-2 z-10 rounded-full border border-[#8aa0bc]/35 bg-[#0a1628]/78 p-2.5 text-[#e8eef6] disabled:opacity-25"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </>
+        )}
+      </div>
+      {footer ? (
+        <div className="shrink-0 border-t border-[#8aa0bc]/12 bg-[#050d1a]/92 px-4 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3">
+          {footer}
+        </div>
+      ) : (
+        <div className="h-[max(0.4rem,env(safe-area-inset-bottom))]" />
+      )}
+    </div>
+  );
+  return typeof document !== 'undefined' ? createPortal(sheet, document.body) : sheet;
+}
+
 /** Lightweight view-only face sheet (others' profiles). Own photo uses OwnProfilePhoto. */
 function ProfileFaceLightbox({
   person,
@@ -4986,33 +5151,26 @@ function ProfileFaceLightbox({
   onClose: () => void;
   onSaved?: (person: SwayPerson) => void;
 }) {
+  if (person.photo) {
+    return (
+      <MediaFullscreenViewer
+        items={[{ url: person.photo, kind: 'image' }]}
+        label={person.alias}
+        onClose={onClose}
+      />
+    );
+  }
   return (
     <div
-      className="fixed inset-0 z-50 mx-auto flex max-w-md items-center justify-center bg-[#0a1628]/55 px-5 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[140] flex items-center justify-center bg-[#020814] px-5"
       role="dialog"
       aria-modal="true"
       onClick={onClose}
     >
-      <div
-        className="sway-card w-full max-w-[22rem] rounded-[1.35rem] border border-[#8aa0bc]/30 px-5 py-5"
-        style={{ background: 'linear-gradient(180deg, #3a1a1c 0%, #102038 100%)' }}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <p className="font-sway text-[1.25rem] text-[#e8eef6]">{person.alias}</p>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/35 p-2 text-[#e8eef6]">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        <div className="mx-auto flex h-56 w-56 items-center justify-center overflow-hidden rounded-full border border-[#6b9eff]/30 bg-[#2a1814]">
-          {person.photo ? (
-            <img src={person.photo} alt="" className="h-full w-full object-cover" />
-          ) : (
-            <span className="font-sway text-6xl text-[#5b8fe8]">{person.alias.slice(0, 1) || '?'}</span>
-          )}
-        </div>
-        <p className="mt-4 text-center text-[0.78rem] text-[#e8eef6]/50">Vista ampliada</p>
-      </div>
+      <button type="button" onClick={onClose} aria-label="Cerrar" className="absolute right-4 top-[max(0.85rem,env(safe-area-inset-top))] rounded-full border border-[#8aa0bc]/35 p-2.5 text-[#e8eef6]">
+        <X className="h-5 w-5" />
+      </button>
+      <span className="font-sway text-7xl text-[#5b8fe8]">{person.alias.slice(0, 1) || '?'}</span>
     </div>
   );
 }
@@ -5039,7 +5197,6 @@ function GalleryLightbox({
   const [busy, setBusy] = useState(false);
   const [index, setIndex] = useState(0);
   const items = tile.items && tile.items.length > 0 ? tile.items : [{ url: tile.url, kind: tile.kind }];
-  const current = items[Math.min(index, items.length - 1)] || items[0];
   const album = Boolean(tile.album && items.length > 1);
   const tileIdx = tiles.findIndex((t) => t.key === tile.key);
   const hasPrevTile = !album && tileIdx > 0 && Boolean(onSelectTile);
@@ -5049,66 +5206,17 @@ function GalleryLightbox({
     setIndex(0);
   }, [tile.key]);
 
-  const sheet = (
-    <div className="fixed inset-0 z-[120] mx-auto flex max-w-md flex-col bg-[#050d1a]/96 text-[#e8eef6]" role="dialog" aria-modal="true">
-      <div className="flex shrink-0 items-center justify-between px-4 pb-2 pt-4">
-        <div>
-          <p className="text-[0.68rem] tracking-[0.14em] text-[#6b9eff]/80">
-            {tile.fans ? 'SOLO FANS' : album ? 'ÁLBUM' : 'GALERÍA'}
-          </p>
-          {album ? (
-            <p className="mt-1 text-[0.68rem] text-[#e8eef6]/48">{index + 1} / {items.length}</p>
-          ) : tiles.length > 1 && tileIdx >= 0 ? (
-            <p className="mt-1 text-[0.68rem] text-[#e8eef6]/48">{tileIdx + 1} / {tiles.length}</p>
-          ) : null}
-        </div>
-        <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2">
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto px-3 pb-4 touch-pan-x touch-pan-y">
-        {current.kind === 'video' ? (
-          <video key={current.url} src={current.url} controls playsInline autoPlay className="max-h-[72dvh] w-full rounded-[0.9rem] bg-black object-contain" />
-        ) : (
-          <img key={current.url} src={current.url} alt="" className="max-h-[72dvh] w-full rounded-[0.9rem] object-contain" />
-        )}
-        {pinned && (
-          <span className="absolute left-5 top-3 inline-flex items-center gap-1 rounded-md bg-[#0a1628]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#6b9eff]">
-            <Pin className="h-3 w-3" strokeWidth={1.6} />
-            FIJADO
-          </span>
-        )}
-        {(album || hasPrevTile || hasNextTile) && (
-          <>
-            <button
-              type="button"
-              aria-label="Anterior"
-              disabled={album ? index <= 0 : !hasPrevTile}
-              onClick={() => {
-                if (album) setIndex((value) => Math.max(0, value - 1));
-                else if (hasPrevTile && onSelectTile) onSelectTile(tiles[tileIdx - 1]);
-              }}
-              className="absolute left-2 rounded-full border border-[#8aa0bc]/35 bg-[#0a1628]/75 p-2 text-[#e8eef6] disabled:opacity-25"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              aria-label="Siguiente"
-              disabled={album ? index >= items.length - 1 : !hasNextTile}
-              onClick={() => {
-                if (album) setIndex((value) => Math.min(items.length - 1, value + 1));
-                else if (hasNextTile && onSelectTile) onSelectTile(tiles[tileIdx + 1]);
-              }}
-              className="absolute right-2 rounded-full border border-[#8aa0bc]/35 bg-[#0a1628]/75 p-2 text-[#e8eef6] disabled:opacity-25"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </>
-        )}
-      </div>
+  const viewerItems: MediaViewerItem[] = album
+    ? items.map((item) => ({ url: item.url, kind: item.kind }))
+    : tiles.length > 0
+      ? tiles.map((entry) => ({ url: entry.url, kind: entry.kind }))
+      : items.map((item) => ({ url: item.url, kind: item.kind }));
+  const startIndex = album ? index : Math.max(0, tileIdx);
+
+  const footer = (
+    <div className="space-y-2">
       {album && (
-        <div className="flex justify-center gap-1.5 px-4 pb-2">
+        <div className="flex justify-center gap-1.5 pb-1">
           {items.map((item, itemIndex) => (
             <button
               key={`${item.url.slice(0, 24)}-${itemIndex}`}
@@ -5120,31 +5228,176 @@ function GalleryLightbox({
           ))}
         </div>
       )}
-      {tile.body && (
-        <p className="px-5 pb-3 text-sm leading-relaxed text-[#e8eef6]/72">{tile.body}</p>
+      {tile.body && <p className="text-sm leading-relaxed text-[#e8eef6]/72">{tile.body}</p>}
+      {(onOpenPost || (mine && onPin) || pinned) && (
+        <div className="flex flex-wrap items-center gap-3">
+          {pinned && (
+            <span className="inline-flex items-center gap-1 text-[0.62rem] tracking-[0.14em] text-[#6b9eff]">
+              <Pin className="h-3 w-3" strokeWidth={1.6} />
+              FIJADO
+            </span>
+          )}
+          {onOpenPost && (
+            <button type="button" onClick={onOpenPost} className="text-[0.78rem] tracking-[0.06em] text-[#6b9eff]">
+              Ver post original
+            </button>
+          )}
+          {mine && onPin && (
+            <button
+              type="button"
+              disabled={busy}
+              className={`ml-auto text-[0.78rem] tracking-[0.06em] ${pinned ? 'text-[#6b9eff]' : 'text-[#e8eef6]/55'}`}
+              onClick={() => {
+                if (busy) return;
+                setBusy(true);
+                Promise.resolve(onPin()).finally(() => setBusy(false));
+              }}
+            >
+              <Pin className="mr-1 inline h-3.5 w-3.5" strokeWidth={1.5} />
+              {pinned ? 'Quitar fijado' : 'Fijar'}
+            </button>
+          )}
+        </div>
       )}
-      <div className="flex flex-wrap items-center gap-3 border-t border-[#8aa0bc]/15 px-4 py-4">
-        {onOpenPost && (
-          <button type="button" onClick={onOpenPost} className="text-[0.78rem] tracking-[0.06em] text-[#6b9eff]">
-            Ver post original
-          </button>
+    </div>
+  );
+
+  if (album) {
+    return (
+      <MediaFullscreenViewer
+        items={viewerItems}
+        startIndex={index}
+        label={tile.fans ? 'SOLO FANS' : 'ÁLBUM'}
+        onClose={onClose}
+        footer={footer}
+        onIndexChange={setIndex}
+      />
+    );
+  }
+
+  return (
+    <GalleryTileFullscreen
+      items={viewerItems}
+      startIndex={startIndex}
+      label={tile.fans ? 'SOLO FANS' : tile.exclusive ? 'EXCLUSIVO' : 'GALERÍA'}
+      onClose={onClose}
+      footer={footer}
+      onIndexChange={(next) => {
+        const picked = tiles[next];
+        if (picked && onSelectTile) onSelectTile(picked);
+      }}
+      canNavigate={Boolean(hasPrevTile || hasNextTile || tiles.length > 1)}
+    />
+  );
+}
+
+function GalleryTileFullscreen({
+  items,
+  startIndex,
+  label,
+  onClose,
+  footer,
+  onIndexChange,
+  canNavigate,
+}: {
+  items: MediaViewerItem[];
+  startIndex: number;
+  label: string;
+  onClose: () => void;
+  footer?: React.ReactNode;
+  onIndexChange: (index: number) => void;
+  canNavigate: boolean;
+}) {
+  const [index, setIndex] = useState(startIndex);
+  const touchX = useRef<number | null>(null);
+  const current = items[Math.min(index, Math.max(0, items.length - 1))];
+  useMediaViewerSession(onClose);
+
+  useEffect(() => {
+    setIndex(startIndex);
+  }, [startIndex]);
+
+  if (!current?.url) return null;
+
+  const go = (next: number) => {
+    const clamped = Math.min(items.length - 1, Math.max(0, next));
+    setIndex(clamped);
+    onIndexChange(clamped);
+  };
+
+  const sheet = (
+    <div className="fixed inset-0 z-[140] flex flex-col bg-[#020814] text-[#e8eef6]" role="dialog" aria-modal="true">
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between px-3 pb-8 pt-[max(0.85rem,env(safe-area-inset-top))]"
+        style={{ background: 'linear-gradient(180deg, rgba(2,8,20,0.88) 0%, transparent 100%)' }}
+      >
+        <div className="pointer-events-auto min-w-0 px-1">
+          <p className="text-[0.68rem] tracking-[0.14em] text-[#6b9eff]/85">{label}</p>
+          {items.length > 1 ? (
+            <p className="mt-1 text-[0.68rem] text-[#e8eef6]/50">{index + 1} / {items.length}</p>
+          ) : (
+            <p className="mt-1 text-[0.68rem] text-[#e8eef6]/42">{current.kind === 'video' ? 'Video' : 'Foto'}</p>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Cerrar"
+          className="pointer-events-auto rounded-full border border-[#8aa0bc]/35 bg-[#0a1628]/78 p-2.5 text-[#e8eef6] shadow-[0_8px_20px_rgba(0,0,0,0.4)] backdrop-blur-md"
+        >
+          <X className="h-5 w-5" strokeWidth={1.7} />
+        </button>
+      </div>
+      <div
+        className="relative flex min-h-0 flex-1 items-center justify-center"
+        onTouchStart={(event) => {
+          touchX.current = event.changedTouches[0]?.clientX ?? null;
+        }}
+        onTouchEnd={(event) => {
+          const start = touchX.current;
+          touchX.current = null;
+          if (start == null || !canNavigate || items.length < 2) return;
+          const end = event.changedTouches[0]?.clientX ?? start;
+          const delta = end - start;
+          if (delta > 48) go(index - 1);
+          if (delta < -48) go(index + 1);
+        }}
+      >
+        {current.kind === 'video' ? (
+          <video key={current.url} src={current.url} controls playsInline autoPlay className="h-full w-full bg-black object-contain" />
+        ) : (
+          <img key={current.url} src={current.url} alt="" className="h-full w-full object-contain" />
         )}
-        {mine && onPin && (
-          <button
-            type="button"
-            disabled={busy}
-            className={`ml-auto text-[0.78rem] tracking-[0.06em] ${pinned ? 'text-[#6b9eff]' : 'text-[#e8eef6]/55'}`}
-            onClick={() => {
-              if (busy) return;
-              setBusy(true);
-              Promise.resolve(onPin()).finally(() => setBusy(false));
-            }}
-          >
-            <Pin className="mr-1 inline h-3.5 w-3.5" strokeWidth={1.5} />
-            {pinned ? 'Quitar fijado' : 'Fijar'}
-          </button>
+        {canNavigate && items.length > 1 && (
+          <>
+            <button
+              type="button"
+              aria-label="Anterior"
+              disabled={index <= 0}
+              onClick={() => go(index - 1)}
+              className="absolute left-2 z-10 rounded-full border border-[#8aa0bc]/35 bg-[#0a1628]/78 p-2.5 text-[#e8eef6] disabled:opacity-25"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              aria-label="Siguiente"
+              disabled={index >= items.length - 1}
+              onClick={() => go(index + 1)}
+              className="absolute right-2 z-10 rounded-full border border-[#8aa0bc]/35 bg-[#0a1628]/78 p-2.5 text-[#e8eef6] disabled:opacity-25"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </>
         )}
       </div>
+      {footer ? (
+        <div className="shrink-0 border-t border-[#8aa0bc]/12 bg-[#050d1a]/92 px-4 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3">
+          {footer}
+        </div>
+      ) : (
+        <div className="h-[max(0.4rem,env(safe-area-inset-bottom))]" />
+      )}
     </div>
   );
   return typeof document !== 'undefined' ? createPortal(sheet, document.body) : sheet;
@@ -5712,6 +5965,7 @@ function Feed({
   const [askBusy, setAskBusy] = useState<number | null>(null);
   const [closeBusy, setCloseBusy] = useState<number | null>(null);
   const [eventSheet, setEventSheet] = useState(false);
+  const [mediaViewerOpen, setMediaViewerOpen] = useState(false);
   const load = () =>
     swayApi.feed(tab, mode).then((data) => {
       setPosts(data.posts || []);
@@ -5720,9 +5974,9 @@ function Feed({
   useEffect(() => { load().catch(() => undefined); }, [tab, mode]);
   useEffect(() => { swayApi.strip().then((data) => setStrip(data.people)).catch(() => undefined); }, []);
   useEffect(() => {
-    onOverlayChange?.(eventSheet);
+    onOverlayChange?.(eventSheet || mediaViewerOpen);
     return () => onOverlayChange?.(false);
-  }, [eventSheet, onOverlayChange]);
+  }, [eventSheet, mediaViewerOpen, onOverlayChange]);
   const askInfo = async (event: SwayEvent) => {
     if (askBusy || event.asked || event.mine || event.closed || event.full) return;
     setAskBusy(event.id);
@@ -5841,6 +6095,7 @@ function Feed({
             onAsk={() => void askInfo(event)}
             onToggleClose={() => void toggleClose(event)}
             onOpenHost={() => event.hostId && onOpen(event.hostId)}
+            onOverlayChange={setMediaViewerOpen}
           />
         ))}
         {tab === 'eventos' && events.length === 0 && (
@@ -5862,6 +6117,7 @@ function Feed({
                 onAsk={() => undefined}
                 onToggleClose={() => undefined}
                 onOpenHost={() => undefined}
+                onOverlayChange={setMediaViewerOpen}
               />
             ))}
           </>
@@ -5874,6 +6130,7 @@ function Feed({
             onRemove={(postId) => setPosts((list) => list.filter((item) => item.id !== postId))}
             onHideAuthor={(authorId) => setPosts((list) => list.filter((item) => item.author.id !== authorId))}
             onOpen={() => onOpen(post.author.id)}
+            onOverlayChange={setMediaViewerOpen}
           />
         ))}
         {tab !== 'eventos' && posts.length === 0 && (
@@ -5915,6 +6172,7 @@ function PostCard({
   onHideAuthor,
   onOpen,
   onUnlockFan,
+  onOverlayChange,
 }: {
   post: SwayPost;
   onChange: (post: SwayPost) => void;
@@ -5922,6 +6180,7 @@ function PostCard({
   onHideAuthor?: (authorId: number) => void;
   onOpen?: () => void;
   onUnlockFan?: () => void;
+  onOverlayChange?: (open: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -5931,6 +6190,7 @@ function PostCard({
   const [busy, setBusy] = useState(false);
   const [exclusiveOpen, setExclusiveOpen] = useState(false);
   const [walletOpen, setWalletOpen] = useState(false);
+  const [viewerAt, setViewerAt] = useState<number | null>(null);
   const [following, setFollowing] = useState(Boolean(post.author.following));
   const menuBtnRef = useRef<HTMLButtonElement>(null);
   const own = Boolean(post.own);
@@ -5971,6 +6231,10 @@ function PostCard({
       window.removeEventListener('keydown', onKey);
     };
   }, [menuOpen]);
+  useEffect(() => {
+    onOverlayChange?.(viewerAt != null);
+    return () => onOverlayChange?.(false);
+  }, [viewerAt, onOverlayChange]);
   const react = (kind: 'like' | 'dislike') => swayApi.react(post.id, kind).then((data) => onChange(data.post));
   const toggleSave = () => {
     const call = post.saved ? swayApi.unsavePost(post.id) : swayApi.savePost(post.id);
@@ -6240,8 +6504,15 @@ function PostCard({
         />
       )}
       {walletOpen && <TokenWalletModal onClose={() => setWalletOpen(false)} />}
+      {viewerAt != null && !post.locked && media.length > 0 && (
+        <MediaFullscreenViewer
+          items={media}
+          startIndex={viewerAt}
+          onClose={() => setViewerAt(null)}
+        />
+      )}
       {!post.locked && media.length === 1 && media[0].kind === 'image' && (
-        <div className="relative mt-3 px-2">
+        <button type="button" onClick={() => setViewerAt(0)} className="relative mt-3 block w-full px-2 text-left" aria-label="Ver foto a pantalla completa">
           <img src={media[0].url} alt="" className="max-h-[34rem] w-full rounded-[0.85rem] bg-[#071120] object-contain" />
           {post.pinned && (
             <span className="absolute left-3 top-2.5 inline-flex items-center gap-1 rounded-md bg-[#0a1628]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#6b9eff]">
@@ -6249,28 +6520,51 @@ function PostCard({
               FIJADO
             </span>
           )}
-        </div>
+        </button>
       )}
       {!post.locked && media.length === 1 && media[0].kind === 'video' && (
-        <div className="relative mt-3 px-2">
-          <video src={media[0].url} controls playsInline preload="metadata" className="max-h-[32rem] w-full rounded-[0.85rem] bg-black object-contain" />
+        <button type="button" onClick={() => setViewerAt(0)} className="relative mt-3 block w-full px-2 text-left" aria-label="Reproducir video a pantalla completa">
+          <video src={media[0].url} muted playsInline preload="metadata" className="pointer-events-none max-h-[32rem] w-full rounded-[0.85rem] bg-black object-contain" />
+          <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <span className="rounded-full border border-[#6b9eff]/45 bg-[#0a1628]/72 p-3 text-[#6b9eff] shadow-[0_8px_18px_rgba(0,0,0,0.35)]">
+              <Play className="h-5 w-5" fill="currentColor" strokeWidth={1.2} />
+            </span>
+          </span>
           {post.pinned && (
             <span className="absolute left-3 top-2.5 inline-flex items-center gap-1 rounded-md bg-[#0a1628]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#6b9eff]">
               <Pin className="h-3 w-3" strokeWidth={1.6} />
               FIJADO
             </span>
           )}
-        </div>
+        </button>
       )}
       {!post.locked && media.length > 1 && (
         <div className="relative mt-3 flex snap-x snap-mandatory gap-2 overflow-x-auto px-3 pb-1">
           {media.map((item, index) => (
-            <img
+            <button
               key={`${index}-${item.url.slice(0, 24)}`}
-              src={item.url}
-              alt=""
-              className="max-h-[30rem] w-[88%] shrink-0 snap-center rounded-[0.85rem] bg-[#071120] object-contain"
-            />
+              type="button"
+              onClick={() => setViewerAt(index)}
+              className="relative w-[88%] shrink-0 snap-center text-left"
+              aria-label={item.kind === 'video' ? 'Reproducir video a pantalla completa' : 'Ver foto a pantalla completa'}
+            >
+              {item.kind === 'video' ? (
+                <>
+                  <video src={item.url} muted playsInline preload="metadata" className="pointer-events-none max-h-[30rem] w-full rounded-[0.85rem] bg-black object-contain" />
+                  <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                    <span className="rounded-full border border-[#6b9eff]/45 bg-[#0a1628]/72 p-3 text-[#6b9eff]">
+                      <Play className="h-5 w-5" fill="currentColor" strokeWidth={1.2} />
+                    </span>
+                  </span>
+                </>
+              ) : (
+                <img
+                  src={item.url}
+                  alt=""
+                  className="max-h-[30rem] w-full rounded-[0.85rem] bg-[#071120] object-contain"
+                />
+              )}
+            </button>
           ))}
           {post.pinned && (
             <span className="absolute left-3 top-2.5 inline-flex items-center gap-1 rounded-md bg-[#0a1628]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#6b9eff]">
@@ -7189,6 +7483,7 @@ function EventCard({
   onOpenHost,
   onEdit,
   onOpenPerson,
+  onOverlayChange,
   example = false,
 }: {
   event: SwayEvent;
@@ -7200,12 +7495,26 @@ function EventCard({
   onOpenHost: () => void;
   onEdit?: () => void;
   onOpenPerson?: (id: number) => void;
+  onOverlayChange?: (open: boolean) => void;
   example?: boolean;
 }) {
   const media = eventMediaList(event);
   const locked = Boolean(event.closed || event.full);
+  const [viewerAt, setViewerAt] = useState<number | null>(null);
+  useEffect(() => {
+    onOverlayChange?.(viewerAt != null);
+    return () => onOverlayChange?.(false);
+  }, [viewerAt, onOverlayChange]);
   return (
     <article className="overflow-hidden rounded-[1.35rem] border border-[#6b9eff]/22 bg-[linear-gradient(180deg,rgba(16,36,64,0.92)_0%,rgba(8,18,36,0.96)_100%)] shadow-[0_18px_40px_rgba(0,0,0,0.28)]">
+      {viewerAt != null && media.length > 0 && (
+        <MediaFullscreenViewer
+          items={media}
+          startIndex={viewerAt}
+          label="EVENTO"
+          onClose={() => setViewerAt(null)}
+        />
+      )}
       <div className="flex items-center justify-between gap-3 border-b border-[#6b9eff]/12 px-4 py-3">
         <button type="button" onClick={onOpenHost} className="flex min-w-0 items-center gap-3 text-left" disabled={example}>
           <Face person={{ alias: event.host, photo: event.hostPhoto || '' }} size="h-9 w-9" />
@@ -7233,15 +7542,32 @@ function EventCard({
       </div>
 
       {media.length === 1 && media[0].kind === 'image' && (
-        <img src={media[0].url} alt="" className="max-h-[20rem] w-full object-cover" />
+        <button type="button" onClick={() => setViewerAt(0)} className="block w-full" aria-label="Ver foto a pantalla completa">
+          <img src={media[0].url} alt="" className="max-h-[20rem] w-full object-cover" />
+        </button>
       )}
       {media.length === 1 && media[0].kind === 'video' && (
-        <video src={media[0].url} controls playsInline preload="metadata" className="max-h-[20rem] w-full bg-black" />
+        <button type="button" onClick={() => setViewerAt(0)} className="relative block w-full" aria-label="Reproducir video a pantalla completa">
+          <video src={media[0].url} muted playsInline preload="metadata" className="pointer-events-none max-h-[20rem] w-full bg-black object-cover" />
+          <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <span className="rounded-full border border-[#6b9eff]/45 bg-[#0a1628]/72 p-3 text-[#6b9eff]">
+              <Play className="h-5 w-5" fill="currentColor" strokeWidth={1.2} />
+            </span>
+          </span>
+        </button>
       )}
       {media.length > 1 && (
         <div className="grid grid-cols-2 gap-px bg-[#6b9eff]/12">
           {media.map((item, index) => (
-            <img key={`${index}-${item.url.slice(0, 24)}`} src={item.url} alt="" className="h-40 w-full object-cover" />
+            <button
+              key={`${index}-${item.url.slice(0, 24)}`}
+              type="button"
+              onClick={() => setViewerAt(index)}
+              className="block"
+              aria-label="Ver foto a pantalla completa"
+            >
+              <img src={item.url} alt="" className="h-40 w-full object-cover" />
+            </button>
           ))}
         </div>
       )}
@@ -8221,7 +8547,9 @@ type SettingsPanel =
   | 'privacy-policy'
   | 'sensitive'
   | 'adult'
-  | 'refunds';
+  | 'refunds'
+  | 'blocked'
+  | 'security-activity';
 
 function SettingsScreen({
   person,
@@ -8345,11 +8673,12 @@ function SettingsScreen({
     }
     setBusy(true);
     try {
-      await swayApi.updatePassword(password, newPassword);
+      const res = await swayApi.updatePassword(password, newPassword);
+      if (res.token) saveToken(res.token);
       setPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setNote('Contraseña actualizada.');
+      setNote('Contraseña actualizada. Tus otras sesiones fueron cerradas.');
       setPanel('home');
     } catch (err) {
       setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
@@ -8468,6 +8797,26 @@ function SettingsScreen({
             </Section>
             <Section title="PRIVACIDAD">
               <Row label="Quién puede verme" onClick={() => openPanel('privacy')} />
+            </Section>
+            <Section title="SEGURIDAD">
+              <Row label="Usuarios bloqueados" onClick={() => openPanel('blocked')} />
+              <Row label="Actividad de seguridad" onClick={() => openPanel('security-activity')} />
+              <Row
+                label="Cerrar sesión en otros dispositivos"
+                onClick={async () => {
+                  setBusy(true);
+                  setNote('');
+                  try {
+                    const res = await swayApi.logoutAllDevices();
+                    if (res.token) saveToken(res.token);
+                    setNote('Se cerraron todas las demás sesiones activas.');
+                  } catch (err) {
+                    setNote(err instanceof Error ? err.message : 'No se pudieron cerrar las sesiones.');
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              />
             </Section>
             <Section title="SESIÓN">
               <button
@@ -8660,6 +9009,10 @@ function SettingsScreen({
           </div>
         )}
 
+        {(panel === 'blocked' || panel === 'security-activity') && (
+          <SecuritySettingsPanel mode={panel} onBack={() => openPanel('home')} />
+        )}
+
         {(panel === 'terms' || panel === 'privacy-policy' || panel === 'sensitive' || panel === 'adult' || panel === 'refunds') && (() => {
           const doc = getLegalDocument(panel === 'privacy-policy' ? 'privacy' : panel);
           return (
@@ -8848,6 +9201,125 @@ function Notices({
           </article>
         ))}
       </div>
+    </div>
+  );
+}
+
+function SecuritySettingsPanel({
+  mode,
+  onBack,
+}: {
+  mode: 'blocked' | 'security-activity';
+  onBack: () => void;
+}) {
+  const [blocked, setBlocked] = useState<{ id: number; alias: string; photo: string; createdAt: string }[] | null>(null);
+  const [activity, setActivity] = useState<{ id: number; event: string; label: string; createdAt: string }[] | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [note, setNote] = useState('');
+
+  useEffect(() => {
+    setNote('');
+    if (mode === 'blocked') {
+      swayApi
+        .securityBlocked()
+        .then((res) => setBlocked(res.blocked || []))
+        .catch(() => {
+          setBlocked([]);
+          setNote('No se pudo cargar la lista de bloqueados.');
+        });
+    } else {
+      swayApi
+        .securityActivity()
+        .then((res) => setActivity(res.activity || []))
+        .catch(() => {
+          setActivity([]);
+          setNote('No se pudo cargar la actividad de seguridad.');
+        });
+    }
+  }, [mode]);
+
+  const unblock = async (id: number) => {
+    setBusyId(id);
+    setNote('');
+    try {
+      await swayApi.unblockUser(id);
+      setBlocked((prev) => (prev || []).filter((item) => item.id !== id));
+      setNote('Usuario desbloqueado.');
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo desbloquear.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="mb-1 flex items-center gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-1 rounded-full border border-[#8aa0bc]/25 bg-[#0e2240]/60 px-3 py-1.5 text-xs text-[#e8eef6]/75"
+        >
+          <ChevronLeft className="h-3.5 w-3.5" />
+          Volver
+        </button>
+        <p className="font-sway text-[1.25rem] text-[#e8eef6]">
+          {mode === 'blocked' ? 'Usuarios bloqueados' : 'Actividad de seguridad'}
+        </p>
+      </div>
+      {note && <p className="text-xs text-[#9cc0ff]">{note}</p>}
+
+      {mode === 'blocked' ? (
+        <div className="space-y-2">
+          {blocked === null && <p className="py-4 text-center text-sm text-[#e8eef6]/50">Cargando…</p>}
+          {blocked && blocked.length === 0 && (
+            <div className="sway-card rounded-[1rem] px-4 py-5 text-center text-sm text-[#e8eef6]/60">
+              No tienes usuarios bloqueados.
+            </div>
+          )}
+          {blocked &&
+            blocked.map((item) => (
+              <div
+                key={item.id}
+                className="sway-card flex items-center justify-between gap-3 rounded-[0.95rem] px-3.5 py-2.5"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <Face person={{ alias: item.alias, photo: item.photo }} size="h-9 w-9" />
+                  <p className="truncate font-sway text-[1rem] text-[#e8eef6]">{item.alias}</p>
+                </div>
+                <button
+                  type="button"
+                  disabled={busyId === item.id}
+                  onClick={() => void unblock(item.id)}
+                  className="shrink-0 rounded-lg border border-[#5b8fe8]/45 bg-[#152d52]/75 px-3 py-1.5 text-xs text-[#e8eef6] disabled:opacity-45"
+                >
+                  {busyId === item.id ? '…' : 'Desbloquear'}
+                </button>
+              </div>
+            ))}
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {activity === null && <p className="py-4 text-center text-sm text-[#e8eef6]/50">Cargando…</p>}
+          {activity && activity.length === 0 && (
+            <div className="sway-card rounded-[1rem] px-4 py-5 text-center text-sm text-[#e8eef6]/60">
+              Aún no hay eventos recientes registrados.
+            </div>
+          )}
+          {activity &&
+            activity.map((item) => (
+              <div
+                key={item.id}
+                className="sway-card flex items-center justify-between gap-3 rounded-[0.95rem] px-3.5 py-2.5"
+              >
+                <p className="text-xs text-[#e8eef6]/85">{item.label}</p>
+                <span className="shrink-0 text-[0.68rem] text-[#e8eef6]/45">
+                  {new Date(item.createdAt).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                </span>
+              </div>
+            ))}
+        </div>
+      )}
     </div>
   );
 }

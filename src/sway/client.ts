@@ -295,7 +295,7 @@ export const swayApi = {
       body: JSON.stringify({ city, department }),
     }),
   updatePassword: (currentPassword: string, newPassword: string) =>
-    call<{ ok: boolean }>('/api/sway/account/password', {
+    call<{ ok: boolean; token?: string }>('/api/sway/account/password', {
       method: 'POST',
       body: JSON.stringify({ currentPassword, newPassword }),
     }),
@@ -439,6 +439,14 @@ export const swayApi = {
       method: 'POST',
       body: JSON.stringify({ method, account }),
     }),
+  securityBlocked: () =>
+    call<{ blocked: { id: number; alias: string; photo: string; createdAt: string }[] }>('/api/sway/security/blocked'),
+  unblockUser: (id: number) =>
+    call<{ ok: boolean; id: number }>(`/api/sway/security/unblock/${id}`, { method: 'POST' }),
+  logoutAllDevices: () =>
+    call<{ ok: boolean; token: string }>('/api/sway/security/logout-all', { method: 'POST' }),
+  securityActivity: () =>
+    call<{ activity: { id: number; event: string; label: string; createdAt: string }[] }>('/api/sway/security/activity'),
   updateFanPrice: (price: number, bio?: string) =>
     call<{ ok: boolean; fanClubPrice: number; fanClubBio?: string; profile: SwayPerson }>('/api/sway/account/fan-price', {
       method: 'POST',

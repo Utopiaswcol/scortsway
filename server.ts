@@ -66,6 +66,8 @@ import {
 async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
+  app.disable("x-powered-by");
+  app.set("trust proxy", 1);
 
   // Middleware de Hardening y Cabeceras HTTP Estrictas de Seguridad AppSec
   app.use((req, res, next) => {
@@ -79,6 +81,9 @@ async function startServer() {
     res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
     res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
     res.setHeader("X-XSS-Protection", "1; mode=block");
+    if (req.secure || req.headers["x-forwarded-proto"] === "https") {
+      res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    }
     next();
   });
 
