@@ -1716,8 +1716,8 @@ function Pill({ on, onClick, children, compact = false }: { on: boolean; onClick
 }
 
 function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPerson | null; onOpen: () => void; showAffinityLabel?: boolean }) {
-  const kind = typeLabel(person);
   const tone = typeKey(person);
+  const kindShort = tone === 'pareja' ? 'Pareja' : tone === 'mujer' ? 'Mujer' : 'Hombre';
   const pct = affinityPct(person.affinity);
   const shared = sharedAffinityTags(viewer, person);
   const topBars = [...(person.bars || [])]
@@ -1750,25 +1750,6 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
               <div className="mt-1.5">
                 <Checks person={person} compact />
               </div>
-              <p
-                className={`mt-2 text-[0.82rem] tracking-[0.03em] ${
-                  kind.startsWith('Pareja') ? 'text-[#6b9eff]/85' : 'text-[#e8eef6]/58'
-                }`}
-              >
-                {kind}
-              </p>
-              <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.74rem] tracking-[0.03em] text-[#e8eef6]/50">
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="h-3 w-3 shrink-0 opacity-75" strokeWidth={1.25} />
-                  {person.city}
-                </span>
-                {person.online && (
-                  <span className="inline-flex items-center gap-1 font-medium text-[#6ee7a8]">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#3ddc84]" aria-hidden />
-                    Activo
-                  </span>
-                )}
-              </p>
             </div>
             <div className="shrink-0 self-start pt-0.5 text-right">
               {pct != null && (
@@ -1787,23 +1768,40 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
               )}
             </div>
           </div>
-          {topBars.length > 0 && (
-            <div className="mt-3 w-full space-y-2.5 border-t border-[#8aa0bc]/14 pt-2.5">
-              {topBars.map((bar) => (
-                <div key={bar.key} className="w-full">
-                  <div className="mb-1 flex items-baseline justify-between gap-2">
-                    <span className="text-[0.68rem] tracking-[0.04em] text-[#e8eef6]/82">{bar.label}</span>
-                    <span className="tabular-nums text-[0.68rem] font-medium text-[#e8f2ff]">{bar.value}%</span>
-                  </div>
-                  <div className="sway-explore-bar-track !h-[0.36rem] w-full" aria-hidden>
-                    <div className="sway-explore-bar-fill" style={{ width: `${Math.max(4, Math.min(100, bar.value))}%` }} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
       </div>
+      <p className="mt-2.5 flex min-w-0 items-center gap-1.5 text-[0.8rem] tracking-[0.03em] text-[#e8eef6]/62">
+        <span className="inline-flex min-w-0 items-center gap-1">
+          <MapPin className="h-3 w-3 shrink-0 opacity-75" strokeWidth={1.25} />
+          <span className="truncate">{person.city}</span>
+        </span>
+        <span className="shrink-0 text-[#e8eef6]/32">·</span>
+        <span className={`shrink-0 ${tone === 'pareja' ? 'text-[#6b9eff]/85' : ''}`}>{kindShort}</span>
+        {person.online && (
+          <>
+            <span className="shrink-0 text-[#e8eef6]/32">·</span>
+            <span className="inline-flex shrink-0 items-center gap-1 font-medium text-[#6ee7a8]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#3ddc84]" aria-hidden />
+              Activo
+            </span>
+          </>
+        )}
+      </p>
+      {topBars.length > 0 && (
+        <div className="mt-3 w-full space-y-2.5 border-t border-[#8aa0bc]/14 pt-2.5">
+          {topBars.map((bar) => (
+            <div key={bar.key} className="w-full">
+              <div className="mb-1 flex items-baseline justify-between gap-2">
+                <span className="text-[0.68rem] tracking-[0.04em] text-[#e8eef6]/82">{bar.label}</span>
+                <span className="tabular-nums text-[0.68rem] font-medium text-[#e8f2ff]">{bar.value}%</span>
+              </div>
+              <div className="sway-explore-bar-track !h-[0.36rem] w-full" aria-hidden>
+                <div className="sway-explore-bar-fill" style={{ width: `${Math.max(4, Math.min(100, bar.value))}%` }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </button>
   );
 }
