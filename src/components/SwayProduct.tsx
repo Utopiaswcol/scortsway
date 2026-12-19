@@ -13,6 +13,7 @@ import { cityName } from '../sway/cityName';
 import { formatPlace, searchColombiaPlaces } from '../sway/colombiaPlaces';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
+import { LEGAL_DOCUMENTS, getLegalDocument, type LegalDocId } from '../sway/legalDocs';
 import { SexosferaHeaderBrand } from './SexosferaBrand';
 import { QuitSignupControl } from './QuitSignupControl';
 
@@ -1724,21 +1725,21 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
     <button
       type="button"
       onClick={onOpen}
-      className={`sway-explore-card sway-explore-card--${tone} w-full rounded-[1.25rem] px-[0.95rem] py-[0.95rem] text-left`}
+      className={`sway-explore-card sway-explore-card--${tone} w-full rounded-[1.25rem] px-3.5 py-3.5 text-left`}
     >
-      <div className="flex items-start gap-3.5">
-        <Face person={person} ringClass={`sway-ring sway-ring-${tone}`} size="h-[4.55rem] w-[4.55rem]" />
+      <div className="flex items-start gap-3">
+        <Face person={person} ringClass={`sway-ring sway-ring-${tone}`} size="h-[4.35rem] w-[4.35rem]" />
         <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start justify-between gap-2.5">
             <div className="min-w-0 flex-1 pt-0.5">
-              <p className="sway-name font-sway text-[1.3rem] leading-[1.12] tracking-[0.01em] text-[#e8eef6]">
+              <p className="sway-name font-sway text-[1.45rem] leading-[1.12] tracking-[0.01em] text-[#e8eef6]">
                 {person.alias}
               </p>
               <div className="mt-1.5">
                 <Checks person={person} compact />
               </div>
               <p
-                className={`mt-2 text-[0.8rem] tracking-[0.03em] ${
+                className={`mt-2 text-[0.82rem] tracking-[0.03em] ${
                   kind.startsWith('Pareja') ? 'text-[#6b9eff]/85' : 'text-[#e8eef6]/58'
                 }`}
               >
@@ -1759,9 +1760,9 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
             </div>
             <div className="shrink-0 self-start pt-0.5 text-right">
               {pct != null && (
-                <p className="sway-affinity text-[2.4rem] leading-none tracking-tight">{pct}%</p>
+                <p className="sway-affinity text-[2.65rem] leading-none tracking-tight">{pct}%</p>
               )}
-              <p className="mt-1 text-[0.52rem] tracking-[0.14em] text-[#cfe0ff]/85">AFINIDAD</p>
+              <p className="mt-1 text-[0.54rem] tracking-[0.14em] text-[#cfe0ff]/85">AFINIDAD</p>
               {shared.tags.length > 0 && (
                 <p className="mt-1.5 max-w-[9rem] truncate text-[0.68rem] font-medium text-[#9cc0ff]/92">
                   {shared.tags.join(' · ')}
@@ -1775,14 +1776,14 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
             </div>
           </div>
           {topBars.length > 0 && (
-            <div className="mt-3 space-y-2 border-t border-[#8aa0bc]/12 pt-2.5">
+            <div className="mt-3 w-full space-y-2.5 border-t border-[#8aa0bc]/14 pt-2.5">
               {topBars.map((bar) => (
-                <div key={bar.key}>
+                <div key={bar.key} className="w-full">
                   <div className="mb-1 flex items-baseline justify-between gap-2">
-                    <span className="text-[0.62rem] tracking-[0.04em] text-[#e8eef6]/78">{bar.label}</span>
-                    <span className="tabular-nums text-[0.62rem] font-medium text-[#e8f2ff]">{bar.value}%</span>
+                    <span className="text-[0.68rem] tracking-[0.04em] text-[#e8eef6]/82">{bar.label}</span>
+                    <span className="tabular-nums text-[0.68rem] font-medium text-[#e8f2ff]">{bar.value}%</span>
                   </div>
-                  <div className="sway-explore-bar-track" aria-hidden>
+                  <div className="sway-explore-bar-track !h-[0.36rem] w-full" aria-hidden>
                     <div className="sway-explore-bar-fill" style={{ width: `${Math.max(4, Math.min(100, bar.value))}%` }} />
                   </div>
                 </div>
@@ -2007,6 +2008,57 @@ function Checks({
 const COMMUNITY_CLAUSE =
   'Usted afirma conocer a esta persona en persona y haber tenido algún tipo de interacción.';
 
+function LegalDocModal({ docId, onClose }: { docId: LegalDocId; onClose: () => void }) {
+  const doc = getLegalDocument(docId);
+  const modal = (
+    <div
+      className="fixed inset-0 z-[130] flex items-center justify-center bg-[#050d1a]/78 px-4 backdrop-blur-[4px]"
+      role="dialog"
+      aria-modal="true"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[84dvh] w-full max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#5b8fe8]/35 bg-gradient-to-b from-[#132b4d] to-[#0b1d36] p-5 text-left text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[0.66rem] uppercase tracking-[0.14em] text-[#6b9eff]/80">Legal · sexosfera</p>
+            <h2 className="mt-1 font-sway text-[1.38rem] leading-tight text-[#e8eef6]">{doc.title}</h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar"
+            className="shrink-0 rounded-full border border-[#8aa0bc]/25 p-1.5 text-[#e8eef6]/75"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="mt-4 space-y-3.5 text-[0.84rem] leading-relaxed text-[#e8eef6]/78">
+          {doc.sections.map((section) => (
+            <div key={section.heading}>
+              <p className="font-medium text-[#cfe0ff]">{section.heading}</p>
+              <p className="mt-1 text-[#e8eef6]/74">{section.body}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 border-t border-[#8aa0bc]/16 pt-3 text-[0.7rem] text-[#e8eef6]/45">
+          {doc.updatedNote}
+        </p>
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-3.5 flex h-10 w-full items-center justify-center rounded-xl bg-[#2e6fff] text-sm font-medium text-white"
+        >
+          Entendido
+        </button>
+      </div>
+    </div>
+  );
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
+}
+
 function LegalConsentScreen({
   onBack,
   onAccept,
@@ -2018,7 +2070,7 @@ function LegalConsentScreen({
   const [terms, setTerms] = useState(false);
   const [privacy, setPrivacy] = useState(false);
   const [sensitive, setSensitive] = useState(false);
-  const [docView, setDocView] = useState<'terms' | 'privacy' | null>(null);
+  const [docView, setDocView] = useState<LegalDocId | null>(null);
   const allAccepted = over18 && terms && privacy && sensitive;
 
   const items: {
@@ -2026,13 +2078,14 @@ function LegalConsentScreen({
     checked: boolean;
     toggle: () => void;
     label: string;
-    doc?: 'terms' | 'privacy';
+    doc?: LegalDocId;
   }[] = [
     {
       id: 'age',
       checked: over18,
       toggle: () => setOver18((v) => !v),
       label: 'Confirmo que soy mayor de 18 años.',
+      doc: 'adult',
     },
     {
       id: 'terms',
@@ -2053,6 +2106,7 @@ function LegalConsentScreen({
       checked: sensitive,
       toggle: () => setSensitive((v) => !v),
       label: 'Autorizo el tratamiento de datos sensibles (fotos de verificación y preferencias).',
+      doc: 'sensitive',
     },
   ];
 
@@ -2136,6 +2190,16 @@ function LegalConsentScreen({
         ))}
       </div>
 
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[0.74rem] text-[#6b9eff]">
+        <button type="button" onClick={() => setDocView('adult')} className="underline-offset-2 hover:underline">
+          Aviso de contenido adulto
+        </button>
+        <span className="text-[#8aa0bc]/40">·</span>
+        <button type="button" onClick={() => setDocView('refunds')} className="underline-offset-2 hover:underline">
+          Política de reembolsos
+        </button>
+      </div>
+
       <div className="mt-auto pt-6">
         <p className="mb-3.5 text-center text-[0.78rem] leading-relaxed text-[#9bb6e8]/80">
           Tus datos están protegidos. Solo se usan para mejorar tu experiencia y la afinidad dentro de sexosfera.
@@ -2163,53 +2227,7 @@ function LegalConsentScreen({
         )}
       </div>
 
-      {docView && (
-        <div
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050d1a]/75 px-5 backdrop-blur-[4px]"
-          onClick={() => setDocView(null)}
-        >
-          <div
-            className="w-full max-w-sm rounded-[1.2rem] border border-[#5b8fe8]/35 bg-[#0e2240] p-5 text-left text-[#e8eef6] shadow-[0_20px_50px_rgba(0,0,0,0.6)]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <p className="font-sway text-[1.3rem]">
-                {docView === 'terms' ? 'Términos y Condiciones' : 'Política de Privacidad'}
-              </p>
-              <button
-                type="button"
-                onClick={() => setDocView(null)}
-                aria-label="Cerrar"
-                className="rounded-full border border-[#8aa0bc]/25 p-1.5"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="mt-3 space-y-2.5 text-[0.84rem] leading-relaxed text-[#e8eef6]/75">
-              {docView === 'terms' ? (
-                <>
-                  <p>Al usar sexosfera aceptas participar con respeto, consentimiento y honestidad.</p>
-                  <p>El acceso es exclusivo para mayores de 18 años. Está prohibido el acoso, el contenido ilegal y compartir datos de terceros sin permiso.</p>
-                  <p>Podemos suspender cuentas que incumplan estas reglas para cuidar la sala.</p>
-                </>
-              ) : (
-                <>
-                  <p>Usamos tu correo para recuperar la cuenta y avisarte de actividad importante.</p>
-                  <p>Tu perfil, preferencias y ciudad se usan para calcular afinidad y mostrarte personas relevantes.</p>
-                  <p>Las fotos de verificación solo las revisa el equipo de sexosfera y nunca se muestran en tu perfil ni a otros usuarios.</p>
-                </>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setDocView(null)}
-              className="mt-4 flex h-10 w-full items-center justify-center rounded-xl bg-[#2e6fff] text-sm font-medium text-white"
-            >
-              Entendido
-            </button>
-          </div>
-        </div>
-      )}
+      {docView && <LegalDocModal docId={docView} onClose={() => setDocView(null)} />}
     </div>
   );
 }
@@ -8200,7 +8218,10 @@ type SettingsPanel =
   | 'notify'
   | 'privacy'
   | 'terms'
-  | 'privacy-policy';
+  | 'privacy-policy'
+  | 'sensitive'
+  | 'adult'
+  | 'refunds';
 
 function SettingsScreen({
   person,
@@ -8458,8 +8479,13 @@ function SettingsScreen({
               </button>
             </Section>
             <Section title="LEGAL">
-              <Row label="Términos y condiciones" onClick={() => openPanel('terms')} />
-              <Row label="Política de privacidad" onClick={() => openPanel('privacy-policy')} />
+              {LEGAL_DOCUMENTS.map((doc) => (
+                <Row
+                  key={doc.id}
+                  label={doc.title}
+                  onClick={() => openPanel(doc.id === 'privacy' ? 'privacy-policy' : doc.id)}
+                />
+              ))}
             </Section>
             {note && panel === 'home' && <p className="text-center text-[0.82rem] text-[#a8c0e0]">{note}</p>}
           </>
@@ -8634,27 +8660,25 @@ function SettingsScreen({
           </div>
         )}
 
-        {panel === 'terms' && (
-          <div className="space-y-3">
-            <Back title="Términos" />
-            <div className="sway-card space-y-3 rounded-[1.05rem] px-4 py-4 text-[0.88rem] leading-relaxed text-[#e8eef6]/72">
-              <p>Al usar sexosfera aceptas participar con respeto, consentimiento y honestidad.</p>
-              <p>Está prohibido el acoso, el contenido ilegal y compartir datos de terceros sin permiso.</p>
-              <p>Podemos suspender cuentas que incumplan estas reglas para cuidar la sala.</p>
+        {(panel === 'terms' || panel === 'privacy-policy' || panel === 'sensitive' || panel === 'adult' || panel === 'refunds') && (() => {
+          const doc = getLegalDocument(panel === 'privacy-policy' ? 'privacy' : panel);
+          return (
+            <div className="space-y-3">
+              <Back title={doc.title} />
+              <div className="sway-card space-y-3.5 rounded-[1.05rem] px-4 py-4 text-[0.86rem] leading-relaxed text-[#e8eef6]/78">
+                {doc.sections.map((section) => (
+                  <div key={section.heading}>
+                    <p className="font-medium text-[#cfe0ff]">{section.heading}</p>
+                    <p className="mt-1 text-[#e8eef6]/74">{section.body}</p>
+                  </div>
+                ))}
+                <p className="border-t border-[#8aa0bc]/16 pt-2.5 text-[0.72rem] text-[#e8eef6]/45">
+                  {doc.updatedNote}
+                </p>
+              </div>
             </div>
-          </div>
-        )}
-
-        {panel === 'privacy-policy' && (
-          <div className="space-y-3">
-            <Back title="Privacidad" />
-            <div className="sway-card space-y-3 rounded-[1.05rem] px-4 py-4 text-[0.88rem] leading-relaxed text-[#e8eef6]/72">
-              <p>Usamos tu correo para recuperar la cuenta y avisarte de actividad importante.</p>
-              <p>Tu perfil, gustos y ciudad se usan para afinidad y para mostrarte personas relevantes.</p>
-              <p>Puedes cambiar nick, correo, ciudad y visibilidad desde Configuración en cualquier momento.</p>
-            </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
 
       {logoutAsk && (
