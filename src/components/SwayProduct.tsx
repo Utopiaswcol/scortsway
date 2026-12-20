@@ -2609,19 +2609,68 @@ function LiveLinksEditor({ person, onSaved }: { person: SwayPerson; onSaved: (pr
   );
 }
 
-/** Perfil público: botones «En vivo» hacia las plataformas que agregó la creadora. */
-function LiveLinksBar({ links }: { links: { label: string; url: string }[] }) {
-  if (links.length === 0) return null;
+const LIVE_BRAND_COLORS: Record<string, string> = {
+  Chaturbate: '#F47321',
+  Stripchat: '#E5383B',
+  CamSoda: '#1E9BF0',
+  BongaCams: '#C2185B',
+  MyFreeCams: '#2EAD5B',
+  LiveJasmin: '#D4213D',
+  OnlyFans: '#00AFF0',
+};
+
+/**
+ * Perfil: botones «En vivo» hacia las plataformas que agregó la creadora (Chaturbate, Stripchat…).
+ * En su propio perfil (onEdit) también invita a agregarlos o editarlos.
+ */
+function LiveLinksBar({ links, onEdit }: { links: { label: string; url: string }[]; onEdit?: () => void }) {
+  if (links.length === 0) {
+    if (!onEdit) return null;
+    return (
+      <button
+        type="button"
+        onClick={onEdit}
+        className="relative z-10 mt-4 flex w-full items-center justify-between gap-3 rounded-[0.8rem] border border-dashed border-[#C17A4A]/40 px-3.5 py-2.5 text-left"
+      >
+        <span className="flex min-w-0 items-center gap-2 text-[0.8rem] text-[#e8eef6]/70">
+          <Play className="h-3.5 w-3.5 shrink-0 text-[#C17A4A]" fill="currentColor" strokeWidth={1.2} />
+          Agrega tus transmisiones: Chaturbate, Stripchat…
+        </span>
+        <span className="shrink-0 text-[0.74rem] text-[#C17A4A]">Agregar</span>
+      </button>
+    );
+  }
   return (
-    <div className="relative z-10 mt-4">
-      <p className="text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/85">EN VIVO</p>
-      <div className="mt-1.5 flex flex-wrap gap-2">
-        {links.map((link) => (
-          <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer nofollow" className="sway-chip gap-1.5">
-            <Play className="h-3 w-3 text-[#C17A4A]" fill="currentColor" strokeWidth={1.2} />
-            {link.label}
-          </a>
-        ))}
+    <div className="relative z-10 mt-4 rounded-[0.8rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-3 py-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <p className="inline-flex items-center gap-1.5 text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/85">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#E5383B]" aria-hidden />
+          EN VIVO · TRANSMISIONES
+        </p>
+        {onEdit && (
+          <button type="button" onClick={onEdit} className="text-[0.72rem] text-[#C17A4A]">
+            Editar
+          </button>
+        )}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {links.map((link) => {
+          const color = LIVE_BRAND_COLORS[link.label];
+          return (
+            <a
+              key={link.url}
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              className="inline-flex h-9 items-center gap-1.5 rounded-[0.55rem] border px-3 text-[0.82rem] font-medium text-[#f3ebe3]"
+              style={color ? { borderColor: `${color}99`, background: `${color}1f` } : { borderColor: 'rgba(193,122,74,0.45)' }}
+            >
+              <Play className="h-3 w-3" style={{ color: color || '#C17A4A' }} fill="currentColor" strokeWidth={1.2} />
+              {link.label}
+              <span className="text-[0.7rem] text-[#e8eef6]/45" aria-hidden>↗</span>
+            </a>
+          );
+        })}
       </div>
     </div>
   );
@@ -5387,6 +5436,8 @@ function ProfileView({
         <p className="relative z-10 mt-4 whitespace-pre-line text-[0.92rem] leading-relaxed text-[#e8eef6]/78">{person.bio}</p>
       )}
 
+      {isModel && <LiveLinksBar links={person.liveLinks || []} onEdit={mine ? () => setCreatorSheet('live') : undefined} />}
+
       {isModel && <ModelPublicPanel person={person} onEdit={mine ? () => setCreatorSheet('listing') : undefined} />}
 
       {isModel && !mine && (
@@ -5398,8 +5449,6 @@ function ProfileView({
           onFollowChange={(followedByMe, followerCount) => setData({ ...data, profile: { ...person, followedByMe, followerCount } })}
         />
       )}
-
-      {isModel && <LiveLinksBar links={person.liveLinks || []} />}
 
       {isModel && mine && !person.whatsappVerified && (
         <button

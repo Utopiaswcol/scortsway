@@ -371,7 +371,36 @@ function db() {
   migrate();
   seed();
   topUpDemoTags();
+  seedDemoLiveLinks();
   return database;
+}
+
+/**
+ * Demo accounts only, once per profile: some creators get sample «En vivo» links so the block shows up.
+ * Marked as seeded so a creator who clears them doesn't get them back.
+ */
+function seedDemoLiveLinks() {
+  const demos = db().prepare(`SELECT p.id, p.alias, p.live_links FROM profiles p JOIN users u ON u.id = p.id
+    WHERE p.profile_kind = 'modelo' AND u.email LIKE '%@sway.demo' AND p.live_links_seeded = 0`).all() as { id: number; alias: string; live_links: string }[];
+  const stamp = db().prepare('UPDATE profiles SET live_links = ?, live_links_seeded = 1 WHERE id = ?');
+  const markOnly = db().prepare('UPDATE profiles SET live_links_seeded = 1 WHERE id = ?');
+  for (const row of demos) {
+    const current = parseLiveLinks(row.live_links || '[]');
+    if (current.ok && current.links.length > 0) {
+      markOnly.run(row.id);
+      continue;
+    }
+    const handle = `scortsway_${row.alias.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')}`;
+    const pick = row.id % 3;
+    const links =
+      pick === 0
+        ? [{ url: `https://chaturbate.com/${handle}/` }, { url: `https://stripchat.com/${handle}` }]
+        : pick === 1
+          ? [{ url: `https://stripchat.com/${handle}` }]
+          : [];
+    const parsed = parseLiveLinks(links);
+    stamp.run(JSON.stringify(parsed.ok ? parsed.links : []), row.id);
+  }
 }
 
 /**
@@ -509,6 +538,7 @@ function migrate() {
   add('whatsapp_code', "whatsapp_code TEXT NOT NULL DEFAULT ''");
   add('whatsapp_code_expires', "whatsapp_code_expires TEXT NOT NULL DEFAULT ''");
   add('live_links', "live_links TEXT NOT NULL DEFAULT '[]'");
+  add('live_links_seeded', 'live_links_seeded INTEGER NOT NULL DEFAULT 0');
   if (waIsNew) {
     // Números cargados antes de existir la verificación (datos demo) quedan como verificados.
     db().prepare(`UPDATE profiles SET whatsapp_verified = 1 WHERE whatsapp != ''`).run();
