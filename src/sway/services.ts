@@ -48,9 +48,12 @@ export function isSecondaryService(service: string): boolean {
   return (SECONDARY_SERVICES as readonly string[]).includes(service);
 }
 
-/** Explorar · Servicios: principales sin los de lugar (tienen su fila); los secundarios se abren con «Otros». */
-export const EXPLORE_MAIN_SERVICES = PRIMARY_SERVICES.filter((service) => !(PLACE_SERVICES as readonly string[]).includes(service));
-export const EXPLORE_OTHER_SERVICES = SECONDARY_SERVICES;
+/**
+ * Explorar · Servicios, por importancia (los de lugar tienen su propia fila). Los más explícitos se abren con
+ * «Otros». Filtra sobre principales + secundarios de cada modelo.
+ */
+export const EXPLORE_MAIN_SERVICES = ['Full', 'Soft', 'Masaje', 'Cena', 'Acompañamiento', 'Solo conversar', 'Videollamada', 'Viajes'] as const satisfies readonly ModelService[];
+export const EXPLORE_OTHER_SERVICES = ['Tríos', 'Anal', 'BDSM', 'Orgías', 'Oral', 'Dominación', 'Fetichismo', 'Otros'] as const satisfies readonly ModelService[];
 
 /** Exclusive tag: a model offering only conversation carries no other service tag. */
 export const SOLO_CONVERSAR: ModelService = 'Solo conversar';

@@ -1788,11 +1788,23 @@ function Explore({
   const [loading, setLoading] = useState(true);
   const [ageMin, setAgeMin] = useState(EXPLORE_AGE_FLOOR);
   const [ageMax, setAgeMax] = useState(EXPLORE_AGE_CEIL);
-  const [plan, setPlan] = useState<'hoy' | 'semana' | ''>('');
+  const [onlineOnly, setOnlineOnly] = useState(false);
+  const [availableOnly, setAvailableOnly] = useState(false);
+  const [featuredOnly, setFeaturedOnly] = useState(false);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [people, setPeople] = useState<SwayPerson[]>([]);
-  const filtersActive = Boolean(plan) || verifiedOnly;
+  const [fetched, setFetched] = useState<SwayPerson[]>([]);
+  // Estado se filtra en el cliente sobre la lista ya cargada: respuesta inmediata, sin otra petición.
+  const people = useMemo(
+    () =>
+      fetched.filter(
+        (person) =>
+          (!onlineOnly || person.online) &&
+          (!availableOnly || person.available) &&
+          (!featuredOnly || person.featured) &&
+          (!verifiedOnly || person.verifiedApp || person.verifiedUsers || (person.communityCount || 0) > 0),
+      ),
+    [fetched, onlineOnly, availableOnly, featuredOnly, verifiedOnly],
+  );
   const suggestions = useMemo(() => {
     const seen = new Set<string>();
     const names: string[] = [];
@@ -1807,8 +1819,8 @@ function Explore({
   }, [query]);
   useEffect(() => {
     if (initialPlan !== 'hoy' && initialPlan !== 'semana') return;
-    setPlan(initialPlan);
-    setFiltersOpen(true);
+    // Sin filtro de plan: «buscando plan» llega como «Disponible».
+    setAvailableOnly(true);
     onInitialPlanConsumed?.();
   }, [initialPlan, onInitialPlanConsumed]);
   useEffect(() => {
@@ -1819,8 +1831,6 @@ function Explore({
       swayApi
         .people({
           city: picked,
-          plan: plan || undefined,
-          verified: verifiedOnly || undefined,
           kind: 'modelo',
           explore: true,
           tipos,
@@ -1830,26 +1840,35 @@ function Explore({
           ageMax: ageMax >= EXPLORE_AGE_CEIL ? 99 : ageMax,
           usePrefs: false,
         }, mode)
-        .then((data) => { if (live) setPeople(data.people.filter((person) => person.profileKind === 'modelo')); })
-        .catch(() => { if (live) setPeople([]); })
+        .then((data) => { if (live) setFetched(data.people.filter((person) => person.profileKind === 'modelo')); })
+        .catch(() => { if (live) setFetched([]); })
         .finally(() => { if (live) setLoading(false); });
     }, 90);
     return () => {
       live = false;
       window.clearTimeout(timer);
     };
-  }, [picked, tipos, services, lugar, ageMin, ageMax, plan, verifiedOnly, mode]);
+  }, [picked, tipos, services, lugar, ageMin, ageMax, mode]);
   const toggleService = (service: string) =>
     setServices((list) => (list.includes(service) ? list.filter((item) => item !== service) : [...list, service]));
   const otherPicked = services.filter((service) => (EXPLORE_OTHER_SERVICES as readonly string[]).includes(service));
-  const anyFilter = tipos.length > 0 || services.length > 0 || lugar.length > 0 || ageMin > EXPLORE_AGE_FLOOR || ageMax < EXPLORE_AGE_CEIL || Boolean(plan) || verifiedOnly;
+  const statusFilters = [
+    { key: 'online', label: 'En línea', on: onlineOnly, toggle: () => setOnlineOnly((on) => !on), dot: 'bg-[#3ddc84]' },
+    { key: 'available', label: 'Disponible', on: availableOnly, toggle: () => setAvailableOnly((on) => !on), dot: 'bg-[#f0c9a6]' },
+    { key: 'featured', label: 'Destacadas', on: featuredOnly, toggle: () => setFeaturedOnly((on) => !on), dot: '' },
+    { key: 'verified', label: 'Verificadas', on: verifiedOnly, toggle: () => setVerifiedOnly((on) => !on), dot: '' },
+  ];
+  const statusActive = onlineOnly || availableOnly || featuredOnly || verifiedOnly;
+  const anyFilter = tipos.length > 0 || services.length > 0 || lugar.length > 0 || ageMin > EXPLORE_AGE_FLOOR || ageMax < EXPLORE_AGE_CEIL || statusActive;
   const clearFilters = () => {
     setTipos([]);
     setServices([]);
     setLugar([]);
     setAgeMin(EXPLORE_AGE_FLOOR);
     setAgeMax(EXPLORE_AGE_CEIL);
-    setPlan('');
+    setOnlineOnly(false);
+    setAvailableOnly(false);
+    setFeaturedOnly(false);
     setVerifiedOnly(false);
   };
   const chooseCity = (name: string) => {
@@ -1892,17 +1911,6 @@ function Explore({
               onBlur={() => setTimeout(() => setSuggesting(false), 150)}
             />
           </label>
-          <button
-            type="button"
-            onClick={() => setFiltersOpen((open) => !open)}
-            aria-expanded={filtersOpen}
-            aria-label="Filtros"
-            className={`sway-chip shrink-0 px-2.5 py-1.5 font-sway text-[0.82rem] tracking-[0.03em] ${
-              filtersOpen || filtersActive ? 'sway-chip-on' : ''
-            }`}
-          >
-            Filtros{filtersActive ? ' ·' : ''}
-          </button>
         </div>
         {suggesting && suggestions.length > 0 && (
           <div className="sway-card mt-1.5 overflow-hidden rounded-[1rem]">
@@ -1925,9 +1933,6 @@ function Explore({
           )}
         </div>
         <div className="scrollbar-none mt-1.5 flex gap-2 overflow-x-auto">
-          <button type="button" aria-pressed={tipos.length === 0} onClick={() => setTipos([])} className={`sway-chip shrink-0 ${tipos.length === 0 ? 'sway-chip-on' : ''}`}>
-            Todas
-          </button>
           {MODEL_TYPES.map((id) => (
             <button
               key={id}
@@ -1939,6 +1944,9 @@ function Explore({
               {MODEL_TYPE_LABELS[id]}
             </button>
           ))}
+          <button type="button" aria-pressed={tipos.length === 0} onClick={() => setTipos([])} className={`sway-chip shrink-0 ${tipos.length === 0 ? 'sway-chip-on' : ''}`}>
+            Todas
+          </button>
         </div>
         <p className="mt-3 text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">SERVICIOS</p>
         <div className="scrollbar-none mt-1.5 flex gap-2 overflow-x-auto">
@@ -1991,6 +1999,21 @@ function Explore({
             </button>
           ))}
         </div>
+        <p className="mt-3 text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">ESTADO</p>
+        <div className="scrollbar-none mt-1.5 flex gap-2 overflow-x-auto">
+          {statusFilters.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              aria-pressed={item.on}
+              onClick={item.toggle}
+              className={`sway-chip inline-flex shrink-0 items-center gap-1.5 ${item.on ? 'sway-chip-on' : ''}`}
+            >
+              {item.dot && <span className={`h-1.5 w-1.5 rounded-full ${item.dot}`} aria-hidden />}
+              {item.label}
+            </button>
+          ))}
+        </div>
         <AgeRangeSlider
           min={ageMin}
           max={ageMax}
@@ -1999,19 +2022,6 @@ function Explore({
             setAgeMax(hi);
           }}
         />
-        {filtersOpen && (
-          <div className="sway-card mt-2 space-y-2 rounded-[0.95rem] px-3 py-2.5">
-            <div className="scrollbar-none flex items-center gap-2 overflow-x-auto">
-              <span className="shrink-0 text-[0.62rem] tracking-[0.1em] text-[#C17A4A]/80">PLAN</span>
-              <button type="button" className={`sway-chip ${plan === 'hoy' ? 'sway-chip-on' : ''}`} onClick={() => setPlan((value) => (value === 'hoy' ? '' : 'hoy'))}>Hoy</button>
-              <button type="button" className={`sway-chip ${plan === 'semana' ? 'sway-chip-on' : ''}`} onClick={() => setPlan((value) => (value === 'semana' ? '' : 'semana'))}>Esta semana</button>
-              <button type="button" className={`sway-chip ${plan === '' ? 'sway-chip-on' : ''}`} onClick={() => setPlan('')}>Cualquiera</button>
-            </div>
-            <div className="flex items-center gap-2">
-              <button type="button" className={`sway-chip ${verifiedOnly ? 'sway-chip-on' : ''}`} onClick={() => setVerifiedOnly((on) => !on)}>Solo verificados</button>
-            </div>
-          </div>
-        )}
         <div className="mt-4 flex items-center justify-between gap-2 text-[0.7rem] text-[#e8eef6]/45">
           <span className="tabular-nums" aria-live="polite">
             {loading && people.length === 0 ? 'Buscando…' : `${people.length} ${people.length === 1 ? 'modelo' : 'modelos'}`}
@@ -2153,7 +2163,7 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
             setPhotoOpen(true);
           }}
           aria-label={`Ver foto de ${person.alias} a pantalla completa`}
-          className="group relative min-h-[9.75rem] w-[7.75rem] shrink-0 overflow-hidden bg-[#1a1512] disabled:cursor-pointer"
+          className="group relative min-h-[10.25rem] w-[8.5rem] shrink-0 overflow-hidden bg-[#1a1512] disabled:cursor-pointer"
         >
           {hasPhoto ? (
             <img src={person.photo} alt="" onError={() => setFailed(true)} className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
