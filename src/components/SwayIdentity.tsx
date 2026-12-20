@@ -5,6 +5,7 @@ import { formatPlace, searchColombiaPlaces } from '../sway/colombiaPlaces';
 import { validateNick } from '../sway/nickRules';
 import { passwordStrength, validatePassword } from '../sway/passwordRules';
 import type { ProfilePick } from '../sway/questions';
+import { MAX_SERVICE_TAGS, mainServicesReady } from '../sway/services';
 import { ModelListingFields, ModelServicesPicker, listingPayload, type ModelListingValue } from './ModelListingFields';
 import { QuitSignupControl } from './QuitSignupControl';
 
@@ -287,7 +288,7 @@ export function SwayIdentity({
   const ageReady = client || (Boolean(ageBand) && (!couple || Boolean(partnerAgeBand)));
   const compositionReady = !couple || Boolean(coupleComposition);
   const placeReady = client || Boolean(place);
-  const servicesReady = client || services.length > 0;
+  const servicesReady = client || mainServicesReady(services);
   const ready = nickReady && emailReady && passwordReady && compositionReady && ageReady && placeReady && servicesReady && (client || answers.length >= 8);
 
   const ageLabel = (id: AgeBandId | '') => AGE_BANDS.find((item) => item.id === id)?.label || '';
@@ -326,7 +327,7 @@ export function SwayIdentity({
     age: !ageBand ? (couple ? `Elige ${coupleAgeLabels[0]}` : 'Elige tu rango de edad') : '',
     partnerAge: couple && !partnerAgeBand ? `Elige ${coupleAgeLabels[1]}` : '',
     place: !place ? 'Selecciona tu ciudad o municipio' : '',
-    services: !client && services.length === 0 ? 'Elige al menos un servicio' : '',
+    services: !client && !mainServicesReady(services) ? `Elige ${MAX_SERVICE_TAGS} servicios principales (o solo «Solo conversar»)` : '',
   };
 
   const invite = (message: string) => (attempted && message ? message : '');
@@ -547,8 +548,9 @@ export function SwayIdentity({
 
         {!client && (
           <div className="w-full">
-            <p className="mb-2.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">SERVICIOS</p>
+            <p className="mb-2.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">4 SERVICIOS PRINCIPALES</p>
             <ModelServicesPicker value={services} onChange={setServices} onTap={softVibrate} centered />
+            <p className="mt-1 text-center text-[0.68rem] text-[#e8eef6]/38">Los secundarios los agregas luego desde tu perfil.</p>
             <Guide show={Boolean(invite(soft.services))}>{invite(soft.services)}</Guide>
             <div className="mt-5">
               <ModelListingFields value={listing} onChange={setListing} centered />

@@ -1,3 +1,5 @@
+import type { ModelSchedule } from './services';
+
 export type SwayProfileType = 'hombre' | 'mujer' | 'pareja' | '';
 
 export type SwayCoupleComposition = 'hombre_mujer' | 'dos_mujeres' | 'dos_hombres' | '';
@@ -14,6 +16,9 @@ export interface SwayPerson {
   role: 'solo_male' | 'solo_female' | 'couple';
   profileKind: SwayProfileKind;
   services: string[];
+  /** Secondary tags: profile only, never on the Explorar card. */
+  servicesExtra?: string[];
+  schedule?: ModelSchedule | null;
   userLevel: string;
   /** Directory type (modelo only; null for clientes). */
   modelType?: SwayModelType | null;
@@ -396,7 +401,7 @@ export const swayApi = {
     call<{ profile: SwayPerson }>('/api/sway/bio', { method: 'POST', body: JSON.stringify({ bio }) }),
   savePhoto: (photo: string) =>
     call<{ profile: SwayPerson }>('/api/sway/photo', { method: 'POST', body: JSON.stringify({ photo }) }),
-  saveListing: (body: { modelType?: SwayModelType; services?: string[]; rateMin?: number; rateMax?: number; rateOnRequest?: boolean; whatsapp?: string; autoReply?: string }) =>
+  saveListing: (body: { modelType?: SwayModelType; services?: string[]; servicesExtra?: string[]; schedule?: ModelSchedule; rateMin?: number; rateMax?: number; rateOnRequest?: boolean; whatsapp?: string; autoReply?: string }) =>
     call<{ profile: SwayPerson }>('/api/sway/listing', { method: 'POST', body: JSON.stringify(body) }),
   stats: () => call<SwayStats>('/api/sway/stats'),
   setStatus: (body: { online?: boolean; available?: boolean }) =>
@@ -462,7 +467,7 @@ export const swayApi = {
     seekAgeMax: number;
   }) =>
     call<{ profile: SwayPerson }>('/api/sway/prefs', { method: 'POST', body: JSON.stringify(body) }),
-  people: (query: { city?: string; role?: string; plan?: 'hoy' | 'semana'; verified?: boolean; style?: string; band?: string; usePrefs?: boolean; kind?: SwayProfileKind | 'all'; services?: string[]; ageMin?: number; ageMax?: number; explore?: boolean; tipo?: SwayModelType | '' }, mode?: 'user' | 'super') => {
+  people: (query: { city?: string; role?: string; plan?: 'hoy' | 'semana'; verified?: boolean; style?: string; band?: string; usePrefs?: boolean; kind?: SwayProfileKind | 'all'; services?: string[]; lugar?: string[]; ageMin?: number; ageMax?: number; explore?: boolean; tipo?: SwayModelType | ''; tipos?: SwayModelType[] }, mode?: 'user' | 'super') => {
     const params = new URLSearchParams();
     if (query.city) params.set('city', query.city);
     if (query.role) params.set('role', query.role);
@@ -477,7 +482,9 @@ export const swayApi = {
     if (query.ageMin) params.set('ageMin', String(query.ageMin));
     if (query.ageMax) params.set('ageMax', String(query.ageMax));
     if (query.explore) params.set('explore', '1');
-    if (query.tipo) params.set('tipo', query.tipo);
+    if (query.tipos?.length) params.set('tipo', query.tipos.join(','));
+    else if (query.tipo) params.set('tipo', query.tipo);
+    if (query.lugar?.length) params.set('lugar', query.lugar.join(','));
     return call<{ people: SwayPerson[] }>(`/api/sway/people?${params}`, {}, mode);
   },
   profile: (id: number) => call<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; saved: SwayPost[]; chatOpen: boolean; viewer?: SwayPerson }>(`/api/sway/profiles/${id}`),

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BadgeCheck, BarChart3, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Coins, Crown, Globe, Images, Lock, MapPin, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ShieldCheck, Smile, ThumbsDown, ThumbsUp, Trash2, UserRound, Users, X } from 'lucide-react';
+import { BadgeCheck, BarChart3, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Coins, Crown, Globe, Images, Lock, MapPin, Maximize2, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ShieldCheck, Smile, ThumbsDown, ThumbsUp, Trash2, UserRound, Users, X } from 'lucide-react';
 import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
 import { SwayIdentity } from './SwayIdentity';
@@ -16,8 +16,8 @@ import { validatePassword } from '../sway/passwordRules';
 import { LEGAL_DOCUMENTS, getLegalDocument, type LegalDocId } from '../sway/legalDocs';
 import { SexosferaHeaderBrand } from './SexosferaBrand';
 import { QuitSignupControl } from './QuitSignupControl';
-import { CLIENT_POST_TOKENS, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, LIVE_LINKS_MAX, MAX_SERVICE_TAGS, MODEL_SERVICES, MODEL_TYPES, MODEL_TYPE_LABELS, SOLO_CONVERSAR, USER_LEVEL_LABELS, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, parseModelType, parseUserLevel, rateLabel } from '../sway/services';
-import { ModelListingFields, ModelServicesPicker, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
+import { CLIENT_POST_TOKENS, DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, LIVE_LINKS_MAX, MAX_SERVICE_TAGS, MODEL_TYPES, PLACE_SERVICES, MODEL_TYPE_LABELS, SOLO_CONVERSAR, USER_LEVEL_LABELS, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type ModelSchedule } from '../sway/services';
+import { ModelExtraServicesPicker, ModelListingFields, ModelServicesPicker, ScheduleFields, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
 
 const POST_BODY_MAX = 140;
 const POST_LIMIT_HINT = 'Máx. 2 fotos o 1 vídeo · 140 caracteres';
@@ -1768,9 +1768,24 @@ function Explore({
   const [picked, setPicked] = useState(mine);
   const [query, setQuery] = useState(mine);
   const [suggesting, setSuggesting] = useState(false);
-  // Con un solo tipo en «Qué quiero ver», Explorar arranca filtrado por él (el filtro sigue siendo editable).
-  const [tipo, setTipo] = useState<SwayModelType | ''>(() => (viewer?.wantTypes?.length === 1 ? viewer.wantTypes[0] : ''));
+  // «Qué quiero ver» define los tipos con los que arranca Explorar (el filtro sigue siendo editable; vacío = Todas).
+  const wantKey = (viewer?.wantTypes || []).join(',');
+  const prefTypes = useMemo<SwayModelType[]>(() => {
+    const picked = (viewer?.wantTypes || []).filter((type) => MODEL_TYPES.includes(type));
+    return picked.length > 0 && picked.length < MODEL_TYPES.length ? picked : [];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantKey]);
+  const [tipos, setTipos] = useState<SwayModelType[]>(prefTypes);
+  useEffect(() => setTipos(prefTypes), [prefTypes]);
+  const toggleTipo = (type: SwayModelType) =>
+    setTipos((list) => {
+      const next = list.includes(type) ? list.filter((item) => item !== type) : [...list, type];
+      return next.length >= MODEL_TYPES.length ? [] : MODEL_TYPES.filter((item) => next.includes(item));
+    });
   const [services, setServices] = useState<string[]>([]);
+  const [lugar, setLugar] = useState<string[]>([]);
+  const [othersOpen, setOthersOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [ageMin, setAgeMin] = useState(EXPLORE_AGE_FLOOR);
   const [ageMax, setAgeMax] = useState(EXPLORE_AGE_CEIL);
   const [plan, setPlan] = useState<'hoy' | 'semana' | ''>('');
@@ -1798,7 +1813,8 @@ function Explore({
   }, [initialPlan, onInitialPlanConsumed]);
   useEffect(() => {
     let live = true;
-    // Short debounce: the age slider fires on every step while dragging.
+    setLoading(true);
+    // Very short debounce: the age slider fires on every step while dragging; chips feel instant.
     const timer = window.setTimeout(() => {
       swayApi
         .people({
@@ -1807,20 +1823,35 @@ function Explore({
           verified: verifiedOnly || undefined,
           kind: 'modelo',
           explore: true,
-          tipo,
+          tipos,
           services,
+          lugar,
           ageMin,
           ageMax: ageMax >= EXPLORE_AGE_CEIL ? 99 : ageMax,
           usePrefs: false,
         }, mode)
         .then((data) => { if (live) setPeople(data.people.filter((person) => person.profileKind === 'modelo')); })
-        .catch(() => { if (live) setPeople([]); });
-    }, 220);
+        .catch(() => { if (live) setPeople([]); })
+        .finally(() => { if (live) setLoading(false); });
+    }, 90);
     return () => {
       live = false;
       window.clearTimeout(timer);
     };
-  }, [picked, tipo, services, ageMin, ageMax, plan, verifiedOnly, mode]);
+  }, [picked, tipos, services, lugar, ageMin, ageMax, plan, verifiedOnly, mode]);
+  const toggleService = (service: string) =>
+    setServices((list) => (list.includes(service) ? list.filter((item) => item !== service) : [...list, service]));
+  const otherPicked = services.filter((service) => (EXPLORE_OTHER_SERVICES as readonly string[]).includes(service));
+  const anyFilter = tipos.length > 0 || services.length > 0 || lugar.length > 0 || ageMin > EXPLORE_AGE_FLOOR || ageMax < EXPLORE_AGE_CEIL || Boolean(plan) || verifiedOnly;
+  const clearFilters = () => {
+    setTipos([]);
+    setServices([]);
+    setLugar([]);
+    setAgeMin(EXPLORE_AGE_FLOOR);
+    setAgeMax(EXPLORE_AGE_CEIL);
+    setPlan('');
+    setVerifiedOnly(false);
+  };
   const chooseCity = (name: string) => {
     const next = cityName(name) || name;
     setPicked(next);
@@ -1887,34 +1918,78 @@ function Explore({
             ))}
           </div>
         )}
-        <p className="mt-3 text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">TIPO DE MODELO</p>
+        <div className="mt-3 flex items-baseline justify-between gap-2">
+          <p className="text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">TIPO DE MODELO</p>
+          {prefTypes.length > 0 && wantKey && tipos.join(',') === prefTypes.join(',') && (
+            <p className="truncate text-[0.62rem] text-[#e8eef6]/40">Según «Qué quiero ver»</p>
+          )}
+        </div>
         <div className="scrollbar-none mt-1.5 flex gap-2 overflow-x-auto">
-          {([['', 'Todas'], ...MODEL_TYPES.map((id) => [id, MODEL_TYPE_LABELS[id]] as const)] as const).map(([id, label]) => (
+          <button type="button" aria-pressed={tipos.length === 0} onClick={() => setTipos([])} className={`sway-chip shrink-0 ${tipos.length === 0 ? 'sway-chip-on' : ''}`}>
+            Todas
+          </button>
+          {MODEL_TYPES.map((id) => (
             <button
-              key={id || 'todas'}
+              key={id}
               type="button"
-              onClick={() => setTipo(id as SwayModelType | '')}
-              className={`sway-chip shrink-0 ${tipo === id ? 'sway-chip-on' : ''}`}
+              aria-pressed={tipos.includes(id)}
+              onClick={() => toggleTipo(id)}
+              className={`sway-chip shrink-0 ${tipos.includes(id) ? 'sway-chip-on' : ''}`}
             >
-              {label}
+              {MODEL_TYPE_LABELS[id]}
             </button>
           ))}
         </div>
         <p className="mt-3 text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">SERVICIOS</p>
-        <div className="mt-1.5 flex flex-wrap gap-2">
-          {MODEL_SERVICES.map((service) => {
-            const on = services.includes(service);
-            return (
+        <div className="scrollbar-none mt-1.5 flex gap-2 overflow-x-auto">
+          {EXPLORE_MAIN_SERVICES.map((service) => (
+            <button
+              key={service}
+              type="button"
+              aria-pressed={services.includes(service)}
+              onClick={() => toggleService(service)}
+              className={`sway-chip shrink-0 ${services.includes(service) ? 'sway-chip-on' : ''}`}
+            >
+              {service}
+            </button>
+          ))}
+          <button
+            type="button"
+            aria-expanded={othersOpen}
+            onClick={() => setOthersOpen((open) => !open)}
+            className={`sway-chip shrink-0 ${othersOpen || otherPicked.length > 0 ? 'sway-chip-on' : ''}`}
+          >
+            Otros{otherPicked.length > 0 ? ` · ${otherPicked.length}` : ''} {othersOpen ? '▴' : '▾'}
+          </button>
+        </div>
+        {othersOpen && (
+          <div className="mt-2 flex flex-wrap gap-1.5 rounded-[0.7rem] border border-[#b0947a]/15 bg-[#16120f]/70 p-2">
+            {EXPLORE_OTHER_SERVICES.map((service) => (
               <button
                 key={service}
                 type="button"
-                onClick={() => setServices((list) => (on ? list.filter((item) => item !== service) : [...list, service]))}
-                className={`sway-chip ${on ? 'sway-chip-on' : ''}`}
+                aria-pressed={services.includes(service)}
+                onClick={() => toggleService(service)}
+                className={`sway-chip px-2.5 py-1 text-[0.76rem] ${services.includes(service) ? 'sway-chip-on' : ''}`}
               >
                 {service}
               </button>
-            );
-          })}
+            ))}
+          </div>
+        )}
+        <p className="mt-3 text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">LUGAR</p>
+        <div className="scrollbar-none mt-1.5 flex gap-2 overflow-x-auto">
+          {PLACE_SERVICES.map((place) => (
+            <button
+              key={place}
+              type="button"
+              aria-pressed={lugar.includes(place)}
+              onClick={() => setLugar((list) => (list.includes(place) ? list.filter((item) => item !== place) : [...list, place]))}
+              className={`sway-chip shrink-0 ${lugar.includes(place) ? 'sway-chip-on' : ''}`}
+            >
+              {place}
+            </button>
+          ))}
         </div>
         <AgeRangeSlider
           min={ageMin}
@@ -1937,8 +2012,19 @@ function Explore({
             </div>
           </div>
         )}
-        <div className="mt-5 space-y-3">
-          {people.length === 0 && (
+        <div className="mt-4 flex items-center justify-between gap-2 text-[0.7rem] text-[#e8eef6]/45">
+          <span className="tabular-nums" aria-live="polite">
+            {loading && people.length === 0 ? 'Buscando…' : `${people.length} ${people.length === 1 ? 'modelo' : 'modelos'}`}
+            {loading && people.length > 0 && <span className="ml-1.5 text-[#C17A4A]/70">· actualizando</span>}
+          </span>
+          {anyFilter && (
+            <button type="button" onClick={clearFilters} className="text-[#C17A4A]">
+              Quitar filtros
+            </button>
+          )}
+        </div>
+        <div className={`mt-2 space-y-3 transition-opacity duration-150 ${loading && people.length > 0 ? 'opacity-70' : ''}`}>
+          {!loading && people.length === 0 && (
             <div className="sway-card rounded-[0.9rem] px-5 py-9 text-center">
               <p className="font-sway text-lg text-[#e8eef6]/70">No hay modelos con estos filtros.</p>
               <p className="mt-1.5 text-[0.8rem] text-[#e8eef6]/45">Prueba ampliar la edad o quitar algún servicio.</p>
@@ -1955,6 +2041,14 @@ function Explore({
 
 const EXPLORE_AGE_FLOOR = 18;
 const EXPLORE_AGE_CEIL = 70;
+
+/** Fill between two native-range thumbs: thumb centres travel inside half a thumb (1.15rem) from each edge. */
+function rangeFillStyle(leftPct: number, rightPct: number): React.CSSProperties {
+  return {
+    left: `calc(0.575rem + (100% - 1.15rem) * ${leftPct / 100})`,
+    right: `calc(0.575rem + (100% - 1.15rem) * ${(100 - rightPct) / 100})`,
+  };
+}
 
 /** Explorar · Edad: rango ajustable con dos tiradores (18 – 70+). */
 function AgeRangeSlider({ min, max, onChange }: { min: number; max: number; onChange: (min: number, max: number) => void }) {
@@ -1981,7 +2075,7 @@ function AgeRangeSlider({ min, max, onChange }: { min: number; max: number; onCh
       </div>
       <div className="sway-range mt-1">
         <div className="sway-range-track" />
-        <div className="sway-range-fill" style={{ left: `${left}%`, right: `${100 - right}%` }} />
+        <div className="sway-range-fill" style={rangeFillStyle(left, right)} />
         <input
           type="range"
           min={EXPLORE_AGE_FLOOR}
@@ -2031,17 +2125,39 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
   const tags = (person.services || []).slice(0, MAX_SERVICE_TAGS);
   const soloTalk = tags.length === 1 && tags[0] === SOLO_CONVERSAR;
   const community = person.verifiedUsers || (person.communityCount || 0) > 0;
-  // Sin tarifa en la tarjeta: se ve al abrir el perfil.
+  const offered = [...(person.services || []), ...(person.servicesExtra || [])];
+  const places = PLACE_SERVICES.filter((place) => offered.includes(place));
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const hasPhoto = Boolean(person.photo) && !failed;
+  // Sin tarifa en la tarjeta: se ve al abrir el perfil. La foto abre a pantalla completa; el resto abre el perfil.
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       onClick={onOpen}
-      className={`sway-model-card w-full overflow-hidden rounded-[0.9rem] text-left ${person.featured ? 'sway-model-card--featured' : ''}`}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onOpen();
+        }
+      }}
+      aria-label={`Abrir perfil de ${person.alias}`}
+      className={`sway-model-card w-full cursor-pointer overflow-hidden rounded-[0.9rem] text-left ${person.featured ? 'sway-model-card--featured' : ''}`}
     >
       <div className="flex items-stretch gap-3">
-        <div className="relative min-h-[8.25rem] w-[6.5rem] shrink-0 overflow-hidden bg-[#1a1512]">
-          {person.photo && !failed ? (
-            <img src={person.photo} alt="" onError={() => setFailed(true)} className="absolute inset-0 h-full w-full object-cover" />
+        <button
+          type="button"
+          disabled={!hasPhoto}
+          onClick={(event) => {
+            event.stopPropagation();
+            setPhotoOpen(true);
+          }}
+          aria-label={`Ver foto de ${person.alias} a pantalla completa`}
+          className="group relative min-h-[9.75rem] w-[7.75rem] shrink-0 overflow-hidden bg-[#1a1512] disabled:cursor-pointer"
+        >
+          {hasPhoto ? (
+            <img src={person.photo} alt="" onError={() => setFailed(true)} className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
           ) : (
             <span className="absolute inset-0 flex items-center justify-center font-sway text-3xl text-[#C17A4A]">
               {person.alias.slice(0, 1) || '?'}
@@ -2052,14 +2168,27 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
               DESTACADA
             </span>
           )}
-        </div>
+          {hasPhoto && (
+            <span className="absolute bottom-1.5 right-1.5 rounded-[0.3rem] bg-[#0c0c0c]/60 p-1 text-[#f3ebe3] backdrop-blur-sm" aria-hidden>
+              <Maximize2 className="h-3 w-3" strokeWidth={1.8} />
+            </span>
+          )}
+        </button>
         <div className="min-w-0 flex-1 py-2.5 pr-3">
           <p className="sway-name truncate font-sway text-[1.3rem] leading-tight text-[#f3ebe3]">{person.alias}</p>
           <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[0.76rem] text-[#e8eef6]/60">
             <span className="shrink-0 text-[#C17A4A]">{type}</span>
             <span className="text-[#e8eef6]/28">·</span>
             <span className="truncate">{person.city || 'Sin ciudad'}</span>
+            <span className="text-[#e8eef6]/28">·</span>
+            <span className="shrink-0 tabular-nums">{ageRange(person)}</span>
           </p>
+          {places.length > 0 && (
+            <p className="mt-1 flex min-w-0 items-center gap-1 text-[0.7rem] text-[#e8eef6]/62">
+              <MapPin className="h-3 w-3 shrink-0 text-[#C17A4A]/80" strokeWidth={1.6} />
+              <span className="truncate">{places.join(' · ')}</span>
+            </p>
+          )}
           {(person.online || person.available) && (
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {person.online && (
@@ -2110,7 +2239,29 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
           )}
         </div>
       </div>
-    </button>
+      {photoOpen && hasPhoto && (
+        // The viewer is portaled, but React events still bubble to the card: keep them from opening the profile.
+        <div onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+          <MediaFullscreenViewer
+            items={[{ url: person.photo, kind: 'image' }]}
+            label={person.alias}
+            onClose={() => setPhotoOpen(false)}
+            footer={
+              <button
+                type="button"
+                onClick={() => {
+                  setPhotoOpen(false);
+                  onOpen();
+                }}
+                className="mx-auto block rounded-[0.6rem] bg-[#C17A4A] px-5 py-2.5 text-sm font-medium text-[#16110d]"
+              >
+                Ver perfil de {person.alias}
+              </button>
+            }
+          />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -2469,18 +2620,26 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
   const [open, setOpen] = useState(defaultOpen);
   const [listing, setListing] = useState<ModelListingValue>(() => listingFromPerson(person));
   const [services, setServices] = useState<string[]>(person.services || []);
+  const [extraDraft, setExtraDraft] = useState<string[]>(person.servicesExtra || []);
+  const [schedule, setSchedule] = useState<ModelSchedule>(() => person.schedule || { ...DEFAULT_SCHEDULE });
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
+  const extra = normalizeExtraServices(extraDraft, services);
+  const scheduleCheck = parseSchedule(schedule);
   const save = async () => {
     if (busy) return;
-    if (services.length === 0) {
-      setNote('Elige al menos un servicio.');
+    if (!mainServicesReady(services)) {
+      setNote(`Elige exactamente ${MAX_SERVICE_TAGS} tags principales (o solo «Solo conversar»).`);
+      return;
+    }
+    if (scheduleCheck.ok === false) {
+      setNote(scheduleCheck.error);
       return;
     }
     setBusy(true);
     setNote('');
     try {
-      const result = await swayApi.saveListing({ ...listingPayload(listing), services });
+      const result = await swayApi.saveListing({ ...listingPayload(listing), services, servicesExtra: extra, schedule: scheduleCheck.schedule });
       onSaved(result.profile);
       setListing(listingFromPerson(result.profile));
       setNote('Guardado.');
@@ -2500,6 +2659,7 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
             {MODEL_TYPE_LABELS[parseModelType(person.modelType, person.profileType)]} · {rateLabel(person)}
           </p>
           <p className="mt-0.5 truncate text-[0.74rem] text-[#e6c4a8]/80">{(person.services || []).join(' · ') || 'Sin servicios'}</p>
+          <p className="mt-0.5 truncate text-[0.7rem] text-[#e8eef6]/45">Horario: {scheduleLabel(person.schedule)}</p>
         </div>
         {!defaultOpen && (
           <button type="button" onClick={() => setOpen((value) => !value)} className={`sway-chip shrink-0 ${open ? 'sway-chip-on' : ''}`}>
@@ -2510,12 +2670,25 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
       {open && (
         <div className="mt-4 space-y-4">
           <div>
-            <p className="mb-2 text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">TAGS (SE VEN EN TU TARJETA)</p>
+            <p className="mb-2 text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">4 TAGS PRINCIPALES · TARJETA Y PERFIL</p>
             <ModelServicesPicker value={services} onChange={setServices} />
           </div>
+          <div>
+            <p className="mb-2 text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">TAGS SECUNDARIOS · SOLO PERFIL</p>
+            <ModelExtraServicesPicker main={services} value={extra} onChange={setExtraDraft} />
+          </div>
           <ModelListingFields value={listing} onChange={setListing} />
-          <button type="button" disabled={busy} onClick={() => void save()} className="h-11 w-full rounded-[0.7rem] bg-[#C17A4A] text-sm font-medium text-[#16110d] disabled:opacity-50">
-            {busy ? 'Guardando…' : 'Guardar ficha'}
+          <div>
+            <p className="mb-2 text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">HORARIO DE ATENCIÓN</p>
+            <ScheduleFields value={schedule} onChange={setSchedule} />
+          </div>
+          <button
+            type="button"
+            disabled={busy || !mainServicesReady(services) || !scheduleCheck.ok}
+            onClick={() => void save()}
+            className="h-11 w-full rounded-[0.7rem] bg-[#C17A4A] text-sm font-medium text-[#16110d] disabled:opacity-50"
+          >
+            {busy ? 'Guardando…' : !mainServicesReady(services) ? `Elige ${MAX_SERVICE_TAGS} principales para guardar` : 'Guardar ficha'}
           </button>
         </div>
       )}
@@ -4132,8 +4305,9 @@ const AVAILABILITY_LABELS: Record<'hoy' | 'semana' | 'ahora' | 'consultar', stri
 };
 
 /** Ficha pública de la modelo: servicios, tarifa, disponibilidad y contadores. */
-function ModelPublicPanel({ person }: { person: SwayPerson }) {
+function ModelPublicPanel({ person, onEdit }: { person: SwayPerson; onEdit?: () => void }) {
   const availability = person.availability || 'consultar';
+  const extra = person.servicesExtra || [];
   return (
     <div className="relative z-10 mt-4 space-y-3">
       <div className="grid grid-cols-3 gap-2">
@@ -4155,6 +4329,17 @@ function ModelPublicPanel({ person }: { person: SwayPerson }) {
           </p>
         </div>
       </div>
+      <div className="flex items-center justify-between gap-2 rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-2.5 py-2">
+        <div className="min-w-0">
+          <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">HORARIO</p>
+          <p className={`mt-0.5 truncate text-[0.86rem] ${person.schedule && person.schedule.mode !== 'consultar' ? 'text-[#f3ebe3]' : 'text-[#e8eef6]/70'}`}>{scheduleLabel(person.schedule)}</p>
+        </div>
+        {onEdit && (
+          <button type="button" onClick={onEdit} className="shrink-0 text-[0.74rem] text-[#C17A4A]">
+            Editar ficha
+          </button>
+        )}
+      </div>
       {(person.services || []).length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {(person.services || []).map((service) => (
@@ -4163,9 +4348,18 @@ function ModelPublicPanel({ person }: { person: SwayPerson }) {
               className={
                 service === SOLO_CONVERSAR
                   ? 'rounded-[0.35rem] border border-[#C17A4A] bg-[#C17A4A] px-2 py-0.5 text-[0.72rem] font-medium text-[#16110d]'
-                  : 'rounded-[0.35rem] border border-[#C17A4A]/35 bg-[#C17A4A]/10 px-2 py-0.5 text-[0.72rem] text-[#e6c4a8]'
+                  : 'rounded-[0.35rem] border border-[#C17A4A]/55 bg-[#C17A4A]/18 px-2 py-0.5 text-[0.74rem] font-medium text-[#f0c9a6]'
               }
             >
+              {service}
+            </span>
+          ))}
+        </div>
+      )}
+      {extra.length > 0 && (
+        <div className="flex flex-wrap gap-1.5" aria-label="Otros servicios">
+          {extra.map((service) => (
+            <span key={service} className="rounded-[0.35rem] border border-[#b0947a]/22 px-2 py-0.5 text-[0.7rem] text-[#e8eef6]/60">
               {service}
             </span>
           ))}
@@ -5125,7 +5319,7 @@ function ProfileView({
         <p className="relative z-10 mt-4 whitespace-pre-line text-[0.92rem] leading-relaxed text-[#e8eef6]/78">{person.bio}</p>
       )}
 
-      {isModel && <ModelPublicPanel person={person} />}
+      {isModel && <ModelPublicPanel person={person} onEdit={mine ? () => setCreatorSheet('listing') : undefined} />}
 
       {isModel && !mine && (
         <ContactActions

@@ -343,8 +343,8 @@
   }
 
   .sway-range-track {
-    left: 0;
-    right: 0;
+    left: 0.575rem;
+    right: 0.575rem;
     background: rgba(176, 148, 122, 0.22);
   }
 
@@ -360,6 +360,7 @@
     margin: 0;
     background: transparent;
     pointer-events: none;
+    touch-action: pan-y;
     -webkit-appearance: none;
     appearance: none;
   }
@@ -376,6 +377,7 @@
   .sway-range input[type='range']::-webkit-slider-thumb {
     -webkit-appearance: none;
     pointer-events: auto;
+    box-sizing: border-box;
     margin-top: 0.3rem;
     width: 1.15rem;
     height: 1.15rem;
@@ -388,8 +390,9 @@
 
   .sway-range input[type='range']::-moz-range-thumb {
     pointer-events: auto;
-    width: 1rem;
-    height: 1rem;
+    box-sizing: border-box;
+    width: 1.15rem;
+    height: 1.15rem;
     border-radius: 0.3rem;
     border: 2px solid #C17A4A;
     background: #1a1512;

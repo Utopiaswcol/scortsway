@@ -5,10 +5,16 @@ import {
   MODEL_TYPES,
   MODEL_TYPE_LABELS,
   RATE_MAX,
+  SCHEDULE_DAYS,
   SOLO_CONVERSAR,
   SOLO_CONVERSAR_NOTICE,
+  parseSchedule,
   rateLabel,
+  scheduleLabel,
+  timeLabel,
+  toggleExtraService,
   toggleModelService,
+  type ModelSchedule,
   type ModelType,
 } from '../sway/services';
 
@@ -61,10 +67,130 @@ export function ModelServicesPicker({
           {SOLO_CONVERSAR_NOTICE}
         </p>
       ) : (
-        <p className={`mt-1.5 text-[0.68rem] text-[#e8eef6]/40 ${centered ? 'text-center' : ''}`}>
-          Hasta {MAX_SERVICE_TAGS} tags · {value.length}/{MAX_SERVICE_TAGS}
+        <p className={`mt-1.5 text-[0.68rem] ${value.length === MAX_SERVICE_TAGS ? 'text-[#9fe3b8]/80' : 'text-[#e8eef6]/45'} ${centered ? 'text-center' : ''}`}>
+          {value.length === MAX_SERVICE_TAGS
+            ? `Listo · ${MAX_SERVICE_TAGS}/${MAX_SERVICE_TAGS} principales · toca uno marcado para cambiarlo`
+            : `Elige ${MAX_SERVICE_TAGS} principales · ${value.length}/${MAX_SERVICE_TAGS}`}
         </p>
       )}
+    </div>
+  );
+}
+
+/** Secondary tags: as many as she wants, shown only in the full profile. Off while «Solo conversar» is on. */
+export function ModelExtraServicesPicker({
+  main,
+  value,
+  onChange,
+  centered = false,
+}: {
+  main: string[];
+  value: string[];
+  onChange: (next: string[]) => void;
+  centered?: boolean;
+}) {
+  const solo = main.includes(SOLO_CONVERSAR);
+  const options = MODEL_SERVICES.filter((service) => service !== SOLO_CONVERSAR && !main.includes(service));
+  if (solo) {
+    return <p className={`text-[0.7rem] text-[#e8eef6]/40 ${centered ? 'text-center' : ''}`}>Con Solo conversar no hay tags secundarios.</p>;
+  }
+  return (
+    <div className="w-full">
+      <div className={`flex flex-wrap gap-1.5 ${centered ? 'justify-center' : ''}`}>
+        {options.map((service) => {
+          const on = value.includes(service);
+          return (
+            <button
+              key={service}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange(toggleExtraService(value, main, service))}
+              className={`sway-chip px-2.5 py-1 text-[0.76rem] ${on ? 'sway-chip-on' : 'opacity-80'}`}
+            >
+              {on ? '✓ ' : '+ '}
+              {service}
+            </button>
+          );
+        })}
+      </div>
+      <p className={`mt-1.5 text-[0.68rem] text-[#e8eef6]/40 ${centered ? 'text-center' : ''}`}>
+        Opcional · {value.length} {value.length === 1 ? 'secundario' : 'secundarios'} · solo se ven en tu perfil
+      </p>
+    </div>
+  );
+}
+
+const HALF_HOURS = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
+
+/** Horario: A consultar, 24 horas o un rango de horas; con los días que atiende. */
+export function ScheduleFields({ value, onChange, centered = false }: { value: ModelSchedule; onChange: (next: ModelSchedule) => void; centered?: boolean }) {
+  const set = (patch: Partial<ModelSchedule>) => onChange({ ...value, ...patch });
+  const toggleDay = (day: number) =>
+    set({ days: value.days.includes(day) ? value.days.filter((d) => d !== day) : [...value.days, day].sort((a, b) => a - b) });
+  const modes: [ModelSchedule['mode'], string][] = [
+    ['consultar', 'A consultar'],
+    ['horario', 'Horario'],
+    ['24h', '24 horas'],
+  ];
+  const timeSelect = (label: string, current: string, key: 'from' | 'to') => (
+    <label className="sway-chip flex items-center gap-1.5 px-2.5 py-1.5">
+      <span className="text-[0.68rem] text-[#e8eef6]/55">{label}</span>
+      <select
+        aria-label={label === 'DE' ? 'Hora de inicio' : 'Hora de fin'}
+        value={current}
+        onChange={(event) => set({ [key]: event.target.value })}
+        className="bg-transparent text-sm text-[#f3ebe3] outline-none [&>option]:bg-[#16120f]"
+      >
+        {HALF_HOURS.map((hhmm) => (
+          <option key={hhmm} value={hhmm}>
+            {timeLabel(hhmm)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const valid = parseSchedule(value);
+  return (
+    <div className="w-full space-y-2.5">
+      <div className={`flex flex-wrap gap-2 ${centered ? 'justify-center' : ''}`}>
+        {modes.map(([id, label]) => (
+          <button key={id} type="button" onClick={() => set({ mode: id })} className={`sway-chip ${value.mode === id ? 'sway-chip-on' : ''}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {value.mode !== 'consultar' && (
+        <>
+          <div className={`flex flex-wrap gap-1.5 ${centered ? 'justify-center' : ''}`} aria-label="Días de atención">
+            {SCHEDULE_DAYS.map((label, day) => (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={value.days.includes(day)}
+                onClick={() => toggleDay(day)}
+                className={`sway-chip min-w-[2.6rem] justify-center px-2 py-1 text-[0.74rem] ${value.days.includes(day) ? 'sway-chip-on' : ''}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {value.mode === 'horario' && (
+            <div className={`flex flex-wrap items-center gap-2 ${centered ? 'justify-center' : ''}`}>
+              {timeSelect('DE', value.from, 'from')}
+              {timeSelect('A', value.to, 'to')}
+            </div>
+          )}
+        </>
+      )}
+      <p className={`text-[0.72rem] ${valid.ok ? 'text-[#e8eef6]/45' : 'text-[#e0b08a]'} ${centered ? 'text-center' : ''}`}>
+        {valid.ok === false ? (
+          valid.error
+        ) : (
+          <>
+            En tu perfil: <span className="text-[#f0c9a6]">{scheduleLabel(valid.schedule)}</span>
+          </>
+        )}
+      </p>
     </div>
   );
 }
@@ -174,7 +300,10 @@ function RateRangeSlider({ min, max, disabled, onChange }: { min: number; max: n
     <div className={disabled ? 'pointer-events-none opacity-35' : ''} aria-disabled={disabled}>
       <div className="sway-range">
         <div className="sway-range-track" />
-        <div className="sway-range-fill" style={{ left: `${left}%`, right: `${100 - right}%` }} />
+        <div
+          className="sway-range-fill"
+          style={{ left: `calc(0.575rem + (100% - 1.15rem) * ${left / 100})`, right: `calc(0.575rem + (100% - 1.15rem) * ${(100 - right) / 100})` }}
+        />
         <input
           type="range"
           min={RATE_SLIDER_FLOOR}

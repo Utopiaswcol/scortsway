@@ -1,13 +1,40 @@
 /** Directory services offered by models. Shared by client and server. */
 
-export const MODEL_SERVICES = ['Cena', 'Acompañamiento', 'Solo conversar', 'Masaje', 'Soft', 'Full', 'Viajes', 'Otros'] as const;
+export const MODEL_SERVICES = [
+  'Cena',
+  'Acompañamiento',
+  'Solo conversar',
+  'Masaje',
+  'Soft',
+  'Full',
+  'Videollamada',
+  'Viajes',
+  'A domicilio',
+  'Sitio propio',
+  'Hoteles',
+  'Tríos',
+  'Anal',
+  'BDSM',
+  'Orgías',
+  'Oral',
+  'Dominación',
+  'Fetichismo',
+  'Otros',
+] as const;
 
 export type ModelService = (typeof MODEL_SERVICES)[number];
+
+/** «Lugar» del servicio: su propio filtro en Explorar y línea propia en la tarjeta. */
+export const PLACE_SERVICES = ['A domicilio', 'Sitio propio', 'Hoteles'] as const satisfies readonly ModelService[];
+
+/** Explorar · Servicios: fila visible; el resto (más explícitos y «Otros») se abre con el chip «Otros». */
+export const EXPLORE_MAIN_SERVICES = ['Cena', 'Acompañamiento', 'Solo conversar', 'Masaje', 'Soft', 'Full', 'Videollamada', 'Viajes'] as const satisfies readonly ModelService[];
+export const EXPLORE_OTHER_SERVICES = ['Tríos', 'Anal', 'BDSM', 'Orgías', 'Oral', 'Dominación', 'Fetichismo', 'Otros'] as const satisfies readonly ModelService[];
 
 /** Exclusive tag: a model offering only conversation carries no other service tag. */
 export const SOLO_CONVERSAR: ModelService = 'Solo conversar';
 
-/** Tags a model can pick (also the most shown on her Explorar card). */
+/** Principal tags: exactly this many (shown on her Explorar card and highlighted in the profile). */
 export const MAX_SERVICE_TAGS = 4;
 
 export const SOLO_CONVERSAR_NOTICE = 'Si activas Solo conversar no podrás usar otros tags.';
@@ -19,6 +46,11 @@ export function normalizeModelServices(value: unknown): ModelService[] {
   return list.slice(0, MAX_SERVICE_TAGS);
 }
 
+/** Principal tags are complete: exactly MAX_SERVICE_TAGS, or only «Solo conversar». */
+export function mainServicesReady(list: readonly string[]): boolean {
+  return (list.length === 1 && list[0] === SOLO_CONVERSAR) || (list.length === MAX_SERVICE_TAGS && !list.includes(SOLO_CONVERSAR));
+}
+
 /** UI toggle that applies the same rules as normalizeModelServices. */
 export function toggleModelService(list: readonly string[], service: string): ModelService[] {
   const current = normalizeModelServices(list);
@@ -26,6 +58,18 @@ export function toggleModelService(list: readonly string[], service: string): Mo
   if (service === SOLO_CONVERSAR) return [SOLO_CONVERSAR];
   if (current.includes(SOLO_CONVERSAR) || current.length >= MAX_SERVICE_TAGS) return current;
   return normalizeModelServices([...current, service]);
+}
+
+/** Secondary tags (profile only): any number, never a principal tag, none with «Solo conversar». */
+export function normalizeExtraServices(value: unknown, main: readonly string[]): ModelService[] {
+  if (main.includes(SOLO_CONVERSAR)) return [];
+  return parseServices(value).filter((item) => item !== SOLO_CONVERSAR && !main.includes(item));
+}
+
+export function toggleExtraService(extra: readonly string[], main: readonly string[], service: string): ModelService[] {
+  const current = normalizeExtraServices(extra, main);
+  if (current.includes(service as ModelService)) return current.filter((item) => item !== service);
+  return normalizeExtraServices([...current, service], main);
 }
 
 export type ProfileKind = 'modelo' | 'cliente';
@@ -238,14 +282,85 @@ export function rateLabel(rate: Partial<ModelRate> | null | undefined): string {
   return `$${rate.rateMin}–${rate.rateMax} / h`;
 }
 
+/** Horario de atención. days: 0 = lunes … 6 = domingo. «to» antes que «from» = cruza la medianoche. */
+export type ScheduleMode = 'consultar' | '24h' | 'horario';
+
+export interface ModelSchedule {
+  mode: ScheduleMode;
+  days: number[];
+  from: string;
+  to: string;
+}
+
+export const SCHEDULE_DAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'] as const;
+export const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+export const DEFAULT_SCHEDULE: ModelSchedule = { mode: 'consultar', days: ALL_DAYS, from: '10:00', to: '23:00' };
+
+const TIME_RE = /^([01]\d|2[0-3]):(00|30)$/;
+
+/** Validates a schedule sent by the model. Empty/unknown input means «A consultar». */
+export function parseSchedule(value: unknown): { ok: true; schedule: ModelSchedule } | { ok: false; error: string } {
+  let raw: unknown = value;
+  if (typeof raw === 'string') {
+    if (!raw.trim()) return { ok: true, schedule: { ...DEFAULT_SCHEDULE } };
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      return { ok: false, error: 'Horario inválido.' };
+    }
+  }
+  if (!raw || typeof raw !== 'object') return { ok: true, schedule: { ...DEFAULT_SCHEDULE } };
+  const input = raw as Partial<ModelSchedule>;
+  const mode: ScheduleMode = input.mode === '24h' || input.mode === 'horario' ? input.mode : 'consultar';
+  const days = Array.isArray(input.days)
+    ? [...new Set(input.days.map(Number).filter((day) => Number.isInteger(day) && day >= 0 && day <= 6))].sort((a, b) => a - b)
+    : ALL_DAYS;
+  const from = String(input.from || DEFAULT_SCHEDULE.from);
+  const to = String(input.to || DEFAULT_SCHEDULE.to);
+  if (mode === 'consultar') return { ok: true, schedule: { ...DEFAULT_SCHEDULE } };
+  if (days.length === 0) return { ok: false, error: 'Elige al menos un día.' };
+  if (mode === 'horario') {
+    if (!TIME_RE.test(from) || !TIME_RE.test(to)) return { ok: false, error: 'Usa horas en punto o y media.' };
+    if (from === to) return { ok: false, error: 'La hora de inicio y fin no pueden ser iguales.' };
+  }
+  return { ok: true, schedule: { mode, days, from: mode === 'horario' ? from : DEFAULT_SCHEDULE.from, to: mode === 'horario' ? to : DEFAULT_SCHEDULE.to } };
+}
+
+export function scheduleOf(value: unknown): ModelSchedule {
+  const parsed = parseSchedule(value);
+  return parsed.ok ? parsed.schedule : { ...DEFAULT_SCHEDULE };
+}
+
+/** "10 am", "11:30 pm". */
+export function timeLabel(hhmm: string): string {
+  const [h, m] = hhmm.split(':').map(Number);
+  const suffix = h < 12 ? 'am' : 'pm';
+  const hour = h % 12 === 0 ? 12 : h % 12;
+  return `${hour}${m ? `:${String(m).padStart(2, '0')}` : ''} ${suffix}`;
+}
+
+/** "Todos los días", "Lun–Vie", "Lun, Mié, Sáb". */
+export function daysLabel(days: readonly number[]): string {
+  if (days.length === 7) return 'Todos los días';
+  const contiguous = days.length > 2 && days.every((day, index) => index === 0 || day === days[index - 1] + 1);
+  if (contiguous) return `${SCHEDULE_DAYS[days[0]]}–${SCHEDULE_DAYS[days[days.length - 1]]}`;
+  return days.map((day) => SCHEDULE_DAYS[day]).join(', ');
+}
+
+export function scheduleLabel(schedule: ModelSchedule | null | undefined): string {
+  if (!schedule || schedule.mode === 'consultar') return 'A consultar';
+  const time = schedule.mode === '24h' ? '24 horas' : `${timeLabel(schedule.from)} – ${timeLabel(schedule.to)}`;
+  return `${daysLabel(schedule.days)} · ${time}`;
+}
+
 export function defaultServicesFor(id: number): ModelService[] {
   const picks: ModelService[][] = [
-    ['Cena', 'Acompañamiento'],
-    ['Soft', 'Masaje'],
-    ['Full', 'Cena'],
-    ['Masaje', 'Acompañamiento'],
-    ['Cena', 'Soft', 'Otros'],
-    ['Full', 'Acompañamiento'],
+    ['Cena', 'Acompañamiento', 'Masaje', 'Viajes'],
+    ['Soft', 'Masaje', 'Videollamada', 'Hoteles'],
+    ['Full', 'Cena', 'Sitio propio', 'Acompañamiento'],
+    ['Masaje', 'Acompañamiento', 'A domicilio', 'Soft'],
+    ['Cena', 'Soft', 'Hoteles', 'Viajes'],
+    ['Full', 'Acompañamiento', 'Oral', 'Sitio propio'],
   ];
   return picks[Math.abs(id) % picks.length];
 }

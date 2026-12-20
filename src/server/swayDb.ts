@@ -9,7 +9,7 @@ import { applyAdaptive, normalizeAdaptive, phrasesFrom, type AdaptiveAnswers } f
 import { cityName, sameCity } from '../sway/cityName';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
-import { CLIENT_POST_TOKENS, DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MODEL_TYPES, defaultServicesFor, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseLiveLinks, parseModelType, parseProfileKind, parseRate, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, whatsappVisibleTo, type ModelType, type ProfileKind, type UserLevel } from '../sway/services';
+import { CLIENT_POST_TOKENS, DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MODEL_TYPES, PLACE_SERVICES, SOLO_CONVERSAR, defaultServicesFor, normalizeExtraServices, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseLiveLinks, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, whatsappVisibleTo, type ModelService, type ModelType, type ProfileKind, type UserLevel } from '../sway/services';
 import { enrichTestAccount, furnishDemoProfiles } from './demoSeed';
 import { sendRecoveryEmail } from './swayMail';
 import {
@@ -95,6 +95,8 @@ interface ProfileRow {
   whatsapp_code?: string;
   whatsapp_code_expires?: string;
   live_links?: string;
+  services_extra?: string;
+  schedule?: string;
 }
 
 /** Soft onboarding: one quick profile peek on Explore, then complete-profile gate. */
@@ -477,6 +479,30 @@ function migrate() {
   if (waIsNew) {
     // Números cargados antes de existir la verificación (datos demo) quedan como verificados.
     db().prepare(`UPDATE profiles SET whatsapp_verified = 1 WHERE whatsapp != ''`).run();
+  }
+  // 4 tags principales + secundarios (solo perfil) y horario de atención.
+  const extraIsNew = !names.has('services_extra');
+  add('services_extra', "services_extra TEXT NOT NULL DEFAULT '[]'");
+  add('schedule', "schedule TEXT NOT NULL DEFAULT ''");
+  if (extraIsNew) {
+    // Solo cuentas demo: completar 4 principales, sumar secundarios y un horario de ejemplo.
+    const demos = db().prepare(`SELECT p.id, p.services FROM profiles p JOIN users u ON u.id = p.id
+      WHERE p.profile_kind = 'modelo' AND u.email LIKE '%@sway.demo'`).all() as { id: number; services: string }[];
+    const pool: string[] = ['Cena', 'Acompañamiento', 'Masaje', 'Soft', 'Full', 'Videollamada', 'Viajes', 'Hoteles', 'Sitio propio', 'A domicilio', 'Oral', 'Tríos'];
+    const schedules = [
+      { mode: 'horario', days: [0, 1, 2, 3, 4, 5, 6], from: '10:00', to: '23:00' },
+      { mode: '24h', days: [0, 1, 2, 3, 4, 5, 6], from: '10:00', to: '23:00' },
+      { mode: 'horario', days: [0, 1, 2, 3, 4], from: '18:00', to: '02:00' },
+      { mode: 'consultar', days: [0, 1, 2, 3, 4, 5, 6], from: '10:00', to: '23:00' },
+    ];
+    const stamp = db().prepare('UPDATE profiles SET services = ?, services_extra = ?, schedule = ? WHERE id = ?');
+    for (const row of demos) {
+      const main = normalizeModelServices(row.services);
+      const rotated = [...pool.slice(row.id % pool.length), ...pool.slice(0, row.id % pool.length)];
+      const full = main.includes(SOLO_CONVERSAR) ? main : normalizeModelServices([...main, ...rotated.filter((tag) => !main.includes(tag as ModelService))]);
+      const extra = normalizeExtraServices(rotated.slice(4, 4 + (row.id % 4)), full);
+      stamp.run(JSON.stringify(full), JSON.stringify(extra), JSON.stringify(schedules[row.id % schedules.length]), row.id);
+    }
   }
   // «Pedir información» necesita un mensaje predefinido: las modelos sin mensaje reciben uno base.
   db().prepare(`UPDATE profiles SET auto_reply = ? WHERE profile_kind = 'modelo' AND TRIM(auto_reply) = ''`).run(DEFAULT_INFO_MESSAGE);
@@ -1718,6 +1744,8 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     role: row.role,
     profileKind: parseProfileKind(row.profile_kind),
     services: parseProfileKind(row.profile_kind) === 'modelo' ? parseServices(row.services) : [],
+    servicesExtra: parseProfileKind(row.profile_kind) === 'modelo' ? normalizeExtraServices(row.services_extra, parseServices(row.services)) : [],
+    schedule: parseProfileKind(row.profile_kind) === 'modelo' ? scheduleOf(row.schedule) : null,
     userLevel: userLevelOf(row),
     ...listingFieldsOf(row),
     profileType: (row.profile_type || '') as ProfileType,
@@ -2475,11 +2503,13 @@ export function mountSway(app: Express) {
         type === 'pareja' ? coupleComposition : '',
         id
       );
-      const services = normalizeModelServices(body.services);
+      const picked = normalizeModelServices(body.services);
+      const services = picked.length > 0 ? picked : defaultServicesFor(id);
       const rate = parseRate(body.rateMin, body.rateMax, body.rateOnRequest);
-      db().prepare(`UPDATE profiles SET profile_kind = 'modelo', services = ?, user_level = 'registrado',
+      db().prepare(`UPDATE profiles SET profile_kind = 'modelo', services = ?, services_extra = ?, user_level = 'registrado',
         model_type = ?, rate_min = ?, rate_max = ?, rate_on_request = ?, featured = 0, auto_reply = ? WHERE id = ?`).run(
-        JSON.stringify(services.length > 0 ? services : defaultServicesFor(id)),
+        JSON.stringify(services),
+        JSON.stringify(normalizeExtraServices(body.servicesExtra, services)),
         parseModelType(body.modelType, type),
         rate.rateMin,
         rate.rateMax,
@@ -2805,8 +2835,11 @@ export function mountSway(app: Express) {
     const forceModelo = explore || kindQuery === 'modelo' || kindQuery === '';
     const kindFilter: ProfileKind | 'all' = kindQuery === 'all' && !explore ? 'all' : kindQuery === 'cliente' && !explore ? 'cliente' : 'modelo';
     const wantedServices = parseServices(String(req.query.services || ''));
+    // tipo: uno o varios separados por coma; vacío o «todas» = todos los tipos.
     const tipoQuery = String(req.query.tipo || '').trim().toLowerCase();
-    const wantedType = tipoQuery && tipoQuery !== 'todas' ? parseModelType(tipoQuery) : null;
+    const tipoList = tipoQuery.split(',').map((item) => item.trim()).filter((item) => (MODEL_TYPES as readonly string[]).includes(item));
+    const wantedTypes = tipoQuery && tipoQuery !== 'todas' && tipoList.length > 0 && tipoList.length < MODEL_TYPES.length ? new Set(tipoList) : null;
+    const wantedPlaces = parseServices(String(req.query.lugar || '')).filter((item) => (PLACE_SERVICES as readonly string[]).includes(item));
     const ageMinQ = Number(req.query.ageMin);
     const ageMaxQ = Number(req.query.ageMax);
     const usePrefs = !explore && req.query.prefs !== '0';
@@ -2837,11 +2870,12 @@ export function mountSway(app: Express) {
           const styles = parseList(row.styles);
           if (!styles.includes(style)) return false;
         }
-        if (wantedServices.length > 0) {
-          const offered = parseServices(row.services);
-          if (!wantedServices.some((item) => offered.includes(item))) return false;
+        if (wantedServices.length > 0 || wantedPlaces.length > 0) {
+          const offered = [...parseServices(row.services), ...parseServices(row.services_extra)];
+          if (wantedServices.length > 0 && !wantedServices.some((item) => offered.includes(item))) return false;
+          if (wantedPlaces.length > 0 && !wantedPlaces.some((item) => offered.includes(item))) return false;
         }
-        if (wantedType && parseModelType(row.model_type, row.profile_type) !== wantedType) return false;
+        if (wantedTypes && !wantedTypes.has(parseModelType(row.model_type, row.profile_type))) return false;
         if (!(row.age_max >= from && row.age_min <= to)) return false;
         if (!allowedRoles.has(row.role)) return false;
         if (!(row.age_max >= seekAgeMin && row.age_min <= seekAgeMax)) return false;
@@ -2960,6 +2994,16 @@ export function mountSway(app: Express) {
     // «Solo conversar» es exclusivo: si viene, se guarda solo ese tag.
     const services = normalizeModelServices(body.services === undefined ? me.services : body.services);
     if (services.length === 0) return res.status(400).json({ error: 'Elige al menos un servicio.' });
+    if (body.services !== undefined && !services.includes(SOLO_CONVERSAR) && parseServices(body.services).length !== MAX_SERVICE_TAGS) {
+      return res.status(400).json({ error: `Elige exactamente ${MAX_SERVICE_TAGS} tags principales (o solo «Solo conversar»).`, field: 'services' });
+    }
+    const servicesExtra = normalizeExtraServices(body.servicesExtra === undefined ? me.services_extra : body.servicesExtra, services);
+    let schedule = String(me.schedule || '');
+    if (body.schedule !== undefined) {
+      const parsed = parseSchedule(body.schedule);
+      if (parsed.ok === false) return res.status(400).json({ error: parsed.error, field: 'schedule' });
+      schedule = JSON.stringify(parsed.schedule);
+    }
     const modelType = body.modelType === undefined ? parseModelType(me.model_type, me.profile_type) : parseModelType(body.modelType, me.profile_type);
     const rate = body.rateMin === undefined && body.rateOnRequest === undefined
       ? parseRate(me.rate_min, me.rate_max, me.rate_on_request)
@@ -2982,8 +3026,10 @@ export function mountSway(app: Express) {
     if (whatsapp !== String(me.whatsapp || '')) {
       db().prepare(`UPDATE profiles SET whatsapp_verified = 0, whatsapp_code = '', whatsapp_code_expires = '' WHERE id = ?`).run(me.id);
     }
-    db().prepare('UPDATE profiles SET services = ?, model_type = ?, rate_min = ?, rate_max = ?, rate_on_request = ?, whatsapp = ?, auto_reply = ? WHERE id = ?').run(
+    db().prepare('UPDATE profiles SET services = ?, services_extra = ?, schedule = ?, model_type = ?, rate_min = ?, rate_max = ?, rate_on_request = ?, whatsapp = ?, auto_reply = ? WHERE id = ?').run(
       JSON.stringify(services),
+      JSON.stringify(servicesExtra),
+      schedule,
       modelType,
       rate.rateMin,
       rate.rateMax,
