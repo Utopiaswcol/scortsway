@@ -27,9 +27,30 @@ export type ModelService = (typeof MODEL_SERVICES)[number];
 /** «Lugar» del servicio: su propio filtro en Explorar y línea propia en la tarjeta. */
 export const PLACE_SERVICES = ['A domicilio', 'Sitio propio', 'Hoteles'] as const satisfies readonly ModelService[];
 
-/** Explorar · Servicios: fila visible; el resto (más explícitos y «Otros») se abre con el chip «Otros». */
-export const EXPLORE_MAIN_SERVICES = ['Cena', 'Acompañamiento', 'Solo conversar', 'Masaje', 'Soft', 'Full', 'Videollamada', 'Viajes'] as const satisfies readonly ModelService[];
-export const EXPLORE_OTHER_SERVICES = ['Tríos', 'Anal', 'BDSM', 'Orgías', 'Oral', 'Dominación', 'Fetichismo', 'Otros'] as const satisfies readonly ModelService[];
+/** Principales sugeridos: los que se ofrecen al elegir los 4 de la tarjeta. */
+export const PRIMARY_SERVICES = [
+  'Cena',
+  'Acompañamiento',
+  'Solo conversar',
+  'Masaje',
+  'Soft',
+  'Full',
+  'Videollamada',
+  'A domicilio',
+  'Sitio propio',
+  'Hoteles',
+] as const satisfies readonly ModelService[];
+
+/** Secundarios: solo en el perfil completo. */
+export const SECONDARY_SERVICES = ['Tríos', 'Anal', 'BDSM', 'Orgías', 'Oral', 'Dominación', 'Fetichismo', 'Viajes', 'Otros'] as const satisfies readonly ModelService[];
+
+export function isSecondaryService(service: string): boolean {
+  return (SECONDARY_SERVICES as readonly string[]).includes(service);
+}
+
+/** Explorar · Servicios: principales sin los de lugar (tienen su fila); los secundarios se abren con «Otros». */
+export const EXPLORE_MAIN_SERVICES = PRIMARY_SERVICES.filter((service) => !(PLACE_SERVICES as readonly string[]).includes(service));
+export const EXPLORE_OTHER_SERVICES = SECONDARY_SERVICES;
 
 /** Exclusive tag: a model offering only conversation carries no other service tag. */
 export const SOLO_CONVERSAR: ModelService = 'Solo conversar';
@@ -355,12 +376,12 @@ export function scheduleLabel(schedule: ModelSchedule | null | undefined): strin
 
 export function defaultServicesFor(id: number): ModelService[] {
   const picks: ModelService[][] = [
-    ['Cena', 'Acompañamiento', 'Masaje', 'Viajes'],
+    ['Cena', 'Acompañamiento', 'Masaje', 'Hoteles'],
     ['Soft', 'Masaje', 'Videollamada', 'Hoteles'],
     ['Full', 'Cena', 'Sitio propio', 'Acompañamiento'],
     ['Masaje', 'Acompañamiento', 'A domicilio', 'Soft'],
-    ['Cena', 'Soft', 'Hoteles', 'Viajes'],
-    ['Full', 'Acompañamiento', 'Oral', 'Sitio propio'],
+    ['Cena', 'Soft', 'Hoteles', 'Videollamada'],
+    ['Full', 'Acompañamiento', 'Masaje', 'Sitio propio'],
   ];
   return picks[Math.abs(id) % picks.length];
 }

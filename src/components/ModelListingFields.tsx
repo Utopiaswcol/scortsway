@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import {
   MAX_SERVICE_TAGS,
-  MODEL_SERVICES,
   MODEL_TYPES,
+  PRIMARY_SERVICES,
+  SECONDARY_SERVICES,
   MODEL_TYPE_LABELS,
   RATE_MAX,
   SCHEDULE_DAYS,
@@ -36,10 +37,12 @@ export function ModelServicesPicker({
   const [notice, setNotice] = useState(false);
   const solo = value.includes(SOLO_CONVERSAR);
   const full = !solo && value.length >= MAX_SERVICE_TAGS;
+  // Older profiles may still carry a secondary tag as principal: keep it visible so she can swap it out.
+  const legacy = value.filter((service) => !(PRIMARY_SERVICES as readonly string[]).includes(service));
   return (
     <div className="w-full">
       <div className={`flex flex-wrap gap-2 ${centered ? 'justify-center' : ''}`}>
-        {MODEL_SERVICES.map((service) => {
+        {[...PRIMARY_SERVICES, ...legacy].map((service) => {
           const on = value.includes(service);
           const isSolo = service === SOLO_CONVERSAR;
           const locked = !on && ((solo && !isSolo) || (full && !isSolo));
@@ -90,7 +93,7 @@ export function ModelExtraServicesPicker({
   centered?: boolean;
 }) {
   const solo = main.includes(SOLO_CONVERSAR);
-  const options = MODEL_SERVICES.filter((service) => service !== SOLO_CONVERSAR && !main.includes(service));
+  const options = [...SECONDARY_SERVICES, ...PRIMARY_SERVICES].filter((service) => service !== SOLO_CONVERSAR && !main.includes(service));
   if (solo) {
     return <p className={`text-[0.7rem] text-[#e8eef6]/40 ${centered ? 'text-center' : ''}`}>Con Solo conversar no hay tags secundarios.</p>;
   }

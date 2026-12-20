@@ -9,7 +9,7 @@ import { applyAdaptive, normalizeAdaptive, phrasesFrom, type AdaptiveAnswers } f
 import { cityName, sameCity } from '../sway/cityName';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
-import { CLIENT_POST_TOKENS, DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MODEL_TYPES, PLACE_SERVICES, SOLO_CONVERSAR, defaultServicesFor, normalizeExtraServices, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseLiveLinks, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, whatsappVisibleTo, type ModelService, type ModelType, type ProfileKind, type UserLevel } from '../sway/services';
+import { CLIENT_POST_TOKENS, DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MODEL_TYPES, PLACE_SERVICES, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, defaultServicesFor, isSecondaryService, normalizeExtraServices, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseLiveLinks, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, whatsappVisibleTo, type ModelService, type ModelType, type ProfileKind, type UserLevel } from '../sway/services';
 import { enrichTestAccount, furnishDemoProfiles } from './demoSeed';
 import { sendRecoveryEmail } from './swayMail';
 import {
@@ -375,13 +375,15 @@ function db() {
 }
 
 /**
- * Demo accounts only: models without their 4 main tags get them completed, plus secondary tags and a sample
- * schedule. Runs on every boot (fresh databases are seeded after migrate); models already at 4 are untouched.
+ * Demo accounts only: models without 4 suggested main tags get them completed (secondary ones move to
+ * secondary), plus secondary tags and a sample schedule. Runs on every boot (fresh databases are seeded after
+ * migrate); models already at 4 suggested main tags are untouched.
  */
 function topUpDemoTags() {
   const demos = db().prepare(`SELECT p.id, p.services, p.services_extra, p.schedule FROM profiles p JOIN users u ON u.id = p.id
     WHERE p.profile_kind = 'modelo' AND u.email LIKE '%@sway.demo'`).all() as { id: number; services: string; services_extra: string; schedule: string }[];
-  const pool: string[] = ['Cena', 'Acompañamiento', 'Masaje', 'Soft', 'Full', 'Videollamada', 'Viajes', 'Hoteles', 'Sitio propio', 'A domicilio', 'Oral', 'Tríos'];
+  const pool: string[] = PRIMARY_SERVICES.filter((tag) => tag !== SOLO_CONVERSAR);
+  const secondaryPool: string[] = [...SECONDARY_SERVICES];
   const schedules = [
     { mode: 'horario', days: [0, 1, 2, 3, 4, 5, 6], from: '10:00', to: '23:00' },
     { mode: '24h', days: [0, 1, 2, 3, 4, 5, 6], from: '10:00', to: '23:00' },
@@ -390,12 +392,15 @@ function topUpDemoTags() {
   ];
   const stamp = db().prepare('UPDATE profiles SET services = ?, services_extra = ?, schedule = ? WHERE id = ?');
   for (const row of demos) {
-    const main = normalizeModelServices(row.services);
-    if (main.length === MAX_SERVICE_TAGS || (main.length === 1 && main[0] === SOLO_CONVERSAR)) continue;
+    const saved = normalizeModelServices(row.services);
+    const moved = saved.filter((tag) => isSecondaryService(tag));
+    if (moved.length === 0 && (saved.length === MAX_SERVICE_TAGS || (saved.length === 1 && saved[0] === SOLO_CONVERSAR))) continue;
+    const main = saved.filter((tag) => !isSecondaryService(tag));
     const rotated = [...pool.slice(row.id % pool.length), ...pool.slice(0, row.id % pool.length)];
     const full = main.includes(SOLO_CONVERSAR) ? [SOLO_CONVERSAR] : normalizeModelServices([...main, ...rotated.filter((tag) => !main.includes(tag as ModelService))]);
-    const currentExtra = parseServices(row.services_extra);
-    const extra = currentExtra.length > 0 ? normalizeExtraServices(currentExtra, full) : normalizeExtraServices(rotated.slice(4, 4 + (row.id % 4)), full);
+    const currentExtra = [...moved, ...parseServices(row.services_extra)];
+    const rotatedSecondary = [...secondaryPool.slice(row.id % secondaryPool.length), ...secondaryPool.slice(0, row.id % secondaryPool.length)];
+    const extra = normalizeExtraServices(currentExtra.length > 0 ? currentExtra : rotatedSecondary.slice(0, row.id % 4), full);
     const schedule = row.schedule?.trim() ? row.schedule : JSON.stringify(schedules[row.id % schedules.length]);
     stamp.run(JSON.stringify(full), JSON.stringify(extra), schedule, row.id);
   }
