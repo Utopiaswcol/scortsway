@@ -5,9 +5,11 @@ import { SexosferaLockup } from './SexosferaBrand';
 interface SwayCoverProps {
   onEnter: () => void;
   onCreate: () => void;
+  /** Usuario fantasma: explorar sin cuenta. */
+  onGuest?: () => void;
 }
 
-export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate }) => {
+export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate, onGuest }) => {
   return (
     <div className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-hidden bg-[#0c0c0c]">
       <div className="relative w-full shrink-0" style={{ aspectRatio: '576 / 520' }}>
@@ -57,6 +59,15 @@ export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate }) => {
         >
           Entrar
         </button>
+        {onGuest && (
+          <button
+            type="button"
+            onClick={onGuest}
+            className="mt-[2.6%] font-sway text-[0.86rem] tracking-[0.02em] text-[#C17A4A] underline-offset-4 hover:underline"
+          >
+            Explorar sin cuenta
+          </button>
+        )}
 
         <div className="mt-auto flex flex-col items-center pt-5">
           <p className="flex items-center gap-2 font-sway text-[0.78rem] leading-none text-[#b8c4d6]">

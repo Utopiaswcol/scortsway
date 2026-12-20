@@ -5,8 +5,7 @@ import { formatPlace, searchColombiaPlaces } from '../sway/colombiaPlaces';
 import { validateNick } from '../sway/nickRules';
 import { passwordStrength, validatePassword } from '../sway/passwordRules';
 import type { ProfilePick } from '../sway/questions';
-import { MODEL_SERVICES } from '../sway/services';
-import { ModelListingFields, listingPayload, type ModelListingValue } from './ModelListingFields';
+import { ModelListingFields, ModelServicesPicker, listingPayload, type ModelListingValue } from './ModelListingFields';
 import { QuitSignupControl } from './QuitSignupControl';
 
 const AGE_BANDS = [
@@ -549,24 +548,7 @@ export function SwayIdentity({
         {!client && (
           <div className="w-full">
             <p className="mb-2.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">SERVICIOS</p>
-            <div className="flex flex-wrap justify-center gap-2">
-              {MODEL_SERVICES.map((service) => {
-                const on = services.includes(service);
-                return (
-                  <button
-                    key={service}
-                    type="button"
-                    onClick={() => {
-                      softVibrate();
-                      setServices((list) => (on ? list.filter((item) => item !== service) : [...list, service]));
-                    }}
-                    className={`sway-chip ${on ? 'sway-chip-on' : ''}`}
-                  >
-                    {service}
-                  </button>
-                );
-              })}
-            </div>
+            <ModelServicesPicker value={services} onChange={setServices} onTap={softVibrate} centered />
             <Guide show={Boolean(invite(soft.services))}>{invite(soft.services)}</Guide>
             <div className="mt-5">
               <ModelListingFields value={listing} onChange={setListing} centered />

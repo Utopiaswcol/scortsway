@@ -5,7 +5,7 @@ import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
 import { SwayIdentity } from './SwayIdentity';
 import { SwayPrefs, type SeekGender } from './SwayPrefs';
-import { loadToken, saveToken, swayApi, type SwayComment, type SwayStats, type SwayEvent, type SwayInboxThread, type SwayMessage, type SwayMessageMedia, type SwayModelType, type SwayPerson, type SwayPost, type SwayPostMedia, type SwayProfileType, type SwayWallet } from '../sway/client';
+import { loadToken, saveToken, swayApi, type SwayComment, type SwayStats, type SwayEvent, type SwayFollowedPerson, type SwayInboxThread, type SwayMessage, type SwayMessageMedia, type SwayModelType, type SwayPerson, type SwayPost, type SwayPostMedia, type SwayProfileType, type SwayWallet } from '../sway/client';
 import { BONDS, INTERESTS, LIMITS, PRACTICES, bondLabel, readAffinity, type Taste } from '../sway/affinity';
 import { questionsFor } from '../sway/questions';
 import { questionsForAdaptive } from '../sway/adaptive';
@@ -16,8 +16,8 @@ import { validatePassword } from '../sway/passwordRules';
 import { LEGAL_DOCUMENTS, getLegalDocument, type LegalDocId } from '../sway/legalDocs';
 import { SexosferaHeaderBrand } from './SexosferaBrand';
 import { QuitSignupControl } from './QuitSignupControl';
-import { CLIENT_POST_TOKENS, MODEL_SERVICES, MODEL_TYPES, MODEL_TYPE_LABELS, USER_LEVEL_LABELS, parseModelType, rateLabel } from '../sway/services';
-import { ModelListingFields, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
+import { CLIENT_POST_TOKENS, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, LIVE_LINKS_MAX, MAX_SERVICE_TAGS, MODEL_SERVICES, MODEL_TYPES, MODEL_TYPE_LABELS, SOLO_CONVERSAR, USER_LEVEL_LABELS, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, parseModelType, parseUserLevel, rateLabel } from '../sway/services';
+import { ModelListingFields, ModelServicesPicker, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
 
 const POST_BODY_MAX = 140;
 const POST_LIMIT_HINT = 'Máx. 2 fotos o 1 vídeo · 140 caracteres';
@@ -89,6 +89,7 @@ export const SwayProduct: React.FC = () => {
   const [chatId, setChatId] = useState<number | null>(null);
   const [notices, setNotices] = useState(false);
   const [settings, setSettings] = useState(false);
+  const [settingsStart, setSettingsStart] = useState<SettingsPanel>('home');
   const [explorePlan, setExplorePlan] = useState<'hoy' | 'semana' | ''>('');
   const [noticeUnread, setNoticeUnread] = useState(0);
   const [sheet, setSheet] = useState(false);
@@ -389,6 +390,12 @@ export const SwayProduct: React.FC = () => {
           setGate('consent');
         }}
         onEnter={() => setGate('login')}
+        onGuest={() => {
+          void swayApi
+            .guest()
+            .then((session) => enter(session, { tab: 'explore' }))
+            .catch(() => setGate('login'));
+        }}
       />
     );
   }
@@ -718,7 +725,14 @@ export const SwayProduct: React.FC = () => {
               onOverlayChange={setChildOverlay}
               onNotify={() => setNotices(true)}
               noticeUnread={noticeUnread}
-              onSettings={() => setSettings(true)}
+              onSettings={() => {
+                setSettingsStart('home');
+                setSettings(true);
+              }}
+              onWantPrefs={() => {
+                setSettingsStart('want');
+                setSettings(true);
+              }}
               onLogout={logout}
             />
           </div>
@@ -781,6 +795,7 @@ export const SwayProduct: React.FC = () => {
       {settings && me && (
         <SettingsScreen
           person={me}
+          initialPanel={settingsStart}
           onClose={() => goBackOr(() => setSettings(false))}
           onProfile={(next) => {
             setMe(next);
@@ -812,6 +827,14 @@ export const SwayProduct: React.FC = () => {
             setMe(next);
             setProfileRev((value) => value + 1);
             setPhotoPromptDismissed(true);
+          }}
+        />
+      )}
+      {gate === 'app' && me && !hardLocked && !(me.wantTypes?.length) && (
+        <WantTypesGate
+          onSaved={(next) => {
+            setMe(next);
+            setProfileRev((value) => value + 1);
           }}
         />
       )}
@@ -1057,7 +1080,7 @@ function AccessChooser({
   onChosen: (profile: SwayPerson, mode: Mode) => void;
   onLogout: () => void;
 }) {
-  const [level, setLevel] = useState<'vip' | 'registrado'>('vip');
+  const [level, setLevel] = useState<'vip' | 'registrado' | 'fantasma'>('vip');
   const [busy, setBusy] = useState<'' | 'creador' | 'usuario' | 'super'>('');
   const [note, setNote] = useState('');
   const choose = async (as: 'creador' | 'usuario' | 'super') => {
@@ -1095,7 +1118,7 @@ function AccessChooser({
           {option('usuario', 'Entrar como Usuario', 'Perfil limitado de cliente: nick y nivel. Explora y escribe a modelos.')}
           <div className="mt-1.5 flex items-center gap-2 px-1">
             <span className="text-[0.66rem] tracking-[0.1em] text-white/45">NIVEL</span>
-            {(['vip', 'registrado'] as const).map((id) => (
+            {(['vip', 'registrado', 'fantasma'] as const).map((id) => (
               <button key={id} type="button" onClick={() => setLevel(id)} className={`sway-chip px-2.5 py-1 text-[0.72rem] ${level === id ? 'sway-chip-on' : ''}`}>
                 {USER_LEVEL_LABELS[id]}
               </button>
@@ -1745,10 +1768,11 @@ function Explore({
   const [picked, setPicked] = useState(mine);
   const [query, setQuery] = useState(mine);
   const [suggesting, setSuggesting] = useState(false);
-  const [tipo, setTipo] = useState<SwayModelType | ''>('');
+  // Con un solo tipo en «Qué quiero ver», Explorar arranca filtrado por él (el filtro sigue siendo editable).
+  const [tipo, setTipo] = useState<SwayModelType | ''>(() => (viewer?.wantTypes?.length === 1 ? viewer.wantTypes[0] : ''));
   const [services, setServices] = useState<string[]>([]);
-  const [ageMin, setAgeMin] = useState(18);
-  const [ageMax, setAgeMax] = useState(55);
+  const [ageMin, setAgeMin] = useState(EXPLORE_AGE_FLOOR);
+  const [ageMax, setAgeMax] = useState(EXPLORE_AGE_CEIL);
   const [plan, setPlan] = useState<'hoy' | 'semana' | ''>('');
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -1773,21 +1797,29 @@ function Explore({
     onInitialPlanConsumed?.();
   }, [initialPlan, onInitialPlanConsumed]);
   useEffect(() => {
-    swayApi
-      .people({
-        city: picked,
-        plan: plan || undefined,
-        verified: verifiedOnly || undefined,
-        kind: 'modelo',
-        explore: true,
-        tipo,
-        services,
-        ageMin,
-        ageMax,
-        usePrefs: false,
-      }, mode)
-      .then((data) => setPeople(data.people.filter((person) => person.profileKind === 'modelo')))
-      .catch(() => setPeople([]));
+    let live = true;
+    // Short debounce: the age slider fires on every step while dragging.
+    const timer = window.setTimeout(() => {
+      swayApi
+        .people({
+          city: picked,
+          plan: plan || undefined,
+          verified: verifiedOnly || undefined,
+          kind: 'modelo',
+          explore: true,
+          tipo,
+          services,
+          ageMin,
+          ageMax: ageMax >= EXPLORE_AGE_CEIL ? 99 : ageMax,
+          usePrefs: false,
+        }, mode)
+        .then((data) => { if (live) setPeople(data.people.filter((person) => person.profileKind === 'modelo')); })
+        .catch(() => { if (live) setPeople([]); });
+    }, 220);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
   }, [picked, tipo, services, ageMin, ageMax, plan, verifiedOnly, mode]);
   const chooseCity = (name: string) => {
     const next = cityName(name) || name;
@@ -1884,32 +1916,14 @@ function Explore({
             );
           })}
         </div>
-        <div className="mt-2.5 grid grid-cols-2 gap-2">
-          <label className="sway-chip flex items-center justify-between gap-2 px-3 py-2">
-            <span className="text-[0.68rem] tracking-[0.08em] text-[#e8eef6]/55">EDAD MIN</span>
-            <input
-              type="number"
-              min={18}
-              max={ageMax}
-              value={ageMin}
-              aria-label="Edad mínima"
-              className="w-12 bg-transparent text-right text-sm text-[#e8eef6] outline-none"
-              onChange={(event) => setAgeMin(Math.max(18, Math.min(ageMax, Number(event.target.value) || 18)))}
-            />
-          </label>
-          <label className="sway-chip flex items-center justify-between gap-2 px-3 py-2">
-            <span className="text-[0.68rem] tracking-[0.08em] text-[#e8eef6]/55">EDAD MAX</span>
-            <input
-              type="number"
-              min={ageMin}
-              max={80}
-              value={ageMax}
-              aria-label="Edad máxima"
-              className="w-12 bg-transparent text-right text-sm text-[#e8eef6] outline-none"
-              onChange={(event) => setAgeMax(Math.max(ageMin, Math.min(80, Number(event.target.value) || 55)))}
-            />
-          </label>
-        </div>
+        <AgeRangeSlider
+          min={ageMin}
+          max={ageMax}
+          onChange={(lo, hi) => {
+            setAgeMin(lo);
+            setAgeMax(hi);
+          }}
+        />
         {filtersOpen && (
           <div className="sway-card mt-2 space-y-2 rounded-[0.95rem] px-3 py-2.5">
             <div className="scrollbar-none flex items-center gap-2 overflow-x-auto">
@@ -1939,6 +1953,64 @@ function Explore({
   );
 }
 
+const EXPLORE_AGE_FLOOR = 18;
+const EXPLORE_AGE_CEIL = 70;
+
+/** Explorar · Edad: rango ajustable con dos tiradores (18 – 70+). */
+function AgeRangeSlider({ min, max, onChange }: { min: number; max: number; onChange: (min: number, max: number) => void }) {
+  const span = EXPLORE_AGE_CEIL - EXPLORE_AGE_FLOOR;
+  const left = ((min - EXPLORE_AGE_FLOOR) / span) * 100;
+  const right = ((max - EXPLORE_AGE_FLOOR) / span) * 100;
+  const full = min <= EXPLORE_AGE_FLOOR && max >= EXPLORE_AGE_CEIL;
+  return (
+    <div className="mt-3">
+      <div className="flex items-baseline justify-between">
+        <p className="text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">EDAD</p>
+        <p className="font-sway text-[0.95rem] tabular-nums text-[#f3ebe3]">
+          {min} – {max >= EXPLORE_AGE_CEIL ? `${EXPLORE_AGE_CEIL}+` : max} años
+          {!full && (
+            <button
+              type="button"
+              onClick={() => onChange(EXPLORE_AGE_FLOOR, EXPLORE_AGE_CEIL)}
+              className="ml-2 text-[0.68rem] tracking-[0.04em] text-[#e8eef6]/45 underline-offset-2 hover:underline"
+            >
+              Todas
+            </button>
+          )}
+        </p>
+      </div>
+      <div className="sway-range mt-1">
+        <div className="sway-range-track" />
+        <div className="sway-range-fill" style={{ left: `${left}%`, right: `${100 - right}%` }} />
+        <input
+          type="range"
+          min={EXPLORE_AGE_FLOOR}
+          max={EXPLORE_AGE_CEIL}
+          step={1}
+          value={min}
+          aria-label="Edad mínima"
+          style={{ zIndex: min >= EXPLORE_AGE_CEIL - 1 ? 3 : 2 }}
+          onChange={(event) => onChange(Math.min(Number(event.target.value), max - 1), max)}
+        />
+        <input
+          type="range"
+          min={EXPLORE_AGE_FLOOR}
+          max={EXPLORE_AGE_CEIL}
+          step={1}
+          value={max}
+          aria-label="Edad máxima"
+          style={{ zIndex: 2 }}
+          onChange={(event) => onChange(min, Math.max(Number(event.target.value), min + 1))}
+        />
+      </div>
+      <div className="flex justify-between text-[0.6rem] text-[#e8eef6]/32">
+        <span>{EXPLORE_AGE_FLOOR}</span>
+        <span>{EXPLORE_AGE_CEIL}+</span>
+      </div>
+    </div>
+  );
+}
+
 function Pill({ on, onClick, children, compact = false }: { on: boolean; onClick: () => void; children: React.ReactNode; compact?: boolean }) {
   return (
     <button
@@ -1956,9 +2028,10 @@ function Pill({ on, onClick, children, compact = false }: { on: boolean; onClick
 function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPerson | null; onOpen: () => void; showAffinityLabel?: boolean }) {
   const [failed, setFailed] = useState(false);
   const type = MODEL_TYPE_LABELS[parseModelType(person.modelType, person.profileType)];
-  const tags = (person.services || []).slice(0, 3);
-  const active = Boolean(person.online) || Boolean(person.planSeeking);
-  const rate = rateLabel(person);
+  const tags = (person.services || []).slice(0, MAX_SERVICE_TAGS);
+  const soloTalk = tags.length === 1 && tags[0] === SOLO_CONVERSAR;
+  const community = person.verifiedUsers || (person.communityCount || 0) > 0;
+  // Sin tarifa en la tarjeta: se ve al abrir el perfil.
   return (
     <button
       type="button"
@@ -1966,63 +2039,436 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
       className={`sway-model-card w-full overflow-hidden rounded-[0.9rem] text-left ${person.featured ? 'sway-model-card--featured' : ''}`}
     >
       <div className="flex items-stretch gap-3">
-        <div className="relative h-[7.5rem] w-[6.25rem] shrink-0 overflow-hidden bg-[#1a1512]">
+        <div className="relative min-h-[8.25rem] w-[6.5rem] shrink-0 overflow-hidden bg-[#1a1512]">
           {person.photo && !failed ? (
-            <img src={person.photo} alt="" onError={() => setFailed(true)} className="h-full w-full object-cover" />
+            <img src={person.photo} alt="" onError={() => setFailed(true)} className="absolute inset-0 h-full w-full object-cover" />
           ) : (
-            <span className="flex h-full w-full items-center justify-center font-sway text-3xl text-[#C17A4A]">
+            <span className="absolute inset-0 flex items-center justify-center font-sway text-3xl text-[#C17A4A]">
               {person.alias.slice(0, 1) || '?'}
             </span>
           )}
-          {person.featured ? (
+          {person.featured && (
             <span className="absolute left-1.5 top-1.5 rounded-[0.3rem] bg-[#C17A4A] px-1.5 py-0.5 text-[0.55rem] font-medium tracking-[0.12em] text-[#16110d]">
               DESTACADA
             </span>
-          ) : active ? (
-            <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-[0.3rem] bg-[#0c0c0c]/80 px-1.5 py-0.5 text-[0.55rem] tracking-[0.12em] text-[#9fe3b8]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#3ddc84]" aria-hidden />
-              ACTIVA
-            </span>
-          ) : null}
+          )}
         </div>
         <div className="min-w-0 flex-1 py-2.5 pr-3">
-          <div className="flex items-center gap-1.5">
-            <p className="sway-name truncate font-sway text-[1.3rem] leading-tight text-[#f3ebe3]">{person.alias}</p>
-            <Checks person={person} compact />
-          </div>
+          <p className="sway-name truncate font-sway text-[1.3rem] leading-tight text-[#f3ebe3]">{person.alias}</p>
           <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[0.76rem] text-[#e8eef6]/60">
             <span className="shrink-0 text-[#C17A4A]">{type}</span>
             <span className="text-[#e8eef6]/28">·</span>
-            <MapPin className="h-3 w-3 shrink-0 opacity-70" strokeWidth={1.25} />
             <span className="truncate">{person.city || 'Sin ciudad'}</span>
-            <span className="text-[#e8eef6]/28">·</span>
-            <span className="shrink-0">{ageRange(person)}</span>
           </p>
+          {(person.online || person.available) && (
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {person.online && (
+                <span className="inline-flex items-center gap-1 rounded-[0.3rem] border border-[#3ddc84]/35 bg-[#3ddc84]/10 px-1.5 py-0.5 text-[0.64rem] tracking-[0.04em] text-[#9fe3b8]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#3ddc84]" aria-hidden />
+                  En línea
+                </span>
+              )}
+              {person.available && (
+                <span className="inline-flex items-center gap-1 rounded-[0.3rem] border border-[#f0c9a6]/40 bg-[#f0c9a6]/10 px-1.5 py-0.5 text-[0.64rem] tracking-[0.04em] text-[#f6dcc4]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#f0c9a6]" aria-hidden />
+                  Disponible
+                </span>
+              )}
+            </div>
+          )}
           {tags.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {tags.map((tag) => (
-                <span key={tag} className="rounded-[0.3rem] border border-[#C17A4A]/30 bg-[#C17A4A]/8 px-1.5 py-0.5 text-[0.66rem] text-[#e6c4a8]">
+                <span
+                  key={tag}
+                  className={
+                    soloTalk
+                      ? 'rounded-[0.3rem] border border-[#C17A4A] bg-[#C17A4A] px-1.5 py-0.5 text-[0.66rem] font-medium text-[#16110d]'
+                      : 'rounded-[0.3rem] border border-[#C17A4A]/30 bg-[#C17A4A]/8 px-1.5 py-0.5 text-[0.66rem] text-[#e6c4a8]'
+                  }
+                >
                   {tag}
                 </span>
               ))}
             </div>
           )}
-          <p className={`mt-2 font-sway text-[1.05rem] leading-none ${person.rateOnRequest ? 'text-[#e8eef6]/55' : 'text-[#f0c9a6]'}`}>
-            {rate}
-          </p>
+          {(person.verifiedApp || community) && (
+            <div className="mt-2 flex flex-wrap gap-x-2.5 gap-y-1 text-[0.62rem] tracking-[0.02em]">
+              {person.verifiedApp && (
+                <span className="inline-flex items-center gap-1 text-[#9cc4ff]" title="Verificación oficial de Scortsway">
+                  <BadgeCheck className="h-3 w-3" strokeWidth={1.6} />
+                  Verificado por la app
+                </span>
+              )}
+              {community && (
+                <span className="inline-flex items-center gap-1 text-[#e6c4a8]/85" title="Usuarios VIP afirman conocerla en persona">
+                  <Users className="h-3 w-3" strokeWidth={1.6} />
+                  Verificada por la comunidad
+                </span>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </button>
   );
 }
 
+/**
+ * Own model profile: «En línea» y «Disponible». En línea se ve solo si está encendido Y hubo actividad reciente;
+ * con cualquiera de los dos apagado baja en Explorar.
+ */
+function ModelStatusToggles({ person, onSaved }: { person: SwayPerson; onSaved: (profile: SwayPerson) => void }) {
+  const [busy, setBusy] = useState<'' | 'online' | 'available'>('');
+  const [note, setNote] = useState('');
+  const onlineOn = person.onlineToggle !== false;
+  const availableOn = Boolean(person.available);
+  const flip = async (key: 'online' | 'available', next: boolean) => {
+    if (busy) return;
+    setBusy(key);
+    setNote('');
+    try {
+      const result = await swayApi.setStatus({ [key]: next });
+      onSaved(result.profile);
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo actualizar.');
+    } finally {
+      setBusy('');
+    }
+  };
+  const row = (key: 'online' | 'available', label: string, hint: string, on: boolean) => (
+    <div className="flex items-center justify-between gap-3">
+      <div className="min-w-0">
+        <p className={`inline-flex items-center gap-1.5 font-sway text-[1.05rem] leading-tight ${on ? 'text-[#f3ebe3]' : 'text-[#e8eef6]/55'}`}>
+          <span className={`h-1.5 w-1.5 rounded-full ${on ? (key === 'online' ? 'bg-[#3ddc84]' : 'bg-[#f0c9a6]') : 'bg-[#e8eef6]/25'}`} aria-hidden />
+          {label}
+        </p>
+        <p className="mt-0.5 text-[0.7rem] leading-snug text-[#e8eef6]/42">{hint}</p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label={label}
+        disabled={Boolean(busy)}
+        onClick={() => void flip(key, !on)}
+        className={`relative h-7 w-12 shrink-0 rounded-[0.5rem] border transition-colors disabled:opacity-50 ${
+          on ? 'border-[#C17A4A] bg-[#C17A4A]/25' : 'border-[#b0947a]/30 bg-[#16120f]'
+        }`}
+      >
+        <span className={`absolute top-0.5 h-5 w-5 rounded-[0.35rem] transition-all ${on ? 'left-6 bg-[#C17A4A]' : 'left-0.5 bg-[#e8eef6]/35'}`} />
+      </button>
+    </div>
+  );
+  return (
+    <div className="sway-card mt-4 space-y-3 rounded-[0.95rem] px-4 py-3.5">
+      <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/80">TU ESTADO EN EXPLORAR</p>
+      {row('online', 'En línea', onlineOn ? (person.online ? 'Apareces En línea ahora.' : 'Se mostrará mientras uses la app.') : 'Oculto: no apareces En línea.', onlineOn)}
+      {row('available', 'Disponible', availableOn ? 'Apareces Disponible para servicios.' : 'Apagado: bajas en el orden de Explorar.', availableOn)}
+      <p className="text-[0.66rem] leading-snug text-[#e8eef6]/38">Primero salen las destacadas, luego quienes están En línea y Disponible.</p>
+      {note && <p className="text-[0.74rem] text-[#e0b08a]">{note}</p>}
+    </div>
+  );
+}
+
+/** Cabecera del perfil propio: interruptor deslizante «Disponible». */
+function HeaderAvailableSwitch({ person, onSaved }: { person: SwayPerson; onSaved: (profile: SwayPerson) => void }) {
+  const [busy, setBusy] = useState(false);
+  const on = Boolean(person.available);
+  const flip = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await swayApi.setStatus({ available: !on });
+      onSaved(result.profile);
+    } catch {
+      /* the switch simply stays as it was */
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label="Disponible"
+      disabled={busy}
+      onClick={() => void flip()}
+      className={`inline-flex h-7 items-center gap-2 rounded-[0.5rem] border pl-2 pr-1 text-[0.7rem] tracking-[0.04em] transition-colors disabled:opacity-60 ${
+        on ? 'border-[#C17A4A] bg-[#C17A4A]/18 text-[#f6dcc4]' : 'border-[#b0947a]/30 bg-[#16120f]/85 text-[#e8eef6]/55'
+      }`}
+    >
+      Disponible
+      <span className={`relative h-5 w-9 rounded-[0.35rem] ${on ? 'bg-[#C17A4A]/45' : 'bg-[#e8eef6]/10'}`}>
+        <span className={`absolute top-0.5 h-4 w-4 rounded-[0.3rem] transition-all ${on ? 'left-[1.15rem] bg-[#C17A4A]' : 'left-0.5 bg-[#e8eef6]/40'}`} />
+      </span>
+    </button>
+  );
+}
+
+/** Hoja a pantalla completa para las secciones de Ajustes de la creadora. */
+function CreatorSheet({ title, kicker, onClose, children }: { title: string; kicker?: string; onClose: () => void; children: React.ReactNode }) {
+  const sheet = (
+    <div className="fixed inset-0 z-[125] flex justify-center bg-black/70 backdrop-blur-[3px]" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="flex h-full w-full max-w-md flex-col bg-[#0f0d0c]">
+        <div className="flex items-center justify-between gap-3 border-b border-[#b0947a]/15 px-5 py-4">
+          <div className="min-w-0">
+            {kicker && <p className="text-[0.62rem] tracking-[0.16em] text-[#C17A4A]/85">{kicker}</p>}
+            <p className="truncate font-sway text-[1.45rem] leading-tight text-[#f3ebe3]">{title}</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-[0.5rem] border border-[#b0947a]/28 p-2 text-[#e8eef6]/75">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-10 pt-1">{children}</div>
+      </div>
+    </div>
+  );
+  return typeof document !== 'undefined' ? createPortal(sheet, document.body) : sheet;
+}
+
+/**
+ * WhatsApp de la creadora: 1) número con formato válido → código de 6 dígitos; 2) confirma el código → verificado;
+ * 3) elige quién lo ve. Sin verificar, el botón de WhatsApp sale gris para los visitantes.
+ */
+function WhatsappSettings({ person, onSaved }: { person: SwayPerson; onSaved: (profile: SwayPerson) => void }) {
+  const [number, setNumber] = useState(person.whatsapp || '');
+  const [code, setCode] = useState('');
+  const [step, setStep] = useState<'idle' | 'code'>(person.whatsappPending ? 'code' : 'idle');
+  const [devCode, setDevCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const verified = Boolean(person.whatsappVerified);
+  const visibility = person.whatsappVisibility || 'miembros';
+  const run = async (task: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    setNote('');
+    try {
+      await task();
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo completar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const start = () => run(async () => {
+    const result = await swayApi.whatsappStart(number);
+    onSaved(result.profile);
+    setNumber(result.number);
+    setDevCode(result.devCode || '');
+    setCode('');
+    setStep('code');
+    setNote(`Te enviamos un código de 6 dígitos para +${result.number}.`);
+  });
+  const confirm = () => run(async () => {
+    const result = await swayApi.whatsappConfirm(code);
+    onSaved(result.profile);
+    setStep('idle');
+    setDevCode('');
+    setNote('WhatsApp verificado.');
+  });
+  const remove = () => run(async () => {
+    const result = await swayApi.whatsappSettings({ remove: true });
+    onSaved(result.profile);
+    setNumber('');
+    setStep('idle');
+    setNote('Número quitado.');
+  });
+  const setVisibility = (next: 'publico' | 'miembros') => run(async () => {
+    const result = await swayApi.whatsappSettings({ visibility: next });
+    onSaved(result.profile);
+  });
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/85">WHATSAPP</p>
+        <span
+          className={`rounded-[0.35rem] border px-2 py-0.5 text-[0.64rem] tracking-[0.04em] ${
+            verified ? 'border-[#3ddc84]/40 bg-[#3ddc84]/10 text-[#9fe3b8]' : person.whatsappPending ? 'border-[#f0c9a6]/40 text-[#f0c9a6]' : 'border-[#b0947a]/30 text-[#e8eef6]/50'
+          }`}
+        >
+          {verified ? 'Verificado' : person.whatsappPending ? 'Falta el código' : 'Sin número'}
+        </span>
+      </div>
+      <div className="flex gap-2">
+        <input
+          className="sway-field min-w-0 flex-1"
+          inputMode="tel"
+          placeholder="Ej. 573001234567"
+          aria-label="Número de WhatsApp"
+          value={number}
+          onChange={(event) => setNumber(event.target.value.replace(/[^\d+ ]/g, '').slice(0, 18))}
+        />
+        <button type="button" disabled={busy || !number.trim()} onClick={() => void start()} className="sway-chip shrink-0 px-3 disabled:opacity-40">
+          {verified && number === person.whatsapp ? 'Cambiar' : step === 'code' ? 'Reenviar' : 'Verificar'}
+        </button>
+      </div>
+      {step === 'code' && (
+        <div className="rounded-[0.7rem] border border-[#C17A4A]/30 bg-[#C17A4A]/6 px-3 py-2.5">
+          <p className="text-[0.72rem] text-[#e8eef6]/70">Escribe el código de 6 dígitos que llegó a tu WhatsApp.</p>
+          {devCode && <p className="mt-1 text-[0.66rem] text-[#f0c9a6]/80">Modo prueba · código: <span className="font-medium tabular-nums">{devCode}</span></p>}
+          <div className="mt-2 flex gap-2">
+            <input
+              className="sway-field min-w-0 flex-1 tracking-[0.3em]"
+              inputMode="numeric"
+              placeholder="••••••"
+              aria-label="Código de verificación"
+              value={code}
+              onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+            />
+            <button type="button" disabled={busy || code.length !== 6} onClick={() => void confirm()} className="shrink-0 rounded-[0.55rem] bg-[#C17A4A] px-4 text-sm font-medium text-[#16110d] disabled:opacity-40">
+              Confirmar
+            </button>
+          </div>
+        </div>
+      )}
+      <div>
+        <p className="mb-1.5 text-[0.68rem] tracking-[0.1em] text-[#e8eef6]/50">QUIÉN VE TU WHATSAPP</p>
+        <div className="grid grid-cols-2 gap-2">
+          {(['publico', 'miembros'] as const).map((id) => (
+            <button key={id} type="button" disabled={busy} onClick={() => void setVisibility(id)} className={`sway-chip flex-col items-start py-2 text-left ${visibility === id ? 'sway-chip-on' : ''}`}>
+              <span>{WHATSAPP_VISIBILITY_LABELS[id]}</span>
+              <span className="mt-0.5 text-[0.62rem] text-[#e8eef6]/45">{id === 'publico' ? 'Todos, incluso sin cuenta' : 'Usuarios registrados y VIP'}</span>
+            </button>
+          ))}
+        </div>
+        {!verified && <p className="mt-1.5 text-[0.68rem] text-[#e8eef6]/40">Mientras no esté verificado, el botón de WhatsApp sale gris en tu perfil.</p>}
+      </div>
+      {person.whatsapp && (
+        <button type="button" disabled={busy} onClick={() => void remove()} className="text-[0.72rem] text-[#e8eef6]/45 underline-offset-2 hover:underline">
+          Quitar número
+        </button>
+      )}
+      {note && <p className="text-[0.74rem] text-[#e0b08a]">{note}</p>}
+    </div>
+  );
+}
+
+/** Mensaje predefinido (obligatorio): lo recibe quien toca «Pedir información» y quien te escribe por primera vez. */
+function InfoMessageEditor({ person, onSaved }: { person: SwayPerson; onSaved: (profile: SwayPerson) => void }) {
+  const [text, setText] = useState(person.autoReply || '');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const short = text.trim().length < INFO_MESSAGE_MIN;
+  const save = async () => {
+    if (busy || short) return;
+    setBusy(true);
+    setNote('');
+    try {
+      const result = await swayApi.saveListing({ autoReply: text.trim() });
+      onSaved(result.profile);
+      setNote('Mensaje guardado.');
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/85">MENSAJE PREDEFINIDO · OBLIGATORIO</p>
+        <span className="text-[0.66rem] tabular-nums text-[#e8eef6]/40">{text.length}/{INFO_MESSAGE_MAX}</span>
+      </div>
+      <textarea
+        className="sway-field h-24 py-2"
+        maxLength={INFO_MESSAGE_MAX}
+        placeholder="Ej. Hola, gracias por escribir 💋 Te cuento tarifas y disponibilidad por aquí."
+        value={text}
+        onChange={(event) => setText(event.target.value.slice(0, INFO_MESSAGE_MAX))}
+      />
+      <p className="text-[0.68rem] leading-snug text-[#e8eef6]/42">
+        Lo recibe al instante quien toca «Pedir información» (también sin cuenta) y quien te escribe por primera vez.
+      </p>
+      <button type="button" disabled={busy || short} onClick={() => void save()} className="h-10 w-full rounded-[0.6rem] bg-[#C17A4A] text-sm font-medium text-[#16110d] disabled:opacity-40">
+        {busy ? 'Guardando…' : short ? `Mínimo ${INFO_MESSAGE_MIN} caracteres` : 'Guardar mensaje'}
+      </button>
+      {note && <p className="text-[0.74rem] text-[#e0b08a]">{note}</p>}
+    </div>
+  );
+}
+
+/** «En vivo / Mis transmisiones»: hasta LIVE_LINKS_MAX enlaces https. */
+function LiveLinksEditor({ person, onSaved }: { person: SwayPerson; onSaved: (profile: SwayPerson) => void }) {
+  const [rows, setRows] = useState<string[]>(() => {
+    const urls = (person.liveLinks || []).map((link) => link.url);
+    return urls.length > 0 ? urls : [''];
+  });
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    setNote('');
+    try {
+      const result = await swayApi.saveLiveLinks(rows.map((url) => ({ url: url.trim() })).filter((link) => link.url));
+      onSaved(result.profile);
+      setNote('Enlaces guardados.');
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-2">
+      <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/85">EN VIVO · MIS TRANSMISIONES</p>
+      <p className="text-[0.7rem] leading-snug text-[#e8eef6]/45">Enlaces a Chaturbate, Stripchat, CamSoda u otras. Salen como botones en tu perfil.</p>
+      {rows.map((url, index) => (
+        <div key={index} className="flex gap-2">
+          <input
+            className="sway-field min-w-0 flex-1"
+            inputMode="url"
+            placeholder="https://chaturbate.com/tu_usuario"
+            aria-label={`Enlace ${index + 1}`}
+            value={url}
+            onChange={(event) => setRows((list) => list.map((item, i) => (i === index ? event.target.value : item)))}
+          />
+          <button type="button" aria-label="Quitar enlace" onClick={() => setRows((list) => (list.length > 1 ? list.filter((_, i) => i !== index) : ['']))} className="sway-chip shrink-0 px-2.5">
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ))}
+      <div className="flex gap-2">
+        {rows.length < LIVE_LINKS_MAX && (
+          <button type="button" onClick={() => setRows((list) => [...list, ''])} className="sway-chip">
+            <Plus className="mr-1 h-3.5 w-3.5" /> Añadir enlace
+          </button>
+        )}
+        <button type="button" disabled={busy} onClick={() => void save()} className="ml-auto rounded-[0.55rem] bg-[#C17A4A] px-4 text-sm font-medium text-[#16110d] disabled:opacity-40">
+          {busy ? 'Guardando…' : 'Guardar'}
+        </button>
+      </div>
+      {note && <p className="text-[0.74rem] text-[#e0b08a]">{note}</p>}
+    </div>
+  );
+}
+
+/** Perfil público: botones «En vivo» hacia las plataformas que agregó la creadora. */
+function LiveLinksBar({ links }: { links: { label: string; url: string }[] }) {
+  if (links.length === 0) return null;
+  return (
+    <div className="relative z-10 mt-4">
+      <p className="text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/85">EN VIVO</p>
+      <div className="mt-1.5 flex flex-wrap gap-2">
+        {links.map((link) => (
+          <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer nofollow" className="sway-chip gap-1.5">
+            <Play className="h-3 w-3 text-[#C17A4A]" fill="currentColor" strokeWidth={1.2} />
+            {link.label}
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Own model profile: what Explorar shows on her card (type, services, hourly rate). */
-function ModelListingEditor({ person, onSaved }: { person: SwayPerson; onSaved: (profile: SwayPerson) => void }) {
-  const [open, setOpen] = useState(false);
+function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: SwayPerson; onSaved: (profile: SwayPerson) => void; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
   const [listing, setListing] = useState<ModelListingValue>(() => listingFromPerson(person));
   const [services, setServices] = useState<string[]>(person.services || []);
-  const [whatsapp, setWhatsapp] = useState(person.whatsapp || '');
-  const [autoReply, setAutoReply] = useState(person.autoReply || '');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const save = async () => {
@@ -2034,11 +2480,11 @@ function ModelListingEditor({ person, onSaved }: { person: SwayPerson; onSaved: 
     setBusy(true);
     setNote('');
     try {
-      const result = await swayApi.saveListing({ ...listingPayload(listing), services, whatsapp, autoReply });
+      const result = await swayApi.saveListing({ ...listingPayload(listing), services });
       onSaved(result.profile);
       setListing(listingFromPerson(result.profile));
       setNote('Guardado.');
-      setOpen(false);
+      if (!defaultOpen) setOpen(false);
     } catch (err) {
       setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
     } finally {
@@ -2055,55 +2501,19 @@ function ModelListingEditor({ person, onSaved }: { person: SwayPerson; onSaved: 
           </p>
           <p className="mt-0.5 truncate text-[0.74rem] text-[#e6c4a8]/80">{(person.services || []).join(' · ') || 'Sin servicios'}</p>
         </div>
-        <button type="button" onClick={() => setOpen((value) => !value)} className={`sway-chip shrink-0 ${open ? 'sway-chip-on' : ''}`}>
-          {open ? 'Cerrar' : 'Editar'}
-        </button>
+        {!defaultOpen && (
+          <button type="button" onClick={() => setOpen((value) => !value)} className={`sway-chip shrink-0 ${open ? 'sway-chip-on' : ''}`}>
+            {open ? 'Cerrar' : 'Editar'}
+          </button>
+        )}
       </div>
       {open && (
         <div className="mt-4 space-y-4">
           <div>
-            <p className="mb-2 text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">SERVICIOS</p>
-            <div className="flex flex-wrap gap-2">
-              {MODEL_SERVICES.map((service) => {
-                const on = services.includes(service);
-                return (
-                  <button
-                    key={service}
-                    type="button"
-                    onClick={() => setServices((list) => (on ? list.filter((item) => item !== service) : [...list, service]))}
-                    className={`sway-chip ${on ? 'sway-chip-on' : ''}`}
-                  >
-                    {service}
-                  </button>
-                );
-              })}
-            </div>
+            <p className="mb-2 text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">TAGS (SE VEN EN TU TARJETA)</p>
+            <ModelServicesPicker value={services} onChange={setServices} />
           </div>
           <ModelListingFields value={listing} onChange={setListing} />
-          <div>
-            <p className="mb-2 text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">WHATSAPP (SOLO LO VEN USUARIOS VIP)</p>
-            <input
-              className="sway-field"
-              inputMode="tel"
-              placeholder="Ej. 573001234567"
-              value={whatsapp}
-              onChange={(event) => setWhatsapp(event.target.value.replace(/[^\d]/g, '').slice(0, 15))}
-            />
-          </div>
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <p className="text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">RESPUESTA AUTOMÁTICA</p>
-              <span className="text-[0.66rem] text-[#e8eef6]/40">{autoReply.length}/280</span>
-            </div>
-            <textarea
-              className="sway-field h-20 py-2"
-              maxLength={280}
-              placeholder="Ej. Hola, gracias por escribir. Te respondo en un rato 💋"
-              value={autoReply}
-              onChange={(event) => setAutoReply(event.target.value.slice(0, 280))}
-            />
-            <p className="mt-1 text-[0.68rem] text-[#e8eef6]/40">Se envía sola cuando alguien te escribe por primera vez.</p>
-          </div>
           <button type="button" disabled={busy} onClick={() => void save()} className="h-11 w-full rounded-[0.7rem] bg-[#C17A4A] text-sm font-medium text-[#16110d] disabled:opacity-50">
             {busy ? 'Guardando…' : 'Guardar ficha'}
           </button>
@@ -3683,7 +4093,7 @@ function KnowPersonSheet({
           {COMMUNITY_CLAUSE}
         </p>
         <p className="mt-3 text-[0.72rem] leading-relaxed text-[#e8eef6]/50">
-          Esto no es el ✅ oficial. Es una afirmación tuya visible como «Conocido por la comunidad».
+          Esto no es el ✅ oficial. Es una afirmación tuya (solo usuarios VIP) visible como «Verificada por la comunidad».
         </p>
         <label className="mt-4 flex items-start gap-2.5 text-sm text-[#e8eef6]/78">
           <input
@@ -3714,9 +4124,10 @@ function ageRange(person: Pick<SwayPerson, 'ageMin' | 'ageMax'>) {
   return `${person.ageMin}–${person.ageMax} años`;
 }
 
-const AVAILABILITY_LABELS: Record<'hoy' | 'semana' | 'consultar', string> = {
+const AVAILABILITY_LABELS: Record<'hoy' | 'semana' | 'ahora' | 'consultar', string> = {
   hoy: 'Hoy',
   semana: 'Esta semana',
+  ahora: 'Sí, ahora',
   consultar: 'A consultar',
 };
 
@@ -3747,7 +4158,14 @@ function ModelPublicPanel({ person }: { person: SwayPerson }) {
       {(person.services || []).length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {(person.services || []).map((service) => (
-            <span key={service} className="rounded-[0.35rem] border border-[#C17A4A]/35 bg-[#C17A4A]/10 px-2 py-0.5 text-[0.72rem] text-[#e6c4a8]">
+            <span
+              key={service}
+              className={
+                service === SOLO_CONVERSAR
+                  ? 'rounded-[0.35rem] border border-[#C17A4A] bg-[#C17A4A] px-2 py-0.5 text-[0.72rem] font-medium text-[#16110d]'
+                  : 'rounded-[0.35rem] border border-[#C17A4A]/35 bg-[#C17A4A]/10 px-2 py-0.5 text-[0.72rem] text-[#e6c4a8]'
+              }
+            >
               {service}
             </span>
           ))}
@@ -3757,7 +4175,10 @@ function ModelPublicPanel({ person }: { person: SwayPerson }) {
   );
 }
 
-/** Contacto inteligente: VIP → WhatsApp directo; usuario normal → mensaje dentro de la app. */
+/**
+ * Contacto: registrado/VIP → mensaje interno + seguir; fantasma → «Pedir información».
+ * WhatsApp activo solo si la creadora lo verificó y su visibilidad incluye al visitante; si no, botón gris.
+ */
 function ContactActions({
   person,
   viewer,
@@ -3773,7 +4194,6 @@ function ContactActions({
 }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
-  const vip = viewer?.userLevel === 'vip';
   const whatsapp = (person.whatsapp || '').replace(/[^\d]/g, '');
   const following = Boolean(person.followedByMe);
   const toggleFollow = async () => {
@@ -3794,57 +4214,113 @@ function ContactActions({
     if (chatOpen) onChat();
     else setNote('El chat no está disponible con este perfil.');
   };
+  const ghost = viewer?.userLevel === 'fantasma';
+  const [infoReply, setInfoReply] = useState('');
+  const askInfo = async () => {
+    if (busy) return;
+    setBusy(true);
+    setNote('');
+    try {
+      const result = await swayApi.infoRequest(person.id);
+      setInfoReply(result.reply);
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo pedir información.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  // El servidor solo manda el número si está verificado y la visibilidad elegida incluye a este visitante.
+  const whatsappReason = whatsapp
+    ? ''
+    : !person.hasWhatsapp
+      ? 'WhatsApp no activo en este perfil.'
+      : 'WhatsApp solo para miembros de la app. Crea tu cuenta gratis.';
+  const whatsappButton = whatsapp ? (
+    <a
+      href={`https://wa.me/${whatsapp}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="flex h-11 w-full items-center justify-center gap-2 rounded-[0.8rem] border border-[#3ddc84]/45 bg-[#3ddc84]/12 text-[0.9rem] font-medium text-[#c9f5d9]"
+    >
+      <MessageCircle className="h-4 w-4" strokeWidth={1.8} />
+      WhatsApp
+    </a>
+  ) : (
+    <button
+      type="button"
+      disabled
+      aria-disabled="true"
+      title={whatsappReason}
+      className="flex h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-[0.8rem] border border-[#e8eef6]/10 bg-[#e8eef6]/[0.04] text-[0.9rem] text-[#e8eef6]/30"
+    >
+      <MessageCircle className="h-4 w-4" strokeWidth={1.8} />
+      WhatsApp
+    </button>
+  );
+  const infoButton = (primary: boolean) => (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => void askInfo()}
+      className={
+        primary
+          ? 'flex h-12 w-full items-center justify-center gap-2 rounded-[0.8rem] bg-[#C17A4A] text-[0.95rem] font-medium text-[#16110d] shadow-[0_10px_24px_rgba(193,122,74,0.3)] disabled:opacity-60'
+          : 'flex h-11 w-full items-center justify-center gap-2 rounded-[0.8rem] border border-[#C17A4A]/45 text-[0.86rem] text-[#f0c9a6] disabled:opacity-60'
+      }
+    >
+      {primary && <MessageCircle className="h-4 w-4" strokeWidth={1.8} />}
+      {busy ? 'Enviando…' : infoReply ? 'Información pedida' : 'Pedir información'}
+    </button>
+  );
   return (
     <div className="relative z-10 mt-4 space-y-2">
-      <div className="grid grid-cols-[1fr_auto] gap-2">
-        {vip && whatsapp ? (
-          <a
-            href={`https://wa.me/${whatsapp}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex h-12 items-center justify-center gap-2 rounded-[0.8rem] bg-[#C17A4A] text-[0.95rem] font-medium text-[#16110d] shadow-[0_10px_24px_rgba(193,122,74,0.3)]"
-          >
-            <MessageCircle className="h-4 w-4" strokeWidth={1.8} />
-            WhatsApp
-          </a>
-        ) : (
-          <button
-            type="button"
-            onClick={message}
-            className="flex h-12 items-center justify-center gap-2 rounded-[0.8rem] bg-[#C17A4A] text-[0.95rem] font-medium text-[#16110d] shadow-[0_10px_24px_rgba(193,122,74,0.3)]"
-          >
-            <MessageCircle className="h-4 w-4" strokeWidth={1.8} />
-            Enviar mensaje
-          </button>
-        )}
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void toggleFollow()}
-          className={`h-12 rounded-[0.8rem] border px-4 text-[0.88rem] disabled:opacity-50 ${following ? 'border-[#C17A4A]/60 bg-[#C17A4A]/12 text-[#f0c9a6]' : 'border-[#b0947a]/30 text-[#e8eef6]/85'}`}
-        >
-          {following ? 'Siguiendo' : 'Seguir'}
-        </button>
-      </div>
-      {vip && whatsapp && (
-        <button type="button" onClick={message} className="w-full text-center text-[0.74rem] text-[#e8eef6]/50">
-          o escríbele dentro de la app
-        </button>
+      {ghost ? (
+        <>
+          {infoButton(true)}
+          {whatsappButton}
+        </>
+      ) : (
+        <>
+          <div className="grid grid-cols-[1fr_auto] gap-2">
+            <button
+              type="button"
+              onClick={message}
+              className="flex h-12 items-center justify-center gap-2 rounded-[0.8rem] bg-[#C17A4A] text-[0.95rem] font-medium text-[#16110d] shadow-[0_10px_24px_rgba(193,122,74,0.3)]"
+            >
+              <MessageCircle className="h-4 w-4" strokeWidth={1.8} />
+              Enviar mensaje
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void toggleFollow()}
+              className={`h-12 rounded-[0.8rem] border px-4 text-[0.88rem] disabled:opacity-50 ${following ? 'border-[#C17A4A]/60 bg-[#C17A4A]/12 text-[#f0c9a6]' : 'border-[#b0947a]/30 text-[#e8eef6]/85'}`}
+            >
+              {following ? 'Siguiendo' : 'Seguir'}
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {whatsappButton}
+            {infoButton(false)}
+          </div>
+        </>
       )}
-      {vip && !whatsapp && person.hasWhatsapp === false && (
-        <p className="text-center text-[0.7rem] text-[#e8eef6]/40">Esta modelo aún no configuró WhatsApp.</p>
+      {whatsappReason && <p className="text-center text-[0.68rem] text-[#e8eef6]/38">{whatsappReason}</p>}
+      {infoReply && (
+        <div className="rounded-[0.8rem] border border-[#C17A4A]/35 bg-[#C17A4A]/8 px-3.5 py-2.5">
+          <p className="text-[0.6rem] tracking-[0.14em] text-[#C17A4A]/85">{person.alias.toUpperCase()} RESPONDE</p>
+          <p className="mt-1 text-[0.86rem] leading-relaxed text-[#f3ebe3]/90">{infoReply}</p>
+        </div>
       )}
-      {!vip && person.hasWhatsapp && (
-        <p className="text-center text-[0.7rem] text-[#e8eef6]/40">El WhatsApp directo es solo para usuarios VIP.</p>
-      )}
+      {ghost && <p className="text-center text-[0.7rem] text-[#e8eef6]/42">Crea tu cuenta gratis para seguir, comentar, guardar y escribirle.</p>}
       {note && <p className="text-center text-[0.72rem] text-[#e0b08a]">{note}</p>}
     </div>
   );
 }
 
 /** Estadísticas privadas: solo la modelo en su propio perfil. */
-function ModelStatsPanel({ person }: { person: SwayPerson }) {
-  const [open, setOpen] = useState(false);
+function ModelStatsPanel({ person, defaultOpen = false }: { person: SwayPerson; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
   const [stats, setStats] = useState<SwayStats | null>(null);
   const [tab, setTab] = useState<'posts' | 'seguidores' | 'fans'>('posts');
   const [expanded, setExpanded] = useState<number | null>(null);
@@ -3980,10 +4456,15 @@ function ClientProfile({
   onBack,
   onSelf,
   onSettings,
+  onWantPrefs,
   onNotify,
   noticeUnread = 0,
   onChat,
   chatOpen,
+  onOpen,
+  saved = [],
+  onSavedChange,
+  onOverlayChange,
 }: {
   person: SwayPerson;
   mine: boolean;
@@ -3992,15 +4473,26 @@ function ClientProfile({
   onBack?: () => void;
   onSelf: (person: SwayPerson) => void;
   onSettings?: () => void;
+  onWantPrefs?: () => void;
   onNotify?: () => void;
   noticeUnread?: number;
   onChat: () => void;
   chatOpen: boolean;
+  onOpen?: (id: number) => void;
+  saved?: SwayPost[];
+  onSavedChange?: (post: SwayPost) => void;
+  onOverlayChange?: (open: boolean) => void;
 }) {
   const [walletOpen, setWalletOpen] = useState(false);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const level = person.userLevel === 'vip' ? 'vip' : 'registrado';
+  const [section, setSection] = useState<'siguiendo' | 'guardados'>('siguiendo');
+  const [following, setFollowing] = useState<SwayFollowedPerson[] | null>(null);
+  useEffect(() => {
+    if (!mine) return;
+    swayApi.following().then((data) => setFollowing(data.people)).catch(() => setFollowing([]));
+  }, [mine, person.id]);
+  const level = parseUserLevel(person.userLevel);
   const run = async (action: 'block' | 'report' | 'level') => {
     if (busy) return;
     setBusy(true);
@@ -4079,6 +4571,93 @@ function ClientProfile({
           <button type="button" onClick={() => setWalletOpen(true)} className="h-11 w-full rounded-[0.8rem] border border-[#C17A4A]/50 text-sm text-[#f0c9a6]">
             Tokens: {person.tokenBalance ?? 0} · Comprar
           </button>
+          <div className="grid grid-cols-2 gap-2">
+            {onWantPrefs && (
+              <button
+                type="button"
+                onClick={onWantPrefs}
+                className="flex h-auto min-h-11 flex-col items-start justify-center rounded-[0.8rem] border border-[#b0947a]/25 bg-[#16120f]/90 px-3 py-2 text-left"
+              >
+                <span className="text-[0.82rem] text-[#e8eef6]/85">Qué quiero ver</span>
+                <span className="mt-0.5 w-full truncate text-[0.68rem] text-[#C17A4A]">{wantTypesSummary(person.wantTypes)}</span>
+              </button>
+            )}
+            {onSettings && (
+              <button
+                type="button"
+                onClick={onSettings}
+                className={`flex min-h-11 items-center justify-center gap-1.5 rounded-[0.8rem] border border-[#b0947a]/25 bg-[#16120f]/90 text-[0.82rem] text-[#e8eef6]/85 ${onWantPrefs ? '' : 'col-span-2'}`}
+              >
+                <Settings className="h-3.5 w-3.5" strokeWidth={1.6} />
+                Ajustes
+              </button>
+            )}
+          </div>
+          <div className="flex gap-2 pt-2">
+            {([['siguiendo', `Siguiendo${following ? ` · ${following.length}` : ''}`], ['guardados', `Guardados · ${saved.length}`]] as const).map(([id, label]) => (
+              <button key={id} type="button" onClick={() => setSection(id)} className={`sway-chip flex-1 ${section === id ? 'sway-chip-on' : ''}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {section === 'siguiendo' && (
+            following === null ? (
+              <p className="py-4 text-center text-[0.78rem] text-[#e8eef6]/45">Cargando…</p>
+            ) : following.length === 0 ? (
+              <div className="rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-4 py-4 text-center">
+                <p className="text-[0.82rem] text-[#e8eef6]/70">Todavía no sigues a nadie.</p>
+                <p className="mt-1 text-[0.72rem] text-[#e8eef6]/45">Toca «Seguir» en un post o en el perfil de una modelo.</p>
+              </div>
+            ) : (
+              <div className="overflow-hidden rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90">
+                {following.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onOpen?.(item.id)}
+                    className="flex w-full items-center gap-3 border-b border-[#b0947a]/12 px-3 py-2.5 text-left last:border-0"
+                  >
+                    <Face person={item} size="h-11 w-11" ringClass={item.featured ? 'sway-ring ring-2 ring-[#C17A4A]' : 'sway-ring'} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-sway text-[1.02rem] text-[#f3ebe3]">{item.alias}</span>
+                      <span className="mt-0.5 block truncate text-[0.7rem] text-[#e8eef6]/50">
+                        {[item.modelType ? MODEL_TYPE_LABELS[item.modelType] : '', item.city].filter(Boolean).join(' · ')}
+                      </span>
+                    </span>
+                    {item.featured ? (
+                      <span className="shrink-0 text-[0.55rem] tracking-[0.1em] text-[#C17A4A]">DESTACADA</span>
+                    ) : item.online ? (
+                      <span className="inline-flex shrink-0 items-center gap-1 text-[0.55rem] tracking-[0.1em] text-[#9fe3b8]/90">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#3ddc84]" aria-hidden />
+                        ACTIVA
+                      </span>
+                    ) : null}
+                    <ChevronRight className="h-4 w-4 shrink-0 text-[#8aa0bc]/55" />
+                  </button>
+                ))}
+              </div>
+            )
+          )}
+          {section === 'guardados' && (
+            saved.length === 0 ? (
+              <div className="rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-4 py-4 text-center">
+                <p className="text-[0.82rem] text-[#e8eef6]/70">No tienes posts guardados.</p>
+                <p className="mt-1 text-[0.72rem] text-[#e8eef6]/45">Toca «Guardar» en un post para tenerlo aquí.</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {saved.map((post) => (
+                  <PostCard
+                    key={post.id}
+                    post={post}
+                    onChange={(next) => onSavedChange?.(next)}
+                    onOpen={() => onOpen?.(post.author.id)}
+                    onOverlayChange={onOverlayChange}
+                  />
+                ))}
+              </div>
+            )
+          )}
         </div>
       ) : (
         <div className="mt-6 space-y-2">
@@ -4120,6 +4699,7 @@ function ProfileView({
   onNotify,
   noticeUnread = 0,
   onSettings,
+  onWantPrefs,
   onLogout,
 }: {
   id: number;
@@ -4136,6 +4716,7 @@ function ProfileView({
   onNotify?: () => void;
   noticeUnread?: number;
   onSettings?: () => void;
+  onWantPrefs?: () => void;
   onLogout?: () => void;
 }) {
   const [data, setData] = useState<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; saved: SwayPost[]; chatOpen: boolean } | null>(null);
@@ -4175,6 +4756,8 @@ function ProfileView({
   const [fanToggleBusy, setFanToggleBusy] = useState(false);
   const [fanToggleNote, setFanToggleNote] = useState('');
   const [gearMenuOpen, setGearMenuOpen] = useState(false);
+  const [creatorSheet, setCreatorSheet] = useState<'' | 'stats' | 'listing' | 'whatsapp' | 'live'>('');
+  const [gallerySection, setGallerySection] = useState<'todas' | GallerySection>('todas');
   const [historyOpen, setHistoryOpen] = useState(false);
   const [payoutOpen, setPayoutOpen] = useState(false);
   const [tipOpen, setTipOpen] = useState(false);
@@ -4272,8 +4855,13 @@ function ProfileView({
   const pendingInvitesPeople = mine ? (person.pendingInvitesPeople || []) : [];
   const status = person.connectionStatus || (person.connected ? 'connected' : 'none');
   const isModel = person.profileKind === 'modelo';
+  const saveSelf = (next: SwayPerson) => {
+    setData({ ...data, profile: next });
+    onSelf?.(next);
+  };
   const limited = Boolean(!mine && !isModel && (person.limited || status !== 'connected'));
   const galleryTiles = galleryTilesFrom(person, data.posts);
+  const shownGalleryTiles = isModel && gallerySection !== 'todas' ? galleryTiles.filter((tile) => gallerySectionOf(tile) === gallerySection) : galleryTiles;
   const topBars = [...(person.bars || [])].sort((a, b) => b.value - a.value).slice(0, 2);
   const tabs = mine
     ? ([['posts', 'Posts'], ['galeria', 'Galería'], ['eventos', 'Mis eventos'], ['gusta', 'Me gusta'], ['guardados', 'Guardados'], ['conexiones', 'Conexiones']] as const)
@@ -4413,10 +5001,15 @@ function ProfileView({
           onSelf?.(next);
         }}
         onSettings={onSettings}
+        onWantPrefs={onWantPrefs}
         onNotify={onNotify}
         noticeUnread={noticeUnread}
         onChat={onChat}
         chatOpen={data.chatOpen}
+        onOpen={onOpen}
+        saved={savedPosts}
+        onSavedChange={applySavedChange}
+        onOverlayChange={onOverlayChange}
       />
     );
   }
@@ -4494,8 +5087,43 @@ function ProfileView({
           </h1>
           <p className="mt-1.5 text-[0.9rem] tracking-[0.02em] text-[#e8eef6]/62">{person.city} · {age}</p>
           <Checks person={person} />
+          {isModel && (person.online || person.available || mine) && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {person.online && (
+                <span className="inline-flex h-7 items-center gap-1.5 rounded-[0.45rem] border border-[#3ddc84]/35 bg-[#3ddc84]/10 px-2 text-[0.7rem] text-[#9fe3b8]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#3ddc84]" aria-hidden />
+                  En línea
+                </span>
+              )}
+              {mine ? (
+                <HeaderAvailableSwitch
+                  person={person}
+                  onSaved={(next) => {
+                    setData({ ...data, profile: next });
+                    onSelf?.(next);
+                  }}
+                />
+              ) : (
+                person.available && (
+                  <span className="inline-flex h-7 items-center gap-1.5 rounded-[0.45rem] border border-[#C17A4A]/45 bg-[#C17A4A]/12 px-2 text-[0.7rem] text-[#f0c9a6]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#f0c9a6]" aria-hidden />
+                    Disponible
+                  </span>
+                )
+              )}
+            </div>
+          )}
         </div>
       </div>
+
+      {isModel && mine && (
+        <div className="relative z-10 mt-4">
+          <BioLine bio={person.bio} onSaved={(next) => { setData({ ...data, profile: next }); onSelf?.(next); }} />
+        </div>
+      )}
+      {isModel && !mine && person.bio && (
+        <p className="relative z-10 mt-4 whitespace-pre-line text-[0.92rem] leading-relaxed text-[#e8eef6]/78">{person.bio}</p>
+      )}
 
       {isModel && <ModelPublicPanel person={person} />}
 
@@ -4509,20 +5137,21 @@ function ProfileView({
         />
       )}
 
-      {isModel && mine && <ModelStatsPanel person={person} />}
+      {isModel && <LiveLinksBar links={person.liveLinks || []} />}
 
-      {mine && (
-        <PlanSeekControl
-          person={person}
-          onSaved={(next) => {
-            setData({ ...data, profile: next });
-            onSelf?.(next);
-          }}
-        />
+      {isModel && mine && !person.whatsappVerified && (
+        <button
+          type="button"
+          onClick={() => setCreatorSheet('whatsapp')}
+          className="relative z-10 mt-4 flex w-full items-center justify-between gap-3 rounded-[0.8rem] border border-dashed border-[#C17A4A]/40 px-3.5 py-2.5 text-left"
+        >
+          <span className="text-[0.8rem] text-[#e8eef6]/70">Verifica tu WhatsApp para activar el botón en tu perfil.</span>
+          <span className="shrink-0 text-[0.74rem] text-[#C17A4A]">Configurar</span>
+        </button>
       )}
 
-      {mine && person.profileKind === 'modelo' && (
-        <ModelListingEditor
+      {mine && !isModel && (
+        <PlanSeekControl
           person={person}
           onSaved={(next) => {
             setData({ ...data, profile: next });
@@ -4911,7 +5540,7 @@ function ProfileView({
             >
               Quitar mi afirmación de comunidad
             </button>
-          ) : (
+          ) : viewer?.userLevel === 'vip' ? (
             <button
               type="button"
               onClick={() => setKnowOpen(true)}
@@ -4920,6 +5549,8 @@ function ProfileView({
               <Users className="h-3.5 w-3.5" strokeWidth={1.4} />
               La conozco en persona
             </button>
+          ) : (
+            <p className="text-center text-[0.7rem] text-[#e8eef6]/40">Solo los usuarios VIP pueden dar la verificación de comunidad.</p>
           )}
         </div>
       )}
@@ -5001,13 +5632,15 @@ function ProfileView({
           {!limited && person.reason && <AffinityReason text={person.reason} />}
         </section>
       )}
-      <div className="relative mt-4">
-        {mine ? (
-          <BioLine bio={person.bio} onSaved={(next) => { setData({ ...data, profile: next }); onSelf?.(next); }} />
-        ) : (
-          !limited && person.bio && <p className="text-sm leading-relaxed text-[#e8eef6]/75">{person.bio}</p>
-        )}
-      </div>
+      {!isModel && (
+        <div className="relative mt-4">
+          {mine ? (
+            <BioLine bio={person.bio} onSaved={(next) => { setData({ ...data, profile: next }); onSelf?.(next); }} />
+          ) : (
+            !limited && person.bio && <p className="text-sm leading-relaxed text-[#e8eef6]/75">{person.bio}</p>
+          )}
+        </div>
+      )}
       {!limited && !isModel && <TasteTags person={person} showInterests={Boolean(mine)} />}
       {limited && (
         <div className="sway-card relative mt-5 rounded-[1.15rem] px-4 py-4 text-center">
@@ -5112,10 +5745,32 @@ function ProfileView({
               Añadir a galería
             </button>
           )}
+          {isModel && galleryTiles.length > 0 && (
+            <div className="mb-3 flex gap-1.5" role="tablist" aria-label="Secciones de la galería">
+              {([
+                ['todas', 'Todas'],
+                ['publicas', 'Públicas'],
+                ['fans', 'Para fans'],
+                ['exclusivos', 'Exclusivos'],
+              ] as const).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={gallerySection === id}
+                  onClick={() => setGallerySection(id)}
+                  className={`sway-chip text-[0.74rem] ${gallerySection === id ? 'sway-chip-on' : ''}`}
+                >
+                  {label}
+                  <span className="ml-1 tabular-nums text-[#e8eef6]/45">{galleryTiles.filter((tile) => gallerySectionOf(tile) === id || id === 'todas').length}</span>
+                </button>
+              ))}
+            </div>
+          )}
           {person.galleryOpen || mine ? (
-            galleryTiles.length > 0 ? (
+            shownGalleryTiles.length > 0 ? (
               <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
-                {galleryTiles.map((tile) => (
+                {shownGalleryTiles.map((tile) => (
                   <button
                     key={tile.key}
                     type="button"
@@ -5189,6 +5844,8 @@ function ProfileView({
                   </button>
                 ))}
               </div>
+            ) : galleryTiles.length > 0 ? (
+              <p className="rounded-[0.8rem] border border-[#b0947a]/15 px-4 py-6 text-center text-[0.82rem] text-[#e8eef6]/45">Nada en esta sección todavía.</p>
             ) : (
               <EmptyPublish
                 title="La galería está vacía"
@@ -5406,6 +6063,34 @@ function ProfileView({
                     </button>
                   </div>
                   <div className="mt-4 space-y-2">
+                    {isModel && (
+                      <>
+                        <p className="pt-1 text-[0.62rem] tracking-[0.16em] text-[#C17A4A]/85">MI PERFIL DE CREADORA</p>
+                        {([
+                          ['stats', 'Estadísticas', 'Seguidores, fans y posts'],
+                          ['listing', 'Tags, tarifa y estado', 'Lo que se ve en tu ficha'],
+                          ['whatsapp', 'WhatsApp y Pedir información', person.whatsappVerified ? 'WhatsApp verificado' : 'WhatsApp sin verificar'],
+                          ['live', 'En vivo', `${(person.liveLinks || []).length} enlace(s)`],
+                        ] as const).map(([id, label, hint]) => (
+                          <button
+                            key={id}
+                            type="button"
+                            onClick={() => {
+                              setGearMenuOpen(false);
+                              setCreatorSheet(id);
+                            }}
+                            className="flex w-full items-center justify-between rounded-xl border border-[#C17A4A]/28 bg-[#0a182e]/75 px-4 py-2.5 text-left text-sm text-[#e8eef6] hover:border-[#C17A4A]/60"
+                          >
+                            <span className="min-w-0">
+                              <span className="block">{label}</span>
+                              <span className="block text-[0.68rem] text-[#e8eef6]/45">{hint}</span>
+                            </span>
+                            <ChevronRight className="h-4 w-4 shrink-0 text-[#e8eef6]/45" />
+                          </button>
+                        ))}
+                        <p className="pt-2 text-[0.62rem] tracking-[0.16em] text-[#e8eef6]/40">CUENTA</p>
+                      </>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -5469,6 +6154,42 @@ function ProfileView({
               document.body
             )
           : null)}
+      {creatorSheet && mine && isModel && (
+        <CreatorSheet
+          kicker="AJUSTES DE CREADORA"
+          title={
+            creatorSheet === 'stats'
+              ? 'Estadísticas'
+              : creatorSheet === 'listing'
+                ? 'Tags, tarifa y estado'
+                : creatorSheet === 'whatsapp'
+                  ? 'WhatsApp y Pedir información'
+                  : 'En vivo'
+          }
+          onClose={() => setCreatorSheet('')}
+        >
+          {creatorSheet === 'stats' && <ModelStatsPanel person={person} defaultOpen />}
+          {creatorSheet === 'listing' && (
+            <>
+              <ModelListingEditor person={person} onSaved={saveSelf} defaultOpen />
+              <ModelStatusToggles person={person} onSaved={saveSelf} />
+              <PlanSeekControl person={person} onSaved={saveSelf} />
+            </>
+          )}
+          {creatorSheet === 'whatsapp' && (
+            <div className="space-y-6 pt-4">
+              <WhatsappSettings person={person} onSaved={saveSelf} />
+              <div className="h-px bg-[#b0947a]/15" />
+              <InfoMessageEditor person={person} onSaved={saveSelf} />
+            </div>
+          )}
+          {creatorSheet === 'live' && (
+            <div className="pt-4">
+              <LiveLinksEditor person={person} onSaved={saveSelf} />
+            </div>
+          )}
+        </CreatorSheet>
+      )}
       {historyOpen && mine && <TokenHistoryModal onClose={() => setHistoryOpen(false)} />}
       {payoutOpen && mine && (
         <PayoutSettingsModal
@@ -5655,6 +6376,12 @@ type GalleryTile = {
   previewUrl?: string;
   locked?: boolean;
 };
+
+type GallerySection = 'publicas' | 'fans' | 'exclusivos';
+
+function gallerySectionOf(tile: GalleryTile): GallerySection {
+  return tile.exclusive ? 'exclusivos' : tile.fans ? 'fans' : 'publicas';
+}
 
 function galleryTilesFrom(person: SwayPerson, posts: SwayPost[]): GalleryTile[] {
   const tiles: GalleryTile[] = [];
@@ -6685,6 +7412,94 @@ function NotifyBell({ unread, onClick }: { unread: number; onClick: () => void }
   );
 }
 
+function wantTypesSummary(types: SwayModelType[] | undefined) {
+  if (!types?.length || types.length === MODEL_TYPES.length) return 'Todas';
+  return MODEL_TYPES.filter((type) => types.includes(type)).map((type) => WANT_TYPE_LABELS[type]).join(' · ');
+}
+
+/** «Qué quiero ver»: Todas + Mujeres / Hombres / Parejas / Trans (multi-selección). */
+function WantTypesPicker({ value, onChange }: { value: SwayModelType[]; onChange: (next: SwayModelType[]) => void }) {
+  const all = value.length === MODEL_TYPES.length;
+  const toggle = (type: SwayModelType) => {
+    if (value.includes(type)) onChange(value.filter((item) => item !== type));
+    else onChange(MODEL_TYPES.filter((item) => item === type || value.includes(item)));
+  };
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <button
+        type="button"
+        onClick={() => onChange(all ? [] : [...MODEL_TYPES])}
+        aria-pressed={all}
+        className={`sway-chip col-span-2 h-11 text-[0.9rem] ${all ? 'sway-chip-on' : ''}`}
+      >
+        {all && <Check className="mr-1.5 h-3.5 w-3.5" strokeWidth={2} />}
+        Todas
+      </button>
+      {MODEL_TYPES.map((type) => {
+        const on = value.includes(type);
+        return (
+          <button
+            key={type}
+            type="button"
+            onClick={() => toggle(type)}
+            aria-pressed={on}
+            className={`sway-chip h-11 text-[0.9rem] ${on ? 'sway-chip-on' : ''}`}
+          >
+            {on && <Check className="mr-1.5 h-3.5 w-3.5" strokeWidth={2} />}
+            {WANT_TYPE_LABELS[type]}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Primera vez en la app: elegir qué tipos de perfiles se muestran en Inicio. */
+function WantTypesGate({ onSaved }: { onSaved: (profile: SwayPerson) => void }) {
+  const [picked, setPicked] = useState<SwayModelType[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const save = async () => {
+    if (picked.length === 0) {
+      setNote('Elige al menos una opción.');
+      return;
+    }
+    setBusy(true);
+    setNote('');
+    try {
+      const result = await swayApi.savePreferences(picked);
+      onSaved(result.profile);
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="absolute inset-0 z-[60] flex items-end justify-center bg-[#0c0c0c]/70 px-4 pb-8 backdrop-blur-[3px]" role="dialog" aria-modal="true" aria-labelledby="want-types-title">
+      <div className="w-full rounded-[1rem] border border-[#b0947a]/22 bg-[#16120f] px-5 py-6 shadow-[0_24px_60px_rgba(0,0,0,0.5)]">
+        <p className="text-[0.64rem] tracking-[0.18em] text-[#C17A4A]">PREFERENCIAS</p>
+        <h2 id="want-types-title" className="mt-1.5 font-sway text-[1.75rem] leading-tight text-[#f3ebe3]">Qué quiero ver</h2>
+        <p className="mt-2 text-[0.8rem] leading-relaxed text-[#e8eef6]/58">
+          Elige qué perfiles quieres en tu Inicio. Puedes marcar varios y cambiarlo cuando quieras en Ajustes.
+        </p>
+        <div className="mt-5">
+          <WantTypesPicker value={picked} onChange={setPicked} />
+        </div>
+        {note && <p className="mt-3 text-[0.78rem] text-[#e0b08a]">{note}</p>}
+        <button
+          type="button"
+          disabled={busy || picked.length === 0}
+          onClick={() => void save()}
+          className="mt-5 flex h-12 w-full items-center justify-center rounded-[0.8rem] bg-[#C17A4A] text-[0.95rem] font-medium text-[#16110d] disabled:opacity-45"
+        >
+          {busy ? 'Guardando…' : 'Continuar'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function Feed({
   mode,
   viewer,
@@ -6723,8 +7538,9 @@ function Feed({
       setPosts(next);
       setEvents(data.events || []);
     });
-  useEffect(() => { load().catch(() => undefined); }, [tab, mode]);
-  useEffect(() => { swayApi.strip().then((data) => setStrip(data.people)).catch(() => undefined); }, []);
+  const wantKey = (viewer?.wantTypes || []).join(',');
+  useEffect(() => { load().catch(() => undefined); }, [tab, mode, wantKey]);
+  useEffect(() => { swayApi.strip().then((data) => setStrip(data.people)).catch(() => undefined); }, [wantKey]);
   useEffect(() => {
     onOverlayChange?.(eventSheet || mediaViewerOpen);
     return () => onOverlayChange?.(false);
@@ -6817,10 +7633,13 @@ function Feed({
           className="mt-5 flex w-full items-center gap-3 rounded-[1.15rem] border border-[#8aa0bc]/22 bg-[#1c1816]/45 px-4 py-3.5 text-left transition-colors hover:border-[#C17A4A]/35"
         >
           <span className="min-w-0 flex-1">
-            <span className="block text-[0.95rem] text-[#e8eef6]/55">Un post corto…</span>
-            <span className="mt-1 block text-[0.68rem] tracking-[0.04em] text-[#e8eef6]/32">
-              {viewer?.profileKind === 'cliente' ? `Publicar cuesta ${CLIENT_POST_TOKENS} tokens` : POST_LIMIT_HINT}
-            </span>
+            <span className="block text-[0.95rem] text-[#e8eef6]/55">¿Qué estás pensando?</span>
+            <span className="mt-1 block text-[0.68rem] tracking-[0.04em] text-[#e8eef6]/32">{POST_LIMIT_HINT}</span>
+            {viewer?.profileKind === 'cliente' && (
+              <span className="mt-0.5 block text-[0.66rem] tracking-[0.04em] text-[#C17A4A]/70">
+                Publicar cuesta {CLIENT_POST_TOKENS} tokens
+              </span>
+            )}
           </span>
           <span className="shrink-0 rounded-xl border border-[#C17A4A]/40 bg-[#C17A4A]/12 px-3 py-2 text-[0.72rem] tracking-[0.08em] text-[#C17A4A]">
             Abrir
@@ -6901,7 +7720,9 @@ function Feed({
             hint={
               tab === 'siguiendo'
                 ? 'Sigue a modelos desde su post o su perfil y sus publicaciones llegan aquí.'
-                : onCompose
+                : (viewer?.wantTypes?.length || MODEL_TYPES.length) < MODEL_TYPES.length
+                  ? `Estás viendo: ${wantTypesSummary(viewer?.wantTypes)}. Puedes ampliarlo en Ajustes › Qué quiero ver.`
+                  : onCompose
                   ? 'Sé la primera en publicar algo.'
                   : 'Cuando las modelos publiquen, lo verás aquí.'
             }
@@ -7355,7 +8176,7 @@ function PostCard({
           className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 ${post.mine === 'like' ? 'text-[#C17A4A]' : ''}`}
         >
           <ThumbsUp className="h-3.5 w-3.5" strokeWidth={1.4} />
-          Me gusta{own && typeof post.likes === 'number' ? ` · ${post.likes}` : ''}
+          Me gusta{typeof post.likes === 'number' ? ` · ${post.likes}` : ''}
         </button>
         <button
           type="button"
@@ -9303,7 +10124,10 @@ function Inbox({ onOpen, onNotify, noticeUnread = 0 }: { onOpen: (id: number) =>
                 >
                   <span className="truncate">{thread.alias}</span>
                   {thread.online && (
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-[#3ddc84]" title="Activo" aria-label="Activo" />
+                    <span className="inline-flex shrink-0 items-center gap-1 font-sans text-[0.6rem] tracking-[0.04em] text-[#9fe3b8]" title="En línea">
+                      <span className="h-2 w-2 rounded-full bg-[#3ddc84]" aria-hidden />
+                      En línea
+                    </span>
                   )}
                   {thread.muted ? <span className="shrink-0 text-[0.62rem] tracking-[0.04em] text-[#e8eef6]/40">Silenciada</span> : null}
                 </button>
@@ -9400,6 +10224,7 @@ type SettingsPanel =
   | 'password'
   | 'notify'
   | 'privacy'
+  | 'want'
   | 'terms'
   | 'privacy-policy'
   | 'sensitive'
@@ -9410,16 +10235,21 @@ type SettingsPanel =
 
 function SettingsScreen({
   person,
+  initialPanel = 'home',
   onClose,
   onProfile,
   onLogout,
 }: {
   person: SwayPerson;
+  initialPanel?: SettingsPanel;
   onClose: () => void;
   onProfile: (person: SwayPerson) => void;
   onLogout: () => void;
 }) {
-  const [panel, setPanel] = useState<SettingsPanel>('home');
+  const [panel, setPanel] = useState<SettingsPanel>(initialPanel);
+  const [wantTypes, setWantTypes] = useState<SwayModelType[]>(() =>
+    person.wantTypes?.length ? person.wantTypes : [...MODEL_TYPES]
+  );
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -9569,6 +10399,25 @@ function SettingsScreen({
     }
   };
 
+  const saveWantTypes = async () => {
+    setNote('');
+    if (wantTypes.length === 0) {
+      setNote('Elige al menos una opción.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await swayApi.savePreferences(wantTypes);
+      onProfile(result.profile);
+      setNote('Preferencias guardadas. Tu Inicio ya muestra lo que elegiste.');
+      setPanel('home');
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const allVisible = visibleTo.length === VISIBILITY_OPTIONS.length;
   const toggleVisible = (id: SeekGender) => {
     if (visibleTo.includes(id)) {
@@ -9625,7 +10474,7 @@ function SettingsScreen({
       <div className="flex items-center justify-between px-5 pt-5">
         <div>
           <h2 className="font-sway text-[2.2rem] leading-none tracking-[0.02em] text-[#e8eef6]">
-            {panel === 'home' ? 'Configuración' : 'Cuenta'}
+            {panel === 'home' ? 'Configuración' : panel === 'want' ? 'Preferencias' : 'Cuenta'}
           </h2>
           {panel === 'home' && (
             <p className="mt-1.5 text-sm text-[#e8eef6]/48">Gestiona tu cuenta y preferencias.</p>
@@ -9639,6 +10488,9 @@ function SettingsScreen({
       <div className="mt-3 flex-1 space-y-2 overflow-y-auto px-5 pb-8">
         {panel === 'home' && (
           <>
+            <Section title="QUÉ QUIERO VER">
+              <Row label="Qué quiero ver" value={wantTypesSummary(person.wantTypes)} onClick={() => openPanel('want')} />
+            </Section>
             <Section title="CUENTA">
               <Row label="Cambiar nick" value={person.alias} onClick={() => openPanel('nick')} />
               <Row label="Cambiar correo" value={email || '—'} onClick={() => openPanel('email')} />
@@ -9833,6 +10685,25 @@ function SettingsScreen({
               Controla si quieres recibir avisos de la sala en este dispositivo.
             </p>
             {note && <p className="text-[0.82rem] text-[#a8c0e0]">{note}</p>}
+          </div>
+        )}
+
+        {panel === 'want' && (
+          <div className="space-y-3">
+            <Back title="Qué quiero ver" />
+            <p className="text-[0.82rem] leading-relaxed text-[#e8eef6]/55">
+              Elige qué perfiles aparecen en tu Inicio: posts de Para ti, Siguiendo y Top, y el carrusel de Destacadas y Activas.
+            </p>
+            <WantTypesPicker value={wantTypes} onChange={setWantTypes} />
+            {note && <p className="text-[0.82rem] text-[#a8c0e0]">{note}</p>}
+            <button
+              type="button"
+              disabled={busy || wantTypes.length === 0}
+              onClick={() => void saveWantTypes()}
+              className="sway-select sway-select-on flex h-11 w-full items-center justify-center disabled:opacity-50"
+            >
+              {busy ? 'Guardando…' : 'Guardar preferencias'}
+            </button>
           </div>
         )}
 

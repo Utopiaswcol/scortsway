@@ -26,13 +26,29 @@ export interface SwayPerson {
   /** Modelo: public follower count (feed follows). Null for clientes. */
   followerCount?: number | null;
   followedByMe?: boolean;
-  /** Modelo: Hoy / Esta semana (Busca plan activo) or A consultar. */
-  availability?: 'hoy' | 'semana' | 'consultar' | null;
+  /** Modelo: Hoy / Esta semana (Busca plan activo), Ahora (interruptor Disponible) or A consultar. */
+  availability?: 'hoy' | 'semana' | 'ahora' | 'consultar' | null;
+  /** Modelo marked available for services (toggle or active Busca plan). */
+  available?: boolean;
+  /** Owner-only switches: «En línea» (combined with real activity) and «Disponible». */
+  onlineToggle?: boolean;
+  availableToggle?: boolean;
+  /** Modelo has a predefined automatic reply (used by «Pedir información»). */
+  hasAutoReply?: boolean;
+  /** Modelo: who may see her verified WhatsApp. */
+  whatsappVisibility?: 'publico' | 'miembros' | null;
+  /** Owner-only: saved number confirmed with the code / still waiting for it. */
+  whatsappVerified?: boolean;
+  whatsappPending?: boolean;
+  /** Modelo «En vivo / Mis transmisiones» links (https). */
+  liveLinks?: { label: string; url: string }[];
   /** Filled only for VIP visitors and the owner. */
   whatsapp?: string;
   hasWhatsapp?: boolean;
   /** Owner-only: automatic reply to a first message. */
   autoReply?: string;
+  /** Owner-only «Qué quiero ver». Empty = not chosen yet (shows everything). */
+  wantTypes?: SwayModelType[];
   profileType: SwayProfileType;
   coupleComposition?: SwayCoupleComposition;
   quizDone: boolean;
@@ -129,6 +145,19 @@ export interface SwayWallet {
   packs?: SwayTokenPack[];
   transactions?: { id: number; kind: string; tokens: number; usdAmount: number; peerId?: number | null; note: string; createdAt: string }[];
   payouts?: { id: number; tokens: number; usdAmount: number; status: string; createdAt: string }[];
+}
+
+export interface SwayFollowedPerson {
+  id: number;
+  alias: string;
+  photo: string;
+  city: string;
+  profileKind: SwayProfileKind;
+  modelType: SwayModelType | null;
+  featured: boolean;
+  online: boolean;
+  verifiedApp: boolean;
+  followedAt: string;
 }
 
 export interface SwayPostMedia {
@@ -370,7 +399,21 @@ export const swayApi = {
   saveListing: (body: { modelType?: SwayModelType; services?: string[]; rateMin?: number; rateMax?: number; rateOnRequest?: boolean; whatsapp?: string; autoReply?: string }) =>
     call<{ profile: SwayPerson }>('/api/sway/listing', { method: 'POST', body: JSON.stringify(body) }),
   stats: () => call<SwayStats>('/api/sway/stats'),
-  chooseAccess: (as: 'creador' | 'usuario' | 'super', level?: 'registrado' | 'vip') =>
+  setStatus: (body: { online?: boolean; available?: boolean }) =>
+    call<{ profile: SwayPerson }>('/api/sway/status', { method: 'POST', body: JSON.stringify(body) }),
+  whatsappStart: (number: string) =>
+    call<{ ok: boolean; number: string; expiresAt: string; devCode?: string; profile: SwayPerson }>('/api/sway/whatsapp/start', { method: 'POST', body: JSON.stringify({ number }) }),
+  whatsappConfirm: (code: string) =>
+    call<{ ok: boolean; profile: SwayPerson }>('/api/sway/whatsapp/confirm', { method: 'POST', body: JSON.stringify({ code }) }),
+  whatsappSettings: (body: { visibility?: 'publico' | 'miembros'; remove?: boolean }) =>
+    call<{ profile: SwayPerson }>('/api/sway/whatsapp/settings', { method: 'POST', body: JSON.stringify(body) }),
+  saveLiveLinks: (links: { label?: string; url: string }[]) =>
+    call<{ profile: SwayPerson }>('/api/sway/live-links', { method: 'POST', body: JSON.stringify({ links }) }),
+  infoRequest: (id: number) =>
+    call<{ ok: boolean; already: boolean; reply: string }>(`/api/sway/info-request/${id}`, { method: 'POST', body: '{}' }),
+  guest: () =>
+    call<{ token: string; profile: SwayPerson; canSuper: boolean }>('/api/sway/guest', { method: 'POST', body: '{}' }),
+  chooseAccess: (as: 'creador' | 'usuario' | 'super', level?: 'fantasma' | 'registrado' | 'vip') =>
     call<{ profile: SwayPerson; mode: 'user' | 'super'; access: string }>('/api/sway/access', { method: 'POST', body: JSON.stringify({ as, level }) }),
   setPlan: (mode: '' | 'hoy' | 'semana') =>
     call<{ profile: SwayPerson }>('/api/sway/plan', { method: 'POST', body: JSON.stringify({ mode }) }),
@@ -546,6 +589,9 @@ export const swayApi = {
   react: (id: number, kind: 'like' | 'dislike') =>
     call<{ post: SwayPost }>(`/api/sway/posts/${id}/react`, { method: 'POST', body: JSON.stringify({ kind }) }),
   saved: () => call<{ posts: SwayPost[] }>('/api/sway/saved'),
+  savePreferences: (wantTypes: SwayModelType[]) =>
+    call<{ profile: SwayPerson }>('/api/sway/preferences', { method: 'POST', body: JSON.stringify({ wantTypes }) }),
+  following: () => call<{ people: SwayFollowedPerson[] }>('/api/sway/following'),
   savePost: (id: number) => call<{ post: SwayPost }>(`/api/sway/posts/${id}/save`, { method: 'POST', body: '{}' }),
   unsavePost: (id: number) => call<{ post: SwayPost }>(`/api/sway/posts/${id}/save`, { method: 'DELETE' }),
   comment: (id: number, body: string, replyTo?: number) =>

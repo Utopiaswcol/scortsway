@@ -1,5 +1,73 @@
-import React from 'react';
-import { MODEL_TYPES, MODEL_TYPE_LABELS, RATE_MAX, rateLabel, type ModelType } from '../sway/services';
+import React, { useState } from 'react';
+import {
+  MAX_SERVICE_TAGS,
+  MODEL_SERVICES,
+  MODEL_TYPES,
+  MODEL_TYPE_LABELS,
+  RATE_MAX,
+  SOLO_CONVERSAR,
+  SOLO_CONVERSAR_NOTICE,
+  rateLabel,
+  toggleModelService,
+  type ModelType,
+} from '../sway/services';
+
+/**
+ * Service tags a model shows in Explorar. «Solo conversar» is exclusive: picking it clears and disables the rest.
+ * Same rules as the server (normalizeModelServices).
+ */
+export function ModelServicesPicker({
+  value,
+  onChange,
+  centered = false,
+  onTap,
+}: {
+  value: string[];
+  onChange: (next: string[]) => void;
+  centered?: boolean;
+  onTap?: () => void;
+}) {
+  const [notice, setNotice] = useState(false);
+  const solo = value.includes(SOLO_CONVERSAR);
+  const full = !solo && value.length >= MAX_SERVICE_TAGS;
+  return (
+    <div className="w-full">
+      <div className={`flex flex-wrap gap-2 ${centered ? 'justify-center' : ''}`}>
+        {MODEL_SERVICES.map((service) => {
+          const on = value.includes(service);
+          const isSolo = service === SOLO_CONVERSAR;
+          const locked = !on && ((solo && !isSolo) || (full && !isSolo));
+          return (
+            <button
+              key={service}
+              type="button"
+              disabled={locked}
+              aria-pressed={on}
+              onClick={() => {
+                onTap?.();
+                if (isSolo && !on) setNotice(true);
+                if (isSolo && on) setNotice(false);
+                onChange(toggleModelService(value, service));
+              }}
+              className={`sway-chip ${on ? 'sway-chip-on' : ''}`}
+            >
+              {service}
+            </button>
+          );
+        })}
+      </div>
+      {(solo || notice) ? (
+        <p className={`mt-2 rounded-[0.45rem] border border-[#C17A4A]/45 bg-[#C17A4A]/10 px-2.5 py-1.5 text-[0.72rem] leading-snug text-[#f0c9a6] ${centered ? 'text-center' : ''}`} role="status">
+          {SOLO_CONVERSAR_NOTICE}
+        </p>
+      ) : (
+        <p className={`mt-1.5 text-[0.68rem] text-[#e8eef6]/40 ${centered ? 'text-center' : ''}`}>
+          Hasta {MAX_SERVICE_TAGS} tags · {value.length}/{MAX_SERVICE_TAGS}
+        </p>
+      )}
+    </div>
+  );
+}
 
 export interface ModelListingValue {
   modelType: ModelType;
@@ -45,7 +113,13 @@ export function ModelListingFields({
       </div>
       <div>
         <p className={heading}>TARIFA POR HORA</p>
-        <div className={`flex flex-wrap items-center gap-2 ${centered ? 'justify-center' : ''}`}>
+        <RateRangeSlider
+          disabled={value.rateOnRequest}
+          min={Number(value.rateMin) || 0}
+          max={Number(value.rateMax) || Number(value.rateMin) || 0}
+          onChange={(lo, hi) => set({ rateMin: String(lo), rateMax: String(hi), rateOnRequest: false })}
+        />
+        <div className={`mt-2 flex flex-wrap items-center gap-2 ${centered ? 'justify-center' : ''}`}>
           <label className={`sway-chip flex items-center gap-1.5 px-2.5 py-1.5 ${value.rateOnRequest ? 'opacity-40' : ''}`}>
             <span className="text-[0.68rem] text-[#e8eef6]/55">DESDE $</span>
             <input
@@ -77,8 +151,56 @@ export function ModelListingFields({
           </button>
         </div>
         <p className={`mt-1.5 text-[0.72rem] text-[#e8eef6]/45 ${centered ? 'text-center' : ''}`}>
-          En tu tarjeta: <span className="text-[#f0c9a6]">{preview}</span>
+          En tu perfil: <span className="text-[#f0c9a6]">{preview}</span>
         </p>
+      </div>
+    </div>
+  );
+}
+
+const RATE_SLIDER_FLOOR = 20;
+const RATE_SLIDER_CEIL = 1000;
+const RATE_SLIDER_STEP = 10;
+
+/** Doble deslizador min–max; valores fuera del rango del slider se escriben en los campos. */
+function RateRangeSlider({ min, max, disabled, onChange }: { min: number; max: number; disabled: boolean; onChange: (min: number, max: number) => void }) {
+  const clamp = (n: number) => Math.min(RATE_SLIDER_CEIL, Math.max(RATE_SLIDER_FLOOR, n));
+  const lo = clamp(min || 100);
+  const hi = Math.max(clamp(max || 200), lo);
+  const span = RATE_SLIDER_CEIL - RATE_SLIDER_FLOOR;
+  const left = ((lo - RATE_SLIDER_FLOOR) / span) * 100;
+  const right = ((hi - RATE_SLIDER_FLOOR) / span) * 100;
+  return (
+    <div className={disabled ? 'pointer-events-none opacity-35' : ''} aria-disabled={disabled}>
+      <div className="sway-range">
+        <div className="sway-range-track" />
+        <div className="sway-range-fill" style={{ left: `${left}%`, right: `${100 - right}%` }} />
+        <input
+          type="range"
+          min={RATE_SLIDER_FLOOR}
+          max={RATE_SLIDER_CEIL}
+          step={RATE_SLIDER_STEP}
+          value={lo}
+          disabled={disabled}
+          aria-label="Tarifa mínima por hora"
+          style={{ zIndex: lo >= RATE_SLIDER_CEIL - RATE_SLIDER_STEP ? 3 : 2 }}
+          onChange={(event) => onChange(Math.min(Number(event.target.value), hi), hi)}
+        />
+        <input
+          type="range"
+          min={RATE_SLIDER_FLOOR}
+          max={RATE_SLIDER_CEIL}
+          step={RATE_SLIDER_STEP}
+          value={hi}
+          disabled={disabled}
+          aria-label="Tarifa máxima por hora"
+          style={{ zIndex: 2 }}
+          onChange={(event) => onChange(lo, Math.max(Number(event.target.value), lo))}
+        />
+      </div>
+      <div className="flex justify-between text-[0.6rem] text-[#e8eef6]/32">
+        <span>${RATE_SLIDER_FLOOR}</span>
+        <span>${RATE_SLIDER_CEIL}+</span>
       </div>
     </div>
   );
