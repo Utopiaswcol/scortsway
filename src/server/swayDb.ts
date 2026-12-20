@@ -370,7 +370,35 @@ function db() {
   `);
   migrate();
   seed();
+  topUpDemoTags();
   return database;
+}
+
+/**
+ * Demo accounts only: models without their 4 main tags get them completed, plus secondary tags and a sample
+ * schedule. Runs on every boot (fresh databases are seeded after migrate); models already at 4 are untouched.
+ */
+function topUpDemoTags() {
+  const demos = db().prepare(`SELECT p.id, p.services, p.services_extra, p.schedule FROM profiles p JOIN users u ON u.id = p.id
+    WHERE p.profile_kind = 'modelo' AND u.email LIKE '%@sway.demo'`).all() as { id: number; services: string; services_extra: string; schedule: string }[];
+  const pool: string[] = ['Cena', 'Acompañamiento', 'Masaje', 'Soft', 'Full', 'Videollamada', 'Viajes', 'Hoteles', 'Sitio propio', 'A domicilio', 'Oral', 'Tríos'];
+  const schedules = [
+    { mode: 'horario', days: [0, 1, 2, 3, 4, 5, 6], from: '10:00', to: '23:00' },
+    { mode: '24h', days: [0, 1, 2, 3, 4, 5, 6], from: '10:00', to: '23:00' },
+    { mode: 'horario', days: [0, 1, 2, 3, 4], from: '18:00', to: '02:00' },
+    { mode: 'consultar', days: [0, 1, 2, 3, 4, 5, 6], from: '10:00', to: '23:00' },
+  ];
+  const stamp = db().prepare('UPDATE profiles SET services = ?, services_extra = ?, schedule = ? WHERE id = ?');
+  for (const row of demos) {
+    const main = normalizeModelServices(row.services);
+    if (main.length === MAX_SERVICE_TAGS || (main.length === 1 && main[0] === SOLO_CONVERSAR)) continue;
+    const rotated = [...pool.slice(row.id % pool.length), ...pool.slice(0, row.id % pool.length)];
+    const full = main.includes(SOLO_CONVERSAR) ? [SOLO_CONVERSAR] : normalizeModelServices([...main, ...rotated.filter((tag) => !main.includes(tag as ModelService))]);
+    const currentExtra = parseServices(row.services_extra);
+    const extra = currentExtra.length > 0 ? normalizeExtraServices(currentExtra, full) : normalizeExtraServices(rotated.slice(4, 4 + (row.id % 4)), full);
+    const schedule = row.schedule?.trim() ? row.schedule : JSON.stringify(schedules[row.id % schedules.length]);
+    stamp.run(JSON.stringify(full), JSON.stringify(extra), schedule, row.id);
+  }
 }
 
 function migrate() {
@@ -481,29 +509,9 @@ function migrate() {
     db().prepare(`UPDATE profiles SET whatsapp_verified = 1 WHERE whatsapp != ''`).run();
   }
   // 4 tags principales + secundarios (solo perfil) y horario de atención.
-  const extraIsNew = !names.has('services_extra');
   add('services_extra', "services_extra TEXT NOT NULL DEFAULT '[]'");
   add('schedule', "schedule TEXT NOT NULL DEFAULT ''");
-  if (extraIsNew) {
-    // Solo cuentas demo: completar 4 principales, sumar secundarios y un horario de ejemplo.
-    const demos = db().prepare(`SELECT p.id, p.services FROM profiles p JOIN users u ON u.id = p.id
-      WHERE p.profile_kind = 'modelo' AND u.email LIKE '%@sway.demo'`).all() as { id: number; services: string }[];
-    const pool: string[] = ['Cena', 'Acompañamiento', 'Masaje', 'Soft', 'Full', 'Videollamada', 'Viajes', 'Hoteles', 'Sitio propio', 'A domicilio', 'Oral', 'Tríos'];
-    const schedules = [
-      { mode: 'horario', days: [0, 1, 2, 3, 4, 5, 6], from: '10:00', to: '23:00' },
-      { mode: '24h', days: [0, 1, 2, 3, 4, 5, 6], from: '10:00', to: '23:00' },
-      { mode: 'horario', days: [0, 1, 2, 3, 4], from: '18:00', to: '02:00' },
-      { mode: 'consultar', days: [0, 1, 2, 3, 4, 5, 6], from: '10:00', to: '23:00' },
-    ];
-    const stamp = db().prepare('UPDATE profiles SET services = ?, services_extra = ?, schedule = ? WHERE id = ?');
-    for (const row of demos) {
-      const main = normalizeModelServices(row.services);
-      const rotated = [...pool.slice(row.id % pool.length), ...pool.slice(0, row.id % pool.length)];
-      const full = main.includes(SOLO_CONVERSAR) ? main : normalizeModelServices([...main, ...rotated.filter((tag) => !main.includes(tag as ModelService))]);
-      const extra = normalizeExtraServices(rotated.slice(4, 4 + (row.id % 4)), full);
-      stamp.run(JSON.stringify(full), JSON.stringify(extra), JSON.stringify(schedules[row.id % schedules.length]), row.id);
-    }
-  }
+  topUpDemoTags();
   // «Pedir información» necesita un mensaje predefinido: las modelos sin mensaje reciben uno base.
   db().prepare(`UPDATE profiles SET auto_reply = ? WHERE profile_kind = 'modelo' AND TRIM(auto_reply) = ''`).run(DEFAULT_INFO_MESSAGE);
   db().prepare(`UPDATE profiles SET model_type = CASE profile_type WHEN 'hombre' THEN 'hombre' WHEN 'pareja' THEN 'pareja' ELSE 'chica' END WHERE model_type = '' AND profile_kind = 'modelo'`).run();
