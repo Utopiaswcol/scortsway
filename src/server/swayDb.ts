@@ -9,7 +9,7 @@ import { applyAdaptive, normalizeAdaptive, phrasesFrom, type AdaptiveAnswers } f
 import { cityName, sameCity } from '../sway/cityName';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
-import { defaultServicesFor, parseProfileKind, parseServices, type ProfileKind } from '../sway/services';
+import { CLIENT_POST_TOKENS, defaultServicesFor, parseModelType, parseProfileKind, parseRate, parseServices, type ProfileKind } from '../sway/services';
 import { enrichTestAccount, furnishDemoProfiles } from './demoSeed';
 import { sendRecoveryEmail } from './swayMail';
 import {
@@ -80,6 +80,13 @@ interface ProfileRow {
   profile_kind?: string;
   services?: string;
   user_level?: string;
+  model_type?: string;
+  rate_min?: number;
+  rate_max?: number;
+  rate_on_request?: number;
+  featured?: number;
+  whatsapp?: string;
+  auto_reply?: string;
 }
 
 /** Soft onboarding: one quick profile peek on Explore, then complete-profile gate. */
@@ -422,6 +429,31 @@ function migrate() {
     if (parseServices(row.services).length > 0) continue;
     stampServices.run(JSON.stringify(defaultServicesFor(row.id)), row.id);
   }
+  const listingIsNew = !names.has('model_type');
+  add('model_type', "model_type TEXT NOT NULL DEFAULT ''");
+  add('rate_min', 'rate_min INTEGER NOT NULL DEFAULT 0');
+  add('rate_max', 'rate_max INTEGER NOT NULL DEFAULT 0');
+  add('rate_on_request', 'rate_on_request INTEGER NOT NULL DEFAULT 1');
+  add('featured', 'featured INTEGER NOT NULL DEFAULT 0');
+  if (listingIsNew) {
+    // One-time demo listing data so Explorar has types, rates and Destacadas to show.
+    const rows = db().prepare(`SELECT id, profile_type, profile_kind FROM profiles`).all() as { id: number; profile_type: string; profile_kind: string }[];
+    const stamp = db().prepare('UPDATE profiles SET model_type = ?, rate_min = ?, rate_max = ?, rate_on_request = ?, featured = ? WHERE id = ?');
+    const rates: [number, number][] = [[100, 150], [150, 250], [80, 120], [200, 300], [120, 180]];
+    for (const row of rows) {
+      if (parseProfileKind(row.profile_kind) !== 'modelo') continue;
+      const base = parseModelType('', row.profile_type);
+      const type = base !== 'pareja' && row.id % 9 === 0 ? 'trans' : base;
+      const ask = row.id % 4 === 0;
+      const [lo, hi] = rates[row.id % rates.length];
+      stamp.run(type, ask ? 0 : lo, ask ? 0 : hi, ask ? 1 : 0, row.id % 7 === 0 ? 1 : 0, row.id);
+    }
+  }
+  add('whatsapp', "whatsapp TEXT NOT NULL DEFAULT ''");
+  add('auto_reply', "auto_reply TEXT NOT NULL DEFAULT ''");
+  db().prepare(`UPDATE profiles SET model_type = CASE profile_type WHEN 'hombre' THEN 'hombre' WHEN 'pareja' THEN 'pareja' ELSE 'chica' END WHERE model_type = '' AND profile_kind = 'modelo'`).run();
+  const commentNames = new Set((db().prepare('PRAGMA table_info(comments)').all() as { name: string }[]).map((column) => column.name));
+  if (!commentNames.has('reply_to')) db().exec('ALTER TABLE comments ADD COLUMN reply_to INTEGER NOT NULL DEFAULT 0');
   // Migrate single preview id into the allow-list so soft onboarding keeps working.
   const previewBackfill = db().prepare(`SELECT id, preview_profile_id, preview_ids FROM profiles WHERE preview_profile_id > 0`).all() as { id: number; preview_profile_id: number; preview_ids: string }[];
   const stampPreview = db().prepare('UPDATE profiles SET preview_ids = ? WHERE id = ?');
@@ -1600,7 +1632,8 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
   const reading = viewer ? readAffinity(tasteOf(viewer), taste) : readSelf();
   const connected = viewerId ? isConnected(viewerId, row.id) : false;
   const link = viewerId && !mine ? connectionState(viewerId, row.id) : 'none';
-  const open = connected || mine;
+  const isModel = parseProfileKind(row.profile_kind) === 'modelo';
+  const open = connected || mine || isModel;
   const galleryCount = (db().prepare('SELECT COUNT(*) AS n FROM gallery WHERE owner_id = ?').get(row.id) as { n: number }).n;
   const gallery = open
     ? (db().prepare('SELECT id, url FROM gallery WHERE owner_id = ?').all(row.id) as { id: number; url: string }[])
@@ -1656,7 +1689,8 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     role: row.role,
     profileKind: parseProfileKind(row.profile_kind),
     services: parseProfileKind(row.profile_kind) === 'modelo' ? parseServices(row.services) : [],
-    userLevel: String(row.user_level || 'registrado'),
+    userLevel: userLevelOf(row),
+    ...listingFieldsOf(row),
     profileType: (row.profile_type || '') as ProfileType,
     coupleComposition: (row.couple_composition || '') as '' | 'hombre_mujer' | 'dos_mujeres' | 'dos_hombres',
     quizDone: row.taste_version >= 2 || (db().prepare('SELECT COUNT(*) AS n FROM affinity_answers WHERE user_id = ? AND block = ?').get(row.id, QUIZ_BLOCK) as { n: number }).n >= 8,
@@ -1708,7 +1742,17 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     fanClubPrice: fanClubPriceOf(row),
     fanClubEnabled: fanClubEnabledOf(row),
     fanClubBio: String(row.fan_club_bio || '').trim(),
-    fanCount: mine ? fanCountOf(row.id) : null,
+    fanCount: mine || isModel ? fanCountOf(row.id) : null,
+    followerCount: isModel ? followerCountOf(row.id) : null,
+    followedByMe: Boolean(
+      viewerId && !mine
+      && db().prepare('SELECT 1 AS ok FROM feed_follows WHERE follower_id = ? AND followed_id = ?').get(viewerId, row.id)
+    ),
+    availability: isModel ? availabilityOf(row) : null,
+    // WhatsApp directo solo para visitantes VIP (y la propia modelo).
+    whatsapp: isModel && (mine || userLevelOf(viewer) === 'vip') ? String(row.whatsapp || '') : '',
+    hasWhatsapp: isModel && Boolean(String(row.whatsapp || '').trim()),
+    autoReply: mine ? String(row.auto_reply || '') : '',
     isFan: mine ? false : activeFanMembership(viewerId, row.id).active,
     fanExpiresAt: mine ? null : activeFanMembership(viewerId, row.id).expiresAt,
     hasFanContent: hasFanPosts(row.id),
@@ -1796,23 +1840,64 @@ function planFieldsOf(row: Pick<ProfileRow, 'id' | 'plan_seeking' | 'plan_until'
 }
 
 /** Full profile view: hide sensitive parts until mutual connection. */
+function userLevelOf(row: Pick<ProfileRow, 'user_level'> | undefined | null): 'registrado' | 'vip' {
+  return String(row?.user_level || '').trim().toLowerCase() === 'vip' ? 'vip' : 'registrado';
+}
+
+function followerCountOf(id: number): number {
+  return (db().prepare('SELECT COUNT(*) AS n FROM feed_follows WHERE followed_id = ?').get(id) as { n: number }).n;
+}
+
+/** Disponibilidad pública de la modelo: Hoy / Esta semana (Busca plan activo) o A consultar. */
+function availabilityOf(row: ProfileRow): 'hoy' | 'semana' | 'consultar' {
+  const mode = activePlanMode(row);
+  return mode === 'hoy' || mode === 'semana' ? mode : 'consultar';
+}
+
+/** "Activa" in the directory: online now or announcing availability (hoy / esta semana). */
+function isListedActive(person: { online?: boolean; planSeeking?: string | null }) {
+  return Boolean(person.online) || Boolean(person.planSeeking);
+}
+
+/** Directory listing fields. Clients never carry type, rate or featured. */
+function listingFieldsOf(row: ProfileRow) {
+  if (parseProfileKind(row.profile_kind) !== 'modelo') {
+    return { modelType: null, rateMin: 0, rateMax: 0, rateOnRequest: true, featured: false };
+  }
+  const rate = parseRate(row.rate_min, row.rate_max, row.rate_on_request);
+  return {
+    modelType: parseModelType(row.model_type, row.profile_type),
+    ...rate,
+    featured: Boolean(row.featured),
+  };
+}
+
 function limitedProfileView(profile: ReturnType<typeof publicProfile>, mine: boolean) {
-  if (mine || profile.connected) return { ...profile, limited: false };
+  if (mine) return { ...profile, limited: false };
+  if (profile.profileKind === 'modelo') {
+    // Perfil de modelo: público completo (las visibilidades se aplican por post).
+    return { ...profile, limited: false, bars: [], reason: '', because: '' };
+  }
+  // Perfil de cliente: solo nick, nivel y foto opcional.
   return {
     ...profile,
     limited: true,
+    bio: '',
     stylePhrases: [] as string[],
     seeks: [] as string[],
     styles: [] as string[],
     bond: '',
     limits: [] as string[],
     interests: [] as string[],
-    bio: '',
     reason: '',
     because: '',
-    bars: profile.bars.slice(0, 2),
+    bars: [],
+    city: '',
     gallery: [] as { id: number; url: string }[],
     galleryOpen: false,
+    galleryCount: 0,
+    communityNames: [] as string[],
+    verificationNote: '',
   };
 }
 
@@ -1826,6 +1911,8 @@ function previewIdsOf(row: Pick<ProfileRow, 'preview_ids' | 'preview_profile_id'
 
 function canWrite(a: ProfileRow, b: ProfileRow) {
   if (!a.active || !b.active) return false;
+  // Scortsway: a las modelos se les escribe directo desde su perfil.
+  if (parseProfileKind(a.profile_kind) === 'modelo' || parseProfileKind(b.profile_kind) === 'modelo') return true;
   // Chat opens with official ✅ on either side, or once both are connected.
   if (a.verified_app || b.verified_app) return true;
   return isConnected(a.id, b.id);
@@ -2244,8 +2331,14 @@ export function mountSway(app: Express) {
         id
       );
       const services = parseServices(body.services);
-      db().prepare(`UPDATE profiles SET profile_kind = 'modelo', services = ?, user_level = 'registrado' WHERE id = ?`).run(
+      const rate = parseRate(body.rateMin, body.rateMax, body.rateOnRequest);
+      db().prepare(`UPDATE profiles SET profile_kind = 'modelo', services = ?, user_level = 'registrado',
+        model_type = ?, rate_min = ?, rate_max = ?, rate_on_request = ?, featured = 0 WHERE id = ?`).run(
         JSON.stringify(services.length > 0 ? services : defaultServicesFor(id)),
+        parseModelType(body.modelType, type),
+        rate.rateMin,
+        rate.rateMax,
+        rate.rateOnRequest ? 1 : 0,
         id
       );
       const save = db().prepare(`INSERT INTO affinity_answers (user_id, block, q_index, question_id, option_index, option_label)
@@ -2526,6 +2619,8 @@ export function mountSway(app: Express) {
     const forceModelo = explore || kindQuery === 'modelo' || kindQuery === '';
     const kindFilter: ProfileKind | 'all' = kindQuery === 'all' && !explore ? 'all' : kindQuery === 'cliente' && !explore ? 'cliente' : 'modelo';
     const wantedServices = parseServices(String(req.query.services || ''));
+    const tipoQuery = String(req.query.tipo || '').trim().toLowerCase();
+    const wantedType = tipoQuery && tipoQuery !== 'todas' ? parseModelType(tipoQuery) : null;
     const ageMinQ = Number(req.query.ageMin);
     const ageMaxQ = Number(req.query.ageMax);
     const usePrefs = !explore && req.query.prefs !== '0';
@@ -2560,6 +2655,7 @@ export function mountSway(app: Express) {
           const offered = parseServices(row.services);
           if (!wantedServices.some((item) => offered.includes(item))) return false;
         }
+        if (wantedType && parseModelType(row.model_type, row.profile_type) !== wantedType) return false;
         if (!(row.age_max >= from && row.age_min <= to)) return false;
         if (!allowedRoles.has(row.role)) return false;
         if (!(row.age_max >= seekAgeMin && row.age_min <= seekAgeMax)) return false;
@@ -2577,6 +2673,17 @@ export function mountSway(app: Express) {
       })
       .map((row) => publicProfile(row, me.id))
       .sort((a, b) => {
+        if (explore) {
+          // Destacadas (visibilidad pagada) → Activas → resto.
+          const featured = Number(b.featured) - Number(a.featured);
+          if (featured) return featured;
+          const activeDiff = Number(isListedActive(b)) - Number(isListedActive(a));
+          if (activeDiff) return activeDiff;
+          const aCity = sameCity(a.city, me.city) ? 1 : 0;
+          const bCity = sameCity(b.city, me.city) ? 1 : 0;
+          if (aCity !== bCity) return bCity - aCity;
+          return Number(b.verifiedApp) - Number(a.verifiedApp) || b.id - a.id;
+        }
         const aff = b.affinity - a.affinity;
         // Within similar affinity (±3), prefer same city as the viewer.
         if (Math.abs(aff) <= 3) {
@@ -2615,8 +2722,8 @@ export function mountSway(app: Express) {
     }
     const mine = row.id === me.id;
     const profile = limitedProfileView(publicProfile(row, me.id), mine);
-    // Limited profile until mutual connection: no full posts feed.
-    const posts = mine || isConnected(me.id, row.id) ? postsOf(row.id, me.id) : [];
+    // Modelo: posts según la visibilidad de cada uno. Cliente: sin posts públicos.
+    const posts = mine || parseProfileKind(row.profile_kind) === 'modelo' ? postsOf(row.id, me.id) : [];
     res.json({
       profile,
       posts,
@@ -2656,6 +2763,127 @@ export function mountSway(app: Express) {
     if (bio.length < 2) return res.status(400).json({ error: 'Escribe una bio corta.' });
     db().prepare('UPDATE profiles SET bio = ? WHERE id = ?').run(bio, me.id);
     res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
+  });
+
+  app.post('/api/sway/listing', auth, (req, res) => {
+    const me = viewer(req);
+    if (parseProfileKind(me.profile_kind) !== 'modelo') {
+      return res.status(403).json({ error: 'Solo los perfiles de modelo tienen ficha en Explorar.' });
+    }
+    const body = req.body || {};
+    const services = body.services === undefined ? parseServices(me.services) : parseServices(body.services);
+    if (services.length === 0) return res.status(400).json({ error: 'Elige al menos un servicio.' });
+    const modelType = body.modelType === undefined ? parseModelType(me.model_type, me.profile_type) : parseModelType(body.modelType, me.profile_type);
+    const rate = body.rateMin === undefined && body.rateOnRequest === undefined
+      ? parseRate(me.rate_min, me.rate_max, me.rate_on_request)
+      : parseRate(body.rateMin, body.rateMax, body.rateOnRequest);
+    const whatsapp = body.whatsapp === undefined ? String(me.whatsapp || '') : String(body.whatsapp || '').replace(/[^\d]/g, '').slice(0, 15);
+    if (whatsapp && whatsapp.length < 10) return res.status(400).json({ error: 'WhatsApp: escribe el número con indicativo (ej. 573001234567).' });
+    const autoReply = body.autoReply === undefined ? String(me.auto_reply || '') : String(body.autoReply || '').trim().slice(0, 280);
+    db().prepare('UPDATE profiles SET services = ?, model_type = ?, rate_min = ?, rate_max = ?, rate_on_request = ?, whatsapp = ?, auto_reply = ? WHERE id = ?').run(
+      JSON.stringify(services),
+      modelType,
+      rate.rateMin,
+      rate.rateMax,
+      rate.rateOnRequest ? 1 : 0,
+      whatsapp,
+      autoReply,
+      me.id
+    );
+    res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
+  });
+
+  // Estadísticas privadas de la modelo (solo su propio perfil).
+  app.get('/api/sway/stats', auth, (req, res) => {
+    const me = viewer(req);
+    if (parseProfileKind(me.profile_kind) !== 'modelo') return res.status(403).json({ error: 'Solo para perfiles de modelo.' });
+    const followers = db().prepare(
+      `SELECT p.id, p.alias, p.photo, f.created_at AS at FROM feed_follows f JOIN profiles p ON p.id = f.follower_id
+       WHERE f.followed_id = ? ORDER BY f.created_at DESC LIMIT 200`
+    ).all(me.id) as { id: number; alias: string; photo: string; at: string }[];
+    const fans = db().prepare(
+      `SELECT p.id, p.alias, p.photo, f.expires_at AS expiresAt FROM fan_memberships f JOIN profiles p ON p.id = f.fan_id
+       WHERE f.creator_id = ? AND f.expires_at > ? ORDER BY f.expires_at DESC LIMIT 200`
+    ).all(me.id, new Date().toISOString()) as { id: number; alias: string; photo: string; expiresAt: string }[];
+    const postRows = db().prepare('SELECT * FROM posts WHERE author_id = ? ORDER BY created_at DESC LIMIT 60').all(me.id) as PostRow[];
+    const likeCount = db().prepare("SELECT COUNT(*) AS n FROM reactions WHERE post_id = ? AND kind = 'like'");
+    const likers = db().prepare(
+      "SELECT p.alias FROM reactions r JOIN profiles p ON p.id = r.user_id WHERE r.post_id = ? AND r.kind = 'like' ORDER BY r.rowid DESC LIMIT 20"
+    );
+    const commentRows = db().prepare(
+      `SELECT c.id, c.body, p.alias, c.author_id AS authorId, COALESCE(c.reply_to, 0) AS replyTo FROM comments c
+       JOIN profiles p ON p.id = c.author_id WHERE c.post_id = ? ORDER BY c.id`
+    );
+    const unlocks = db().prepare('SELECT COUNT(*) AS n, COALESCE(SUM(tokens), 0) AS t FROM post_unlocks WHERE post_id = ?');
+    const posts = postRows.map((post) => {
+      const comments = commentRows.all(post.id) as { id: number; body: string; alias: string; authorId: number; replyTo: number }[];
+      const unlock = unlocks.get(post.id) as { n: number; t: number };
+      return {
+        id: post.id,
+        body: post.body,
+        at: post.created_at,
+        visibility: post.visibility || 'public',
+        mediaUrl: post.media_url || '',
+        likes: (likeCount.get(post.id) as { n: number }).n,
+        likers: (likers.all(post.id) as { alias: string }[]).map((row) => row.alias),
+        comments: comments.filter((comment) => comment.authorId !== me.id).length,
+        replies: comments.filter((comment) => comment.authorId === me.id).length,
+        commentList: comments.map((comment) => ({ id: comment.id, alias: comment.alias, body: comment.body, mine: comment.authorId === me.id })),
+        unlocks: unlock.n,
+        unlockTokens: unlock.t,
+      };
+    });
+    const messages = db().prepare(
+      'SELECT COUNT(*) AS n, COUNT(DISTINCT sender_id) AS people FROM messages WHERE recipient_id = ?'
+    ).get(me.id) as { n: number; people: number };
+    const unread = db().prepare(
+      "SELECT COUNT(*) AS n FROM messages WHERE recipient_id = ? AND delivery_state IN ('sent', 'delivered')"
+    ).get(me.id) as { n: number };
+    const wallet = walletOf(me.id);
+    const income = db().prepare(
+      `SELECT kind, COALESCE(SUM(tokens), 0) AS tokens FROM token_transactions WHERE user_id = ? AND tokens > 0 AND kind LIKE '%_earn' GROUP BY kind`
+    ).all(me.id) as { kind: string; tokens: number }[];
+    res.json({
+      followers,
+      fans,
+      posts,
+      totals: {
+        followers: followers.length,
+        fans: fans.length,
+        posts: posts.length,
+        likes: posts.reduce((sum, post) => sum + post.likes, 0),
+        comments: posts.reduce((sum, post) => sum + post.comments, 0),
+        messages: messages.n,
+        messagePeople: messages.people,
+        unreadMessages: unread.n,
+      },
+      income: {
+        earnedTokens: wallet.earnedTokens,
+        earnedUsd: wallet.earnedUsd,
+        byKind: income,
+      },
+    });
+  });
+
+  // Cuenta de prueba (super): elige con qué tipo de acceso entra.
+  app.post('/api/sway/access', auth, (req, res) => {
+    const me = viewer(req);
+    if (!me.is_super) return res.status(403).json({ error: 'Esta cuenta no tiene accesos múltiples.' });
+    const as = String(req.body?.as || '');
+    if (as !== 'creador' && as !== 'usuario' && as !== 'super') return res.status(400).json({ error: 'Acceso no válido.' });
+    const level = req.body?.level === 'registrado' ? 'registrado' : 'vip';
+    if (as === 'usuario') {
+      db().prepare(`UPDATE profiles SET profile_kind = 'cliente', user_level = ? WHERE id = ?`).run(level, me.id);
+    } else {
+      db().prepare(`UPDATE profiles SET profile_kind = 'modelo' WHERE id = ?`).run(me.id);
+      const row = rowById(me.id)!;
+      if (parseServices(row.services).length === 0) {
+        db().prepare('UPDATE profiles SET services = ? WHERE id = ?').run(JSON.stringify(defaultServicesFor(me.id)), me.id);
+      }
+    }
+    const fresh = rowById(me.id)!;
+    logSecurityEvent(me.id, `access_${as}`, req);
+    res.json({ profile: publicProfile(fresh, me.id), mode: as === 'super' ? 'super' : 'user', access: as });
   });
 
   app.get('/api/sway/account', auth, (req, res) => {
@@ -2940,6 +3168,12 @@ export function mountSway(app: Express) {
       body.active === undefined ? row.active : body.active ? 1 : 0,
       row.id
     );
+    if (body.featured !== undefined) {
+      db().prepare('UPDATE profiles SET featured = ? WHERE id = ?').run(body.featured ? 1 : 0, row.id);
+    }
+    if (body.userLevel === 'vip' || body.userLevel === 'registrado') {
+      db().prepare('UPDATE profiles SET user_level = ? WHERE id = ?').run(body.userLevel, row.id);
+    }
     if (verifiedApp) db().prepare(`INSERT INTO verifications (subject_id, author_id, kind) SELECT ?, NULL, 'app' WHERE NOT EXISTS (SELECT 1 FROM verifications WHERE subject_id = ? AND kind = 'app')`).run(row.id, row.id);
     else db().prepare(`DELETE FROM verifications WHERE subject_id = ? AND kind = 'app'`).run(row.id);
     if (!verifiedUsers) db().prepare(`DELETE FROM verifications WHERE subject_id = ? AND kind = 'user'`).run(row.id);
@@ -3041,35 +3275,39 @@ export function mountSway(app: Express) {
       return res.json({ events: listed, canHost });
     }
     const rows = db().prepare('SELECT * FROM posts ORDER BY created_at DESC').all() as PostRow[];
-    const connectedIds = new Set(
-      (db().prepare(`
-        SELECT CASE WHEN from_id = ? THEN to_id ELSE from_id END AS peer_id
-        FROM connections WHERE status = 'accepted' AND (from_id = ? OR to_id = ?)
-      `).all(me.id, me.id, me.id) as { peer_id: number }[]).map((item) => item.peer_id)
+    const followingTab = tab === 'siguiendo' || tab === 'seguidos' || tab === 'conexiones';
+    const followedIds = new Set(
+      (db().prepare('SELECT followed_id AS id FROM feed_follows WHERE follower_id = ?').all(me.id) as { id: number }[]).map((row) => row.id)
     );
     const hiddenIds = new Set(
       (db().prepare('SELECT post_id AS id FROM hidden_posts WHERE user_id = ?').all(me.id) as { id: number }[]).map((row) => row.id)
     );
     const blockedIds = blockedIdsBothWays(me.id);
-    const paidCountByAuthor = new Map<number, number>();
+    const featuredAuthor = new Map<number, boolean>();
+    // Feed is public model posts only: no Solo Fans / exclusive / private here.
     const visible = rows.filter((post) => {
       if (hiddenIds.has(post.id)) return false;
       if (blockedIds.has(post.author_id)) return false;
-      const vis = post.visibility || 'public';
-      const isPaid = vis === 'fans' || vis === 'exclusive';
+      if ((post.visibility || 'public') !== 'public') return false;
       const author = rowById(post.author_id);
-      if (!author) return false;
-      if (parseProfileKind(author.profile_kind) !== 'modelo') return false;
-      if (vis !== 'public') return false;
-      if (post.author_id === me.id) {
-        if (tab === 'conexiones' || tab === 'seguidos') return false;
-        return true;
-      }
-      if (vis !== 'public') return false;
-      if (tab === 'conexiones' || tab === 'seguidos') return connectedIds.has(post.author_id);
+      if (!author || author.suspended) return false;
+      // Clientes solo aparecen con posts pagados en "Para ti".
+      if (parseProfileKind(author.profile_kind) !== 'modelo' && (followingTab || tab === 'top')) return false;
+      featuredAuthor.set(author.id, Boolean(author.featured));
+      if (post.author_id === me.id) return !followingTab;
+      if (followingTab) return followedIds.has(post.author_id);
       return true;
     });
-    res.json({ posts: visible.map((post) => postCard(post, me.id)), canHost });
+    if (tab === 'top') {
+      const likeCount = db().prepare("SELECT COUNT(*) AS n FROM reactions WHERE post_id = ? AND kind = 'like'");
+      const score = new Map(visible.map((post) => [post.id, (likeCount.get(post.id) as { n: number }).n]));
+      visible.sort((a, b) =>
+        Number(featuredAuthor.get(b.author_id)) - Number(featuredAuthor.get(a.author_id))
+        || (score.get(b.id) || 0) - (score.get(a.id) || 0)
+        || String(b.created_at).localeCompare(String(a.created_at))
+      );
+    }
+    res.json({ posts: visible.slice(0, 200).map((post) => postCard(post, me.id)), canHost });
   });
 
   app.post('/api/sway/events', auth, (req, res) => {
@@ -3244,6 +3482,10 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/posts', auth, (req, res) => {
     const me = viewer(req);
+    const isClient = parseProfileKind(me.profile_kind) === 'cliente';
+    if (isClient && req.body?.visibility && req.body.visibility !== 'public') {
+      return res.status(400).json({ error: 'Como usuario solo puedes publicar en Público.' });
+    }
     const rl = checkRateLimit('post', String(me.id), 12, 10 * 60 * 1000);
     if (!rl.allowed) {
       return res.status(429).json({ error: 'Estás publicando muy rápido. Espera unos minutos.' });
@@ -3288,11 +3530,30 @@ export function mountSway(app: Express) {
     const primary = media[0];
     const mediaUrl = primary?.url || '';
     const mediaKind = primary?.kind || '';
-    const result = db().prepare(
-      'INSERT INTO posts (author_id, body, media_url, media_kind, media, visibility, pinned, album, price_tokens) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)'
-    ).run(me.id, body, mediaUrl, mediaKind, JSON.stringify(media), visibility, album, priceTokens);
-    const post = db().prepare('SELECT * FROM posts WHERE id = ?').get(Number(result.lastInsertRowid)) as PostRow;
-    res.json({ post: postCard(post, me.id) });
+    // Modelos publican gratis; usuarios (clientes) pagan CLIENT_POST_TOKENS por post.
+    const outcome = withTx(db(), () => {
+      if (isClient) {
+        const w = walletOf(me.id);
+        if (w.balance < CLIENT_POST_TOKENS) return { ok: false as const, balance: w.balance };
+        db().prepare("UPDATE token_wallets SET balance = balance - ?, updated_at = datetime('now') WHERE user_id = ?").run(CLIENT_POST_TOKENS, me.id);
+        db().prepare(
+          "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'post_fee', ?, ?, NULL, ?)"
+        ).run(me.id, -CLIENT_POST_TOKENS, Number((CLIENT_POST_TOKENS * 0.1).toFixed(2)), 'Publicación en el feed');
+      }
+      const result = db().prepare(
+        'INSERT INTO posts (author_id, body, media_url, media_kind, media, visibility, pinned, album, price_tokens) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)'
+      ).run(me.id, body, mediaUrl, mediaKind, JSON.stringify(media), isClient ? 'public' : visibility, album, isClient ? 0 : priceTokens);
+      return { ok: true as const, id: Number(result.lastInsertRowid) };
+    });
+    if (!outcome.ok) {
+      return res.status(402).json({
+        error: `Publicar cuesta ${CLIENT_POST_TOKENS} tokens. Tu saldo: ${outcome.balance}.`,
+        needTokens: CLIENT_POST_TOKENS,
+        balance: outcome.balance,
+      });
+    }
+    const post = db().prepare('SELECT * FROM posts WHERE id = ?').get(outcome.id) as PostRow;
+    res.json({ post: postCard(post, me.id), wallet: walletOf(me.id), charged: isClient ? CLIENT_POST_TOKENS : 0 });
   });
 
   app.post('/api/sway/posts/:id/unlock', auth, (req, res) => {
@@ -3764,7 +4025,21 @@ export function mountSway(app: Express) {
     if (body.length < 1) return res.status(400).json({ error: 'Escribe el comentario.' });
     const existing = db().prepare('SELECT * FROM posts WHERE id = ?').get(Number(req.params.id)) as PostRow | undefined;
     if (!existing || !canSeePost(existing, me.id)) return res.status(404).json({ error: 'Ese post no está.' });
-    db().prepare('INSERT INTO comments (post_id, author_id, body) VALUES (?, ?, ?)').run(existing.id, me.id, body);
+    if (isBlockedEitherWay(me.id, existing.author_id)) return res.status(403).json({ error: 'No puedes comentar este post.' });
+    if (!canCommentPost(existing, me.id)) {
+      return res.status(403).json({ error: 'Solo los fans activos pueden comentar este post.' });
+    }
+    // Semi-private threads: each commenter only talks with the author.
+    // reply_to = the commenter whose thread this belongs to (0 for the commenter's own lines).
+    let replyTo = 0;
+    if (existing.author_id === me.id) {
+      replyTo = Number(req.body?.replyTo) || 0;
+      const inThread = replyTo > 0 && db().prepare(
+        'SELECT 1 AS ok FROM comments WHERE post_id = ? AND author_id = ? LIMIT 1'
+      ).get(existing.id, replyTo);
+      if (!inThread) return res.status(400).json({ error: 'Elige a qué comentario responder.' });
+    }
+    db().prepare('INSERT INTO comments (post_id, author_id, body, reply_to) VALUES (?, ?, ?, ?)').run(existing.id, me.id, body, replyTo);
     const post = db().prepare('SELECT * FROM posts WHERE id = ?').get(existing.id) as PostRow;
     res.json({ post: postCard(post, me.id) });
   });
@@ -3845,6 +4120,15 @@ export function mountSway(app: Express) {
     ).run(me.id, other.id, body, mediaJson, mediaAcceptance);
     const row = db().prepare(`SELECT id, sender_id, recipient_id, body, created_at, media, delivery_state, media_acceptance FROM messages WHERE id = ?`)
       .get(Number(result.lastInsertRowid)) as MessageRow;
+    const autoReply = String(other.auto_reply || '').trim();
+    if (autoReply && parseProfileKind(other.profile_kind) === 'modelo') {
+      const answered = db().prepare('SELECT 1 AS ok FROM messages WHERE sender_id = ? AND recipient_id = ? LIMIT 1').get(other.id, me.id);
+      if (!answered) {
+        db().prepare(
+          `INSERT INTO messages (sender_id, recipient_id, body, media, delivery_state, media_acceptance) VALUES (?, ?, ?, '[]', 'sent', '')`
+        ).run(other.id, me.id, autoReply.slice(0, 280));
+      }
+    }
     const nextStreak = streak + 1;
     if (nextStreak >= SPAM_STREAK) markChatWarned(me.id, other.id);
     res.json({
@@ -4178,11 +4462,20 @@ export function mountSway(app: Express) {
   app.get('/api/sway/strip', auth, (req, res) => {
     const me = viewer(req);
     const rows = db().prepare(`SELECT u.email, u.is_super, p.* FROM profiles p JOIN users u ON u.id = p.id WHERE p.id != ? AND p.active = 1`).all(me.id) as ProfileRow[];
-    const people = rows
-      .map((row) => publicProfile(row, me.id))
-      .filter((person) => person.profileKind === 'modelo' && person.planSeeking === 'hoy')
-      .sort((a, b) => b.affinity - a.affinity)
-      .slice(0, 16);
+    const blockedSet = blockedIdsBothWays(me.id);
+    // Carrusel: Destacadas (visibilidad pagada) y modelos activas. Sin afinidad.
+    const listed = rows
+      .filter((row) => !blockedSet.has(row.id) && parseProfileKind(row.profile_kind) === 'modelo')
+      .map((row) => publicProfile(row, me.id));
+    const featured = listed.filter((person) => person.featured).sort((a, b) => b.id - a.id).slice(0, 8);
+    const active = listed
+      .filter((person) => !person.featured && isListedActive(person))
+      .sort((a, b) =>
+        Number(Boolean(b.online)) - Number(Boolean(a.online))
+        || Number(b.planSeeking === 'hoy') - Number(a.planSeeking === 'hoy')
+        || b.id - a.id
+      );
+    const people = [...featured, ...active].slice(0, 16);
     res.json({ people });
   });
 }
@@ -4190,8 +4483,17 @@ export function mountSway(app: Express) {
 function canSeePost(post: PostRow, viewerId: number) {
   if ((post.visibility || 'public') !== 'private') return true;
   if (post.author_id === viewerId) return true;
-  // Private posts stay on the profile and are only for mutual connections.
+  // Privado = solo en el perfil de la modelo (nunca en el feed general).
+  const author = rowById(post.author_id);
+  if (author && parseProfileKind(author.profile_kind) === 'modelo') return true;
   return isConnected(viewerId, post.author_id);
+}
+
+/** Públicos: comenta cualquiera. Privado / Solo Fans / Exclusivo: solo fans activos. La autora siempre. */
+function canCommentPost(post: PostRow, viewerId: number) {
+  if (post.author_id === viewerId) return true;
+  if ((post.visibility || 'public') === 'public') return true;
+  return activeFanMembership(viewerId, post.author_id).active;
 }
 
 /** Public feed: author prefs decide who sees the post (same idea as people search). */
@@ -4441,7 +4743,36 @@ function postCard(post: PostRow, viewerId: number) {
   const dislikes = db().prepare("SELECT COUNT(*) AS n FROM reactions WHERE post_id = ? AND kind = 'dislike'").get(post.id) as { n: number };
   const mine = db().prepare('SELECT kind FROM reactions WHERE post_id = ? AND user_id = ?').get(post.id, viewerId) as { kind: string } | undefined;
   const savedRow = db().prepare('SELECT 1 AS ok FROM saved_posts WHERE post_id = ? AND user_id = ?').get(post.id, viewerId) as { ok: number } | undefined;
-  const comments = db().prepare(`SELECT c.id, c.body, p.alias FROM comments c JOIN profiles p ON p.id = c.author_id WHERE c.post_id = ? ORDER BY c.id`).all(post.id) as { id: number; body: string; alias: string }[];
+  const allComments = db().prepare(
+    `SELECT c.id, c.body, c.author_id AS authorId, COALESCE(c.reply_to, 0) AS replyTo, p.alias, COALESCE(r.alias, '') AS replyAlias
+     FROM comments c JOIN profiles p ON p.id = c.author_id LEFT JOIN profiles r ON r.id = c.reply_to
+     WHERE c.post_id = ? ORDER BY c.id`
+  ).all(post.id) as { id: number; body: string; authorId: number; replyTo: number; alias: string; replyAlias: string }[];
+  // Semi-private: the author sees every thread; everyone else only their own lines and the author's replies to them.
+  const threadOf = (comment: { authorId: number; replyTo: number }) =>
+    comment.authorId === post.author_id ? comment.replyTo : comment.authorId;
+  const threadStart = new Map<number, number>();
+  for (const comment of allComments) {
+    const key = threadOf(comment);
+    if (!threadStart.has(key)) threadStart.set(key, comment.id);
+  }
+  const comments = allComments
+    .filter((comment) =>
+      isAuthor
+      || (comment.authorId === viewerId && comment.authorId !== post.author_id)
+      || (comment.authorId === post.author_id && comment.replyTo === viewerId)
+    )
+    .sort((a, b) => (threadStart.get(threadOf(a))! - threadStart.get(threadOf(b))!) || a.id - b.id)
+    .map((comment) => ({
+      id: comment.id,
+      body: comment.body,
+      alias: comment.alias,
+      authorId: comment.authorId,
+      replyTo: comment.replyTo || null,
+      replyAlias: comment.replyTo ? comment.replyAlias : '',
+      mine: comment.authorId === viewerId,
+      fromAuthor: comment.authorId === post.author_id,
+    }));
   const voices = db().prepare(
     `SELECT COUNT(*) AS n FROM verifications WHERE subject_id = ? AND kind = 'user'`
   ).get(author.id) as { n: number };
@@ -4491,6 +4822,8 @@ function postCard(post: PostRow, viewerId: number) {
     mine: (mine?.kind === 'like' || mine?.kind === 'dislike') ? mine.kind : null,
     saved: Boolean(savedRow?.ok),
     comments: locked ? [] : comments,
+    canComment: !locked && canCommentPost(post, viewerId),
+    commentRule: visibility === 'public' ? 'todos' : 'fans',
     media,
     mediaUrl: primary?.url || '',
     mediaKind: primary?.kind || '',

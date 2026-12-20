@@ -6,6 +6,7 @@ import { validateNick } from '../sway/nickRules';
 import { passwordStrength, validatePassword } from '../sway/passwordRules';
 import type { ProfilePick } from '../sway/questions';
 import { MODEL_SERVICES } from '../sway/services';
+import { ModelListingFields, listingPayload, type ModelListingValue } from './ModelListingFields';
 import { QuitSignupControl } from './QuitSignupControl';
 
 const AGE_BANDS = [
@@ -230,6 +231,12 @@ export function SwayIdentity({
   const [partnerAgeBand, setPartnerAgeBand] = useState<AgeBandId | ''>('');
   const [coupleComposition, setCoupleComposition] = useState<CoupleCompositionId | ''>('');
   const [services, setServices] = useState<string[]>([]);
+  const [listing, setListing] = useState<ModelListingValue>(() => ({
+    modelType: profileType === 'hombre' ? 'hombre' : profileType === 'pareja' ? 'pareja' : 'chica',
+    rateMin: '',
+    rateMax: '',
+    rateOnRequest: true,
+  }));
   const [placeQuery, setPlaceQuery] = useState('');
   const [place, setPlace] = useState<{ m: string; d: string } | null>(null);
   const [attempted, setAttempted] = useState(false);
@@ -362,6 +369,7 @@ export function SwayIdentity({
         profileType,
         profileKind: 'modelo',
         services,
+        ...listingPayload(listing),
         answers,
       }));
     } catch (err) {
@@ -560,6 +568,9 @@ export function SwayIdentity({
               })}
             </div>
             <Guide show={Boolean(invite(soft.services))}>{invite(soft.services)}</Guide>
+            <div className="mt-5">
+              <ModelListingFields value={listing} onChange={setListing} centered />
+            </div>
           </div>
         )}
 

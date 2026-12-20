@@ -305,6 +305,22 @@
     box-shadow: 0 0 0 1px rgba(193, 122, 74, 0.28);
   }
 
+  .sway-model-card {
+    border: 1px solid rgba(176, 148, 122, 0.18);
+    background: linear-gradient(160deg, rgba(28, 23, 20, 0.96) 0%, rgba(16, 14, 13, 0.98) 100%);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32);
+    transition: border-color 0.15s ease;
+  }
+
+  .sway-model-card:hover {
+    border-color: rgba(193, 122, 74, 0.45);
+  }
+
+  .sway-model-card--featured {
+    border-color: rgba(193, 122, 74, 0.6);
+    box-shadow: 0 0 0 1px rgba(193, 122, 74, 0.22), 0 12px 28px rgba(0, 0, 0, 0.38);
+  }
+
   /* Smooth momentum scrolling for mobile sub-containers */
   .scroll-touch {
     -webkit-overflow-scrolling: touch;

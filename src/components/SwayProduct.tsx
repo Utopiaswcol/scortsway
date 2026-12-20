@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BadgeCheck, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Coins, Crown, Images, Lock, MapPin, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ShieldCheck, Smile, ThumbsDown, ThumbsUp, Trash2, Users, X } from 'lucide-react';
+import { BadgeCheck, BarChart3, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Coins, Crown, Globe, Images, Lock, MapPin, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ShieldCheck, Smile, ThumbsDown, ThumbsUp, Trash2, UserRound, Users, X } from 'lucide-react';
 import { BottomNav, type MainAppTab } from './BottomNav';
 import { SwayCover, SwayMural } from './SwayCover';
 import { SwayIdentity } from './SwayIdentity';
 import { SwayPrefs, type SeekGender } from './SwayPrefs';
-import { loadToken, saveToken, swayApi, type SwayEvent, type SwayInboxThread, type SwayMessage, type SwayMessageMedia, type SwayPerson, type SwayPost, type SwayPostMedia, type SwayProfileType, type SwayWallet } from '../sway/client';
+import { loadToken, saveToken, swayApi, type SwayComment, type SwayStats, type SwayEvent, type SwayInboxThread, type SwayMessage, type SwayMessageMedia, type SwayModelType, type SwayPerson, type SwayPost, type SwayPostMedia, type SwayProfileType, type SwayWallet } from '../sway/client';
 import { BONDS, INTERESTS, LIMITS, PRACTICES, bondLabel, readAffinity, type Taste } from '../sway/affinity';
 import { questionsFor } from '../sway/questions';
 import { questionsForAdaptive } from '../sway/adaptive';
@@ -16,7 +16,8 @@ import { validatePassword } from '../sway/passwordRules';
 import { LEGAL_DOCUMENTS, getLegalDocument, type LegalDocId } from '../sway/legalDocs';
 import { SexosferaHeaderBrand } from './SexosferaBrand';
 import { QuitSignupControl } from './QuitSignupControl';
-import { MODEL_SERVICES } from '../sway/services';
+import { CLIENT_POST_TOKENS, MODEL_SERVICES, MODEL_TYPES, MODEL_TYPE_LABELS, USER_LEVEL_LABELS, parseModelType, rateLabel } from '../sway/services';
+import { ModelListingFields, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
 
 const POST_BODY_MAX = 140;
 const POST_LIMIT_HINT = 'Máx. 2 fotos o 1 vídeo · 140 caracteres';
@@ -60,10 +61,9 @@ function hasTaste(profile: SwayPerson) {
 
 function routeAfterAuth(profile: SwayPerson, canSuper: boolean): Gate {
   if (!hasLegalConsent()) return 'consent';
-  if (profile.profileKind === 'cliente') {
-    if (canSuper) return 'choose';
-    return 'app';
-  }
+  // Cuenta de prueba: elige Creador / Usuario / Super usuario en cada inicio de sesión.
+  if (canSuper) return 'choose';
+  if (profile.profileKind === 'cliente') return 'app';
   if (!profile.profileType) return 'who';
   if (!profile.quizDone && !hasTaste(profile)) return 'taste';
   if (!profile.prefsDone) return 'prefs';
@@ -551,13 +551,24 @@ export const SwayProduct: React.FC = () => {
 
   if (gate === 'choose') {
     return (
-      <div className="relative flex h-dvh flex-col justify-end overflow-hidden bg-black px-6 pb-12 text-white">
-        <div className="pointer-events-none absolute inset-0"><SwayMural className="h-full w-full" /><div className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/55 to-black" /></div>
-        <p className="relative font-sway text-5xl">{me?.alias || 'Scortsway'}</p>
-        <p className="relative mt-2 text-sm text-white/65">Esta cuenta puede entrar de las dos maneras.</p>
-        <button type="button" className="sway-select relative mt-8 flex h-14 w-full items-center justify-center font-sway text-lg" onClick={() => { setMode('user'); setGate('app'); }}>Entrar como usuario</button>
-        <button type="button" className="sway-select relative mt-3 flex h-14 w-full items-center justify-center font-sway text-lg" onClick={() => { setMode('super'); setGate('app'); }}>Entrar como super usuario</button>
-      </div>
+      <AccessChooser
+        alias={me?.alias || 'Scortsway'}
+        onChosen={(profile, nextMode) => {
+          setMe(profile);
+          setMode(nextMode);
+          setOpenId(null);
+          setChatId(null);
+          setProfileRev((value) => value + 1);
+          setTab(profile.profileKind === 'cliente' ? 'explore' : 'feed');
+          setGate('app');
+        }}
+        onLogout={() => {
+          saveToken('');
+          setMe(null);
+          setCanSuper(false);
+          setGate('cover');
+        }}
+      />
     );
   }
 
@@ -666,14 +677,11 @@ export const SwayProduct: React.FC = () => {
             mode={mode}
             viewer={me}
             onOpen={openPerson}
-            onCompose={me?.profileKind === 'cliente' ? undefined : () => openCompose('nav')}
+            onCompose={() => openCompose('nav')}
             onNotify={() => setNotices(true)}
             noticeUnread={noticeUnread}
             onOverlayChange={setChildOverlay}
-            onMorePlanHoy={() => {
-              setExplorePlan('hoy');
-              goTab('explore');
-            }}
+            onMorePlanHoy={() => goTab('explore')}
           />
         )}
         {chatId === null && openId === null && tab === 'explore' && (
@@ -1035,6 +1043,69 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
       >
         {busy ? '…' : 'Entrar'}
       </button>
+    </div>
+  );
+}
+
+/** Cuenta de prueba con varios accesos: carga el perfil y permisos según la elección. */
+function AccessChooser({
+  alias,
+  onChosen,
+  onLogout,
+}: {
+  alias: string;
+  onChosen: (profile: SwayPerson, mode: Mode) => void;
+  onLogout: () => void;
+}) {
+  const [level, setLevel] = useState<'vip' | 'registrado'>('vip');
+  const [busy, setBusy] = useState<'' | 'creador' | 'usuario' | 'super'>('');
+  const [note, setNote] = useState('');
+  const choose = async (as: 'creador' | 'usuario' | 'super') => {
+    if (busy) return;
+    setBusy(as);
+    setNote('');
+    try {
+      const result = await swayApi.chooseAccess(as, as === 'usuario' ? level : undefined);
+      onChosen(result.profile, result.mode);
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo entrar.');
+      setBusy('');
+    }
+  };
+  const option = (as: 'creador' | 'usuario' | 'super', title: string, hint: string) => (
+    <button
+      type="button"
+      disabled={Boolean(busy)}
+      onClick={() => void choose(as)}
+      className="relative w-full rounded-[0.8rem] border border-[#C17A4A]/45 bg-[#16120f]/90 px-4 py-3.5 text-left transition-colors hover:border-[#C17A4A] disabled:opacity-60"
+    >
+      <p className="font-sway text-[1.35rem] leading-none text-[#f3ebe3]">{busy === as ? 'Entrando…' : title}</p>
+      <p className="mt-1.5 text-[0.74rem] leading-snug text-[#e8eef6]/55">{hint}</p>
+    </button>
+  );
+  return (
+    <div className="relative flex h-dvh flex-col justify-end overflow-hidden bg-[#0c0c0c] px-6 pb-10 text-white">
+      <div className="pointer-events-none absolute inset-0"><SwayMural className="h-full w-full" /><div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/65 to-[#0c0c0c]" /></div>
+      <p className="relative text-[0.66rem] tracking-[0.2em] text-[#C17A4A]">ELIGE TU ACCESO</p>
+      <p className="relative mt-1.5 font-sway text-5xl">{alias}</p>
+      <p className="relative mt-2 text-sm text-white/60">Esta cuenta puede entrar de tres maneras.</p>
+      <div className="relative mt-6 space-y-2.5">
+        {option('creador', 'Entrar como Creador', 'Perfil completo de modelo: publica gratis, ficha en Explorar y estadísticas.')}
+        <div>
+          {option('usuario', 'Entrar como Usuario', 'Perfil limitado de cliente: nick y nivel. Explora y escribe a modelos.')}
+          <div className="mt-1.5 flex items-center gap-2 px-1">
+            <span className="text-[0.66rem] tracking-[0.1em] text-white/45">NIVEL</span>
+            {(['vip', 'registrado'] as const).map((id) => (
+              <button key={id} type="button" onClick={() => setLevel(id)} className={`sway-chip px-2.5 py-1 text-[0.72rem] ${level === id ? 'sway-chip-on' : ''}`}>
+                {USER_LEVEL_LABELS[id]}
+              </button>
+            ))}
+          </div>
+        </div>
+        {option('super', 'Entrar como Super usuario', 'Admin: editar cualquier perfil, verificar y destacar modelos.')}
+      </div>
+      {note && <p className="relative mt-3 text-sm text-[#e0b08a]">{note}</p>}
+      <button type="button" onClick={onLogout} className="relative mt-5 text-center text-[0.78rem] text-white/45">Salir</button>
     </div>
   );
 }
@@ -1674,6 +1745,7 @@ function Explore({
   const [picked, setPicked] = useState(mine);
   const [query, setQuery] = useState(mine);
   const [suggesting, setSuggesting] = useState(false);
+  const [tipo, setTipo] = useState<SwayModelType | ''>('');
   const [services, setServices] = useState<string[]>([]);
   const [ageMin, setAgeMin] = useState(18);
   const [ageMax, setAgeMax] = useState(55);
@@ -1681,7 +1753,7 @@ function Explore({
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [people, setPeople] = useState<SwayPerson[]>([]);
-  const filtersActive = Boolean(plan) || verifiedOnly || services.length > 0 || ageMin !== 18 || ageMax !== 55;
+  const filtersActive = Boolean(plan) || verifiedOnly;
   const suggestions = useMemo(() => {
     const seen = new Set<string>();
     const names: string[] = [];
@@ -1708,6 +1780,7 @@ function Explore({
         verified: verifiedOnly || undefined,
         kind: 'modelo',
         explore: true,
+        tipo,
         services,
         ageMin,
         ageMax,
@@ -1715,7 +1788,7 @@ function Explore({
       }, mode)
       .then((data) => setPeople(data.people.filter((person) => person.profileKind === 'modelo')))
       .catch(() => setPeople([]));
-  }, [picked, services, ageMin, ageMax, plan, verifiedOnly, mode]);
+  }, [picked, tipo, services, ageMin, ageMax, plan, verifiedOnly, mode]);
   const chooseCity = (name: string) => {
     const next = cityName(name) || name;
     setPicked(next);
@@ -1782,7 +1855,21 @@ function Explore({
             ))}
           </div>
         )}
-        <div className="mt-2.5 flex flex-wrap gap-2">
+        <p className="mt-3 text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">TIPO DE MODELO</p>
+        <div className="scrollbar-none mt-1.5 flex gap-2 overflow-x-auto">
+          {([['', 'Todas'], ...MODEL_TYPES.map((id) => [id, MODEL_TYPE_LABELS[id]] as const)] as const).map(([id, label]) => (
+            <button
+              key={id || 'todas'}
+              type="button"
+              onClick={() => setTipo(id as SwayModelType | '')}
+              className={`sway-chip shrink-0 ${tipo === id ? 'sway-chip-on' : ''}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-3 text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">SERVICIOS</p>
+        <div className="mt-1.5 flex flex-wrap gap-2">
           {MODEL_SERVICES.map((service) => {
             const on = services.includes(service);
             return (
@@ -1836,11 +1923,12 @@ function Explore({
             </div>
           </div>
         )}
-        <div className="mt-5 space-y-8">
+        <div className="mt-5 space-y-3">
           {people.length === 0 && (
-            <p className="sway-card rounded-[1.1rem] px-5 py-10 text-center font-sway text-lg text-[#e8eef6]/48">
-              {picked ? `Nadie en ${picked} con estos filtros.` : 'Nadie con estos filtros.'}
-            </p>
+            <div className="sway-card rounded-[0.9rem] px-5 py-9 text-center">
+              <p className="font-sway text-lg text-[#e8eef6]/70">No hay modelos con estos filtros.</p>
+              <p className="mt-1.5 text-[0.8rem] text-[#e8eef6]/45">Prueba ampliar la edad o quitar algún servicio.</p>
+            </div>
           )}
           {people.map((person) => (
             <Card key={person.id} person={person} viewer={viewer} onOpen={() => onOpen(person.id)} />
@@ -1866,93 +1954,163 @@ function Pill({ on, onClick, children, compact = false }: { on: boolean; onClick
 }
 
 function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPerson | null; onOpen: () => void; showAffinityLabel?: boolean }) {
-  const tone = typeKey(person);
-  const kindShort = tone === 'pareja' ? 'Pareja' : tone === 'mujer' ? 'Mujer' : 'Hombre';
-  const pct = affinityPct(person.affinity);
-  const shared = sharedAffinityTags(viewer, person);
-  const topBars = [...(person.bars || [])]
-    .sort((a, b) => b.value - a.value)
-    .slice(0, 2)
-    .map((bar) => {
-      const value = affinityPct(bar.value);
-      if (value == null) return null;
-      return {
-        key: bar.label,
-        label: bar.label === 'Estilo' ? 'Prácticas' : bar.label,
-        value,
-      };
-    })
-    .filter((item): item is { key: string; label: string; value: number } => item != null);
+  const [failed, setFailed] = useState(false);
+  const type = MODEL_TYPE_LABELS[parseModelType(person.modelType, person.profileType)];
+  const tags = (person.services || []).slice(0, 3);
+  const active = Boolean(person.online) || Boolean(person.planSeeking);
+  const rate = rateLabel(person);
   return (
     <button
       type="button"
       onClick={onOpen}
-      className={`sway-explore-card sway-explore-card--${tone} w-full rounded-[1.25rem] px-3.5 py-3.5 text-left`}
+      className={`sway-model-card w-full overflow-hidden rounded-[0.9rem] text-left ${person.featured ? 'sway-model-card--featured' : ''}`}
     >
-      <div className="flex items-start gap-3">
-        <Face person={person} ringClass={`sway-ring sway-ring-${tone}`} size="h-[4.35rem] w-[4.35rem]" />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2.5">
-            <div className="min-w-0 flex-1 pt-0.5">
-              <p className="sway-name font-sway text-[1.45rem] leading-[1.12] tracking-[0.01em] text-[#e8eef6]">
-                {person.alias}
-              </p>
-              <div className="mt-1.5">
-                <Checks person={person} compact />
-              </div>
-            </div>
-            <div className="shrink-0 self-start pt-0.5 text-right">
-              {pct != null && (
-                <p className="sway-affinity text-[2.65rem] leading-none tracking-tight">{pct}%</p>
-              )}
-              <p className="mt-1 text-[0.54rem] tracking-[0.14em] text-[#f0d2bc]/85">AFINIDAD</p>
-              {shared.tags.length > 0 && (
-                <p className="mt-1.5 max-w-[9rem] truncate text-[0.68rem] font-medium text-[#e0b08a]/92">
-                  {shared.tags.join(' · ')}
-                </p>
-              )}
-              {shared.line && (
-                <p className="mt-0.5 max-w-[9rem] truncate text-[0.62rem] text-[#e8eef6]/58">
-                  {shared.line}
-                </p>
-              )}
-            </div>
+      <div className="flex items-stretch gap-3">
+        <div className="relative h-[7.5rem] w-[6.25rem] shrink-0 overflow-hidden bg-[#1a1512]">
+          {person.photo && !failed ? (
+            <img src={person.photo} alt="" onError={() => setFailed(true)} className="h-full w-full object-cover" />
+          ) : (
+            <span className="flex h-full w-full items-center justify-center font-sway text-3xl text-[#C17A4A]">
+              {person.alias.slice(0, 1) || '?'}
+            </span>
+          )}
+          {person.featured ? (
+            <span className="absolute left-1.5 top-1.5 rounded-[0.3rem] bg-[#C17A4A] px-1.5 py-0.5 text-[0.55rem] font-medium tracking-[0.12em] text-[#16110d]">
+              DESTACADA
+            </span>
+          ) : active ? (
+            <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-[0.3rem] bg-[#0c0c0c]/80 px-1.5 py-0.5 text-[0.55rem] tracking-[0.12em] text-[#9fe3b8]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#3ddc84]" aria-hidden />
+              ACTIVA
+            </span>
+          ) : null}
+        </div>
+        <div className="min-w-0 flex-1 py-2.5 pr-3">
+          <div className="flex items-center gap-1.5">
+            <p className="sway-name truncate font-sway text-[1.3rem] leading-tight text-[#f3ebe3]">{person.alias}</p>
+            <Checks person={person} compact />
           </div>
+          <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[0.76rem] text-[#e8eef6]/60">
+            <span className="shrink-0 text-[#C17A4A]">{type}</span>
+            <span className="text-[#e8eef6]/28">·</span>
+            <MapPin className="h-3 w-3 shrink-0 opacity-70" strokeWidth={1.25} />
+            <span className="truncate">{person.city || 'Sin ciudad'}</span>
+            <span className="text-[#e8eef6]/28">·</span>
+            <span className="shrink-0">{ageRange(person)}</span>
+          </p>
+          {tags.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {tags.map((tag) => (
+                <span key={tag} className="rounded-[0.3rem] border border-[#C17A4A]/30 bg-[#C17A4A]/8 px-1.5 py-0.5 text-[0.66rem] text-[#e6c4a8]">
+                  {tag}
+                </span>
+              ))}
+            </div>
+          )}
+          <p className={`mt-2 font-sway text-[1.05rem] leading-none ${person.rateOnRequest ? 'text-[#e8eef6]/55' : 'text-[#f0c9a6]'}`}>
+            {rate}
+          </p>
         </div>
       </div>
-      <p className="mt-2.5 flex min-w-0 items-center gap-1.5 text-[0.8rem] tracking-[0.03em] text-[#e8eef6]/62">
-        <span className="inline-flex min-w-0 items-center gap-1">
-          <MapPin className="h-3 w-3 shrink-0 opacity-75" strokeWidth={1.25} />
-          <span className="truncate">{person.city}</span>
-        </span>
-        <span className="shrink-0 text-[#e8eef6]/32">·</span>
-        <span className="shrink-0 text-[#C17A4A]/90">{(person.services || []).slice(0, 2).join(' · ') || kindShort}</span>
-        {person.online && (
-          <>
-            <span className="shrink-0 text-[#e8eef6]/32">·</span>
-            <span className="inline-flex shrink-0 items-center gap-1 font-medium text-[#6ee7a8]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#3ddc84]" aria-hidden />
-              Activo
-            </span>
-          </>
-        )}
-      </p>
-      {topBars.length > 0 && (
-        <div className="mt-3 w-full space-y-2.5 border-t border-[#8aa0bc]/14 pt-2.5">
-          {topBars.map((bar) => (
-            <div key={bar.key} className="w-full">
-              <div className="mb-1 flex items-baseline justify-between gap-2">
-                <span className="text-[0.68rem] tracking-[0.04em] text-[#e8eef6]/82">{bar.label}</span>
-                <span className="tabular-nums text-[0.68rem] font-medium text-[#e8f2ff]">{bar.value}%</span>
-              </div>
-              <div className="sway-explore-bar-track !h-[0.36rem] w-full" aria-hidden>
-                <div className="sway-explore-bar-fill" style={{ width: `${Math.max(4, Math.min(100, bar.value))}%` }} />
-              </div>
+    </button>
+  );
+}
+
+/** Own model profile: what Explorar shows on her card (type, services, hourly rate). */
+function ModelListingEditor({ person, onSaved }: { person: SwayPerson; onSaved: (profile: SwayPerson) => void }) {
+  const [open, setOpen] = useState(false);
+  const [listing, setListing] = useState<ModelListingValue>(() => listingFromPerson(person));
+  const [services, setServices] = useState<string[]>(person.services || []);
+  const [whatsapp, setWhatsapp] = useState(person.whatsapp || '');
+  const [autoReply, setAutoReply] = useState(person.autoReply || '');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const save = async () => {
+    if (busy) return;
+    if (services.length === 0) {
+      setNote('Elige al menos un servicio.');
+      return;
+    }
+    setBusy(true);
+    setNote('');
+    try {
+      const result = await swayApi.saveListing({ ...listingPayload(listing), services, whatsapp, autoReply });
+      onSaved(result.profile);
+      setListing(listingFromPerson(result.profile));
+      setNote('Guardado.');
+      setOpen(false);
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="sway-card mt-4 rounded-[0.95rem] px-4 py-3.5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/80">TU FICHA EN EXPLORAR</p>
+          <p className="mt-1.5 text-sm text-[#e8eef6]/75">
+            {MODEL_TYPE_LABELS[parseModelType(person.modelType, person.profileType)]} · {rateLabel(person)}
+          </p>
+          <p className="mt-0.5 truncate text-[0.74rem] text-[#e6c4a8]/80">{(person.services || []).join(' · ') || 'Sin servicios'}</p>
+        </div>
+        <button type="button" onClick={() => setOpen((value) => !value)} className={`sway-chip shrink-0 ${open ? 'sway-chip-on' : ''}`}>
+          {open ? 'Cerrar' : 'Editar'}
+        </button>
+      </div>
+      {open && (
+        <div className="mt-4 space-y-4">
+          <div>
+            <p className="mb-2 text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">SERVICIOS</p>
+            <div className="flex flex-wrap gap-2">
+              {MODEL_SERVICES.map((service) => {
+                const on = services.includes(service);
+                return (
+                  <button
+                    key={service}
+                    type="button"
+                    onClick={() => setServices((list) => (on ? list.filter((item) => item !== service) : [...list, service]))}
+                    className={`sway-chip ${on ? 'sway-chip-on' : ''}`}
+                  >
+                    {service}
+                  </button>
+                );
+              })}
             </div>
-          ))}
+          </div>
+          <ModelListingFields value={listing} onChange={setListing} />
+          <div>
+            <p className="mb-2 text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">WHATSAPP (SOLO LO VEN USUARIOS VIP)</p>
+            <input
+              className="sway-field"
+              inputMode="tel"
+              placeholder="Ej. 573001234567"
+              value={whatsapp}
+              onChange={(event) => setWhatsapp(event.target.value.replace(/[^\d]/g, '').slice(0, 15))}
+            />
+          </div>
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">RESPUESTA AUTOMÁTICA</p>
+              <span className="text-[0.66rem] text-[#e8eef6]/40">{autoReply.length}/280</span>
+            </div>
+            <textarea
+              className="sway-field h-20 py-2"
+              maxLength={280}
+              placeholder="Ej. Hola, gracias por escribir. Te respondo en un rato 💋"
+              value={autoReply}
+              onChange={(event) => setAutoReply(event.target.value.slice(0, 280))}
+            />
+            <p className="mt-1 text-[0.68rem] text-[#e8eef6]/40">Se envía sola cuando alguien te escribe por primera vez.</p>
+          </div>
+          <button type="button" disabled={busy} onClick={() => void save()} className="h-11 w-full rounded-[0.7rem] bg-[#C17A4A] text-sm font-medium text-[#16110d] disabled:opacity-50">
+            {busy ? 'Guardando…' : 'Guardar ficha'}
+          </button>
         </div>
       )}
-    </button>
+      {note && <p className="mt-2 text-[0.74rem] text-[#e0b08a]">{note}</p>}
+    </div>
   );
 }
 
@@ -2128,10 +2286,8 @@ function Checks({
 }) {
   const community = person.verifiedUsers || (person.communityCount || 0) > 0;
   const pending = !person.verifiedApp && person.verificationStatus === 'pending';
-  const plan =
-    person.planSeeking === 'hoy' || person.planSeeking === 'semana'
-      ? person.planLabel || (person.planSeeking === 'hoy' ? 'Buscando plan: Hoy' : 'Buscando plan: Esta semana')
-      : '';
+  // Disponibilidad se muestra en la ficha de la modelo (Hoy / Esta semana / A consultar), no como badge.
+  const plan = '';
   if (!person.verifiedApp && !community && !pending && !plan) return null;
   return (
     <span className={`inline-flex flex-wrap items-center gap-x-2 gap-y-1 ${compact ? 'mt-1.5' : 'mt-2'}`}>
@@ -2157,7 +2313,7 @@ function Checks({
           title="Afirmación de otros usuarios, no es verificación oficial"
         >
           <Users className="sway-verify-check" strokeWidth={1.35} />
-          {compact ? 'Comunidad' : 'Conocido por la comunidad'}
+          Conocida en persona
           {!compact && (person.communityCount || 0) > 1 ? ` · ${person.communityCount}` : ''}
         </span>
       )}
@@ -3558,6 +3714,397 @@ function ageRange(person: Pick<SwayPerson, 'ageMin' | 'ageMax'>) {
   return `${person.ageMin}–${person.ageMax} años`;
 }
 
+const AVAILABILITY_LABELS: Record<'hoy' | 'semana' | 'consultar', string> = {
+  hoy: 'Hoy',
+  semana: 'Esta semana',
+  consultar: 'A consultar',
+};
+
+/** Ficha pública de la modelo: servicios, tarifa, disponibilidad y contadores. */
+function ModelPublicPanel({ person }: { person: SwayPerson }) {
+  const availability = person.availability || 'consultar';
+  return (
+    <div className="relative z-10 mt-4 space-y-3">
+      <div className="grid grid-cols-3 gap-2">
+        <div className="rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-2.5 py-2">
+          <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">TARIFA</p>
+          <p className={`mt-1 font-sway text-[1rem] leading-tight ${person.rateOnRequest ? 'text-[#e8eef6]/70' : 'text-[#f0c9a6]'}`}>{rateLabel(person)}</p>
+        </div>
+        <div className="rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-2.5 py-2">
+          <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">DISPONIBLE</p>
+          <p className={`mt-1 inline-flex items-center gap-1.5 font-sway text-[1rem] leading-tight ${availability === 'consultar' ? 'text-[#e8eef6]/70' : 'text-[#9fe3b8]'}`}>
+            {availability !== 'consultar' && <span className="h-1.5 w-1.5 rounded-full bg-[#3ddc84]" aria-hidden />}
+            {AVAILABILITY_LABELS[availability]}
+          </p>
+        </div>
+        <div className="rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-2.5 py-2">
+          <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">SEGUIDORES · FANS</p>
+          <p className="mt-1 font-sway text-[1rem] leading-tight text-[#f3ebe3] tabular-nums">
+            {person.followerCount ?? 0} · {person.fanCount ?? 0}
+          </p>
+        </div>
+      </div>
+      {(person.services || []).length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {(person.services || []).map((service) => (
+            <span key={service} className="rounded-[0.35rem] border border-[#C17A4A]/35 bg-[#C17A4A]/10 px-2 py-0.5 text-[0.72rem] text-[#e6c4a8]">
+              {service}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Contacto inteligente: VIP → WhatsApp directo; usuario normal → mensaje dentro de la app. */
+function ContactActions({
+  person,
+  viewer,
+  chatOpen,
+  onChat,
+  onFollowChange,
+}: {
+  person: SwayPerson;
+  viewer: SwayPerson | null;
+  chatOpen: boolean;
+  onChat: () => void;
+  onFollowChange: (following: boolean, followerCount: number) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const vip = viewer?.userLevel === 'vip';
+  const whatsapp = (person.whatsapp || '').replace(/[^\d]/g, '');
+  const following = Boolean(person.followedByMe);
+  const toggleFollow = async () => {
+    if (busy) return;
+    setBusy(true);
+    setNote('');
+    try {
+      if (following) await swayApi.unfollow(person.id);
+      else await swayApi.follow(person.id);
+      onFollowChange(!following, Math.max(0, (person.followerCount ?? 0) + (following ? -1 : 1)));
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo completar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const message = () => {
+    if (chatOpen) onChat();
+    else setNote('El chat no está disponible con este perfil.');
+  };
+  return (
+    <div className="relative z-10 mt-4 space-y-2">
+      <div className="grid grid-cols-[1fr_auto] gap-2">
+        {vip && whatsapp ? (
+          <a
+            href={`https://wa.me/${whatsapp}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex h-12 items-center justify-center gap-2 rounded-[0.8rem] bg-[#C17A4A] text-[0.95rem] font-medium text-[#16110d] shadow-[0_10px_24px_rgba(193,122,74,0.3)]"
+          >
+            <MessageCircle className="h-4 w-4" strokeWidth={1.8} />
+            WhatsApp
+          </a>
+        ) : (
+          <button
+            type="button"
+            onClick={message}
+            className="flex h-12 items-center justify-center gap-2 rounded-[0.8rem] bg-[#C17A4A] text-[0.95rem] font-medium text-[#16110d] shadow-[0_10px_24px_rgba(193,122,74,0.3)]"
+          >
+            <MessageCircle className="h-4 w-4" strokeWidth={1.8} />
+            Enviar mensaje
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void toggleFollow()}
+          className={`h-12 rounded-[0.8rem] border px-4 text-[0.88rem] disabled:opacity-50 ${following ? 'border-[#C17A4A]/60 bg-[#C17A4A]/12 text-[#f0c9a6]' : 'border-[#b0947a]/30 text-[#e8eef6]/85'}`}
+        >
+          {following ? 'Siguiendo' : 'Seguir'}
+        </button>
+      </div>
+      {vip && whatsapp && (
+        <button type="button" onClick={message} className="w-full text-center text-[0.74rem] text-[#e8eef6]/50">
+          o escríbele dentro de la app
+        </button>
+      )}
+      {vip && !whatsapp && person.hasWhatsapp === false && (
+        <p className="text-center text-[0.7rem] text-[#e8eef6]/40">Esta modelo aún no configuró WhatsApp.</p>
+      )}
+      {!vip && person.hasWhatsapp && (
+        <p className="text-center text-[0.7rem] text-[#e8eef6]/40">El WhatsApp directo es solo para usuarios VIP.</p>
+      )}
+      {note && <p className="text-center text-[0.72rem] text-[#e0b08a]">{note}</p>}
+    </div>
+  );
+}
+
+/** Estadísticas privadas: solo la modelo en su propio perfil. */
+function ModelStatsPanel({ person }: { person: SwayPerson }) {
+  const [open, setOpen] = useState(false);
+  const [stats, setStats] = useState<SwayStats | null>(null);
+  const [tab, setTab] = useState<'posts' | 'seguidores' | 'fans'>('posts');
+  const [expanded, setExpanded] = useState<number | null>(null);
+  const [note, setNote] = useState('');
+  useEffect(() => {
+    if (!open || stats) return;
+    swayApi.stats().then(setStats).catch((err) => setNote(err instanceof Error ? err.message : 'No se pudo cargar.'));
+  }, [open, stats]);
+  const totals = stats?.totals;
+  const cell = (label: string, value: React.ReactNode) => (
+    <div className="rounded-[0.6rem] border border-[#b0947a]/15 bg-[#120f0d] px-2.5 py-2">
+      <p className="font-sway text-[1.2rem] leading-none text-[#f3ebe3] tabular-nums">{value}</p>
+      <p className="mt-1 text-[0.6rem] tracking-[0.1em] text-[#e8eef6]/45">{label}</p>
+    </div>
+  );
+  return (
+    <div className="relative z-10 mt-4 rounded-[0.95rem] border border-[#C17A4A]/30 bg-[#16120f]/90 px-4 py-3.5">
+      <button type="button" onClick={() => setOpen((value) => !value)} className="flex w-full items-center justify-between gap-3 text-left">
+        <span>
+          <span className="inline-flex items-center gap-1.5 text-[0.68rem] tracking-[0.14em] text-[#C17A4A]">
+            <BarChart3 className="h-3.5 w-3.5" strokeWidth={1.7} />
+            ESTADÍSTICAS PRIVADAS
+          </span>
+          <span className="mt-1 block text-[0.74rem] text-[#e8eef6]/50">Solo tú las ves.</span>
+        </span>
+        <span className={`sway-chip shrink-0 ${open ? 'sway-chip-on' : ''}`}>{open ? 'Cerrar' : 'Ver'}</span>
+      </button>
+      {open && !stats && <p className="mt-3 text-sm text-[#e8eef6]/50">{note || 'Cargando…'}</p>}
+      {open && stats && totals && (
+        <div className="mt-3.5 space-y-3">
+          <div className="grid grid-cols-3 gap-2">
+            {cell('SEGUIDORES', totals.followers)}
+            {cell('FANS', totals.fans)}
+            {cell('POSTS', totals.posts)}
+            {cell('LIKES', totals.likes)}
+            {cell('COMENTARIOS', totals.comments)}
+            {cell('MENSAJES', `${totals.messages}`)}
+          </div>
+          <p className="text-[0.72rem] text-[#e8eef6]/55">
+            {totals.messagePeople} personas te escribieron · {totals.unreadMessages} sin leer
+          </p>
+          <div className="rounded-[0.7rem] border border-[#C17A4A]/30 bg-[#C17A4A]/8 px-3 py-2.5">
+            <p className="text-[0.62rem] tracking-[0.14em] text-[#C17A4A]">INGRESOS</p>
+            <p className="mt-1 font-sway text-[1.3rem] leading-none text-[#f3ebe3]">
+              {stats.income.earnedTokens} tokens <span className="text-[0.85rem] text-[#e8eef6]/55">· ${stats.income.earnedUsd.toFixed(2)}</span>
+            </p>
+            {stats.income.byKind.length > 0 && (
+              <p className="mt-1 text-[0.68rem] text-[#e8eef6]/50">
+                {stats.income.byKind.map((row) => `${STATS_INCOME_LABELS[row.kind] || row.kind}: ${row.tokens}t`).join(' · ')}
+              </p>
+            )}
+          </div>
+          <div className="flex gap-2">
+            {([['posts', 'Publicaciones'], ['seguidores', 'Seguidores'], ['fans', 'Fans']] as const).map(([id, label]) => (
+              <button key={id} type="button" onClick={() => setTab(id)} className={`sway-chip flex-1 ${tab === id ? 'sway-chip-on' : ''}`}>{label}</button>
+            ))}
+          </div>
+          {tab === 'posts' && (
+            <div className="space-y-2">
+              {stats.posts.length === 0 && <p className="text-sm text-[#e8eef6]/45">Aún no publicaste.</p>}
+              {stats.posts.map((post) => (
+                <div key={post.id} className="rounded-[0.6rem] border border-[#b0947a]/15 bg-[#120f0d] px-3 py-2.5">
+                  <button type="button" onClick={() => setExpanded((value) => (value === post.id ? null : post.id))} className="flex w-full items-center gap-2.5 text-left">
+                    {post.mediaUrl && !/\.(mp4|webm|mov)$/i.test(post.mediaUrl) && !post.mediaUrl.startsWith('data:video') ? (
+                      <img src={post.mediaUrl} alt="" className="h-10 w-10 shrink-0 rounded-[0.35rem] object-cover" />
+                    ) : null}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[0.8rem] text-[#e8eef6]/80">{post.body || 'Foto / vídeo'}</span>
+                      <span className="mt-0.5 block text-[0.66rem] text-[#e8eef6]/45">
+                        {VISIBILITY_SHORT[post.visibility] || post.visibility} · {post.likes} likes · {post.comments} comentarios
+                        {post.unlocks > 0 ? ` · ${post.unlocks} desbloqueos (${post.unlockTokens}t)` : ''}
+                      </span>
+                    </span>
+                  </button>
+                  {expanded === post.id && (
+                    <div className="mt-2 space-y-1 border-t border-[#b0947a]/12 pt-2 text-[0.72rem]">
+                      <p className="text-[#e8eef6]/55">Likes: {post.likers.length ? post.likers.join(', ') : 'nadie todavía'}</p>
+                      {post.commentList.map((comment) => (
+                        <p key={comment.id} className={comment.mine ? 'pl-3 text-[#e0b08a]/85' : 'text-[#e8eef6]/70'}>
+                          <span className="text-[#f3ebe3]">{comment.mine ? 'Tú' : comment.alias}:</span> {comment.body}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          {tab !== 'posts' && (
+            <div className="space-y-1.5">
+              {(tab === 'seguidores' ? stats.followers : stats.fans).length === 0 && (
+                <p className="text-sm text-[#e8eef6]/45">{tab === 'seguidores' ? 'Todavía nadie te sigue.' : 'Aún no tienes fans activos.'}</p>
+              )}
+              {(tab === 'seguidores' ? stats.followers : stats.fans).map((row) => (
+                <div key={row.id} className="flex items-center gap-2.5 rounded-[0.55rem] bg-[#120f0d] px-2.5 py-2">
+                  <Face person={row} size="h-8 w-8" />
+                  <span className="truncate text-[0.82rem] text-[#e8eef6]/85">{row.alias}</span>
+                  {'expiresAt' in row && (
+                    <span className="ml-auto shrink-0 text-[0.66rem] text-[#e8eef6]/40">
+                      hasta {new Date(row.expiresAt).toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="text-[0.66rem] text-[#e8eef6]/35">{person.alias}, esto no lo ve nadie más.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const STATS_INCOME_LABELS: Record<string, string> = {
+  post_earn: 'Exclusivos',
+  fan_earn: 'Fan Club',
+  tip_earn: 'Propinas',
+};
+
+const VISIBILITY_SHORT: Record<string, string> = {
+  public: 'Público',
+  private: 'Privado',
+  fans: 'Solo Fans',
+  exclusive: 'Exclusivo',
+};
+
+/** Perfil de usuario/cliente: solo nick, nivel y foto opcional. */
+function ClientProfile({
+  person,
+  mine,
+  mode,
+  viewer,
+  onBack,
+  onSelf,
+  onSettings,
+  onNotify,
+  noticeUnread = 0,
+  onChat,
+  chatOpen,
+}: {
+  person: SwayPerson;
+  mine: boolean;
+  mode: Mode;
+  viewer: SwayPerson | null;
+  onBack?: () => void;
+  onSelf: (person: SwayPerson) => void;
+  onSettings?: () => void;
+  onNotify?: () => void;
+  noticeUnread?: number;
+  onChat: () => void;
+  chatOpen: boolean;
+}) {
+  const [walletOpen, setWalletOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const level = person.userLevel === 'vip' ? 'vip' : 'registrado';
+  const run = async (action: 'block' | 'report' | 'level') => {
+    if (busy) return;
+    setBusy(true);
+    setNote('');
+    try {
+      if (action === 'block') {
+        await swayApi.blockUser(person.id);
+        onBack?.();
+        return;
+      }
+      if (action === 'report') {
+        await swayApi.reportUser(person.id);
+        setNote('Denuncia enviada.');
+        return;
+      }
+      const result = await swayApi.saveProfile(person.id, { userLevel: level === 'vip' ? 'registrado' : 'vip' });
+      onSelf(result.profile);
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo completar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="relative px-5 pb-sway-nav pt-5">
+      <div className="relative z-20 mb-4 flex min-h-[2.5rem] items-center justify-between gap-2">
+        <div>
+          {onBack && (
+            <button type="button" onClick={onBack} className="text-sm text-[#C17A4A]">Volver</button>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {mine && (
+            <button
+              type="button"
+              onClick={() => setWalletOpen(true)}
+              aria-label="Tokens"
+              className="inline-flex h-9 items-center gap-1 rounded-[0.6rem] border border-[#C17A4A]/40 bg-[#1c1816]/80 px-2.5 text-xs font-medium tabular-nums text-[#e8eef6]"
+            >
+              <Coins className="h-3.5 w-3.5 text-[#C17A4A]" strokeWidth={1.8} />
+              {person.tokenBalance ?? 0}t
+            </button>
+          )}
+          {mine && onSettings && (
+            <button type="button" onClick={onSettings} aria-label="Configuración" className="flex h-10 w-10 items-center justify-center rounded-[0.6rem] border border-[#b0947a]/25 text-[#e8eef6]/80">
+              <Settings className="h-[1.05rem] w-[1.05rem]" strokeWidth={1.6} />
+            </button>
+          )}
+          {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
+        </div>
+      </div>
+      <div className="flex flex-col items-center text-center">
+        {mine ? <OwnProfilePhoto person={person} onSaved={onSelf} /> : <Face person={person} size="h-[6rem] w-[6rem]" />}
+        <h1 className="mt-3 font-sway text-[2rem] leading-tight text-[#f3ebe3]">{person.alias}</h1>
+        <span className={`mt-2 inline-flex items-center gap-1.5 rounded-[0.4rem] border px-2.5 py-1 text-[0.7rem] tracking-[0.12em] ${level === 'vip' ? 'border-[#C17A4A] bg-[#C17A4A]/15 text-[#f0c9a6]' : 'border-[#b0947a]/30 text-[#e8eef6]/65'}`}>
+          {level === 'vip' && <Crown className="h-3 w-3" strokeWidth={1.8} />}
+          USUARIO {USER_LEVEL_LABELS[level].toUpperCase()}
+        </span>
+      </div>
+      {mine ? (
+        <div className="mt-6 space-y-2.5">
+          <div className="rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-4 py-3.5">
+            <p className="text-[0.66rem] tracking-[0.14em] text-[#C17A4A]">TU PERFIL ES PRIVADO</p>
+            <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#e8eef6]/60">
+              Las modelos solo ven tu nick, tu nivel y tu foto (si la subes). No hay bio, galería ni datos públicos.
+            </p>
+          </div>
+          <div className="rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-4 py-3.5">
+            <p className="text-[0.66rem] tracking-[0.14em] text-[#C17A4A]">{level === 'vip' ? 'VENTAJAS VIP' : 'HAZTE VIP'}</p>
+            <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#e8eef6]/60">
+              {level === 'vip'
+                ? 'Ves el botón de WhatsApp directo en los perfiles de las modelos que lo configuraron.'
+                : 'Con nivel VIP ves el WhatsApp directo de las modelos. Por ahora escríbeles con «Enviar mensaje».'}
+            </p>
+          </div>
+          <button type="button" onClick={() => setWalletOpen(true)} className="h-11 w-full rounded-[0.8rem] border border-[#C17A4A]/50 text-sm text-[#f0c9a6]">
+            Tokens: {person.tokenBalance ?? 0} · Comprar
+          </button>
+        </div>
+      ) : (
+        <div className="mt-6 space-y-2">
+          {viewer?.profileKind === 'modelo' && chatOpen && (
+            <button type="button" onClick={onChat} className="flex h-12 w-full items-center justify-center gap-2 rounded-[0.8rem] bg-[#C17A4A] text-[0.95rem] font-medium text-[#16110d]">
+              <MessageCircle className="h-4 w-4" strokeWidth={1.8} />
+              Enviar mensaje
+            </button>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" disabled={busy} onClick={() => void run('block')} className="h-11 rounded-[0.8rem] border border-[#b0947a]/25 text-sm text-[#e8eef6]/80 disabled:opacity-50">Bloquear</button>
+            <button type="button" disabled={busy} onClick={() => void run('report')} className="h-11 rounded-[0.8rem] border border-[#b0947a]/25 text-sm text-[#e8eef6]/80 disabled:opacity-50">Denunciar</button>
+          </div>
+          {mode === 'super' && (
+            <button type="button" disabled={busy} onClick={() => void run('level')} className="h-11 w-full rounded-[0.8rem] border border-[#C17A4A]/50 text-sm text-[#f0c9a6] disabled:opacity-50">
+              Admin: pasar a {level === 'vip' ? 'Registrado' : 'VIP'}
+            </button>
+          )}
+        </div>
+      )}
+      {note && <p className="mt-3 text-center text-[0.74rem] text-[#e0b08a]">{note}</p>}
+      {walletOpen && <TokenWalletModal onClose={() => setWalletOpen(false)} />}
+    </div>
+  );
+}
+
 function ProfileView({
   id,
   mode,
@@ -3724,7 +4271,8 @@ function ProfileView({
   const connectionsPeople = mine ? (person.connectionsPeople || []) : [];
   const pendingInvitesPeople = mine ? (person.pendingInvitesPeople || []) : [];
   const status = person.connectionStatus || (person.connected ? 'connected' : 'none');
-  const limited = Boolean(!mine && (person.limited || status !== 'connected'));
+  const isModel = person.profileKind === 'modelo';
+  const limited = Boolean(!mine && !isModel && (person.limited || status !== 'connected'));
   const galleryTiles = galleryTilesFrom(person, data.posts);
   const topBars = [...(person.bars || [])].sort((a, b) => b.value - a.value).slice(0, 2);
   const tabs = mine
@@ -3851,7 +4399,27 @@ function ProfileView({
     setData({ ...data, posts, saved });
   };
   const tone = typeKey(person);
-  const hidePaid = viewer?.profileKind === 'cliente' || person.profileKind === 'cliente';
+  const hidePaid = person.profileKind === 'cliente';
+  if (person.profileKind === 'cliente') {
+    return (
+      <ClientProfile
+        person={person}
+        mine={Boolean(mine)}
+        mode={mode}
+        viewer={viewer}
+        onBack={onBack}
+        onSelf={(next) => {
+          setData({ ...data, profile: next });
+          onSelf?.(next);
+        }}
+        onSettings={onSettings}
+        onNotify={onNotify}
+        noticeUnread={noticeUnread}
+        onChat={onChat}
+        chatOpen={data.chatOpen}
+      />
+    );
+  }
   return (
     <div className="relative px-5 pb-sway-nav pt-5">
       <div className={`pointer-events-none absolute inset-0 sway-type-${tone}`} />
@@ -3915,8 +4483,8 @@ function ProfileView({
           <Face person={person} size="h-[6.75rem] w-[6.75rem]" onOpen={() => setFaceOpen(true)} />
         )}
         <div className="min-w-0 flex-1">
-          <p className={`text-[0.8rem] tracking-[0.04em] ${kind.startsWith('Pareja') ? 'text-[#C17A4A]/90' : 'text-[#e8eef6]/58'}`}>
-            {kind}
+          <p className={`text-[0.8rem] tracking-[0.04em] ${isModel ? 'text-[#C17A4A]' : kind.startsWith('Pareja') ? 'text-[#C17A4A]/90' : 'text-[#e8eef6]/58'}`}>
+            {isModel ? MODEL_TYPE_LABELS[parseModelType(person.modelType, person.profileType)] : kind}
           </p>
           <h1
             className="sway-name mt-1 truncate font-sway text-[2rem] leading-[1.12] tracking-[0.01em] text-[#e8eef6]"
@@ -3929,8 +4497,32 @@ function ProfileView({
         </div>
       </div>
 
+      {isModel && <ModelPublicPanel person={person} />}
+
+      {isModel && !mine && (
+        <ContactActions
+          person={person}
+          viewer={viewer}
+          chatOpen={data.chatOpen}
+          onChat={onChat}
+          onFollowChange={(followedByMe, followerCount) => setData({ ...data, profile: { ...person, followedByMe, followerCount } })}
+        />
+      )}
+
+      {isModel && mine && <ModelStatsPanel person={person} />}
+
       {mine && (
         <PlanSeekControl
+          person={person}
+          onSaved={(next) => {
+            setData({ ...data, profile: next });
+            onSelf?.(next);
+          }}
+        />
+      )}
+
+      {mine && person.profileKind === 'modelo' && (
+        <ModelListingEditor
           person={person}
           onSaved={(next) => {
             setData({ ...data, profile: next });
@@ -4214,7 +4806,7 @@ function ProfileView({
         </div>
       )}
 
-      {!mine && status === 'pending_in' && (
+      {!mine && !isModel && status === 'pending_in' && (
         <div className="relative z-10 mt-4 space-y-2.5">
           <p className="text-center text-[0.78rem] tracking-[0.04em] text-[#9bb6e8]/85">Quiere conectar contigo</p>
           <div className="grid grid-cols-2 gap-2.5">
@@ -4245,7 +4837,7 @@ function ProfileView({
           </button>
         </div>
       )}
-      {!mine && status !== 'pending_in' && (
+      {!mine && !isModel && status !== 'pending_in' && (
         <div className="relative z-10 mt-4 grid grid-cols-2 gap-2.5">
           <button
             type="button"
@@ -4326,12 +4918,12 @@ function ProfileView({
               className="sway-outline flex h-10 w-full items-center justify-center gap-2 rounded-2xl text-[0.82rem] tracking-[0.04em]"
             >
               <Users className="h-3.5 w-3.5" strokeWidth={1.4} />
-              Conozco a esta persona
+              La conozco en persona
             </button>
           )}
         </div>
       )}
-      {mine && (
+      {mine && !isModel && (
         <div className="relative mt-2.5 grid grid-cols-3 gap-2">
           <button
             type="button"
@@ -4374,7 +4966,7 @@ function ProfileView({
           </button>
         </div>
       )}
-      {!person.self && (
+      {!person.self && !isModel && (
         <section className="sway-card relative mt-4 rounded-[1.15rem] px-4 py-4">
           <p className="sway-kicker">Afinidad</p>
           <p className="sway-affinity mt-1.5 text-[3rem] leading-none">{affinityPct(person.affinity)}%</p>
@@ -4416,7 +5008,7 @@ function ProfileView({
           !limited && person.bio && <p className="text-sm leading-relaxed text-[#e8eef6]/75">{person.bio}</p>
         )}
       </div>
-      {!limited && <TasteTags person={person} showInterests={Boolean(mine)} />}
+      {!limited && !isModel && <TasteTags person={person} showInterests={Boolean(mine)} />}
       {limited && (
         <div className="sway-card relative mt-5 rounded-[1.15rem] px-4 py-4 text-center">
           <p className="font-sway text-[1.45rem] text-[#e8eef6]/90">Perfil limitado</p>
@@ -4427,7 +5019,7 @@ function ProfileView({
           </p>
         </div>
       )}
-      {mine && (
+      {mine && !isModel && (
         <div className="relative mt-3">
           <button type="button" className="text-[0.78rem] tracking-[0.08em] text-[#C17A4A]" onClick={() => setEditing((value) => !value)}>
             {editing ? 'Cerrar edición' : 'Editar gustos'}
@@ -4457,7 +5049,7 @@ function ProfileView({
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#e8eef6]">Posts</h2>
-              <p className="mt-1 text-[0.72rem] leading-snug text-[#e8eef6]/42">Notas y medios de tu perfil</p>
+              <p className="mt-1 text-[0.72rem] leading-snug text-[#e8eef6]/42">{mine ? 'Notas y medios de tu perfil' : `Publicaciones de ${person.alias}`}</p>
             </div>
             {mine && onCompose && (
               <button
@@ -6030,10 +6622,11 @@ function Editor({ person, viewer, onSaved }: { person: SwayPerson; viewer: SwayP
   const [verifiedApp, setVerifiedApp] = useState(person.verifiedApp);
   const [verifiedUsers, setVerifiedUsers] = useState(person.verifiedUsers);
   const [active, setActive] = useState(person.active);
+  const [featured, setFeatured] = useState(Boolean(person.featured));
   const toggle = (list: string[], value: string, setList: (next: string[]) => void) => setList(list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
   const preview = viewer.id === person.id ? null : readAffinity(tasteOf(viewer), { role: person.role, seeks, styles, bond, limits, interests });
   const save = async () => {
-    const result = await swayApi.saveProfile(person.id, { alias, bio, styles, seeks, limits, interests, bond, verifiedApp, verifiedUsers, active });
+    const result = await swayApi.saveProfile(person.id, { alias, bio, styles, seeks, limits, interests, bond, verifiedApp, verifiedUsers, active, featured });
     onSaved(result.profile);
   };
   return (
@@ -6065,6 +6658,9 @@ function Editor({ person, viewer, onSaved }: { person: SwayPerson; viewer: SwayP
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={verifiedApp} onChange={(event) => setVerifiedApp(event.target.checked)} />Verificación azul, la de la app</label>
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={verifiedUsers} onChange={(event) => setVerifiedUsers(event.target.checked)} />Verificación naranja, la de la sala</label>
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} />Perfil activo</label>
+      {person.profileKind === 'modelo' && (
+        <label className="flex gap-2 text-sm"><input type="checkbox" checked={featured} onChange={(event) => setFeatured(event.target.checked)} />Destacada (visibilidad pagada)</label>
+      )}
       <button type="button" className="sway-clay h-11 w-full rounded-2xl" onClick={save}>Guardar</button>
     </div>
   );
@@ -6109,7 +6705,7 @@ function Feed({
   onMorePlanHoy?: () => void;
 }) {
   const hidePaid = viewer?.profileKind === 'cliente';
-  const [tab, setTab] = useState<'para-ti' | 'conexiones' | 'eventos'>('para-ti');
+  const [tab, setTab] = useState<'para-ti' | 'siguiendo' | 'top' | 'eventos'>('para-ti');
   const [posts, setPosts] = useState<SwayPost[]>([]);
   const [events, setEvents] = useState<SwayEvent[]>([]);
   const [strip, setStrip] = useState<SwayPerson[]>([]);
@@ -6180,10 +6776,16 @@ function Feed({
             onClick={() => onOpen(person.id)}
             className="sway-card w-[5rem] shrink-0 snap-start rounded-[1.15rem] px-2 py-3.5 text-center"
           >
-            <Face person={person} size="mx-auto h-14 w-14" />
-            <p className="mt-2.5 truncate text-[11px] text-[#e8eef6]/70">{person.alias.split(' ')[0]}</p>
-            <p className="mt-1 truncate text-[0.55rem] tracking-[0.06em] text-[#a8d4b4]/90">Plan hoy</p>
-            <p className="sway-affinity mt-1 text-[1.35rem] leading-none">{affinityPct(person.affinity)}%</p>
+            <Face person={person} size="mx-auto h-14 w-14" ringClass={person.featured ? 'sway-ring ring-2 ring-[#C17A4A]' : 'sway-ring'} />
+            <p className="mt-2.5 truncate text-[11px] text-[#e8eef6]/75">{person.alias.split(' ')[0]}</p>
+            {person.featured ? (
+              <p className="mt-1 truncate text-[0.55rem] tracking-[0.1em] text-[#C17A4A]">DESTACADA</p>
+            ) : (
+              <p className="mt-1 inline-flex items-center gap-1 truncate text-[0.55rem] tracking-[0.1em] text-[#9fe3b8]/90">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#3ddc84]" aria-hidden />
+                ACTIVA
+              </p>
+            )}
           </button>
         ))}
         {onMorePlanHoy && (
@@ -6191,19 +6793,21 @@ function Feed({
             type="button"
             onClick={onMorePlanHoy}
             className="sway-card flex w-[5rem] shrink-0 snap-start flex-col items-center justify-center rounded-[1.15rem] border border-[#C17A4A]/35 px-2 py-3.5 text-center"
-            aria-label="Ver más planes de hoy en Explorar"
+            aria-label="Ver más modelos en Explorar"
           >
             <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#C17A4A]/40 bg-[#1c1816]/55 text-[#C17A4A]">
               <ChevronRight className="h-5 w-5" strokeWidth={1.7} />
             </span>
             <p className="mt-2.5 font-sway text-[0.95rem] leading-none text-[#e8eef6]">Más</p>
-            <p className="mt-1 text-[0.55rem] tracking-[0.06em] text-[#C17A4A]/80">Plan hoy</p>
+            <p className="mt-1 text-[0.55rem] tracking-[0.06em] text-[#C17A4A]/80">Explorar</p>
           </button>
         )}
       </div>
-      <div className="mt-5 flex gap-2.5">
-        {([['para-ti', 'Para ti'], ['conexiones', 'Conexiones'], ['eventos', 'Eventos']] as const).map(([id, label]) => (
-          <Pill key={id} on={tab === id} onClick={() => setTab(id)}>{label}</Pill>
+      <div className="mt-5 flex gap-2">
+        {([['para-ti', 'Para ti'], ['siguiendo', 'Siguiendo'], ['top', 'Top']] as const).map(([id, label]) => (
+          <button key={id} type="button" onClick={() => setTab(id)} className={`sway-chip flex-1 ${tab === id ? 'sway-chip-on' : ''}`}>
+            {label}
+          </button>
         ))}
       </div>
       {tab !== 'eventos' && onCompose && (
@@ -6214,7 +6818,9 @@ function Feed({
         >
           <span className="min-w-0 flex-1">
             <span className="block text-[0.95rem] text-[#e8eef6]/55">Un post corto…</span>
-            <span className="mt-1 block text-[0.68rem] tracking-[0.04em] text-[#e8eef6]/32">{POST_LIMIT_HINT}</span>
+            <span className="mt-1 block text-[0.68rem] tracking-[0.04em] text-[#e8eef6]/32">
+              {viewer?.profileKind === 'cliente' ? `Publicar cuesta ${CLIENT_POST_TOKENS} tokens` : POST_LIMIT_HINT}
+            </span>
           </span>
           <span className="shrink-0 rounded-xl border border-[#C17A4A]/40 bg-[#C17A4A]/12 px-3 py-2 text-[0.72rem] tracking-[0.08em] text-[#C17A4A]">
             Abrir
@@ -6292,8 +6898,14 @@ function Feed({
         {tab !== 'eventos' && posts.length === 0 && (
           <EmptyPublish
             title="Todavía no hay posts"
-            hint={tab === 'conexiones' ? 'Cuando conectes con alguien, sus posts llegan aquí.' : 'Sé el primero en dejar algo en la sala.'}
-            cta="Publicar"
+            hint={
+              tab === 'siguiendo'
+                ? 'Sigue a modelos desde su post o su perfil y sus publicaciones llegan aquí.'
+                : onCompose
+                  ? 'Sé la primera en publicar algo.'
+                  : 'Cuando las modelos publiquen, lo verás aquí.'
+            }
+            cta={onCompose ? 'Publicar' : undefined}
             onCta={onCompose}
           />
         )}
@@ -6396,11 +7008,25 @@ function PostCard({
     const call = post.saved ? swayApi.unsavePost(post.id) : swayApi.savePost(post.id);
     return call.then((data) => onChange(data.post));
   };
+  const [replyTo, setReplyTo] = useState<{ id: number; alias: string } | null>(null);
+  const [commentNote, setCommentNote] = useState('');
   const send = async () => {
-    if (!text.trim()) return;
-    const data = await swayApi.comment(post.id, text.trim());
-    onChange(data.post);
-    setText('');
+    if (!text.trim() || busy) return;
+    if (own && !replyTo) {
+      setCommentNote('Toca «Responder» en un comentario para contestarle.');
+      return;
+    }
+    setBusy(true);
+    setCommentNote('');
+    try {
+      const data = await swayApi.comment(post.id, text.trim(), own ? replyTo?.id : undefined);
+      onChange(data.post);
+      setText('');
+    } catch (err) {
+      setCommentNote(err instanceof Error ? err.message : 'No se pudo enviar.');
+    } finally {
+      setBusy(false);
+    }
   };
   const pin = async () => {
     if (busy || !own) return;
@@ -6488,18 +7114,8 @@ function PostCard({
                 {post.author.planLabel || (post.author.planSeeking === 'hoy' ? 'Buscando plan: Hoy' : 'Buscando plan: Esta semana')}
               </span>
             )}
-            {(affinityPct(post.author.affinity) !== null || post.author.city) && (
-              <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[0.74rem]">
-                {affinityPct(post.author.affinity) !== null && (
-                  <span className="sway-affinity tracking-[0.02em]">{affinityPct(post.author.affinity)}% compatibilidad</span>
-                )}
-                {affinityPct(post.author.affinity) !== null && post.author.city && (
-                  <span className="text-[#e8eef6]/38">·</span>
-                )}
-                {post.author.city && (
-                  <span className="text-[#e8eef6]/58">{cityName(post.author.city)}</span>
-                )}
-              </span>
+            {post.author.city && (
+              <span className="mt-0.5 block text-[0.74rem] text-[#e8eef6]/58">{cityName(post.author.city)}</span>
             )}
           </span>
         </button>
@@ -6794,14 +7410,78 @@ function PostCard({
       </div>
       {open && (
         <div className="mt-2 space-y-2 px-4">
-          {post.comments.map((comment) => <p key={comment.id} className="text-sm text-[#e8eef6]/62"><span className="text-[#e8eef6]">{comment.alias}. </span>{comment.body}</p>)}
-          <div className="flex gap-2">
-            <input className="sway-field" value={text} onChange={(event) => setText(event.target.value)} placeholder="Comentario" />
-            <button type="button" className="text-sm text-[#C17A4A]" onClick={send}>Enviar</button>
-          </div>
+          <p className="text-[0.66rem] tracking-[0.04em] text-[#e8eef6]/38">
+            {own
+              ? post.commentRule === 'fans'
+                ? 'Solo tus fans activos pueden comentar. Cada uno ve solo su comentario y tu respuesta.'
+                : 'Comenta cualquiera. Cada persona solo ve su comentario y tu respuesta.'
+              : `Solo tú y ${post.author.alias} ven esta conversación.`}
+          </p>
+          {post.comments.map((comment) => (
+            <CommentLine
+              key={comment.id}
+              comment={comment}
+              own={own}
+              selected={replyTo?.id === comment.authorId}
+              onReply={() => comment.authorId && setReplyTo({ id: comment.authorId, alias: comment.alias })}
+            />
+          ))}
+          {own && replyTo && (
+            <p className="flex items-center gap-2 text-[0.7rem] text-[#C17A4A]">
+              Respondiendo a {replyTo.alias}
+              <button type="button" className="text-[#e8eef6]/45" onClick={() => setReplyTo(null)}>Cancelar</button>
+            </p>
+          )}
+          {!own && post.canComment === false && (
+            <p className="flex items-center gap-1.5 text-[0.74rem] text-[#e0b08a]">
+              <Crown className="h-3.5 w-3.5" strokeWidth={1.7} />
+              Solo los fans activos de {post.author.alias} pueden comentar este post.
+            </p>
+          )}
+          {(own ? post.comments.length > 0 : post.canComment !== false) && (
+            <div className="flex gap-2">
+              <input
+                className="sway-field"
+                value={text}
+                maxLength={180}
+                onChange={(event) => setText(event.target.value)}
+                placeholder={own ? (replyTo ? `Responder a ${replyTo.alias}` : 'Elige un comentario') : 'Comentario privado'}
+              />
+              <button type="button" disabled={busy} className="text-sm text-[#C17A4A] disabled:opacity-50" onClick={send}>Enviar</button>
+            </div>
+          )}
+          {commentNote && <p className="text-[0.72rem] text-[#e0b08a]">{commentNote}</p>}
         </div>
       )}
     </article>
+  );
+}
+
+function CommentLine({
+  comment,
+  own,
+  selected,
+  onReply,
+}: {
+  comment: SwayComment;
+  own: boolean;
+  selected: boolean;
+  onReply: () => void;
+}) {
+  const who = comment.mine ? 'Tú' : comment.alias;
+  const target = comment.fromAuthor && comment.replyAlias && own ? ` → ${comment.replyAlias}` : '';
+  return (
+    <div className={`text-sm ${comment.fromAuthor ? 'ml-4 border-l border-[#C17A4A]/35 pl-2.5' : ''}`}>
+      <p className="text-[#e8eef6]/62">
+        <span className={comment.fromAuthor ? 'text-[#e0b08a]' : 'text-[#e8eef6]'}>{who}{target}. </span>
+        {comment.body}
+      </p>
+      {own && !comment.fromAuthor && (
+        <button type="button" onClick={onReply} className={`mt-0.5 text-[0.68rem] ${selected ? 'text-[#C17A4A]' : 'text-[#e8eef6]/40'}`}>
+          Responder
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -7454,96 +8134,61 @@ function VisibilityPick({
 }) {
   const gallery = context === 'gallery';
   const event = context === 'event';
+  const post = !gallery && !event;
+  const options: { id: 'public' | 'private' | 'fans' | 'exclusive'; title: string; hint: string; icon?: React.ReactNode }[] = [
+    {
+      id: 'public',
+      title: 'Público',
+      hint: gallery ? 'Visible para todos en tu galería.' : event ? 'Sale en Eventos y en Mis eventos.' : 'Visible en el feed general. Cualquiera puede verlo.',
+      icon: <Globe className="h-3.5 w-3.5" strokeWidth={1.7} />,
+    },
+    {
+      id: 'private',
+      title: gallery ? 'Privada' : 'Privado',
+      hint: gallery ? 'Solo conexiones mutuas.' : event ? 'Solo en Mis eventos.' : 'Solo aparece en tu perfil.',
+      icon: <UserRound className="h-3.5 w-3.5" strokeWidth={1.7} />,
+    },
+    ...(allowFans ? [{ id: 'fans' as const, title: 'Solo Fans', hint: 'Solo tus fans pueden verlo y comentar.', icon: <Crown className="h-3.5 w-3.5" strokeWidth={1.7} /> }] : []),
+    ...(allowExclusive || allowFans ? [{ id: 'exclusive' as const, title: 'Exclusivo', hint: 'Se desbloquea con tokens. Precio que tú eliges.', icon: <Lock className="h-3.5 w-3.5" strokeWidth={1.7} /> }] : []),
+  ];
+  const commentRule = value === 'public'
+    ? 'Comenta cualquiera. Cada comentario solo lo ven tú y quien lo escribió.'
+    : 'Solo tus fans activos pueden comentar. Tú ves todo y respondes a quien quieras.';
   return (
-    <section className="rounded-[1.15rem] border border-[#C17A4A]/32 bg-[linear-gradient(180deg,rgba(24,48,84,0.62)_0%,rgba(12,26,48,0.78)_100%)] p-3.5 shadow-[inset_0_1px_0_rgba(193,122,74,0.08)]">
-      <p className="text-[0.68rem] tracking-[0.18em] text-[#C17A4A]/90">VISIBILIDAD</p>
-      <p className="mt-1.5 text-[0.68rem] leading-snug text-[#e8eef6]/42">
-        {gallery
-          ? 'Quién puede ver este medio en tu galería.'
-          : event
-            ? 'Público en Eventos general + Mis eventos; privado solo en el perfil.'
-            : 'Quién puede ver esto — distinto del medio.'}
-      </p>
-      <div className="mt-3 grid grid-cols-2 gap-2.5">
-        <button
-          type="button"
-          onClick={() => onChange('public')}
-          className={`rounded-[0.95rem] px-3 py-3 text-left transition-shadow ${
-            value === 'public'
-              ? 'border border-[#C17A4A]/85 bg-[#C17A4A]/14 shadow-[0_0_0_1px_rgba(193,122,74,0.2)]'
-              : 'border border-[#8aa0bc]/18 bg-black/25'
-          }`}
-        >
-          <p className="font-sway text-[1.25rem] leading-none text-[#e8eef6]">Público</p>
-          <p className="mt-2 text-[0.68rem] leading-snug text-[#e8eef6]/48">
-            {gallery
-              ? 'Visible para todos en la galería abierta'
-              : event
-                ? 'Sale en Inicio → Eventos y en Mis eventos'
-                : 'Feed solo para quienes coinciden con «Busco y soy visible para»'}
-          </p>
-        </button>
-        <button
-          type="button"
-          onClick={() => onChange('private')}
-          className={`rounded-[0.95rem] px-3 py-3 text-left transition-shadow ${
-            value === 'private'
-              ? 'border border-[#a8c0e0]/70 bg-[#a8c0e0]/10 shadow-[0_0_0_1px_rgba(231,181,164,0.18)]'
-              : 'border border-[#8aa0bc]/18 bg-black/25'
-          }`}
-        >
-          <p className="font-sway text-[1.25rem] leading-none text-[#e8eef6]">{gallery ? 'Privada' : 'Privado'}</p>
-          <p className="mt-2 text-[0.68rem] leading-snug text-[#e8eef6]/48">
-            {gallery
-              ? 'Solo conexiones mutuas'
-              : event
-                ? 'Solo en Mis eventos (tú y conexiones)'
-                : 'Solo en tu perfil, solo conexiones'}
-          </p>
-        </button>
-        {allowFans && (
-          <button
-            type="button"
-            onClick={() => onChange('fans')}
-            className={`rounded-[0.95rem] px-3 py-3 text-left transition-shadow ${
-              value === 'fans'
-                ? 'border border-[#C17A4A]/80 bg-[#241c18]/75 shadow-[0_0_0_1px_rgba(91,143,232,0.3)]'
-                : 'border border-[#8aa0bc]/18 bg-black/25'
-            }`}
-          >
-            <p className="inline-flex items-center gap-1.5 font-sway text-[1.2rem] leading-none text-[#e8eef6]">
-              <Crown className="h-3.5 w-3.5 text-[#C17A4A]" strokeWidth={1.7} />
-              Solo Fans
-            </p>
-            <p className="mt-1.5 text-[0.68rem] leading-snug text-[#e8eef6]/58">
-              Solo fans activos de tu Fan Club.
-            </p>
-          </button>
-        )}
-        {(allowExclusive || allowFans) && (
-          <button
-            type="button"
-            onClick={() => onChange('exclusive')}
-            className={`rounded-[0.95rem] px-3 py-3 text-left transition-shadow ${
-              value === 'exclusive'
-                ? 'border border-[#C17A4A]/80 bg-[#241c18]/75 shadow-[0_0_0_1px_rgba(91,143,232,0.3)]'
-                : 'border border-[#8aa0bc]/18 bg-black/25'
-            }`}
-          >
-            <p className="inline-flex items-center gap-1.5 font-sway text-[1.2rem] leading-none text-[#e8eef6]">
-              <Lock className="h-3.5 w-3.5 text-[#C17A4A]" strokeWidth={1.7} />
-              Exclusivo
-            </p>
-            <p className="mt-1.5 text-[0.68rem] leading-snug text-[#e8eef6]/58">
-              Precio propio · desbloqueo permanente.
-            </p>
-          </button>
-        )}
+    <section>
+      <p className="text-[0.66rem] tracking-[0.18em] text-[#C17A4A]/90">¿QUIÉN LO VE?</p>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        {options.map((option) => {
+          const on = value === option.id;
+          return (
+            <button
+              key={option.id}
+              type="button"
+              onClick={() => onChange(option.id)}
+              aria-pressed={on}
+              className={`rounded-[0.7rem] border px-3 py-2.5 text-left transition-colors ${
+                on ? 'border-[#C17A4A] bg-[#C17A4A]/14 shadow-[0_0_0_1px_rgba(193,122,74,0.25)]' : 'border-[#b0947a]/18 bg-[#16120f] hover:border-[#C17A4A]/40'
+              }`}
+            >
+              <p className={`inline-flex items-center gap-1.5 text-[0.9rem] font-medium ${on ? 'text-[#f6e6d8]' : 'text-[#e8eef6]/85'}`}>
+                <span className={on ? 'text-[#C17A4A]' : 'text-[#e8eef6]/40'}>{option.icon}</span>
+                {option.title}
+              </p>
+              <p className="mt-1 text-[0.68rem] leading-snug text-[#e8eef6]/50">{option.hint}</p>
+            </button>
+          );
+        })}
       </div>
+      {post && (
+        <p className="mt-2.5 flex items-start gap-1.5 text-[0.7rem] leading-snug text-[#e8eef6]/55">
+          <MessageCircle className="mt-[1px] h-3.5 w-3.5 shrink-0 text-[#C17A4A]" strokeWidth={1.6} />
+          {commentRule}
+        </p>
+      )}
       {(allowExclusive || allowFans) && value === 'exclusive' && onPriceChange && (
-        <div className="mt-3 rounded-[0.9rem] border border-[#C17A4A]/35 bg-[#0a182e]/85 px-3.5 py-3">
+        <div className="mt-3 rounded-[0.7rem] border border-[#C17A4A]/35 bg-[#16120f] px-3.5 py-3">
           <div className="flex items-center justify-between gap-2">
-            <label className="block text-xs font-medium text-[#e0b08a]">Personalizado</label>
+            <label className="block text-xs font-medium text-[#e0b08a]">Tu precio</label>
             <span className="text-[0.7rem] text-[#e8eef6]/55">Entre 20 y 500 tokens</span>
           </div>
           <div className="mt-2 flex items-center gap-2.5">
@@ -8264,6 +8909,7 @@ function EventCompose({ mode, onClose, onCreated }: { mode: Mode; onClose: () =>
 }
 
 function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: SwayPerson; mode: Mode; onClose: () => void; onPosted: () => void }) {
+  const client = _person.profileKind === 'cliente';
   const [note, setNote] = useState('');
   const [body, setBody] = useState('');
   const [visibility, setVisibility] = useState<'public' | 'private' | 'fans' | 'exclusive'>('public');
@@ -8271,11 +8917,27 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
   const [media, setMedia] = useState<SwayPostMedia[]>([]);
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
+  const [confirmPay, setConfirmPay] = useState(false);
+  const [balance, setBalance] = useState<number | null>(client ? (_person.tokenBalance ?? null) : null);
+  const [walletOpen, setWalletOpen] = useState(false);
   const hasVideo = media.some((item) => item.kind === 'video');
   const photoCount = media.filter((item) => item.kind === 'image').length;
+  useEffect(() => {
+    if (!client) return;
+    swayApi.wallet().then((wallet) => setBalance(wallet.balance)).catch(() => undefined);
+  }, [client, walletOpen]);
 
   const publish = async () => {
     if (busy) return;
+    if (client && !confirmPay) {
+      if (body.trim().length < 2 && media.length === 0) {
+        setNote('Escribe algo o elige foto(s) o un vídeo.');
+        return;
+      }
+      setNote('');
+      setConfirmPay(true);
+      return;
+    }
     const text = body.trim();
     if (text.length > POST_BODY_MAX) {
       setNote(`El texto puede tener hasta ${POST_BODY_MAX} caracteres.`);
@@ -8308,48 +8970,56 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
       await swayApi.post({
         body: text.slice(0, POST_BODY_MAX),
         media,
-        visibility,
-        priceTokens: visibility === 'exclusive' ? priceTokens : undefined,
+        visibility: client ? 'public' : visibility,
+        priceTokens: !client && visibility === 'exclusive' ? priceTokens : undefined,
       });
       onPosted();
     } catch (err) {
       setNote(err instanceof Error ? err.message : 'No se pudo publicar.');
+      setConfirmPay(false);
       setBusy(false);
     }
   };
+  const short = client && balance !== null && balance < CLIENT_POST_TOKENS;
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/72 px-3 py-5">
-      <div className="max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-[1.4rem] border border-[#8aa0bc]/22 bg-[#1a090c] px-5 pb-6 pt-5">
+    <div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/75 px-3 pb-3 pt-5 sm:items-center">
+      <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[1.1rem] border border-[#b0947a]/20 bg-[#121010] px-5 pb-5 pt-4 shadow-[0_-12px_40px_rgba(0,0,0,0.5)]">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="font-sway text-3xl text-[#e8eef6]">Publicar post</h2>
-            <p className="mt-1.5 text-[0.72rem] text-[#e8eef6]/42">Solo posts. Los eventos se crean en Eventos.</p>
+            <h2 className="font-sway text-[1.9rem] leading-none text-[#f3ebe3]">Nuevo post</h2>
+            <p className="mt-1.5 text-[0.74rem] text-[#e8eef6]/50">
+              {client ? `Como usuario, publicar cuesta ${CLIENT_POST_TOKENS} tokens.` : 'Tú decides quién lo ve y quién comenta.'}
+            </p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-[0.6rem] border border-[#b0947a]/25 p-2 text-[#e8eef6]/70"><X className="h-4 w-4" /></button>
         </div>
         <div className="mt-4 space-y-4">
-          <VisibilityPick
-            value={visibility}
-            onChange={setVisibility}
-            allowFans={_person.fanClubEnabled !== false}
-            allowExclusive
-            priceTokens={priceTokens}
-            onPriceChange={setPriceTokens}
-          />
           <div>
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <p className="text-[0.68rem] tracking-[0.14em] text-[#e8eef6]/45">TEXTO</p>
-              <span className="tabular-nums text-[0.7rem] text-[#e8eef6]/40">{body.length}/{POST_BODY_MAX}</span>
-            </div>
             <textarea
               className="sway-field h-24 py-3"
               maxLength={POST_BODY_MAX}
-              placeholder={hasVideo ? 'Texto corto con el vídeo' : 'Qué quieres dejar en la sala'}
+              placeholder={hasVideo ? 'Un texto corto para tu vídeo' : '¿Qué quieres compartir hoy?'}
               value={body}
               onChange={(event) => setBody(event.target.value.slice(0, POST_BODY_MAX))}
             />
+            <p className="mt-1 text-right tabular-nums text-[0.68rem] text-[#e8eef6]/40">{body.length}/{POST_BODY_MAX}</p>
           </div>
+          {client ? (
+            <p className="flex items-start gap-1.5 rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f] px-3 py-2.5 text-[0.72rem] leading-snug text-[#e8eef6]/60">
+              <Globe className="mt-[1px] h-3.5 w-3.5 shrink-0 text-[#C17A4A]" strokeWidth={1.7} />
+              Público: visible en el feed general. Cada comentario solo lo ven tú y quien lo escribió.
+            </p>
+          ) : (
+            <VisibilityPick
+              value={visibility}
+              onChange={setVisibility}
+              allowFans={_person.fanClubEnabled !== false}
+              allowExclusive
+              priceTokens={priceTokens}
+              onPriceChange={setPriceTokens}
+            />
+          )}
           <MediaSlots
             media={media}
             setMedia={setMedia}
@@ -8359,12 +9029,43 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
             maxPhotos={visibility === 'fans' || visibility === 'exclusive' ? 3 : 2}
             maxVideoSeconds={visibility === 'fans' || visibility === 'exclusive' ? 60 : 15}
           />
-          {note && <p className="text-sm text-[#a8c0e0]">{note}</p>}
-          <button type="button" className="sway-clay h-12 w-full rounded-2xl" disabled={busy || reading} onClick={() => void publish()}>
-            {busy ? 'Publicando…' : reading ? 'Espera…' : 'Publicar'}
+          {note && <p className="text-sm text-[#e0b08a]">{note}</p>}
+          {client && confirmPay && (
+            <div className="rounded-[0.8rem] border border-[#C17A4A]/55 bg-[#C17A4A]/10 px-3.5 py-3">
+              <p className="text-[0.9rem] text-[#f6e6d8]">Este post cuesta <span className="font-medium text-[#C17A4A]">{CLIENT_POST_TOKENS} tokens</span>.</p>
+              <p className="mt-0.5 text-[0.74rem] text-[#e8eef6]/60">
+                Tu saldo: {balance ?? '…'} tokens{short ? ' · no te alcanza' : ` · quedarán ${Math.max(0, (balance ?? 0) - CLIENT_POST_TOKENS)}`}
+              </p>
+              {short ? (
+                <button type="button" onClick={() => setWalletOpen(true)} className="mt-2.5 h-10 w-full rounded-[0.6rem] border border-[#C17A4A]/60 text-sm text-[#f0c9a6]">
+                  Comprar tokens
+                </button>
+              ) : (
+                <button type="button" onClick={() => setConfirmPay(false)} className="mt-1.5 text-[0.74rem] text-[#e8eef6]/45">
+                  Cancelar
+                </button>
+              )}
+            </div>
+          )}
+          <button
+            type="button"
+            className="h-12 w-full rounded-[0.8rem] bg-[#C17A4A] text-[1rem] font-medium tracking-[0.03em] text-[#16110d] shadow-[0_10px_24px_rgba(193,122,74,0.3)] transition-opacity disabled:opacity-50"
+            disabled={busy || reading || Boolean(confirmPay && short)}
+            onClick={() => void publish()}
+          >
+            {busy
+              ? 'Publicando…'
+              : reading
+                ? 'Espera…'
+                : client && confirmPay
+                  ? `Confirmar y publicar · ${CLIENT_POST_TOKENS} tokens`
+                  : client
+                    ? `Publicar · ${CLIENT_POST_TOKENS} tokens`
+                    : 'Publicar'}
           </button>
         </div>
       </div>
+      {walletOpen && <TokenWalletModal onClose={() => setWalletOpen(false)} />}
     </div>
   );
 }

@@ -74,11 +74,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           <span className={`text-[9px] tracking-[0.04em] ${!doorActive && activeTab === 'explore' ? 'text-[#C17A4A]' : 'text-[#e8eef6]/38'}`}>Explorar</span>
           <span className={`mt-0.5 h-px w-3 rounded-full ${!doorActive && activeTab === 'explore' ? 'bg-[#C17A4A]/80' : 'bg-transparent'}`} />
         </button>
+        {onPropose && (
         <button
           type="button"
           onClick={() => {
             haptics.selection();
-            onPropose?.();
+            onPropose();
           }}
           title="Publicar"
           className={`-mt-5 flex h-11 w-11 flex-col items-center justify-center rounded-full border bg-[#2a1216]/95 transition-shadow ${
@@ -90,6 +91,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
         >
           <Plus className="h-5 w-5 text-[#e8eef6]" strokeWidth={1.35} />
         </button>
+        )}
         {item('chat', 'Mensajes', MessageCircle)}
         {item('dual_profile', 'Perfil', User)}
       </div>

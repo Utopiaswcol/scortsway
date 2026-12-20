@@ -6,6 +6,8 @@ export type SwaySeekGender = 'hombres' | 'mujeres' | 'parejas';
 
 export type SwayProfileKind = 'modelo' | 'cliente';
 
+export type SwayModelType = 'chica' | 'hombre' | 'pareja' | 'trans';
+
 export interface SwayPerson {
   id: number;
   alias: string;
@@ -13,6 +15,24 @@ export interface SwayPerson {
   profileKind: SwayProfileKind;
   services: string[];
   userLevel: string;
+  /** Directory type (modelo only; null for clientes). */
+  modelType?: SwayModelType | null;
+  /** Hourly rate range; rateOnRequest = "A consultar". */
+  rateMin?: number;
+  rateMax?: number;
+  rateOnRequest?: boolean;
+  /** Paid visibility: listed first in Explorar and in the Inicio carousel. */
+  featured?: boolean;
+  /** Modelo: public follower count (feed follows). Null for clientes. */
+  followerCount?: number | null;
+  followedByMe?: boolean;
+  /** Modelo: Hoy / Esta semana (Busca plan activo) or A consultar. */
+  availability?: 'hoy' | 'semana' | 'consultar' | null;
+  /** Filled only for VIP visitors and the owner. */
+  whatsapp?: string;
+  hasWhatsapp?: boolean;
+  /** Owner-only: automatic reply to a first message. */
+  autoReply?: string;
   profileType: SwayProfileType;
   coupleComposition?: SwayCoupleComposition;
   quizDone: boolean;
@@ -116,6 +136,39 @@ export interface SwayPostMedia {
   kind: 'image' | 'video';
 }
 
+export interface SwayStats {
+  followers: { id: number; alias: string; photo: string; at: string }[];
+  fans: { id: number; alias: string; photo: string; expiresAt: string }[];
+  posts: {
+    id: number;
+    body: string;
+    at: string;
+    visibility: string;
+    mediaUrl: string;
+    likes: number;
+    likers: string[];
+    comments: number;
+    replies: number;
+    commentList: { id: number; alias: string; body: string; mine: boolean }[];
+    unlocks: number;
+    unlockTokens: number;
+  }[];
+  totals: { followers: number; fans: number; posts: number; likes: number; comments: number; messages: number; messagePeople: number; unreadMessages: number };
+  income: { earnedTokens: number; earnedUsd: number; byKind: { kind: string; tokens: number }[] };
+}
+
+export interface SwayComment {
+  id: number;
+  body: string;
+  alias: string;
+  authorId?: number;
+  /** Commenter whose thread an author reply belongs to. */
+  replyTo?: number | null;
+  replyAlias?: string;
+  mine?: boolean;
+  fromAuthor?: boolean;
+}
+
 export interface SwayPost {
   id: number;
   body: string;
@@ -144,7 +197,11 @@ export interface SwayPost {
   mine: 'like' | 'dislike' | null;
   /** True when the viewer saved this post. */
   saved?: boolean;
-  comments: { id: number; body: string; alias: string }[];
+  /** Semi-private: the author gets every thread; others only their lines plus the author's replies to them. */
+  comments: SwayComment[];
+  /** Público: comenta cualquiera. Privado / Solo Fans / Exclusivo: solo fans activos. */
+  canComment?: boolean;
+  commentRule?: 'todos' | 'fans';
   media?: SwayPostMedia[];
   mediaUrl?: string;
   mediaKind?: '' | 'image' | 'video';
@@ -310,6 +367,11 @@ export const swayApi = {
     call<{ profile: SwayPerson }>('/api/sway/bio', { method: 'POST', body: JSON.stringify({ bio }) }),
   savePhoto: (photo: string) =>
     call<{ profile: SwayPerson }>('/api/sway/photo', { method: 'POST', body: JSON.stringify({ photo }) }),
+  saveListing: (body: { modelType?: SwayModelType; services?: string[]; rateMin?: number; rateMax?: number; rateOnRequest?: boolean; whatsapp?: string; autoReply?: string }) =>
+    call<{ profile: SwayPerson }>('/api/sway/listing', { method: 'POST', body: JSON.stringify(body) }),
+  stats: () => call<SwayStats>('/api/sway/stats'),
+  chooseAccess: (as: 'creador' | 'usuario' | 'super', level?: 'registrado' | 'vip') =>
+    call<{ profile: SwayPerson; mode: 'user' | 'super'; access: string }>('/api/sway/access', { method: 'POST', body: JSON.stringify({ as, level }) }),
   setPlan: (mode: '' | 'hoy' | 'semana') =>
     call<{ profile: SwayPerson }>('/api/sway/plan', { method: 'POST', body: JSON.stringify({ mode }) }),
   requestVerify: (photo: string) =>
@@ -357,7 +419,7 @@ export const swayApi = {
     seekAgeMax: number;
   }) =>
     call<{ profile: SwayPerson }>('/api/sway/prefs', { method: 'POST', body: JSON.stringify(body) }),
-  people: (query: { city?: string; role?: string; plan?: 'hoy' | 'semana'; verified?: boolean; style?: string; band?: string; usePrefs?: boolean; kind?: SwayProfileKind | 'all'; services?: string[]; ageMin?: number; ageMax?: number; explore?: boolean }, mode?: 'user' | 'super') => {
+  people: (query: { city?: string; role?: string; plan?: 'hoy' | 'semana'; verified?: boolean; style?: string; band?: string; usePrefs?: boolean; kind?: SwayProfileKind | 'all'; services?: string[]; ageMin?: number; ageMax?: number; explore?: boolean; tipo?: SwayModelType | '' }, mode?: 'user' | 'super') => {
     const params = new URLSearchParams();
     if (query.city) params.set('city', query.city);
     if (query.role) params.set('role', query.role);
@@ -372,6 +434,7 @@ export const swayApi = {
     if (query.ageMin) params.set('ageMin', String(query.ageMin));
     if (query.ageMax) params.set('ageMax', String(query.ageMax));
     if (query.explore) params.set('explore', '1');
+    if (query.tipo) params.set('tipo', query.tipo);
     return call<{ people: SwayPerson[] }>(`/api/sway/people?${params}`, {}, mode);
   },
   profile: (id: number) => call<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; saved: SwayPost[]; chatOpen: boolean; viewer?: SwayPerson }>(`/api/sway/profiles/${id}`),
@@ -485,8 +548,8 @@ export const swayApi = {
   saved: () => call<{ posts: SwayPost[] }>('/api/sway/saved'),
   savePost: (id: number) => call<{ post: SwayPost }>(`/api/sway/posts/${id}/save`, { method: 'POST', body: '{}' }),
   unsavePost: (id: number) => call<{ post: SwayPost }>(`/api/sway/posts/${id}/save`, { method: 'DELETE' }),
-  comment: (id: number, body: string) =>
-    call<{ post: SwayPost }>(`/api/sway/posts/${id}/comments`, { method: 'POST', body: JSON.stringify({ body }) }),
+  comment: (id: number, body: string, replyTo?: number) =>
+    call<{ post: SwayPost }>(`/api/sway/posts/${id}/comments`, { method: 'POST', body: JSON.stringify({ body, replyTo }) }),
   hidePost: (id: number) =>
     call<{ ok: boolean; id: number }>(`/api/sway/posts/${id}/hide`, { method: 'POST', body: '{}' }),
   reportPost: (id: number, reason = 'report') =>
