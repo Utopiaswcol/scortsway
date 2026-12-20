@@ -16,7 +16,7 @@ import { validatePassword } from '../sway/passwordRules';
 import { LEGAL_DOCUMENTS, getLegalDocument, type LegalDocId } from '../sway/legalDocs';
 import { SexosferaHeaderBrand } from './SexosferaBrand';
 import { QuitSignupControl } from './QuitSignupControl';
-import { CLIENT_POST_TOKENS, DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, LIVE_LINKS_MAX, MAX_SERVICE_TAGS, MODEL_TYPES, PLACE_SERVICES, MODEL_TYPE_LABELS, SOLO_CONVERSAR, USER_LEVEL_LABELS, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type ModelSchedule } from '../sway/services';
+import { DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, LIVE_LINKS_MAX, MAX_SERVICE_TAGS, MODEL_TYPES, PLACE_SERVICES, MODEL_TYPE_LABELS, SOLO_CONVERSAR, USER_LEVEL_LABELS, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type ModelSchedule } from '../sway/services';
 import { ModelExtraServicesPicker, ModelListingFields, ModelServicesPicker, ScheduleFields, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
 
 const POST_BODY_MAX = 140;
@@ -623,6 +623,8 @@ export const SwayProduct: React.FC = () => {
     setSheet(true);
   };
   const hideNav = sheet || notices || settings || childOverlay;
+  // Publicar es solo de modelos/creadoras: los usuarios no ven compositor ni botón «+».
+  const canPost = me?.profileKind === 'modelo';
 
   const logout = () => {
     saveToken('');
@@ -684,7 +686,7 @@ export const SwayProduct: React.FC = () => {
             mode={mode}
             viewer={me}
             onOpen={openPerson}
-            onCompose={() => openCompose('nav')}
+            onCompose={canPost ? () => openCompose('nav') : undefined}
             onNotify={() => setNotices(true)}
             noticeUnread={noticeUnread}
             onOverlayChange={setChildOverlay}
@@ -721,7 +723,7 @@ export const SwayProduct: React.FC = () => {
               onSelf={setMe}
               onChat={() => undefined}
               onOpen={openPerson}
-              onCompose={() => openCompose('profile')}
+              onCompose={canPost ? () => openCompose('profile') : undefined}
               onOverlayChange={setChildOverlay}
               onNotify={() => setNotices(true)}
               noticeUnread={noticeUnread}
@@ -746,7 +748,7 @@ export const SwayProduct: React.FC = () => {
           onHome={() => goTab('explore')}
           onNotify={() => setNotices(true)}
           doorActive={sheet}
-          onPropose={() => openCompose('nav')}
+          onPropose={canPost ? () => openCompose('nav') : undefined}
         />
       )}
       {softNudge && (
@@ -804,7 +806,7 @@ export const SwayProduct: React.FC = () => {
           onLogout={logout}
         />
       )}
-      {sheet && me && !hardLocked && (
+      {sheet && me && canPost && !hardLocked && (
         <Compose
           mode={mode}
           person={me}
@@ -7895,11 +7897,6 @@ function Feed({
           <span className="min-w-0 flex-1">
             <span className="block text-[0.95rem] text-[#e8eef6]/55">¿Qué estás pensando?</span>
             <span className="mt-1 block text-[0.68rem] tracking-[0.04em] text-[#e8eef6]/32">{POST_LIMIT_HINT}</span>
-            {viewer?.profileKind === 'cliente' && (
-              <span className="mt-0.5 block text-[0.66rem] tracking-[0.04em] text-[#C17A4A]/70">
-                Publicar cuesta {CLIENT_POST_TOKENS} tokens
-              </span>
-            )}
           </span>
           <span className="shrink-0 rounded-xl border border-[#C17A4A]/40 bg-[#C17A4A]/12 px-3 py-2 text-[0.72rem] tracking-[0.08em] text-[#C17A4A]">
             Abrir
@@ -8495,7 +8492,7 @@ function PostCard({
             {own
               ? post.commentRule === 'fans'
                 ? 'Solo tus fans activos pueden comentar. Cada uno ve solo su comentario y tu respuesta.'
-                : 'Comenta cualquiera. Cada persona solo ve su comentario y tu respuesta.'
+                : 'Comentan los usuarios registrados (no fantasma). Cada persona solo ve su comentario y tu respuesta.'
               : `Solo tú y ${post.author.alias} ven esta conversación.`}
           </p>
           {post.comments.map((comment) => (
@@ -8514,10 +8511,17 @@ function PostCard({
             </p>
           )}
           {!own && post.canComment === false && (
-            <p className="flex items-center gap-1.5 text-[0.74rem] text-[#e0b08a]">
-              <Crown className="h-3.5 w-3.5" strokeWidth={1.7} />
-              Solo los fans activos de {post.author.alias} pueden comentar este post.
-            </p>
+            post.commentLock === 'ghost' ? (
+              <p className="flex items-center gap-1.5 text-[0.74rem] text-[#e0b08a]">
+                <Lock className="h-3.5 w-3.5" strokeWidth={1.7} />
+                Para comentar necesitas una cuenta registrada con membresía.
+              </p>
+            ) : (
+              <p className="flex items-center gap-1.5 text-[0.74rem] text-[#e0b08a]">
+                <Crown className="h-3.5 w-3.5" strokeWidth={1.7} />
+                Solo los fans activos de {post.author.alias} pueden comentar este post.
+              </p>
+            )
           )}
           {(own ? post.comments.length > 0 : post.canComment !== false) && (
             <div className="flex gap-2">
@@ -9989,8 +9993,8 @@ function EventCompose({ mode, onClose, onCreated }: { mode: Mode; onClose: () =>
   );
 }
 
+/** Nuevo post: solo modelos/creadoras (el servidor rechaza a los usuarios). */
 function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: SwayPerson; mode: Mode; onClose: () => void; onPosted: () => void }) {
-  const client = _person.profileKind === 'cliente';
   const [note, setNote] = useState('');
   const [body, setBody] = useState('');
   const [visibility, setVisibility] = useState<'public' | 'private' | 'fans' | 'exclusive'>('public');
@@ -9998,27 +10002,11 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
   const [media, setMedia] = useState<SwayPostMedia[]>([]);
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
-  const [confirmPay, setConfirmPay] = useState(false);
-  const [balance, setBalance] = useState<number | null>(client ? (_person.tokenBalance ?? null) : null);
-  const [walletOpen, setWalletOpen] = useState(false);
   const hasVideo = media.some((item) => item.kind === 'video');
   const photoCount = media.filter((item) => item.kind === 'image').length;
-  useEffect(() => {
-    if (!client) return;
-    swayApi.wallet().then((wallet) => setBalance(wallet.balance)).catch(() => undefined);
-  }, [client, walletOpen]);
 
   const publish = async () => {
     if (busy) return;
-    if (client && !confirmPay) {
-      if (body.trim().length < 2 && media.length === 0) {
-        setNote('Escribe algo o elige foto(s) o un vídeo.');
-        return;
-      }
-      setNote('');
-      setConfirmPay(true);
-      return;
-    }
     const text = body.trim();
     if (text.length > POST_BODY_MAX) {
       setNote(`El texto puede tener hasta ${POST_BODY_MAX} caracteres.`);
@@ -10051,17 +10039,15 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
       await swayApi.post({
         body: text.slice(0, POST_BODY_MAX),
         media,
-        visibility: client ? 'public' : visibility,
-        priceTokens: !client && visibility === 'exclusive' ? priceTokens : undefined,
+        visibility,
+        priceTokens: visibility === 'exclusive' ? priceTokens : undefined,
       });
       onPosted();
     } catch (err) {
       setNote(err instanceof Error ? err.message : 'No se pudo publicar.');
-      setConfirmPay(false);
       setBusy(false);
     }
   };
-  const short = client && balance !== null && balance < CLIENT_POST_TOKENS;
 
   return (
     <div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/75 px-3 pb-3 pt-5 sm:items-center">
@@ -10069,9 +10055,7 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
         <div className="flex items-center justify-between">
           <div>
             <h2 className="font-sway text-[1.9rem] leading-none text-[#f3ebe3]">Nuevo post</h2>
-            <p className="mt-1.5 text-[0.74rem] text-[#e8eef6]/50">
-              {client ? `Como usuario, publicar cuesta ${CLIENT_POST_TOKENS} tokens.` : 'Tú decides quién lo ve y quién comenta.'}
-            </p>
+            <p className="mt-1.5 text-[0.74rem] text-[#e8eef6]/50">Tú decides quién lo ve y quién comenta.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-[0.6rem] border border-[#b0947a]/25 p-2 text-[#e8eef6]/70"><X className="h-4 w-4" /></button>
         </div>
@@ -10086,21 +10070,14 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
             />
             <p className="mt-1 text-right tabular-nums text-[0.68rem] text-[#e8eef6]/40">{body.length}/{POST_BODY_MAX}</p>
           </div>
-          {client ? (
-            <p className="flex items-start gap-1.5 rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f] px-3 py-2.5 text-[0.72rem] leading-snug text-[#e8eef6]/60">
-              <Globe className="mt-[1px] h-3.5 w-3.5 shrink-0 text-[#C17A4A]" strokeWidth={1.7} />
-              Público: visible en el feed general. Cada comentario solo lo ven tú y quien lo escribió.
-            </p>
-          ) : (
-            <VisibilityPick
-              value={visibility}
-              onChange={setVisibility}
-              allowFans={_person.fanClubEnabled !== false}
-              allowExclusive
-              priceTokens={priceTokens}
-              onPriceChange={setPriceTokens}
-            />
-          )}
+          <VisibilityPick
+            value={visibility}
+            onChange={setVisibility}
+            allowFans={_person.fanClubEnabled !== false}
+            allowExclusive
+            priceTokens={priceTokens}
+            onPriceChange={setPriceTokens}
+          />
           <MediaSlots
             media={media}
             setMedia={setMedia}
@@ -10111,42 +10088,16 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
             maxVideoSeconds={visibility === 'fans' || visibility === 'exclusive' ? 60 : 15}
           />
           {note && <p className="text-sm text-[#e0b08a]">{note}</p>}
-          {client && confirmPay && (
-            <div className="rounded-[0.8rem] border border-[#C17A4A]/55 bg-[#C17A4A]/10 px-3.5 py-3">
-              <p className="text-[0.9rem] text-[#f6e6d8]">Este post cuesta <span className="font-medium text-[#C17A4A]">{CLIENT_POST_TOKENS} tokens</span>.</p>
-              <p className="mt-0.5 text-[0.74rem] text-[#e8eef6]/60">
-                Tu saldo: {balance ?? '…'} tokens{short ? ' · no te alcanza' : ` · quedarán ${Math.max(0, (balance ?? 0) - CLIENT_POST_TOKENS)}`}
-              </p>
-              {short ? (
-                <button type="button" onClick={() => setWalletOpen(true)} className="mt-2.5 h-10 w-full rounded-[0.6rem] border border-[#C17A4A]/60 text-sm text-[#f0c9a6]">
-                  Comprar tokens
-                </button>
-              ) : (
-                <button type="button" onClick={() => setConfirmPay(false)} className="mt-1.5 text-[0.74rem] text-[#e8eef6]/45">
-                  Cancelar
-                </button>
-              )}
-            </div>
-          )}
           <button
             type="button"
             className="h-12 w-full rounded-[0.8rem] bg-[#C17A4A] text-[1rem] font-medium tracking-[0.03em] text-[#16110d] shadow-[0_10px_24px_rgba(193,122,74,0.3)] transition-opacity disabled:opacity-50"
-            disabled={busy || reading || Boolean(confirmPay && short)}
+            disabled={busy || reading}
             onClick={() => void publish()}
           >
-            {busy
-              ? 'Publicando…'
-              : reading
-                ? 'Espera…'
-                : client && confirmPay
-                  ? `Confirmar y publicar · ${CLIENT_POST_TOKENS} tokens`
-                  : client
-                    ? `Publicar · ${CLIENT_POST_TOKENS} tokens`
-                    : 'Publicar'}
+            {busy ? 'Publicando…' : reading ? 'Espera…' : 'Publicar'}
           </button>
         </div>
       </div>
-      {walletOpen && <TokenWalletModal onClose={() => setWalletOpen(false)} />}
     </div>
   );
 }

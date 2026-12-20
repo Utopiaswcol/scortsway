@@ -9,7 +9,7 @@ import { applyAdaptive, normalizeAdaptive, phrasesFrom, type AdaptiveAnswers } f
 import { cityName, sameCity } from '../sway/cityName';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
-import { CLIENT_POST_TOKENS, DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MODEL_TYPES, PLACE_SERVICES, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, defaultServicesFor, isSecondaryService, normalizeExtraServices, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseLiveLinks, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, whatsappVisibleTo, type ModelService, type ModelType, type ProfileKind, type UserLevel } from '../sway/services';
+import { DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MODEL_TYPES, PLACE_SERVICES, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, defaultServicesFor, isSecondaryService, normalizeExtraServices, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseLiveLinks, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, whatsappVisibleTo, type ModelService, type ModelType, type ProfileKind, type UserLevel } from '../sway/services';
 import { enrichTestAccount, furnishDemoProfiles } from './demoSeed';
 import { sendRecoveryEmail } from './swayMail';
 import {
@@ -3826,9 +3826,8 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/posts', auth, (req, res) => {
     const me = viewer(req);
-    const isClient = parseProfileKind(me.profile_kind) === 'cliente';
-    if (isClient && req.body?.visibility && req.body.visibility !== 'public') {
-      return res.status(400).json({ error: 'Como usuario solo puedes publicar en Público.' });
+    if (parseProfileKind(me.profile_kind) !== 'modelo') {
+      return res.status(403).json({ error: 'Solo las modelos y creadoras pueden publicar.', field: 'kind' });
     }
     const rl = checkRateLimit('post', String(me.id), 12, 10 * 60 * 1000);
     if (!rl.allowed) {
@@ -3874,30 +3873,11 @@ export function mountSway(app: Express) {
     const primary = media[0];
     const mediaUrl = primary?.url || '';
     const mediaKind = primary?.kind || '';
-    // Modelos publican gratis; usuarios (clientes) pagan CLIENT_POST_TOKENS por post.
-    const outcome = withTx(db(), () => {
-      if (isClient) {
-        const w = walletOf(me.id);
-        if (w.balance < CLIENT_POST_TOKENS) return { ok: false as const, balance: w.balance };
-        db().prepare("UPDATE token_wallets SET balance = balance - ?, updated_at = datetime('now') WHERE user_id = ?").run(CLIENT_POST_TOKENS, me.id);
-        db().prepare(
-          "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'post_fee', ?, ?, NULL, ?)"
-        ).run(me.id, -CLIENT_POST_TOKENS, Number((CLIENT_POST_TOKENS * 0.1).toFixed(2)), 'Publicación en el feed');
-      }
-      const result = db().prepare(
-        'INSERT INTO posts (author_id, body, media_url, media_kind, media, visibility, pinned, album, price_tokens) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)'
-      ).run(me.id, body, mediaUrl, mediaKind, JSON.stringify(media), isClient ? 'public' : visibility, album, isClient ? 0 : priceTokens);
-      return { ok: true as const, id: Number(result.lastInsertRowid) };
-    });
-    if (!outcome.ok) {
-      return res.status(402).json({
-        error: `Publicar cuesta ${CLIENT_POST_TOKENS} tokens. Tu saldo: ${outcome.balance}.`,
-        needTokens: CLIENT_POST_TOKENS,
-        balance: outcome.balance,
-      });
-    }
-    const post = db().prepare('SELECT * FROM posts WHERE id = ?').get(outcome.id) as PostRow;
-    res.json({ post: postCard(post, me.id), wallet: walletOf(me.id), charged: isClient ? CLIENT_POST_TOKENS : 0 });
+    const result = db().prepare(
+      'INSERT INTO posts (author_id, body, media_url, media_kind, media, visibility, pinned, album, price_tokens) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)'
+    ).run(me.id, body, mediaUrl, mediaKind, JSON.stringify(media), visibility, album, priceTokens);
+    const post = db().prepare('SELECT * FROM posts WHERE id = ?').get(Number(result.lastInsertRowid)) as PostRow;
+    res.json({ post: postCard(post, me.id), wallet: walletOf(me.id), charged: 0 });
   });
 
   app.post('/api/sway/posts/:id/unlock', auth, (req, res) => {
@@ -4861,8 +4841,10 @@ function canSeePost(post: PostRow, viewerId: number) {
 }
 
 /** Públicos: comenta cualquiera. Privado / Solo Fans / Exclusivo: solo fans activos. La autora siempre. */
+/** Comentar: la autora siempre; el resto solo con cuenta registrada (registrado/VIP), nunca fantasma. */
 function canCommentPost(post: PostRow, viewerId: number) {
   if (post.author_id === viewerId) return true;
+  if (isGhost(rowById(viewerId))) return false;
   if ((post.visibility || 'public') === 'public') return true;
   return activeFanMembership(viewerId, post.author_id).active;
 }
@@ -5194,6 +5176,7 @@ function postCard(post: PostRow, viewerId: number) {
     saved: Boolean(savedRow?.ok),
     comments: locked ? [] : comments,
     canComment: !locked && canCommentPost(post, viewerId),
+    commentLock: post.author_id !== viewerId && isGhost(rowById(viewerId)) ? 'ghost' : visibility === 'public' ? '' : 'fans',
     commentRule: visibility === 'public' ? 'todos' : 'fans',
     media,
     mediaUrl: primary?.url || '',

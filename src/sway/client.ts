@@ -235,6 +235,8 @@ export interface SwayPost {
   comments: SwayComment[];
   /** Público: comenta cualquiera. Privado / Solo Fans / Exclusivo: solo fans activos. */
   canComment?: boolean;
+  /** Why the viewer can't comment: 'ghost' (no registered account) or 'fans' (fans-only post). */
+  commentLock?: '' | 'ghost' | 'fans';
   commentRule?: 'todos' | 'fans';
   media?: SwayPostMedia[];
   mediaUrl?: string;

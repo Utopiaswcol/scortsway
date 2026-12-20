@@ -124,9 +124,6 @@ export function parseServices(value: unknown): ModelService[] {
   return out;
 }
 
-/** Las modelos publican gratis; un usuario (cliente) paga esto por cada post. */
-export const CLIENT_POST_TOKENS = 20;
-
 /** fantasma: explora sin cuenta completa · registrado: sigue, comenta, guarda · vip: además WhatsApp y verificación de comunidad. */
 export type UserLevel = 'fantasma' | 'registrado' | 'vip';
 
