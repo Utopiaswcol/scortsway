@@ -29,8 +29,8 @@ export const LEGAL_DOCUMENTS: LegalDocument[] = [
         body: 'Todo contenido publicado (fotos, videos, textos y mensajes) debe respetar el consentimiento mutuo. Está prohibido publicar material de terceros sin autorización, contenido ilegal, suplantación de identidad, acoso o cualquier contenido que involucre a menores.',
       },
       {
-        heading: '3. Uso de tokens y Fan Club',
-        body: 'Los tokens son unidades virtuales de uso interno dentro de Scortsway para acceder a contenido exclusivo, suscribirse a un Fan Club por periodos de 30 días o enviar apoyo voluntario a otros perfiles. Los tokens no equivalen a dinero en efectivo ni generan intereses.',
+        heading: '3. Uso de tokens y Club de fans',
+        body: 'Los tokens son unidades virtuales de uso interno dentro de Scortsway para acceder a contenido exclusivo, suscribirse a un Club de fans por periodos de 30 días o enviar apoyo voluntario a otros perfiles. Los tokens no equivalen a dinero en efectivo ni generan intereses.',
       },
       {
         heading: '4. Suspensión de cuentas',
@@ -105,8 +105,8 @@ export const LEGAL_DOCUMENTS: LegalDocument[] = [
         body: 'Los paquetes de tokens acreditados en tu cuenta son bienes digitales de consumo inmediato dentro de la app y, por regla general, no son reembolsables una vez acreditados o utilizados, salvo errores técnicos comprobables en el cobro.',
       },
       {
-        heading: '2. Fan Club y contenido exclusivo',
-        body: 'Las suscripciones al Fan Club otorgan acceso por 30 días y no se renuevan automáticamente sin tu acción. Si un creador desactiva su Fan Club, los fans activos conservan su acceso hasta que finalice su periodo pagado. Los desbloqueos de contenido exclusivo son permanentes y no reembolsables.',
+        heading: '2. Club de fans y contenido exclusivo',
+        body: 'Las suscripciones al Club de fans otorgan acceso por 30 días y no se renuevan automáticamente sin tu acción. Si un creador desactiva su Club de fans, los fans activos conservan su acceso hasta que finalice su periodo pagado. Los desbloqueos de contenido exclusivo son permanentes y no reembolsables.',
       },
     ],
   },

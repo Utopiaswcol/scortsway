@@ -97,6 +97,9 @@ interface ProfileRow {
   live_links?: string;
   services_extra?: string;
   schedule?: string;
+  intro_video_at?: string;
+  geo_lat?: number | null;
+  geo_lng?: number | null;
 }
 
 /** Soft onboarding: one quick profile peek on Explore, then complete-profile gate. */
@@ -372,7 +375,31 @@ function db() {
   seed();
   topUpDemoTags();
   seedDemoLiveLinks();
+  seedDemoZones();
   return database;
+}
+
+/**
+ * Demo accounts only: creators without a zone get an approximate one around their city centre
+ * (fixed offset by id, 1–12 km) so «Cerca de mí» has data. Real accounts set it themselves.
+ */
+function seedDemoZones() {
+  const demos = db().prepare(`SELECT p.id, p.city FROM profiles p JOIN users u ON u.id = p.id
+    WHERE p.profile_kind = 'modelo' AND p.geo_lat IS NULL
+      AND (u.email LIKE '%@sway.demo' OR u.email LIKE '%@sway.local')`).all() as { id: number; city: string }[];
+  const stamp = db().prepare('UPDATE profiles SET geo_lat = ?, geo_lng = ? WHERE id = ?');
+  for (const row of demos) {
+    const key = String(row.city || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(',')[0].trim();
+    const centre = CITY_CENTERS[key];
+    if (!centre) continue;
+    const angle = (row.id * 137.5 * Math.PI) / 180;
+    const km = 1 + ((row.id * 7) % 12);
+    const point = roundedPoint(
+      centre.lat + (km * Math.sin(angle)) / 111,
+      centre.lng + (km * Math.cos(angle)) / (111 * Math.cos((centre.lat * Math.PI) / 180)),
+    );
+    if (point) stamp.run(point.lat, point.lng, row.id);
+  }
 }
 
 /**
@@ -546,6 +573,12 @@ function migrate() {
   // 4 tags principales + secundarios (solo perfil) y horario de atención.
   add('services_extra', "services_extra TEXT NOT NULL DEFAULT '[]'");
   add('schedule', "schedule TEXT NOT NULL DEFAULT ''");
+  // Vídeo de presentación y zona aproximada (centro redondeado ~1 km) para «Cerca de mí».
+  add('intro_video_at', "intro_video_at TEXT NOT NULL DEFAULT ''");
+  add('geo_lat', 'geo_lat REAL');
+  add('geo_lng', 'geo_lng REAL');
+  // «Busca plan» se retiró: se limpian los avisos que quedaran guardados.
+  db().prepare(`UPDATE profiles SET plan_seeking = '', plan_until = '' WHERE plan_seeking != ''`).run();
   topUpDemoTags();
   // «Pedir información» necesita un mensaje predefinido: las modelos sin mensaje reciben uno base.
   db().prepare(`UPDATE profiles SET auto_reply = ? WHERE profile_kind = 'modelo' AND TRIM(auto_reply) = ''`).run(DEFAULT_INFO_MESSAGE);
@@ -737,6 +770,27 @@ function migrate() {
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       PRIMARY KEY (user_id, post_id)
     );
+    -- «Mis compras»: copia permanente de lo comprado; sobrevive aunque la creadora borre el post o la cuenta.
+    CREATE TABLE IF NOT EXISTS content_purchases (
+      id INTEGER PRIMARY KEY,
+      buyer_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      creator_id INTEGER NOT NULL,
+      post_id INTEGER NOT NULL,
+      creator_alias TEXT NOT NULL DEFAULT '',
+      body TEXT NOT NULL DEFAULT '',
+      media TEXT NOT NULL DEFAULT '[]',
+      tokens INTEGER NOT NULL DEFAULT 0,
+      purchased_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (buyer_id, post_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_content_purchases_buyer ON content_purchases(buyer_id, purchased_at DESC);
+    -- Vídeo de presentación aparte de profiles: los listados no cargan el binario.
+    CREATE TABLE IF NOT EXISTS profile_intro_videos (
+      profile_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+      mime TEXT NOT NULL,
+      data BLOB NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
     CREATE TABLE IF NOT EXISTS security_audit_logs (
       id INTEGER PRIMARY KEY,
       user_id INTEGER,
@@ -756,6 +810,13 @@ function migrate() {
     CREATE INDEX IF NOT EXISTS idx_user_reports_subject ON user_reports(subject_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_security_audit_user ON security_audit_logs(user_id, id DESC);
     CREATE INDEX IF NOT EXISTS idx_security_audit_event ON security_audit_logs(event, created_at DESC);
+  `);
+  db().exec(`
+    INSERT OR IGNORE INTO content_purchases (buyer_id, creator_id, post_id, creator_alias, body, media, tokens, purchased_at)
+    SELECT u.user_id, p.author_id, p.id, COALESCE(a.alias, ''), p.body, p.media, u.tokens, u.created_at
+    FROM post_unlocks u
+    JOIN posts p ON p.id = u.post_id
+    LEFT JOIN profiles a ON a.id = p.author_id
   `);
   migrateFollowsToConnections();
   // Legacy follows → connections; keep table shell, clear orphan rows.
@@ -1507,7 +1568,7 @@ function seedFanClubDemo(javierId: number | null) {
       email: 'felipe@sway.local',
       posts: [
         {
-          body: 'Noche privada de vino y juegos en pareja. Galería exclusiva para nuestro Fan Club.',
+          body: 'Noche privada de vino y juegos en pareja. Galería exclusiva para nuestro Club de fans.',
           img: 'https://picsum.photos/seed/sway-fans-felipe-1/900/1100',
         },
         {
@@ -1532,7 +1593,7 @@ function seedFanClubDemo(javierId: number | null) {
           img: 'https://picsum.photos/seed/sway-fans-valentina-2/900/1100',
         },
         {
-          body: 'Luz tenue y fotos sin filtro únicamente para mi Fan Club.',
+          body: 'Luz tenue y fotos sin filtro únicamente para mi Club de fans.',
           img: 'https://picsum.photos/seed/sway-fans-valentina-3/900/1100',
         },
       ],
@@ -1541,7 +1602,7 @@ function seedFanClubDemo(javierId: number | null) {
       email: TEST_EMAIL,
       posts: [
         {
-          body: 'Álbum reservado para quienes hacen parte de mi Fan Club este mes.',
+          body: 'Álbum reservado para quienes hacen parte de mi Club de fans este mes.',
           img: 'https://picsum.photos/seed/sway-fans-javier-1/900/1100',
         },
         {
@@ -1554,7 +1615,7 @@ function seedFanClubDemo(javierId: number | null) {
       email: 'andres@sway.local',
       posts: [
         {
-          body: 'Sesión exclusiva en estudio para miembros activos de mi Fan Club.',
+          body: 'Sesión exclusiva en estudio para miembros activos de mi Club de fans.',
           img: 'https://picsum.photos/seed/sway-fans-andres-1/900/1100',
         },
         {
@@ -1580,7 +1641,7 @@ function seedFanClubDemo(javierId: number | null) {
       email: 'sofia@sway.local',
       posts: [
         {
-          body: 'Un adelanto especial para quienes están en mi Fan Club este mes.',
+          body: 'Un adelanto especial para quienes están en mi Club de fans este mes.',
           img: 'https://picsum.photos/seed/sway-fans-sofia-1/900/1100',
         },
       ],
@@ -1856,6 +1917,8 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     // WhatsApp: solo si está verificado y la visibilidad que eligió la modelo incluye el nivel del visitante.
     ...whatsappFieldsOf(row, mine, isModel, viewer),
     liveLinks: isModel ? liveLinksOf(row) : [],
+    introVideo: isModel && row.intro_video_at ? `/api/sway/intro-video/${row.id}?v=${encodeURIComponent(row.intro_video_at)}` : '',
+    hasZone: mine ? row.geo_lat != null && row.geo_lng != null : undefined,
     autoReply: mine ? String(row.auto_reply || '') : '',
     hasAutoReply: isModel && Boolean(String(row.auto_reply || '').trim()),
     wantTypes: mine ? parseWantTypes(row.want_types) : [],
@@ -1866,83 +1929,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
       const w = walletOf(row.id);
       return { tokenBalance: w.balance, earnedTokens: w.earnedTokens, earnedUsd: w.earnedUsd };
     })() : {}),
-    ...planFieldsOf(row),
   };
-}
-
-type PlanMode = 'hoy' | 'semana';
-
-function bogotaYmd(date = new Date()) {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Bogota',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date);
-}
-
-function addDaysYmd(ymd: string, days: number) {
-  const [y, m, d] = ymd.split('-').map(Number);
-  const utc = new Date(Date.UTC(y, m - 1, d + days));
-  const yy = utc.getUTCFullYear();
-  const mm = String(utc.getUTCMonth() + 1).padStart(2, '0');
-  const dd = String(utc.getUTCDate()).padStart(2, '0');
-  return `${yy}-${mm}-${dd}`;
-}
-
-/** End of calendar day in America/Bogota as UTC ISO. */
-function bogotaDayEndIso(ymd: string) {
-  const [y, m, d] = ymd.split('-').map(Number);
-  // 23:59:59.999 Bogota (UTC-5) = next day 04:59:59.999 UTC
-  return new Date(Date.UTC(y, m - 1, d + 1, 4, 59, 59, 999)).toISOString();
-}
-
-function daysUntilSundayBogota() {
-  const weekday = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Bogota',
-    weekday: 'short',
-  }).format(new Date());
-  const map: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
-  const day = map[weekday] ?? 0;
-  return day === 0 ? 0 : 7 - day;
-}
-
-function planUntilFor(mode: PlanMode) {
-  const today = bogotaYmd();
-  if (mode === 'hoy') return bogotaDayEndIso(today);
-  return bogotaDayEndIso(addDaysYmd(today, daysUntilSundayBogota()));
-}
-
-function activePlanMode(row: Pick<ProfileRow, 'id' | 'plan_seeking' | 'plan_until'>): PlanMode | null {
-  try {
-    const mode = row.plan_seeking === 'hoy' || row.plan_seeking === 'semana' ? row.plan_seeking : null;
-    const until = String(row.plan_until || '').trim();
-    if (!mode || !until) return null;
-    if (Number.isNaN(Date.parse(until)) || Date.parse(until) < Date.now()) {
-      try {
-        db().prepare(`UPDATE profiles SET plan_seeking = '', plan_until = '' WHERE id = ?`).run(row.id);
-      } catch {
-        /* columnas plan ausentes en DB vieja */
-      }
-      return null;
-    }
-    return mode;
-  } catch {
-    return null;
-  }
-}
-
-function planFieldsOf(row: Pick<ProfileRow, 'id' | 'plan_seeking' | 'plan_until'>) {
-  try {
-    const mode = activePlanMode(row);
-    return {
-      planSeeking: mode,
-      planLabel: mode === 'hoy' ? 'Buscando plan: Hoy' : mode === 'semana' ? 'Buscando plan: Esta semana' : '',
-      planUntil: mode ? String(row.plan_until || '') : '',
-    };
-  } catch {
-    return { planSeeking: null as PlanMode | null, planLabel: '', planUntil: '' };
-  }
 }
 
 /** Full profile view: hide sensitive parts until mutual connection. */
@@ -1969,6 +1956,50 @@ function whatsappFieldsOf(row: ProfileRow, mine: boolean, isModel: boolean, view
   };
 }
 
+const NEAR_RADIUS_KM = 40;
+
+/** Centros aproximados de ciudades (zona demo para «Cerca de mí»). */
+const CITY_CENTERS: Record<string, { lat: number; lng: number }> = {
+  bogota: { lat: 4.65, lng: -74.08 },
+  medellin: { lat: 6.25, lng: -75.57 },
+  cali: { lat: 3.44, lng: -76.52 },
+  barranquilla: { lat: 10.97, lng: -74.8 },
+  cartagena: { lat: 10.39, lng: -75.51 },
+  bucaramanga: { lat: 7.12, lng: -73.12 },
+  pereira: { lat: 4.81, lng: -75.69 },
+  manizales: { lat: 5.07, lng: -75.52 },
+  'santa marta': { lat: 11.24, lng: -74.2 },
+  cucuta: { lat: 7.89, lng: -72.5 },
+};
+
+const INTRO_VIDEO_MAX_MB = 20;
+const INTRO_VIDEO_MAX_CHARS = Math.ceil((INTRO_VIDEO_MAX_MB * 1024 * 1024 * 4) / 3) + 64;
+
+/** Coordenadas redondeadas a 2 decimales (~1 km): la zona, nunca el punto exacto. */
+function roundedPoint(lat: unknown, lng: unknown): { lat: number; lng: number } | null {
+  const la = Number(lat);
+  const ln = Number(lng);
+  if (!Number.isFinite(la) || !Number.isFinite(ln) || Math.abs(la) > 90 || Math.abs(ln) > 180) return null;
+  return { lat: Math.round(la * 100) / 100, lng: Math.round(ln * 100) / 100 };
+}
+
+function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad;
+  const dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** Distancia mostrada en pasos gruesos (1 km cerca, 5 km lejos) para no permitir triangular la zona. */
+function approxDistanceKm(row: ProfileRow, from: { lat: number; lng: number } | null): number | null {
+  if (!from || row.geo_lat == null || row.geo_lng == null) return null;
+  const km = haversineKm(from, { lat: row.geo_lat, lng: row.geo_lng });
+  if (km < 1.5) return 1;
+  if (km < 10) return Math.round(km);
+  return Math.round(km / 5) * 5;
+}
+
 function liveLinksOf(row: ProfileRow) {
   const parsed = parseLiveLinks(row.live_links || '[]');
   return parsed.ok ? parsed.links : [];
@@ -1985,10 +2016,8 @@ function followerCountOf(id: number): number {
   return (db().prepare('SELECT COUNT(*) AS n FROM feed_follows WHERE followed_id = ?').get(id) as { n: number }).n;
 }
 
-/** Disponibilidad pública de la modelo: Hoy / Esta semana (Busca plan activo), Ahora (interruptor «Disponible») o A consultar. */
-function availabilityOf(row: ProfileRow): 'hoy' | 'semana' | 'ahora' | 'consultar' {
-  const mode = activePlanMode(row);
-  if (mode === 'hoy' || mode === 'semana') return mode;
+/** Disponibilidad pública de la modelo: Ahora (interruptor «Disponible») o A consultar. */
+function availabilityOf(row: ProfileRow): 'ahora' | 'consultar' {
   return row.available ? 'ahora' : 'consultar';
 }
 
@@ -2000,10 +2029,10 @@ function isOnlineNow(row: ProfileRow): boolean {
   return row.online_toggle !== 0 && isRecentlyActive(row);
 }
 
-/** «Disponible» para servicios: interruptor manual o un Busca plan vigente. Solo modelos. */
+/** «Disponible» para servicios: interruptor manual. Solo modelos. */
 function isAvailableNow(row: ProfileRow): boolean {
   if (parseProfileKind(row.profile_kind) !== 'modelo') return false;
-  return Boolean(row.available) || activePlanMode(row) !== null;
+  return Boolean(row.available);
 }
 
 /** «Qué quiero ver» del visitante. Sin elegir todavía = todos los tipos. */
@@ -2016,9 +2045,9 @@ function matchesWantedType(author: ProfileRow, wanted: Set<ModelType>) {
   return wanted.has(parseModelType(author.model_type, author.profile_type));
 }
 
-/** "Activa" in the directory: online now or announcing availability (Disponible / hoy / esta semana). */
-function isListedActive(person: { online?: boolean; available?: boolean; planSeeking?: string | null }) {
-  return Boolean(person.online) || Boolean(person.available) || Boolean(person.planSeeking);
+/** "Activa" in the directory: online now or marked Disponible. */
+function isListedActive(person: { online?: boolean; available?: boolean }) {
+  return Boolean(person.online) || Boolean(person.available);
 }
 
 /** Explorar: 2 = En línea y Disponible, 1 = solo una de las dos, 0 = ninguna. */
@@ -2870,8 +2899,6 @@ export function mountSway(app: Express) {
     const role = String(req.query.role || '');
     const style = String(req.query.style || '');
     const band = String(req.query.band || '');
-    const planFilter = String(req.query.plan || '').trim().toLowerCase();
-    const planMode = planFilter === 'hoy' || planFilter === 'semana' ? planFilter : '';
     const verified = req.query.verified === '1';
     const explore = req.query.explore === '1';
     const kindQuery = String(req.query.kind || '').trim().toLowerCase();
@@ -2885,6 +2912,8 @@ export function mountSway(app: Express) {
     const wantedPlaces = parseServices(String(req.query.lugar || '')).filter((item) => (PLACE_SERVICES as readonly string[]).includes(item));
     const ageMinQ = Number(req.query.ageMin);
     const ageMaxQ = Number(req.query.ageMax);
+    // «Cerca de mí»: el cliente manda su posición ya redondeada; aquí se vuelve a redondear y no se guarda.
+    const near = req.query.lat !== undefined && req.query.lng !== undefined ? roundedPoint(req.query.lat, req.query.lng) : null;
     const usePrefs = !explore && req.query.prefs !== '0';
     const seeAll = Boolean(me.is_super) && req.header('x-sway-mode') === 'super';
     const blockedSet = blockedIdsBothWays(me.id);
@@ -2908,7 +2937,10 @@ export function mountSway(app: Express) {
         if (blockedSet.has(row.id)) return false;
         const rowKind = parseProfileKind(row.profile_kind);
         if (forceModelo && kindFilter !== 'all' && rowKind !== kindFilter) return false;
-        if (city && !sameCity(row.city, city)) return false;
+        if (near) {
+          const km = approxDistanceKm(row, near);
+          if (km === null || km > NEAR_RADIUS_KM) return false;
+        } else if (city && !sameCity(row.city, city)) return false;
         if (style) {
           const styles = parseList(row.styles);
           if (!styles.includes(style)) return false;
@@ -2922,10 +2954,6 @@ export function mountSway(app: Express) {
         if (!(row.age_max >= from && row.age_min <= to)) return false;
         if (!allowedRoles.has(row.role)) return false;
         if (!(row.age_max >= seekAgeMin && row.age_min <= seekAgeMax)) return false;
-        if (planMode) {
-          const active = activePlanMode(row);
-          if (active !== planMode) return false;
-        }
         if (usePrefs && myAudience) {
           const visible = parseSeekGenders(row.visible_to);
           const audience = visible.length > 0 ? visible : parseSeekGenders(row.seek_genders);
@@ -2934,8 +2962,12 @@ export function mountSway(app: Express) {
         }
         return true;
       })
-      .map((row) => publicProfile(row, me.id))
+      .map((row) => ({ ...publicProfile(row, me.id), distanceKm: approxDistanceKm(row, near) }))
       .sort((a, b) => {
+        if (near) {
+          const distance = (a.distanceKm ?? NEAR_RADIUS_KM) - (b.distanceKm ?? NEAR_RADIUS_KM);
+          if (distance) return distance;
+        }
         if (explore) {
           // Destacadas (visibilidad pagada) → En línea y Disponible → En línea o Disponible → resto.
           const featured = Number(b.featured) - Number(a.featured);
@@ -3096,7 +3128,7 @@ export function mountSway(app: Express) {
     }
     if (typeof body.available === 'boolean') {
       if (body.available) db().prepare('UPDATE profiles SET available = 1 WHERE id = ?').run(me.id);
-      else db().prepare(`UPDATE profiles SET available = 0, plan_seeking = '', plan_until = '' WHERE id = ?`).run(me.id);
+      else db().prepare('UPDATE profiles SET available = 0 WHERE id = ?').run(me.id);
     }
     res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
   });
@@ -3157,6 +3189,76 @@ export function mountSway(app: Express) {
     const parsed = parseLiveLinks(req.body?.links);
     if (parsed.ok === false) return res.status(400).json({ error: parsed.error, field: 'liveLinks' });
     db().prepare('UPDATE profiles SET live_links = ? WHERE id = ?').run(JSON.stringify(parsed.links), me.id);
+    res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
+  });
+
+  /** Vídeo de presentación de la modelo: data URL (mp4 / webm / mov) o '' para quitarlo. */
+  app.post('/api/sway/intro-video', auth, (req, res) => {
+    const me = viewer(req);
+    if (parseProfileKind(me.profile_kind) !== 'modelo') return res.status(403).json({ error: 'Solo para perfiles de modelo.' });
+    const video = String(req.body?.video || '');
+    if (!video) {
+      db().prepare('DELETE FROM profile_intro_videos WHERE profile_id = ?').run(me.id);
+      db().prepare("UPDATE profiles SET intro_video_at = '' WHERE id = ?").run(me.id);
+      return res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
+    }
+    const match = /^data:(video\/(?:mp4|webm|quicktime));base64,/i.exec(video);
+    if (!match) return res.status(400).json({ error: 'Sube un vídeo MP4, WebM o MOV.', field: 'introVideo' });
+    if (video.length > INTRO_VIDEO_MAX_CHARS) {
+      return res.status(413).json({ error: `El vídeo supera ${INTRO_VIDEO_MAX_MB} MB. Recórtalo o súbelo en menor calidad.`, field: 'introVideo' });
+    }
+    const data = Buffer.from(video.slice(match[0].length), 'base64');
+    if (data.length < 1024) return res.status(400).json({ error: 'El vídeo está vacío o dañado.', field: 'introVideo' });
+    const stamp = new Date().toISOString();
+    withTx(db(), () => {
+      db().prepare(
+        `INSERT INTO profile_intro_videos (profile_id, mime, data, updated_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT(profile_id) DO UPDATE SET mime = excluded.mime, data = excluded.data, updated_at = excluded.updated_at`
+      ).run(me.id, match[1].toLowerCase(), data, stamp);
+      db().prepare('UPDATE profiles SET intro_video_at = ? WHERE id = ?').run(stamp, me.id);
+    });
+    res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
+  });
+
+  /** Reproducción pública del vídeo de presentación (con Range para que el navegador pueda adelantar). */
+  app.get('/api/sway/intro-video/:id', (req, res) => {
+    const row = db().prepare('SELECT mime, data FROM profile_intro_videos WHERE profile_id = ?').get(Number(req.params.id)) as
+      | { mime: string; data: Uint8Array }
+      | undefined;
+    if (!row) return res.status(404).end();
+    const data = Buffer.from(row.data);
+    const total = data.length;
+    res.setHeader('Content-Type', row.mime);
+    res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
+    if (range && (range[1] || range[2])) {
+      const start = range[1] ? Number(range[1]) : Math.max(0, total - Number(range[2]));
+      const end = range[1] && range[2] ? Math.min(Number(range[2]), total - 1) : total - 1;
+      if (start >= total || start > end) {
+        res.setHeader('Content-Range', `bytes */${total}`);
+        return res.status(416).end();
+      }
+      res.status(206);
+      res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
+      res.setHeader('Content-Length', String(end - start + 1));
+      return res.end(data.subarray(start, end + 1));
+    }
+    res.setHeader('Content-Length', String(total));
+    res.end(data);
+  });
+
+  /** «Cerca de mí»: la modelo guarda una zona aproximada; solo se conserva redondeada (~1 km), nunca la exacta. */
+  app.post('/api/sway/zone', auth, (req, res) => {
+    const me = viewer(req);
+    if (parseProfileKind(me.profile_kind) !== 'modelo') return res.status(403).json({ error: 'Solo para perfiles de modelo.' });
+    if (req.body?.clear) {
+      db().prepare('UPDATE profiles SET geo_lat = NULL, geo_lng = NULL WHERE id = ?').run(me.id);
+      return res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
+    }
+    const point = roundedPoint(req.body?.lat, req.body?.lng);
+    if (!point) return res.status(400).json({ error: 'Ubicación no válida.' });
+    db().prepare('UPDATE profiles SET geo_lat = ?, geo_lng = ? WHERE id = ?').run(point.lat, point.lng, me.id);
     res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
   });
 
@@ -3341,20 +3443,6 @@ export function mountSway(app: Express) {
     db().prepare('UPDATE profiles SET photo = ? WHERE id = ?').run(photo, me.id);
     const fresh = rowById(me.id);
     if (!fresh) return res.status(500).json({ error: 'No se pudo guardar la foto.' });
-    res.json({ profile: publicProfile(fresh, me.id) });
-  });
-
-  app.post('/api/sway/plan', auth, (req, res) => {
-    const me = viewer(req);
-    const raw = String(req.body?.mode ?? req.body?.planSeeking ?? '').trim().toLowerCase();
-    const mode = raw === 'hoy' || raw === 'semana' ? raw : '';
-    if (!mode) {
-      db().prepare(`UPDATE profiles SET plan_seeking = '', plan_until = '' WHERE id = ?`).run(me.id);
-    } else {
-      db().prepare(`UPDATE profiles SET plan_seeking = ?, plan_until = ? WHERE id = ?`).run(mode, planUntilFor(mode), me.id);
-    }
-    const fresh = rowById(me.id);
-    if (!fresh) return res.status(500).json({ error: 'No se pudo guardar el plan.' });
     res.json({ profile: publicProfile(fresh, me.id) });
   });
 
@@ -3877,7 +3965,7 @@ export function mountSway(app: Express) {
             ? 'exclusive'
             : 'public';
     if (visibility === 'fans' && !fanClubEnabledOf(me)) {
-      return res.status(400).json({ error: 'Activa tu Fan Club en tu perfil para publicar contenido Solo Fans.' });
+      return res.status(400).json({ error: 'Activa tu Club de fans en tu perfil para publicar contenido Solo Fans.' });
     }
     let priceTokens = 0;
     if (visibility === 'exclusive') {
@@ -3933,6 +4021,10 @@ export function mountSway(app: Express) {
       db().prepare("UPDATE token_wallets SET earned_tokens = earned_tokens + ?, updated_at = datetime('now') WHERE user_id = ?").run(price, post.author_id);
       db().prepare('INSERT OR IGNORE INTO post_unlocks (user_id, post_id, tokens) VALUES (?, ?, ?)').run(me.id, post.id, price);
       db().prepare(
+        `INSERT OR IGNORE INTO content_purchases (buyer_id, creator_id, post_id, creator_alias, body, media, tokens)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      ).run(me.id, post.author_id, post.id, author?.alias || '', post.body || '', JSON.stringify(parsePostMedia(post)), price);
+      db().prepare(
         "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'post_spend', ?, ?, ?, ?)"
       ).run(me.id, -price, Number((price * 0.1).toFixed(2)), post.author_id, `Contenido exclusivo de ${author?.alias || 'creador'}`);
       db().prepare(
@@ -3948,6 +4040,49 @@ export function mountSway(app: Express) {
       });
     }
     res.json({ ok: true, post: postCard(post, me.id), wallet: outcome.wallet });
+  });
+
+  /** «Mis compras»: todo lo desbloqueado por el usuario, permanente y con enlace al perfil de la creadora. */
+  app.get('/api/sway/purchases', auth, (req, res) => {
+    const me = viewer(req);
+    const rows = db().prepare(
+      `SELECT c.id, c.post_id AS postId, c.creator_id AS creatorId, c.creator_alias AS creatorAlias,
+              c.body, c.media, c.tokens, c.purchased_at AS purchasedAt,
+              p.alias AS liveAlias, p.photo AS creatorPhoto
+       FROM content_purchases c
+       LEFT JOIN profiles p ON p.id = c.creator_id
+       WHERE c.buyer_id = ?
+       ORDER BY c.purchased_at DESC, c.id DESC`
+    ).all(me.id) as {
+      id: number; postId: number; creatorId: number; creatorAlias: string; body: string; media: string;
+      tokens: number; purchasedAt: string; liveAlias: string | null; creatorPhoto: string | null;
+    }[];
+    const purchases = rows.map((row) => {
+      let media: PostMediaItem[] = [];
+      try {
+        const list = JSON.parse(row.media || '[]');
+        if (Array.isArray(list)) {
+          media = list.filter((item) => item && typeof item.url === 'string' && (item.kind === 'image' || item.kind === 'video'));
+        }
+      } catch {
+        media = [];
+      }
+      return {
+        id: row.id,
+        postId: row.postId,
+        body: row.body,
+        media,
+        tokens: row.tokens,
+        purchasedAt: row.purchasedAt,
+        creator: {
+          id: row.creatorId,
+          alias: row.liveAlias || row.creatorAlias || 'Creadora',
+          photo: row.creatorPhoto || '',
+          active: row.liveAlias !== null,
+        },
+      };
+    });
+    res.json({ purchases });
   });
 
   app.get('/api/sway/my-fans', auth, (req, res) => {
@@ -4079,7 +4214,7 @@ export function mountSway(app: Express) {
     if (!creator || creator.suspended) return res.status(404).json({ error: 'Perfil no encontrado.' });
     if (creator.id === me.id) return res.status(400).json({ error: 'No puedes suscribirte a tu propio perfil.' });
     if (isBlockedEitherWay(me.id, creator.id)) return res.status(403).json({ error: 'Este perfil no está disponible.' });
-    if (!fanClubEnabledOf(creator)) return res.status(400).json({ error: 'Este perfil no tiene Fan Club activo.' });
+    if (!fanClubEnabledOf(creator)) return res.status(400).json({ error: 'Este perfil no tiene Club de fans activo.' });
     const price = fanClubPriceOf(creator);
     const outcome = withTx(db(), () => {
       const w = walletOf(me.id);
@@ -4097,7 +4232,7 @@ export function mountSway(app: Express) {
       ).run(me.id, creator.id, expiresAt);
       db().prepare(
         "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'fan_spend', ?, ?, ?, ?)"
-      ).run(me.id, -price, Number((price * 0.1).toFixed(2)), creator.id, `Fan Club de ${creator.alias} (30 días)`);
+      ).run(me.id, -price, Number((price * 0.1).toFixed(2)), creator.id, `Club de fans de ${creator.alias} (30 días)`);
       db().prepare(
         "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'fan_earn', ?, ?, ?, ?)"
       ).run(creator.id, price, Number((price * CREATOR_USD_PER_TOKEN).toFixed(2)), me.id, `Nuevo fan: ${me.alias} (30 días)`);
@@ -4105,7 +4240,7 @@ export function mountSway(app: Express) {
     });
     if (!outcome.ok) {
       return res.status(402).json({
-        error: `Necesitas ${price} tokens para unirte al Fan Club.`,
+        error: `Necesitas ${price} tokens para unirte al Club de fans.`,
         needTokens: price,
         balance: outcome.balance,
       });
@@ -4853,7 +4988,7 @@ export function mountSway(app: Express) {
       .filter((person) => !person.featured && isListedActive(person))
       .sort((a, b) =>
         Number(Boolean(b.online)) - Number(Boolean(a.online))
-        || Number(b.planSeeking === 'hoy') - Number(a.planSeeking === 'hoy')
+        || Number(Boolean(b.available)) - Number(Boolean(a.available))
         || b.id - a.id
       );
     const people = [...featured, ...active].slice(0, 16);
@@ -5195,7 +5330,6 @@ function postCard(post: PostRow, viewerId: number) {
       communityCount: voices.n,
       following,
       fanClubPrice: fanClubPriceOf(author),
-      ...planFieldsOf(author),
     },
     own: isAuthor,
     pinned: Boolean(post.pinned),

@@ -31,10 +31,16 @@ export interface SwayPerson {
   /** Modelo: public follower count (feed follows). Null for clientes. */
   followerCount?: number | null;
   followedByMe?: boolean;
-  /** Modelo: Hoy / Esta semana (Busca plan activo), Ahora (interruptor Disponible) or A consultar. */
-  availability?: 'hoy' | 'semana' | 'ahora' | 'consultar' | null;
-  /** Modelo marked available for services (toggle or active Busca plan). */
+  /** Modelo: Ahora (interruptor Disponible) or A consultar. */
+  availability?: 'ahora' | 'consultar' | null;
+  /** Modelo marked available for services (toggle «Disponible»). */
   available?: boolean;
+  /** Modelo: presentation video (data URL), playable from the profile. */
+  introVideo?: string;
+  /** «Cerca de mí»: approximate distance in km from the viewer (never the exact location). */
+  distanceKm?: number | null;
+  /** Owner-only: an approximate zone is saved for «Cerca de mí». */
+  hasZone?: boolean;
   /** Owner-only switches: «En línea» (combined with real activity) and «Disponible». */
   onlineToggle?: boolean;
   availableToggle?: boolean;
@@ -46,7 +52,7 @@ export interface SwayPerson {
   whatsappVerified?: boolean;
   whatsappPending?: boolean;
   /** Modelo «En vivo / Mis transmisiones» links (https). */
-  liveLinks?: { label: string; url: string }[];
+  liveLinks?: { platform: string; label: string; url: string }[];
   /** Filled only for VIP visitors and the owner. */
   whatsapp?: string;
   hasWhatsapp?: boolean;
@@ -111,10 +117,6 @@ export interface SwayPerson {
   galleryOpen: boolean;
   galleryCount: number;
   gallery: { id: number; url: string }[];
-  /** Active short plan signal: hoy | semana | null */
-  planSeeking?: 'hoy' | 'semana' | null;
-  planLabel?: string;
-  planUntil?: string;
   fanClubPrice?: number;
   fanClubEnabled?: boolean;
   fanClubBio?: string;
@@ -191,6 +193,17 @@ export interface SwayStats {
   income: { earnedTokens: number; earnedUsd: number; byKind: { kind: string; tokens: number }[] };
 }
 
+/** «Mis compras»: contenido desbloqueado, permanente aunque la creadora borre el post. */
+export interface SwayPurchase {
+  id: number;
+  postId: number;
+  body: string;
+  media: { url: string; kind: 'image' | 'video' }[];
+  tokens: number;
+  purchasedAt: string;
+  creator: { id: number; alias: string; photo: string; active: boolean };
+}
+
 export interface SwayComment {
   id: number;
   body: string;
@@ -213,8 +226,6 @@ export interface SwayPost {
     photo: string;
     city?: string;
     affinity: number | null;
-    planSeeking?: 'hoy' | 'semana' | null;
-    planLabel?: string;
     verifiedApp?: boolean;
     verifiedUsers?: boolean;
     communityCount?: number;
@@ -414,8 +425,15 @@ export const swayApi = {
     call<{ ok: boolean; profile: SwayPerson }>('/api/sway/whatsapp/confirm', { method: 'POST', body: JSON.stringify({ code }) }),
   whatsappSettings: (body: { visibility?: 'publico' | 'miembros'; remove?: boolean }) =>
     call<{ profile: SwayPerson }>('/api/sway/whatsapp/settings', { method: 'POST', body: JSON.stringify(body) }),
-  saveLiveLinks: (links: { label?: string; url: string }[]) =>
+  saveLiveLinks: (links: { platform: string; label?: string; url: string }[]) =>
     call<{ profile: SwayPerson }>('/api/sway/live-links', { method: 'POST', body: JSON.stringify({ links }) }),
+  /** video: data URL; '' removes it. */
+  saveIntroVideo: (video: string) =>
+    call<{ profile: SwayPerson }>('/api/sway/intro-video', { method: 'POST', body: JSON.stringify({ video }) }),
+  /** Approximate zone for «Cerca de mí» (rounded on the server); null clears it. */
+  saveZone: (coords: { lat: number; lng: number } | null) =>
+    call<{ profile: SwayPerson }>('/api/sway/zone', { method: 'POST', body: JSON.stringify(coords ? coords : { clear: true }) }),
+  purchases: () => call<{ purchases: SwayPurchase[] }>('/api/sway/purchases'),
   infoRequest: (id: number) =>
     call<{ ok: boolean; already: boolean; reply: string }>(`/api/sway/info-request/${id}`, { method: 'POST', body: '{}' }),
   guest: () =>
@@ -469,11 +487,14 @@ export const swayApi = {
     seekAgeMax: number;
   }) =>
     call<{ profile: SwayPerson }>('/api/sway/prefs', { method: 'POST', body: JSON.stringify(body) }),
-  people: (query: { city?: string; role?: string; plan?: 'hoy' | 'semana'; verified?: boolean; style?: string; band?: string; usePrefs?: boolean; kind?: SwayProfileKind | 'all'; services?: string[]; lugar?: string[]; ageMin?: number; ageMax?: number; explore?: boolean; tipo?: SwayModelType | ''; tipos?: SwayModelType[] }, mode?: 'user' | 'super') => {
+  people: (query: { city?: string; role?: string; near?: { lat: number; lng: number } | null; verified?: boolean; style?: string; band?: string; usePrefs?: boolean; kind?: SwayProfileKind | 'all'; services?: string[]; lugar?: string[]; ageMin?: number; ageMax?: number; explore?: boolean; tipo?: SwayModelType | ''; tipos?: SwayModelType[] }, mode?: 'user' | 'super') => {
     const params = new URLSearchParams();
     if (query.city) params.set('city', query.city);
     if (query.role) params.set('role', query.role);
-    if (query.plan) params.set('plan', query.plan);
+    if (query.near) {
+      params.set('lat', query.near.lat.toFixed(2));
+      params.set('lng', query.near.lng.toFixed(2));
+    }
     if (query.style) params.set('style', query.style);
     if (query.band) params.set('band', query.band);
     if (query.verified) params.set('verified', '1');

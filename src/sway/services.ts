@@ -183,24 +183,36 @@ export function normalizeWhatsapp(raw: unknown): { ok: true; number: string } | 
   return { ok: true, number: digits };
 }
 
+/** «En vivo / Mis transmisiones»: un campo fijo por plataforma + un enlace libre opcional. */
+export const LIVE_STREAM_PLATFORMS = [
+  { id: 'stripchat', label: 'Stripchat', host: /(^|\.)stripchat\.com$/i, base: 'https://stripchat.com/' },
+  { id: 'camsoda', label: 'CamSoda', host: /(^|\.)camsoda\.com$/i, base: 'https://www.camsoda.com/' },
+  { id: 'chaturbate', label: 'Chaturbate', host: /(^|\.)chaturbate\.com$/i, base: 'https://chaturbate.com/' },
+  { id: 'onlyfans', label: 'OnlyFans', host: /(^|\.)onlyfans\.com$/i, base: 'https://onlyfans.com/' },
+] as const;
+
+export type LivePlatformId = (typeof LIVE_STREAM_PLATFORMS)[number]['id'] | 'otro';
+
 export interface LiveLink {
+  platform: LivePlatformId;
   label: string;
   url: string;
 }
 
-export const LIVE_LINKS_MAX = 5;
+export const LIVE_LINKS_MAX = LIVE_STREAM_PLATFORMS.length + 1;
+export const LIVE_OTHER_LABEL_MAX = 24;
 
-const LIVE_PLATFORMS: [RegExp, string][] = [
-  [/(^|\.)chaturbate\.com$/i, 'Chaturbate'],
-  [/(^|\.)stripchat\.com$/i, 'Stripchat'],
-  [/(^|\.)camsoda\.com$/i, 'CamSoda'],
-  [/(^|\.)bongacams\.com$/i, 'BongaCams'],
-  [/(^|\.)myfreecams\.com$/i, 'MyFreeCams'],
-  [/(^|\.)livejasmin\.com$/i, 'LiveJasmin'],
-  [/(^|\.)onlyfans\.com$/i, 'OnlyFans'],
-];
+const LIVE_ORDER: LivePlatformId[] = [...LIVE_STREAM_PLATFORMS.map((platform) => platform.id), 'otro'];
+const LIVE_USERNAME = /^@?[A-Za-z0-9_.-]{2,40}$/;
 
-/** «En vivo / Mis transmisiones»: solo https, máx. LIVE_LINKS_MAX. Plataformas conocidas reciben su nombre. */
+function livePlatformOf(id: unknown) {
+  return LIVE_STREAM_PLATFORMS.find((platform) => platform.id === id);
+}
+
+/**
+ * Valida los enlaces «En vivo»: cada plataforma acepta su URL (https, dominio propio) o solo el usuario;
+ * «otro» acepta cualquier https con nombre opcional. Máximo uno por plataforma.
+ */
 export function parseLiveLinks(value: unknown): { ok: true; links: LiveLink[] } | { ok: false; error: string } {
   let raw: unknown = value;
   if (typeof raw === 'string') {
@@ -216,21 +228,36 @@ export function parseLiveLinks(value: unknown): { ok: true; links: LiveLink[] } 
     const source = typeof item === 'string' ? { url: item } : (item as Partial<LiveLink>) || {};
     const text = String(source.url || '').trim();
     if (!text) continue;
+    const fixed = livePlatformOf(source.platform);
+    if (fixed && LIVE_USERNAME.test(text)) {
+      if (!links.some((link) => link.platform === fixed.id)) {
+        links.push({ platform: fixed.id, label: fixed.label, url: `${fixed.base}${text.replace(/^@/, '')}` });
+      }
+      continue;
+    }
     let url: URL;
     try {
-      url = new URL(text);
+      url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`);
     } catch {
       return { ok: false, error: `Enlace no válido: ${text.slice(0, 60)}` };
     }
+    if (url.protocol === 'http:') url.protocol = 'https:';
     if (url.protocol !== 'https:' || !url.hostname.includes('.') || url.username || url.password) {
       return { ok: false, error: 'Usa enlaces completos que empiecen por https://' };
     }
-    const known = LIVE_PLATFORMS.find(([pattern]) => pattern.test(url.hostname))?.[1];
-    const label = (String(source.label || '').trim() || known || url.hostname.replace(/^www\./, '')).slice(0, 24);
-    if (links.some((link) => link.url === url.href)) continue;
-    links.push({ label, url: url.href });
+    const byHost = LIVE_STREAM_PLATFORMS.find((platform) => platform.host.test(url.hostname));
+    if (fixed && byHost?.id !== fixed.id) {
+      return { ok: false, error: `El enlace de ${fixed.label} debe ser de ${fixed.base.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '')}.` };
+    }
+    const declaredOther = source.platform === 'otro';
+    const platform: LivePlatformId = fixed?.id ?? (!declaredOther && byHost ? byHost.id : 'otro');
+    if (links.some((link) => link.platform === platform)) continue;
+    const label = platform === 'otro'
+      ? (String(source.label || '').trim() || url.hostname.replace(/^www\./, '')).slice(0, LIVE_OTHER_LABEL_MAX)
+      : livePlatformOf(platform)!.label;
+    links.push({ platform, label, url: url.href });
   }
-  if (links.length > LIVE_LINKS_MAX) return { ok: false, error: `Máximo ${LIVE_LINKS_MAX} enlaces.` };
+  links.sort((a, b) => LIVE_ORDER.indexOf(a.platform) - LIVE_ORDER.indexOf(b.platform));
   return { ok: true, links };
 }
 
