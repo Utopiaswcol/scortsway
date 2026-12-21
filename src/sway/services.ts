@@ -125,17 +125,83 @@ export function parseServices(value: unknown): ModelService[] {
 }
 
 /** fantasma: explora sin cuenta completa · registrado: sigue, comenta, guarda · vip: además WhatsApp y verificación de comunidad. */
-export type UserLevel = 'fantasma' | 'registrado' | 'vip';
+/** Estado de la cuenta: fantasma (sin cuenta) o registrado. La membresía va aparte (vencimiento propio). */
+export type UserLevel = 'fantasma' | 'registrado';
 
 export const USER_LEVEL_LABELS: Record<UserLevel, string> = {
   fantasma: 'Fantasma',
   registrado: 'Registrado',
-  vip: 'VIP',
 };
 
 export function parseUserLevel(value: unknown): UserLevel {
+  return String(value || '').trim().toLowerCase() === 'fantasma' ? 'fantasma' : 'registrado';
+}
+
+/** Educación (solo creadoras): cada post pertenece a un área. Agregar un área = sumarla aquí. */
+export type EducationArea = 'seguridad' | 'marketing' | 'finanzas' | 'bienestar';
+
+export const EDUCATION_AREAS: EducationArea[] = ['seguridad', 'marketing', 'finanzas', 'bienestar'];
+
+export const EDUCATION_AREA_LABELS: Record<EducationArea, string> = {
+  seguridad: 'Seguridad',
+  marketing: 'Marketing',
+  finanzas: 'Finanzas',
+  bienestar: 'Bienestar',
+};
+
+export function parseEducationArea(value: unknown): EducationArea | null {
   const raw = String(value || '').trim().toLowerCase();
-  return raw === 'vip' || raw === 'fantasma' ? raw : 'registrado';
+  return (EDUCATION_AREAS as string[]).includes(raw) ? (raw as EducationArea) : null;
+}
+
+/** Membresía Caballero: comentar y ver el WhatsApp directo. No incluye Club de fans ni desbloqueos (tokens). */
+export const MEMBERSHIP_PRICE_COP = 20000;
+export const MEMBERSHIP_DAYS = 30;
+
+/** Nivel visual con membresía activa, según los tokens que el usuario mantiene en su cuenta. */
+export type MemberTier = 'caballero' | 'oro' | 'platino' | 'diamante';
+
+/** Badge del usuario (cliente). Las modelos no llevan badge de membresía. */
+export type MemberBadge = 'fantasma' | 'registrado' | MemberTier;
+
+/** Mínimo de tokens en cuenta para cada nivel, de mayor a menor. */
+export const MEMBER_TIER_MIN_TOKENS: [MemberTier, number][] = [
+  ['diamante', 2000],
+  ['platino', 500],
+  ['oro', 100],
+  ['caballero', 0],
+];
+
+export const MEMBER_BADGE_LABELS: Record<MemberBadge, string> = {
+  fantasma: 'Usuario Fantasma',
+  registrado: 'Registrado',
+  caballero: 'Caballero',
+  oro: 'Caballero Oro',
+  platino: 'Caballero Platino',
+  diamante: 'Caballero Diamante',
+};
+
+export function memberTierFor(tokens: number): MemberTier {
+  const balance = Math.max(0, Number(tokens) || 0);
+  return MEMBER_TIER_MIN_TOKENS.find(([, min]) => balance >= min)![0];
+}
+
+export function memberBadgeFor(input: { ghost: boolean; membershipActive: boolean; tokens: number }): MemberBadge {
+  if (input.ghost) return 'fantasma';
+  if (!input.membershipActive) return 'registrado';
+  return memberTierFor(input.tokens);
+}
+
+/** Tokens que faltan para el siguiente nivel (null en Diamante). */
+export function nextMemberTier(tokens: number): { tier: MemberTier; missing: number } | null {
+  const balance = Math.max(0, Number(tokens) || 0);
+  const ordered = [...MEMBER_TIER_MIN_TOKENS].reverse();
+  const next = ordered.find(([, min]) => min > balance);
+  return next ? { tier: next[0], missing: next[1] - balance } : null;
+}
+
+export function isMemberTier(badge: MemberBadge | null | undefined): badge is MemberTier {
+  return badge === 'caballero' || badge === 'oro' || badge === 'platino' || badge === 'diamante';
 }
 
 /** Mensaje fijo que manda un usuario fantasma con «Pedir información». */
@@ -150,12 +216,12 @@ export const DEFAULT_INFO_MESSAGE = 'Hola, gracias por tu interés 💋 Escríbe
 export const INFO_MESSAGE_MIN = 10;
 export const INFO_MESSAGE_MAX = 280;
 
-/** Quién ve el WhatsApp verificado de la modelo. publico = todos (incluye fantasma); miembros = cuentas registradas (registrado + VIP). */
+/** Quién ve el WhatsApp verificado de la modelo. publico = todos (incluye fantasma); miembros = usuarios con membresía Caballero activa. */
 export type WhatsappVisibility = 'publico' | 'miembros';
 
 export const WHATSAPP_VISIBILITY_LABELS: Record<WhatsappVisibility, string> = {
   publico: 'Público general',
-  miembros: 'Solo miembros de la app',
+  miembros: 'Solo Caballeros (membresía)',
 };
 
 export function parseWhatsappVisibility(value: unknown): WhatsappVisibility {
@@ -163,8 +229,9 @@ export function parseWhatsappVisibility(value: unknown): WhatsappVisibility {
 }
 
 /** Can a visitor of this level see a verified WhatsApp with this visibility? */
-export function whatsappVisibleTo(visibility: WhatsappVisibility, level: UserLevel): boolean {
-  return visibility === 'publico' || level !== 'fantasma';
+/** «publico»: cualquiera. «miembros»: solo usuarios con membresía Caballero activa. */
+export function whatsappVisibleTo(visibility: WhatsappVisibility, membershipActive: boolean): boolean {
+  return visibility === 'publico' || membershipActive;
 }
 
 /**

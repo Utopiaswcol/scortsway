@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BadgeCheck, BarChart3, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Coins, Crown, Globe, Images, LocateFixed, Lock, MapPin, Maximize2, MessagesSquare, Video, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ShieldCheck, Smile, ThumbsDown, ThumbsUp, Trash2, UserRound, Users, X } from 'lucide-react';
-import { BottomNav, type MainAppTab } from './BottomNav';
+import { BottomNav, type MainAppTab, type NavAudience } from './BottomNav';
+import { EducationSection } from './EducationSection';
 import { SwayCover, SwayMural } from './SwayCover';
 import { SwayIdentity } from './SwayIdentity';
 import { SwayPrefs, type SeekGender } from './SwayPrefs';
-import { loadToken, saveToken, swayApi, type SwayComment, type SwayStats, type SwayEvent, type SwayFollowedPerson, type SwayInboxThread, type SwayMessage, type SwayMessageMedia, type SwayModelType, type SwayPerson, type SwayPost, type SwayPostMedia, type SwayProfileType, type SwayPurchase, type SwayWallet } from '../sway/client';
+import { loadToken, saveToken, swayApi, type SwayComment, type SwayStats, type SwayEvent, type SwayFollowedPerson, type SwayInboxThread, type SwayMessage, type SwayMessageMedia, type SwayModelType, type SwayPerson, type SwayPost, type SwayPostMedia, type SwayProfileType, type SwayPurchase, type SwayWallet, type SwayMemberBadge } from '../sway/client';
 import { BONDS, INTERESTS, LIMITS, PRACTICES, bondLabel, readAffinity, type Taste } from '../sway/affinity';
 import { questionsFor } from '../sway/questions';
 import { questionsForAdaptive } from '../sway/adaptive';
@@ -16,7 +17,7 @@ import { validatePassword } from '../sway/passwordRules';
 import { LEGAL_DOCUMENTS, getLegalDocument, type LegalDocId } from '../sway/legalDocs';
 import { SexosferaHeaderBrand } from './SexosferaBrand';
 import { QuitSignupControl } from './QuitSignupControl';
-import { DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, LIVE_OTHER_LABEL_MAX, LIVE_STREAM_PLATFORMS, MAX_SERVICE_TAGS, MODEL_TYPES, PLACE_SERVICES, MODEL_TYPE_LABELS, SOLO_CONVERSAR, USER_LEVEL_LABELS, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type ModelSchedule } from '../sway/services';
+import { DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, LIVE_OTHER_LABEL_MAX, LIVE_STREAM_PLATFORMS, MAX_SERVICE_TAGS, MODEL_TYPES, PLACE_SERVICES, MODEL_TYPE_LABELS, SOLO_CONVERSAR, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_PRICE_COP, MEMBERSHIP_DAYS, nextMemberTier, isMemberTier, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type ModelSchedule } from '../sway/services';
 import { ModelExtraServicesPicker, ModelListingFields, ModelServicesPicker, ScheduleFields, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
 
 const POST_BODY_MAX = 140;
@@ -578,16 +579,22 @@ export const SwayProduct: React.FC = () => {
     );
   }
 
+  // Menú por tipo de cuenta: las creadoras no tienen Explorar (tienen Educación); los usuarios sí.
+  const navAudience: NavAudience = me?.profileKind === 'modelo' ? 'creadora' : 'usuario';
+  const tabFor = (next: MainAppTab): MainAppTab =>
+    navAudience === 'creadora' ? (next === 'explore' ? 'feed' : next) : next === 'education' ? 'feed' : next;
+  const viewTab = tabFor(tab);
+  const freeTab: MainAppTab = navAudience === 'creadora' ? 'feed' : 'explore';
   const needsAdaptive = Boolean(me && me.profileKind !== 'cliente' && !me.adaptiveDone);
   const hardLocked = Boolean(needsAdaptive && mustComplete && openId === null && chatId === null);
-  const softNudge = Boolean(needsAdaptive && !mustComplete && previewCount > 0 && openId === null && chatId === null && tab === 'explore');
+  const softNudge = Boolean(needsAdaptive && !mustComplete && previewCount > 0 && openId === null && chatId === null && viewTab === freeTab);
   const showPhotoPrompt = Boolean(
     gate === 'app' &&
       me &&
       !me.photo &&
       visitCount >= 2 &&
       !photoPromptDismissed &&
-      tab === 'explore' &&
+      viewTab === freeTab &&
       openId === null &&
       chatId === null &&
       !hardLocked &&
@@ -596,9 +603,10 @@ export const SwayProduct: React.FC = () => {
       !sheet &&
       !adaptiveOn
   );
-  const goTab = (next: MainAppTab) => {
-    if (needsAdaptive && next !== 'explore') {
-      // Any tab outside Explore requires completing the profile.
+  const goTab = (requested: MainAppTab) => {
+    const next = tabFor(requested);
+    if (needsAdaptive && next !== freeTab && next !== 'education') {
+      // Fuera de la pestaña libre (Explorar o, para creadoras, Inicio) hay que completar el perfil.
       requestComplete();
       return;
     }
@@ -680,7 +688,7 @@ export const SwayProduct: React.FC = () => {
             />
           </div>
         )}
-        {chatId === null && openId === null && tab === 'feed' && (
+        {chatId === null && openId === null && viewTab === 'feed' && (
           <Feed
             mode={mode}
             viewer={me}
@@ -689,10 +697,16 @@ export const SwayProduct: React.FC = () => {
             onNotify={() => setNotices(true)}
             noticeUnread={noticeUnread}
             onOverlayChange={setChildOverlay}
-            onMorePlanHoy={() => goTab('explore')}
+            onMorePlanHoy={navAudience === 'usuario' ? () => goTab('explore') : undefined}
           />
         )}
-        {chatId === null && openId === null && tab === 'explore' && (
+        {chatId === null && openId === null && viewTab === 'education' && me && (
+          <EducationSection
+            canManage={mode === 'super'}
+            bell={<NotifyBell unread={noticeUnread} onClick={() => setNotices(true)} />}
+          />
+        )}
+        {chatId === null && openId === null && viewTab === 'explore' && (
           <Explore
             mode={mode}
             viewer={me}
@@ -702,14 +716,14 @@ export const SwayProduct: React.FC = () => {
             noticeUnread={noticeUnread}
           />
         )}
-        {chatId === null && openId === null && tab === 'chat' && me && (
+        {chatId === null && openId === null && viewTab === 'chat' && me && (
           <Inbox
             onOpen={(id) => setChatId(id)}
             onNotify={() => setNotices(true)}
             noticeUnread={noticeUnread}
           />
         )}
-        {chatId === null && openId === null && tab === 'dual_profile' && me && (
+        {chatId === null && openId === null && viewTab === 'dual_profile' && me && (
           <div className="sway-profile-enter">
             <ProfileView
               key={`me-${profileRev}`}
@@ -739,8 +753,9 @@ export const SwayProduct: React.FC = () => {
       </main>
       {chatId === null && !hardLocked && !hideNav && (
         <BottomNav
-          activeTab={tab}
+          activeTab={viewTab}
           setActiveTab={goTab}
+          audience={navAudience}
           onInicio={() => goTab('feed')}
           onHome={() => goTab('explore')}
           onNotify={() => setNotices(true)}
@@ -783,6 +798,11 @@ export const SwayProduct: React.FC = () => {
             setNotices(false);
             refreshNoticeUnread();
             openPerson(id);
+          }}
+          onChat={(id) => {
+            setNotices(false);
+            refreshNoticeUnread();
+            setChatId(id);
           }}
           onChanged={() => {
             setProfileRev((value) => value + 1);
@@ -1079,7 +1099,7 @@ function AccessChooser({
   onChosen: (profile: SwayPerson, mode: Mode) => void;
   onLogout: () => void;
 }) {
-  const [level, setLevel] = useState<'vip' | 'registrado' | 'fantasma'>('vip');
+  const [level, setLevel] = useState<'caballero' | 'registrado' | 'fantasma'>('caballero');
   const [busy, setBusy] = useState<'' | 'creador' | 'usuario' | 'super'>('');
   const [note, setNote] = useState('');
   const choose = async (as: 'creador' | 'usuario' | 'super') => {
@@ -1117,9 +1137,9 @@ function AccessChooser({
           {option('usuario', 'Entrar como Usuario', 'Perfil limitado de cliente: nick y nivel. Explora y escribe a modelos.')}
           <div className="mt-1.5 flex items-center gap-2 px-1">
             <span className="text-[0.66rem] tracking-[0.1em] text-white/45">NIVEL</span>
-            {(['vip', 'registrado', 'fantasma'] as const).map((id) => (
+            {(['caballero', 'registrado', 'fantasma'] as const).map((id) => (
               <button key={id} type="button" onClick={() => setLevel(id)} className={`sway-chip px-2.5 py-1 text-[0.72rem] ${level === id ? 'sway-chip-on' : ''}`}>
-                {USER_LEVEL_LABELS[id]}
+                {id === 'caballero' ? 'Caballero' : USER_LEVEL_LABELS[id]}
               </button>
             ))}
           </div>
@@ -2289,7 +2309,7 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
                 </span>
               )}
               {community && (
-                <span className="inline-flex items-center gap-1 text-[#e6c4a8]/85" title="Usuarios VIP afirman conocerla en persona">
+                <span className="inline-flex items-center gap-1 text-[#e6c4a8]/85" title="Verificada por la comunidad">
                   <Users className="h-3 w-3" strokeWidth={1.6} />
                   Verificada por la comunidad
                 </span>
@@ -2540,7 +2560,7 @@ function WhatsappSettings({ person, onSaved }: { person: SwayPerson; onSaved: (p
           {(['publico', 'miembros'] as const).map((id) => (
             <button key={id} type="button" disabled={busy} onClick={() => void setVisibility(id)} className={`sway-chip flex-col items-start py-2 text-left ${visibility === id ? 'sway-chip-on' : ''}`}>
               <span>{WHATSAPP_VISIBILITY_LABELS[id]}</span>
-              <span className="mt-0.5 text-[0.62rem] text-[#e8eef6]/45">{id === 'publico' ? 'Todos, incluso sin cuenta' : 'Usuarios registrados y VIP'}</span>
+              <span className="mt-0.5 text-[0.62rem] text-[#e8eef6]/45">{id === 'publico' ? 'Todos, incluso sin cuenta' : 'Solo usuarios con membresía Caballero'}</span>
             </button>
           ))}
         </div>
@@ -4440,7 +4460,7 @@ function KnowPersonSheet({
           {COMMUNITY_CLAUSE}
         </p>
         <p className="mt-3 text-[0.72rem] leading-relaxed text-[#e8eef6]/50">
-          Esto no es el ✅ oficial. Es una afirmación tuya (solo usuarios VIP) visible como «Verificada por la comunidad».
+          Esto no es el ✅ oficial. Es una afirmación tuya (solo Caballeros) visible como «Verificada por la comunidad».
         </p>
         <label className="mt-4 flex items-start gap-2.5 text-sm text-[#e8eef6]/78">
           <input
@@ -4584,7 +4604,7 @@ function WhatsAppLogo({ className = 'h-[1.1rem] w-[1.1rem]' }: { className?: str
 }
 
 /**
- * Contacto: registrado/VIP → mensaje interno + seguir; fantasma → «Pedir información».
+ * Contacto: registrado/Caballero → mensaje interno + seguir; fantasma → «Pedir información».
  * WhatsApp activo solo si la creadora lo verificó y su visibilidad incluye al visitante; si no, botón gris.
  */
 function ContactActions({
@@ -5006,6 +5026,79 @@ function MyPurchases({ purchases, onOpen }: { purchases: SwayPurchase[] | null; 
   );
 }
 
+/** Badge del usuario: más brillo cuanto más alto el nivel (Oro, Platino, Diamante). */
+function MemberBadgeChip({ badge, className = '', compact = false }: { badge: SwayMemberBadge; className?: string; compact?: boolean }) {
+  const label = MEMBER_BADGE_LABELS[badge];
+  return (
+    <span className={`sway-badge sway-badge-${badge} ${compact ? 'sway-badge-compact' : ''} ${className}`}>
+      {isMemberTier(badge) && <Crown className={compact ? 'h-2.5 w-2.5' : 'h-3 w-3'} strokeWidth={1.8} />}
+      {compact ? label : label.toUpperCase()}
+    </span>
+  );
+}
+
+function membershipDate(iso: string) {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** Estado de la membresía Caballero: comprar / renovar, vencimiento y nivel por tokens. */
+function MembershipCard({ person, ghost, onSelf }: { person: SwayPerson; ghost: boolean; onSelf: (profile: SwayPerson) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const active = Boolean(person.membershipActive);
+  const next = active ? nextMemberTier(person.tokenBalance ?? 0) : null;
+  const buy = async () => {
+    if (busy) return;
+    setBusy(true);
+    setNote('');
+    try {
+      await swayApi.buyMembership();
+      const me = await swayApi.me();
+      onSelf(me.profile);
+      setNote('Membresía activada.');
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo activar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (ghost) {
+    return (
+      <div className="rounded-[0.85rem] border border-[#C17A4A]/45 bg-[#16120f]/90 px-4 py-3.5">
+        <p className="text-[0.66rem] tracking-[0.14em] text-[#C17A4A]">ERES USUARIO FANTASMA</p>
+        <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#e8eef6]/60">
+          Crea tu cuenta y activa la membresía Caballero para comentar y ver el WhatsApp directo de las modelos.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div className={`rounded-[0.85rem] border px-4 py-3.5 ${active ? 'border-[#C17A4A]/55 bg-[#1c1510]/95' : 'border-[#b0947a]/18 bg-[#16120f]/90'}`}>
+      <p className="text-[0.66rem] tracking-[0.14em] text-[#C17A4A]">{active ? 'MEMBRESÍA CABALLERO ACTIVA' : 'MEMBRESÍA CABALLERO'}</p>
+      <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#e8eef6]/60">
+        {active
+          ? `Vence el ${membershipDate(person.membershipUntil || '')}. Comentas y ves el WhatsApp directo de las modelos que lo activaron.`
+          : `$${MEMBERSHIP_PRICE_COP.toLocaleString('es-CO')} COP / ${MEMBERSHIP_DAYS} días: badge Caballero, comentar y WhatsApp directo. No incluye Club de fans ni desbloqueos (eso va con tokens).`}
+      </p>
+      {next && (
+        <p className="mt-1.5 text-[0.72rem] text-[#e6c4a8]/80">
+          Te faltan {next.missing} tokens en tu cuenta para {MEMBER_BADGE_LABELS[next.tier]}.
+        </p>
+      )}
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => void buy()}
+        className={`mt-3 h-10 w-full rounded-[0.7rem] text-sm font-medium disabled:opacity-50 ${active ? 'border border-[#C17A4A]/50 text-[#f0c9a6]' : 'bg-[#C17A4A] text-[#16110d]'}`}
+      >
+        {busy ? 'Procesando…' : active ? `Renovar (+${MEMBERSHIP_DAYS} días)` : `Activar membresía · $${MEMBERSHIP_PRICE_COP.toLocaleString('es-CO')}`}
+      </button>
+      {note && <p className="mt-2 text-center text-[0.72rem] text-[#e0b08a]">{note}</p>}
+    </div>
+  );
+}
+
 function ClientProfile({
   person,
   mine,
@@ -5068,7 +5161,7 @@ function ClientProfile({
         setNote('Denuncia enviada.');
         return;
       }
-      const result = await swayApi.saveProfile(person.id, { userLevel: level === 'vip' ? 'registrado' : 'vip' });
+      const result = await swayApi.saveProfile(person.id, { membership: person.membershipActive ? 'revoke' : 'grant' });
       onSelf(result.profile);
     } catch (err) {
       setNote(err instanceof Error ? err.message : 'No se pudo completar.');
@@ -5107,10 +5200,7 @@ function ClientProfile({
       <div className="flex flex-col items-center text-center">
         {mine ? <OwnProfilePhoto person={person} onSaved={onSelf} /> : <Face person={person} size="h-[6rem] w-[6rem]" />}
         <h1 className="mt-3 font-sway text-[2rem] leading-tight text-[#f3ebe3]">{person.alias}</h1>
-        <span className={`mt-2 inline-flex items-center gap-1.5 rounded-[0.4rem] border px-2.5 py-1 text-[0.7rem] tracking-[0.12em] ${level === 'vip' ? 'border-[#C17A4A] bg-[#C17A4A]/15 text-[#f0c9a6]' : 'border-[#b0947a]/30 text-[#e8eef6]/65'}`}>
-          {level === 'vip' && <Crown className="h-3 w-3" strokeWidth={1.8} />}
-          USUARIO {USER_LEVEL_LABELS[level].toUpperCase()}
-        </span>
+        <MemberBadgeChip badge={person.memberBadge ?? (level === 'fantasma' ? 'fantasma' : 'registrado')} className="mt-2" />
       </div>
       {mine ? (
         <div className="mt-6 space-y-2.5">
@@ -5120,14 +5210,8 @@ function ClientProfile({
               Las modelos solo ven tu nick, tu nivel y tu foto (si la subes). No hay bio, galería ni datos públicos.
             </p>
           </div>
-          <div className="rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-4 py-3.5">
-            <p className="text-[0.66rem] tracking-[0.14em] text-[#C17A4A]">{level === 'vip' ? 'VENTAJAS VIP' : 'HAZTE VIP'}</p>
-            <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#e8eef6]/60">
-              {level === 'vip'
-                ? 'Ves el botón de WhatsApp directo en los perfiles de las modelos que lo configuraron.'
-                : 'Con nivel VIP ves el WhatsApp directo de las modelos. Por ahora escríbeles con «Enviar mensaje».'}
-            </p>
-          </div>
+          <MembershipCard person={person} ghost={level === 'fantasma'} onSelf={onSelf} />
+
           <button type="button" onClick={() => setWalletOpen(true)} className="h-11 w-full rounded-[0.8rem] border border-[#C17A4A]/50 text-sm text-[#f0c9a6]">
             Tokens: {person.tokenBalance ?? 0} · Comprar
           </button>
@@ -5238,7 +5322,7 @@ function ClientProfile({
           </div>
           {mode === 'super' && (
             <button type="button" disabled={busy} onClick={() => void run('level')} className="h-11 w-full rounded-[0.8rem] border border-[#C17A4A]/50 text-sm text-[#f0c9a6] disabled:opacity-50">
-              Admin: pasar a {level === 'vip' ? 'Registrado' : 'VIP'}
+              Admin: {person.membershipActive ? 'quitar membresía Caballero' : 'dar membresía Caballero'}
             </button>
           )}
         </div>
@@ -6087,10 +6171,9 @@ function ProfileView({
       {!mine && (
         <div className="relative z-10 mt-3.5 space-y-2">
           {(person.communityCount || 0) > 0 && (
-            <p className="text-[0.72rem] leading-relaxed text-[#5b9aff]/75">
-              {(person.communityNames || []).slice(0, 3).join(', ')}
-              {(person.communityCount || 0) > 3 ? ` y ${(person.communityCount || 0) - 3} más` : ''}
-              {' '}afirman conocer a esta persona en persona. No es el ✅ oficial.
+            <p className="inline-flex items-center gap-1.5 text-[0.72rem] leading-relaxed text-[#e6c4a8]/85">
+              <Users className="h-3.5 w-3.5" strokeWidth={1.5} />
+              Verificada por la comunidad
             </p>
           )}
           {person.iKnowThem ? (
@@ -6107,7 +6190,7 @@ function ProfileView({
             >
               Quitar mi afirmación de comunidad
             </button>
-          ) : viewer?.userLevel === 'vip' ? (
+          ) : viewer?.membershipActive ? (
             <button
               type="button"
               onClick={() => setKnowOpen(true)}
@@ -6117,7 +6200,7 @@ function ProfileView({
               La conozco en persona
             </button>
           ) : (
-            <p className="text-center text-[0.7rem] text-[#e8eef6]/40">Solo los usuarios VIP pueden dar la verificación de comunidad.</p>
+            <p className="text-center text-[0.7rem] text-[#e8eef6]/40">Solo los Caballeros (membresía activa) pueden dar la verificación de comunidad.</p>
           )}
         </div>
       )}
@@ -8800,7 +8883,7 @@ function PostCard({
             {own
               ? post.commentRule === 'fans'
                 ? 'Solo tus fans activos pueden comentar. Cada uno ve solo su comentario y tu respuesta.'
-                : 'Comentan los usuarios registrados (no fantasma). Cada persona solo ve su comentario y tu respuesta.'
+                : 'Comentan los usuarios con membresía Caballero. Cada persona solo ve su comentario y tu respuesta.'
               : `Solo tú y ${post.author.alias} ven esta conversación.`}
           </p>
           {post.comments.map((comment) => (
@@ -8823,6 +8906,11 @@ function PostCard({
               <p className="flex items-center gap-1.5 text-[0.74rem] text-[#e0b08a]">
                 <Lock className="h-3.5 w-3.5" strokeWidth={1.7} />
                 Para comentar necesitas una cuenta registrada con membresía.
+              </p>
+            ) : post.commentLock === 'membership' ? (
+              <p className="flex items-center gap-1.5 text-[0.74rem] text-[#e0b08a]">
+                <Crown className="h-3.5 w-3.5" strokeWidth={1.7} />
+                Para comentar activa la membresía Caballero en tu perfil.
               </p>
             ) : (
               <p className="flex items-center gap-1.5 text-[0.74rem] text-[#e0b08a]">
@@ -8863,10 +8951,14 @@ function CommentLine({
 }) {
   const who = comment.mine ? 'Tú' : comment.alias;
   const target = comment.fromAuthor && comment.replyAlias && own ? ` → ${comment.replyAlias}` : '';
+  const badge = comment.fromAuthor ? null : comment.badge;
+  const tierRing = badge === 'diamante' || badge === 'platino' || badge === 'oro' ? `sway-comment-${badge}` : '';
   return (
-    <div className={`text-sm ${comment.fromAuthor ? 'ml-4 border-l border-[#C17A4A]/35 pl-2.5' : ''}`}>
+    <div className={`text-sm ${comment.fromAuthor ? 'ml-4 border-l border-[#C17A4A]/35 pl-2.5' : ''} ${tierRing}`}>
       <p className="text-[#e8eef6]/62">
-        <span className={comment.fromAuthor ? 'text-[#e0b08a]' : 'text-[#e8eef6]'}>{who}{target}. </span>
+        <span className={comment.fromAuthor ? 'text-[#e0b08a]' : 'text-[#e8eef6]'}>{who}{target}</span>
+        {badge && badge !== 'registrado' && <MemberBadgeChip badge={badge} compact className="mx-1.5 align-middle" />}
+        <span className={comment.fromAuthor ? 'text-[#e0b08a]' : 'text-[#e8eef6]'}>{badge && badge !== 'registrado' ? '' : '. '}</span>
         {comment.body}
       </p>
       {own && !comment.fromAuthor && (
@@ -11304,11 +11396,14 @@ function SettingsScreen({
 function Notices({
   onClose,
   onOpen,
+  onChat,
   onChanged,
   onUnread,
 }: {
   onClose: () => void;
   onOpen?: (id: number) => void;
+  /** Compra de contenido: la modelo abre el chat con quien compró. */
+  onChat?: (id: number) => void;
   onChanged?: () => void;
   onUnread?: (count: number) => void;
 }) {
@@ -11394,7 +11489,7 @@ function Notices({
           <p className="sway-card rounded-[1.1rem] px-5 py-10 text-center text-sm text-[#e8eef6]/48">{emptyLabel}</p>
         )}
         {visible.map((item) => (
-          <article key={item.id} className={`sway-card flex gap-3.5 rounded-[1.15rem] px-3.5 py-3.5 ${item.kind === 'connect' ? 'ring-1 ring-[#C17A4A]/28' : ''}`}>
+          <article key={item.id} className={`sway-card flex gap-3.5 rounded-[1.15rem] px-3.5 py-3.5 ${item.kind === 'connect' || item.kind === 'purchase' ? 'ring-1 ring-[#C17A4A]/28' : ''}`}>
             <button
               type="button"
               disabled={item.fromId == null}
@@ -11443,6 +11538,16 @@ function Notices({
                     Rechazar
                   </button>
                 </div>
+              )}
+              {item.kind === 'purchase' && item.fromId != null && onChat && (
+                <button
+                  type="button"
+                  onClick={() => onChat(item.fromId!)}
+                  className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-[0.6rem] border border-[#C17A4A]/55 px-3 text-[0.78rem] text-[#f0c9a6]"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" strokeWidth={1.8} />
+                  Escribirle
+                </button>
               )}
             </div>
           </article>

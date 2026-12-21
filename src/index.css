@@ -305,6 +305,93 @@
     box-shadow: 0 0 0 1px rgba(193, 122, 74, 0.28);
   }
 
+  /* Badges de usuario: Fantasma / Registrado / Caballero / Oro / Platino / Diamante. */
+  .sway-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border-radius: 0.4rem;
+    border: 1px solid rgba(176, 148, 122, 0.3);
+    padding: 0.25rem 0.6rem;
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    color: rgba(232, 238, 246, 0.65);
+    white-space: nowrap;
+  }
+
+  .sway-badge-compact {
+    gap: 0.2rem;
+    padding: 0.05rem 0.35rem;
+    font-size: 0.58rem;
+    letter-spacing: 0.04em;
+  }
+
+  .sway-badge-fantasma {
+    border-style: dashed;
+    color: rgba(232, 238, 246, 0.5);
+  }
+
+  .sway-badge-caballero {
+    border-color: #C17A4A;
+    background: rgba(193, 122, 74, 0.15);
+    color: #f0c9a6;
+  }
+
+  .sway-badge-oro {
+    border-color: #e0b04f;
+    background: linear-gradient(135deg, rgba(224, 176, 79, 0.28), rgba(140, 96, 30, 0.22));
+    color: #ffe3a3;
+    box-shadow: 0 0 10px rgba(224, 176, 79, 0.28);
+  }
+
+  .sway-badge-platino {
+    border-color: #cfd8e3;
+    background: linear-gradient(110deg, rgba(207, 216, 227, 0.14) 20%, rgba(255, 255, 255, 0.38) 50%, rgba(207, 216, 227, 0.14) 80%);
+    background-size: 220% 100%;
+    color: #f2f6fb;
+    box-shadow: 0 0 12px rgba(207, 216, 227, 0.3);
+    animation: sway-badge-shimmer 3.2s linear infinite;
+  }
+
+  .sway-badge-diamante {
+    border-color: #8fd8ff;
+    background: linear-gradient(135deg, rgba(143, 216, 255, 0.28), rgba(186, 140, 255, 0.26));
+    color: #e4f6ff;
+    animation: sway-badge-glow 2.4s ease-in-out infinite;
+  }
+
+  .sway-comment-oro,
+  .sway-comment-platino,
+  .sway-comment-diamante {
+    border-radius: 0.5rem;
+    padding: 0.35rem 0.55rem;
+  }
+
+  .sway-comment-oro {
+    background: rgba(224, 176, 79, 0.07);
+    box-shadow: inset 2px 0 0 #e0b04f;
+  }
+
+  .sway-comment-platino {
+    background: rgba(207, 216, 227, 0.08);
+    box-shadow: inset 2px 0 0 #cfd8e3;
+  }
+
+  .sway-comment-diamante {
+    background: linear-gradient(90deg, rgba(143, 216, 255, 0.1), rgba(186, 140, 255, 0.06));
+    box-shadow: inset 2px 0 0 #8fd8ff, 0 0 12px rgba(143, 216, 255, 0.12);
+  }
+
+  @keyframes sway-badge-shimmer {
+    from { background-position: 120% 0; }
+    to { background-position: -120% 0; }
+  }
+
+  @keyframes sway-badge-glow {
+    0%, 100% { box-shadow: 0 0 8px rgba(143, 216, 255, 0.35); }
+    50% { box-shadow: 0 0 18px rgba(186, 140, 255, 0.6); }
+  }
+
   .sway-model-card {
     border: 1px solid rgba(176, 148, 122, 0.18);
     background: linear-gradient(160deg, rgba(28, 23, 20, 0.96) 0%, rgba(16, 14, 13, 0.98) 100%);

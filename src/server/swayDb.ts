@@ -9,7 +9,7 @@ import { applyAdaptive, normalizeAdaptive, phrasesFrom, type AdaptiveAnswers } f
 import { cityName, sameCity } from '../sway/cityName';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
-import { DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MODEL_TYPES, PLACE_SERVICES, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, defaultServicesFor, isSecondaryService, normalizeExtraServices, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseLiveLinks, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, whatsappVisibleTo, type ModelService, type ModelType, type ProfileKind, type UserLevel } from '../sway/services';
+import { DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_PRICE_COP, MODEL_TYPES, PLACE_SERVICES, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, defaultServicesFor, isSecondaryService, memberBadgeFor, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseLiveLinks, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, whatsappVisibleTo, type EducationArea, type MemberBadge, type ModelService, type ModelType, type ProfileKind, type UserLevel } from '../sway/services';
 import { enrichTestAccount, furnishDemoProfiles } from './demoSeed';
 import { sendRecoveryEmail } from './swayMail';
 import {
@@ -80,6 +80,7 @@ interface ProfileRow {
   profile_kind?: string;
   services?: string;
   user_level?: string;
+  membership_until?: string;
   model_type?: string;
   rate_min?: number;
   rate_max?: number;
@@ -376,7 +377,51 @@ function db() {
   topUpDemoTags();
   seedDemoLiveLinks();
   seedDemoZones();
+  seedEducation();
   return database;
+}
+
+/** Fichas base de Educación (una por área). INSERT OR IGNORE por slug: no pisa ediciones ni duplica. */
+const EDUCATION_SEED: { slug: string; area: EducationArea; title: string; summary: string; url: string }[] = [
+  {
+    slug: 'base-seguridad',
+    area: 'seguridad',
+    title: 'Cómo proteger tu identidad y datos',
+    summary: 'Consejos prácticos para mantener tu privacidad al trabajar en línea.',
+    url: '',
+  },
+  {
+    slug: 'base-marketing',
+    area: 'marketing',
+    title: 'Cómo atraer más clientes sin gastar de más',
+    summary: 'Estrategias simples para mejorar tu perfil y aumentar contactos.',
+    url: '',
+  },
+  {
+    slug: 'base-finanzas',
+    area: 'finanzas',
+    title: 'Cómo organizar tus ingresos y ahorrar',
+    summary: 'Guía básica para llevar control de lo que ganas y planificar.',
+    url: '',
+  },
+  {
+    slug: 'base-bienestar',
+    area: 'bienestar',
+    title: 'Cuidado personal y límites saludables',
+    summary: 'Recomendaciones para mantener equilibrio emocional y físico.',
+    url: '',
+  },
+];
+
+const EDUCATION_PLACEHOLDER_BODY = 'Guía en preparación. Muy pronto encontrarás aquí el contenido completo o el enlace a la guía.';
+
+function seedEducation() {
+  const insert = db().prepare(
+    'INSERT OR IGNORE INTO education_posts (slug, area, title, summary, url, body, sort) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  );
+  EDUCATION_SEED.forEach((item, index) =>
+    insert.run(item.slug, item.area, item.title, item.summary, item.url, item.url ? '' : EDUCATION_PLACEHOLDER_BODY, index)
+  );
 }
 
 /**
@@ -521,6 +566,24 @@ function migrate() {
   add('user_level', "user_level TEXT NOT NULL DEFAULT 'registrado'");
   db().prepare(`UPDATE profiles SET profile_kind = 'modelo' WHERE profile_kind IS NULL OR profile_kind = ''`).run();
   db().prepare(`UPDATE profiles SET user_level = 'registrado' WHERE user_level IS NULL OR user_level = ''`).run();
+  // Membresía Caballero: vencimiento en el perfil + historial de compras. El antiguo nivel «vip» pasa a membresía.
+  add('membership_until', "membership_until TEXT NOT NULL DEFAULT ''");
+  db().exec(`
+    CREATE TABLE IF NOT EXISTS membership_purchases (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      price_cop INTEGER NOT NULL DEFAULT 0,
+      days INTEGER NOT NULL,
+      starts_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      source TEXT NOT NULL DEFAULT 'compra',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_membership_purchases_user ON membership_purchases(user_id, id DESC);
+  `);
+  const legacyVip = db().prepare(`SELECT id FROM profiles WHERE user_level = 'vip'`).all() as { id: number }[];
+  for (const row of legacyVip) grantMembership(row.id, MEMBERSHIP_DAYS, 0, 'migracion');
+  db().prepare(`UPDATE profiles SET user_level = 'registrado' WHERE user_level = 'vip'`).run();
   const emptyServices = db().prepare(`SELECT id, services, profile_kind FROM profiles`).all() as { id: number; services: string; profile_kind: string }[];
   const stampServices = db().prepare('UPDATE profiles SET services = ? WHERE id = ?');
   for (const row of emptyServices) {
@@ -784,6 +847,21 @@ function migrate() {
       UNIQUE (buyer_id, post_id)
     );
     CREATE INDEX IF NOT EXISTS idx_content_purchases_buyer ON content_purchases(buyer_id, purchased_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_content_purchases_creator ON content_purchases(creator_id, id DESC);
+    -- Educación para creadoras: link externo (url) y/o contenido interno (body). slug identifica las fichas base.
+    CREATE TABLE IF NOT EXISTS education_posts (
+      id INTEGER PRIMARY KEY,
+      slug TEXT UNIQUE,
+      area TEXT NOT NULL,
+      title TEXT NOT NULL,
+      summary TEXT NOT NULL DEFAULT '',
+      url TEXT NOT NULL DEFAULT '',
+      body TEXT NOT NULL DEFAULT '',
+      sort INTEGER NOT NULL DEFAULT 0,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_education_posts_area ON education_posts(active, area, sort);
     -- Vídeo de presentación aparte de profiles: los listados no cargan el binario.
     CREATE TABLE IF NOT EXISTS profile_intro_videos (
       profile_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
@@ -1851,6 +1929,9 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     servicesExtra: parseProfileKind(row.profile_kind) === 'modelo' ? normalizeExtraServices(row.services_extra, parseServices(row.services)) : [],
     schedule: parseProfileKind(row.profile_kind) === 'modelo' ? scheduleOf(row.schedule) : null,
     userLevel: userLevelOf(row),
+    memberBadge: memberBadgeOf(row),
+    membershipActive: membershipActive(row),
+    membershipUntil: mine && membershipActive(row) ? String(row.membership_until) : '',
     ...listingFieldsOf(row),
     profileType: (row.profile_type || '') as ProfileType,
     coupleComposition: (row.couple_composition || '') as '' | 'hombre_mujer' | 'dos_mujeres' | 'dos_hombres',
@@ -1885,7 +1966,8 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     verifiedUsers: Boolean(row.verified_users) || voices.length > 0,
     verificationStatus: verificationStatus as 'none' | 'pending' | 'approved' | 'rejected',
     communityCount: voices.length,
-    communityNames: voices.map((voice) => voice.alias).slice(0, 6),
+    // «Verificada por la comunidad» se muestra sin nombres de quienes la confirman.
+    communityNames: [] as string[],
     iKnowThem,
     verificationNote: note,
     active: Boolean(row.active),
@@ -1943,8 +2025,7 @@ function whatsappFieldsOf(row: ProfileRow, mine: boolean, isModel: boolean, view
   const number = String(row.whatsapp || '').trim();
   const verified = isModel && Boolean(number) && Boolean(row.whatsapp_verified);
   const visibility = parseWhatsappVisibility(row.whatsapp_visibility);
-  const level: UserLevel = viewer ? userLevelOf(viewer) : 'fantasma';
-  const visible = verified && (mine || whatsappVisibleTo(visibility, level));
+  const visible = verified && (mine || whatsappVisibleTo(visibility, membershipActive(viewer)));
   return {
     whatsapp: mine ? number : visible ? number : '',
     /** Verified number exists (visitor may still be outside the chosen audience). */
@@ -2004,6 +2085,43 @@ function liveLinksOf(row: ProfileRow) {
   const parsed = parseLiveLinks(row.live_links || '[]');
   return parsed.ok ? parsed.links : [];
 }
+
+/** Membresía Caballero vigente (solo clientes con cuenta; el vencimiento manda). */
+function membershipActive(row: Pick<ProfileRow, 'membership_until' | 'user_level' | 'profile_kind'> | undefined | null): boolean {
+  if (!row || parseProfileKind(row.profile_kind) === 'modelo' || isGhost(row)) return false;
+  const until = Date.parse(String(row.membership_until || ''));
+  return Number.isFinite(until) && until > Date.now();
+}
+
+/** Suma días desde el vencimiento vigente (o desde ahora) y deja constancia en el historial. */
+function grantMembership(userId: number, days: number, priceCop: number, source: 'compra' | 'admin' | 'migracion') {
+  const row = db().prepare('SELECT membership_until FROM profiles WHERE id = ?').get(userId) as { membership_until: string } | undefined;
+  const current = Date.parse(String(row?.membership_until || ''));
+  const start = Number.isFinite(current) && current > Date.now() ? new Date(current) : new Date();
+  const expires = new Date(start.getTime() + days * 86_400_000);
+  db().prepare('UPDATE profiles SET membership_until = ? WHERE id = ?').run(expires.toISOString(), userId);
+  db().prepare(
+    'INSERT INTO membership_purchases (user_id, price_cop, days, starts_at, expires_at, source) VALUES (?, ?, ?, ?, ?, ?)'
+  ).run(userId, priceCop, days, start.toISOString(), expires.toISOString(), source);
+  return expires.toISOString();
+}
+
+function clearMembership(userId: number) {
+  db().prepare("UPDATE profiles SET membership_until = '' WHERE id = ?").run(userId);
+}
+
+function tokenBalanceOf(userId: number): number {
+  const row = db().prepare('SELECT balance FROM token_wallets WHERE user_id = ?').get(userId) as { balance: number } | undefined;
+  return Math.max(0, Number(row?.balance) || 0);
+}
+
+/** Badge visible del cliente: Fantasma / Registrado / Caballero (Oro, Platino, Diamante según tokens en cuenta). */
+function memberBadgeOf(row: ProfileRow | undefined | null): MemberBadge | null {
+  if (!row || parseProfileKind(row.profile_kind) === 'modelo') return null;
+  return memberBadgeFor({ ghost: isGhost(row), membershipActive: membershipActive(row), tokens: tokenBalanceOf(row.id) });
+}
+
+const MEMBERSHIP_REQUIRED = 'Necesitas la membresía Caballero para comentar.';
 
 /** Usuario fantasma: mira y filtra, pero no sigue, comenta, guarda ni chatea (solo «Pedir información»). */
 function isGhost(row: Pick<ProfileRow, 'user_level' | 'profile_kind'> | undefined | null) {
@@ -3340,9 +3458,15 @@ export function mountSway(app: Express) {
     if (!me.is_super) return res.status(403).json({ error: 'Esta cuenta no tiene accesos múltiples.' });
     const as = String(req.body?.as || '');
     if (as !== 'creador' && as !== 'usuario' && as !== 'super') return res.status(400).json({ error: 'Acceso no válido.' });
-    const level = req.body?.level === 'registrado' || req.body?.level === 'fantasma' ? req.body.level : 'vip';
+    // Nivel de prueba: caballero (membresía activa), registrado (sin membresía) o fantasma.
+    const level = req.body?.level === 'registrado' || req.body?.level === 'fantasma' ? req.body.level : 'caballero';
     if (as === 'usuario') {
-      db().prepare(`UPDATE profiles SET profile_kind = 'cliente', user_level = ? WHERE id = ?`).run(level, me.id);
+      db().prepare(`UPDATE profiles SET profile_kind = 'cliente', user_level = ? WHERE id = ?`).run(level === 'fantasma' ? 'fantasma' : 'registrado', me.id);
+      if (level === 'caballero') {
+        if (!membershipActive(rowById(me.id))) grantMembership(me.id, MEMBERSHIP_DAYS, 0, 'admin');
+      } else {
+        clearMembership(me.id);
+      }
     } else {
       db().prepare(`UPDATE profiles SET profile_kind = 'modelo' WHERE id = ?`).run(me.id);
       const row = rowById(me.id)!;
@@ -3570,8 +3694,8 @@ export function mountSway(app: Express) {
     const id = Number(req.params.id);
     const other = rowById(id);
     if (!other || id === me.id) return res.status(400).json({ error: 'Elige otro perfil.' });
-    if (userLevelOf(me) !== 'vip') {
-      return res.status(403).json({ error: 'Solo los usuarios VIP pueden dar la verificación de comunidad.', field: 'vip' });
+    if (!membershipActive(me)) {
+      return res.status(403).json({ error: 'Solo los Caballeros (membresía activa) pueden dar la verificación de comunidad.', field: 'membership' });
     }
     if (!req.body?.affirm) {
       return res.status(400).json({ error: COMMUNITY_CLAUSE, clause: COMMUNITY_CLAUSE });
@@ -3629,9 +3753,12 @@ export function mountSway(app: Express) {
     if (body.featured !== undefined) {
       db().prepare('UPDATE profiles SET featured = ? WHERE id = ?').run(body.featured ? 1 : 0, row.id);
     }
-    if (body.userLevel === 'vip' || body.userLevel === 'registrado' || body.userLevel === 'fantasma') {
+    if (body.userLevel === 'registrado' || body.userLevel === 'fantasma') {
       db().prepare('UPDATE profiles SET user_level = ? WHERE id = ?').run(body.userLevel, row.id);
     }
+    // Admin: dar o quitar la membresía Caballero (queda en el historial como «admin»).
+    if (body.membership === 'grant') grantMembership(row.id, MEMBERSHIP_DAYS, 0, 'admin');
+    else if (body.membership === 'revoke') clearMembership(row.id);
     if (verifiedApp) db().prepare(`INSERT INTO verifications (subject_id, author_id, kind) SELECT ?, NULL, 'app' WHERE NOT EXISTS (SELECT 1 FROM verifications WHERE subject_id = ? AND kind = 'app')`).run(row.id, row.id);
     else db().prepare(`DELETE FROM verifications WHERE subject_id = ? AND kind = 'app'`).run(row.id);
     if (!verifiedUsers) db().prepare(`DELETE FROM verifications WHERE subject_id = ? AND kind = 'user'`).run(row.id);
@@ -4147,7 +4274,90 @@ export function mountSway(app: Express) {
       ok: true,
       pack,
       wallet: walletOf(me.id),
+      memberBadge: memberBadgeOf(rowById(me.id)),
     });
+  });
+
+  const membershipState = (userId: number) => {
+    const row = rowById(userId);
+    const history = db().prepare(
+      `SELECT id, price_cop AS priceCop, days, starts_at AS startsAt, expires_at AS expiresAt, source, created_at AS at
+       FROM membership_purchases WHERE user_id = ? ORDER BY id DESC LIMIT 24`
+    ).all(userId) as { id: number; priceCop: number; days: number; startsAt: string; expiresAt: string; source: string; at: string }[];
+    const active = membershipActive(row);
+    return {
+      active,
+      until: active ? String(row?.membership_until || '') : '',
+      priceCop: MEMBERSHIP_PRICE_COP,
+      days: MEMBERSHIP_DAYS,
+      badge: memberBadgeOf(row),
+      tokenBalance: tokenBalanceOf(userId),
+      history,
+    };
+  };
+
+  app.get('/api/sway/membership', auth, (req, res) => {
+    res.json(membershipState(viewer(req).id));
+  });
+
+  /** Compra simulada de la membresía Caballero (como los tokens): suma 30 días al vencimiento vigente. */
+  app.post('/api/sway/membership/buy', auth, (req, res) => {
+    const me = viewer(req);
+    if (isGhost(me)) return res.status(403).json({ error: 'Crea tu cuenta para comprar la membresía.', field: 'ghost' });
+    if (parseProfileKind(me.profile_kind) === 'modelo') {
+      return res.status(400).json({ error: 'La membresía Caballero es para usuarios.' });
+    }
+    grantMembership(me.id, MEMBERSHIP_DAYS, MEMBERSHIP_PRICE_COP, 'compra');
+    res.json({ ok: true, ...membershipState(me.id) });
+  });
+
+  type EducationRow = { id: number; area: string; title: string; summary: string; url: string; body: string; sort: number; created_at: string };
+  const educationCard = (row: EducationRow) => ({
+    id: row.id,
+    area: parseEducationArea(row.area) || 'seguridad',
+    title: row.title,
+    summary: row.summary,
+    url: row.url,
+    body: row.body,
+    at: row.created_at,
+  });
+
+  /** Educación: solo creadoras (y el super usuario). */
+  app.get('/api/sway/education', auth, (req, res) => {
+    const me = viewer(req);
+    if (parseProfileKind(me.profile_kind) !== 'modelo' && !me.is_super) {
+      return res.status(403).json({ error: 'Educación es una sección para creadoras.' });
+    }
+    const rows = db().prepare(
+      'SELECT id, area, title, summary, url, body, sort, created_at FROM education_posts WHERE active = 1 ORDER BY sort, id'
+    ).all() as EducationRow[];
+    res.json({ posts: rows.map(educationCard) });
+  });
+
+  /** Super: publicar un post educativo nuevo (link externo y/o contenido interno). */
+  app.post('/api/sway/education', auth, superMode, (req, res) => {
+    const area = parseEducationArea(req.body?.area);
+    const title = String(req.body?.title || '').trim().slice(0, 120);
+    const summary = String(req.body?.summary || '').trim().slice(0, 280);
+    const url = String(req.body?.url || '').trim().slice(0, 500);
+    const body = String(req.body?.body || '').trim().slice(0, 8000);
+    if (!area) return res.status(400).json({ error: 'Elige un área.' });
+    if (title.length < 3) return res.status(400).json({ error: 'Escribe un título.' });
+    if (url && !/^https:\/\//i.test(url)) return res.status(400).json({ error: 'El enlace debe empezar con https://' });
+    if (!url && !body) return res.status(400).json({ error: 'Agrega un enlace o el contenido de la guía.' });
+    const sort = (db().prepare('SELECT COALESCE(MAX(sort), 0) + 1 AS n FROM education_posts').get() as { n: number }).n;
+    const info = db().prepare(
+      'INSERT INTO education_posts (area, title, summary, url, body, sort) VALUES (?, ?, ?, ?, ?, ?)'
+    ).run(area, title, summary, url, body, sort);
+    const row = db().prepare('SELECT id, area, title, summary, url, body, sort, created_at FROM education_posts WHERE id = ?')
+      .get(Number(info.lastInsertRowid)) as EducationRow;
+    res.json({ post: educationCard(row) });
+  });
+
+  /** Super: ocultar un post educativo (queda en la base, inactivo). */
+  app.delete('/api/sway/education/:id', auth, superMode, (req, res) => {
+    db().prepare('UPDATE education_posts SET active = 0 WHERE id = ?').run(Number(req.params.id));
+    res.json({ ok: true });
   });
 
   app.post('/api/sway/account/fan-price', auth, (req, res) => {
@@ -4518,9 +4728,9 @@ export function mountSway(app: Express) {
     const existing = db().prepare('SELECT * FROM posts WHERE id = ?').get(Number(req.params.id)) as PostRow | undefined;
     if (!existing || !canSeePost(existing, me.id)) return res.status(404).json({ error: 'Ese post no está.' });
     if (isBlockedEitherWay(me.id, existing.author_id)) return res.status(403).json({ error: 'No puedes comentar este post.' });
-    if (!canCommentPost(existing, me.id)) {
-      return res.status(403).json({ error: 'Solo los fans activos pueden comentar este post.' });
-    }
+    const lock = commentLockOf(existing, me.id);
+    if (lock === 'membership') return res.status(403).json({ error: MEMBERSHIP_REQUIRED, field: 'membership' });
+    if (lock === 'fans') return res.status(403).json({ error: 'Solo los fans activos pueden comentar este post.', field: 'fans' });
     // Semi-private threads: each commenter only talks with the author.
     // reply_to = the commenter whose thread this belongs to (0 for the commenter's own lines).
     let replyTo = 0;
@@ -4744,6 +4954,11 @@ export function mountSway(app: Express) {
       JOIN profiles p ON p.id = er.user_id
       WHERE e.host_id = ? AND er.user_id != ?
       ORDER BY er.event_id DESC LIMIT 10`).all(me.id, me.id) as { eventId: number; userId: number; alias: string; photo: string; title: string }[];
+    const purchases = db().prepare(`SELECT cp.id, cp.buyer_id AS buyerId, cp.tokens, cp.body, cp.purchased_at AS at, p.alias, p.photo
+      FROM content_purchases cp
+      JOIN profiles p ON p.id = cp.buyer_id
+      WHERE cp.creator_id = ? AND cp.buyer_id != ?
+      ORDER BY cp.id DESC LIMIT 10`).all(me.id, me.id) as { id: number; buyerId: number; tokens: number; body: string; at: string; alias: string; photo: string }[];
     const highAffinity = db().prepare(`SELECT u.email, u.is_super, p.* FROM profiles p JOIN users u ON u.id = p.id WHERE p.id != ? AND p.active = 1`).all(me.id) as ProfileRow[];
     const affinityHits = highAffinity
       .map((row) => ({ row, score: readAffinity(myTaste, tasteOf(row)).score }))
@@ -4762,6 +4977,23 @@ export function mountSway(app: Express) {
         rank: 1
       }));
     const packed = [
+      ...purchases
+        .filter((item) => !isBlockedEitherWay(me.id, item.buyerId))
+        .map((item) => {
+          const short = (item.body || '').trim();
+          const label = short ? ` · ${short.length > 32 ? `${short.slice(0, 30)}…` : short}` : '';
+          return {
+            id: `p${item.id}`,
+            fromId: item.buyerId,
+            alias: item.alias,
+            photo: item.photo,
+            text: `compró tu contenido · ${item.tokens} tokens${label}`,
+            at: item.at,
+            affinity: affinityOf(item.buyerId),
+            kind: 'purchase',
+            rank: 0
+          };
+        }),
       ...connectRows.map((item) => {
         const affinity = affinityOf(item.id);
         return {
@@ -5005,13 +5237,21 @@ function canSeePost(post: PostRow, viewerId: number) {
   return isConnected(viewerId, post.author_id);
 }
 
-/** Públicos: comenta cualquiera. Privado / Solo Fans / Exclusivo: solo fans activos. La autora siempre. */
-/** Comentar: la autora siempre; el resto solo con cuenta registrada (registrado/VIP), nunca fantasma. */
+/**
+ * Por qué alguien no puede comentar ('' = sí puede). La autora siempre; las modelos comentan libremente;
+ * los usuarios necesitan membresía Caballero activa (fantasma y registrado no), y en posts no públicos además ser fans.
+ */
+function commentLockOf(post: PostRow, viewerId: number): '' | 'ghost' | 'membership' | 'fans' {
+  if (post.author_id === viewerId) return '';
+  const viewer = rowById(viewerId);
+  if (isGhost(viewer)) return 'ghost';
+  if (parseProfileKind(viewer?.profile_kind) !== 'modelo' && !membershipActive(viewer)) return 'membership';
+  if ((post.visibility || 'public') !== 'public' && !activeFanMembership(viewerId, post.author_id).active) return 'fans';
+  return '';
+}
+
 function canCommentPost(post: PostRow, viewerId: number) {
-  if (post.author_id === viewerId) return true;
-  if (isGhost(rowById(viewerId))) return false;
-  if ((post.visibility || 'public') === 'public') return true;
-  return activeFanMembership(viewerId, post.author_id).active;
+  return commentLockOf(post, viewerId) === '';
 }
 
 /** Public feed: author prefs decide who sees the post (same idea as people search). */
@@ -5280,7 +5520,13 @@ function postCard(post: PostRow, viewerId: number) {
       || (comment.authorId === viewerId && comment.authorId !== post.author_id)
       || (comment.authorId === post.author_id && comment.replyTo === viewerId)
     )
-    .sort((a, b) => (threadStart.get(threadOf(a))! - threadStart.get(threadOf(b))!) || a.id - b.id)
+    .sort((a, b) => (threadStart.get(threadOf(a))! - threadStart.get(threadOf(b))!) || a.id - b.id);
+  const badgeCache = new Map<number, MemberBadge | null>();
+  const badgeOf = (authorId: number) => {
+    if (!badgeCache.has(authorId)) badgeCache.set(authorId, memberBadgeOf(rowById(authorId)));
+    return badgeCache.get(authorId)!;
+  };
+  const commentCards = comments
     .map((comment) => ({
       id: comment.id,
       body: comment.body,
@@ -5290,6 +5536,7 @@ function postCard(post: PostRow, viewerId: number) {
       replyAlias: comment.replyTo ? comment.replyAlias : '',
       mine: comment.authorId === viewerId,
       fromAuthor: comment.authorId === post.author_id,
+      badge: badgeOf(comment.authorId),
     }));
   const voices = db().prepare(
     `SELECT COUNT(*) AS n FROM verifications WHERE subject_id = ? AND kind = 'user'`
@@ -5338,9 +5585,9 @@ function postCard(post: PostRow, viewerId: number) {
     dislikes: isAuthor ? dislikes.n : null,
     mine: (mine?.kind === 'like' || mine?.kind === 'dislike') ? mine.kind : null,
     saved: Boolean(savedRow?.ok),
-    comments: locked ? [] : comments,
+    comments: locked ? [] : commentCards,
     canComment: !locked && canCommentPost(post, viewerId),
-    commentLock: post.author_id !== viewerId && isGhost(rowById(viewerId)) ? 'ghost' : visibility === 'public' ? '' : 'fans',
+    commentLock: commentLockOf(post, viewerId),
     commentRule: visibility === 'public' ? 'todos' : 'fans',
     media,
     mediaUrl: primary?.url || '',

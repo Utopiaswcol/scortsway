@@ -20,6 +20,12 @@ export interface SwayPerson {
   servicesExtra?: string[];
   schedule?: ModelSchedule | null;
   userLevel: string;
+  /** Usuario: Fantasma / Registrado / Caballero (Oro, Platino, Diamante por tokens). Null en modelos. */
+  memberBadge?: SwayMemberBadge | null;
+  /** Membresía Caballero vigente (comentar + WhatsApp directo). */
+  membershipActive?: boolean;
+  /** Owner-only: fin de la membresía vigente (ISO). */
+  membershipUntil?: string;
   /** Directory type (modelo only; null for clientes). */
   modelType?: SwayModelType | null;
   /** Hourly rate range; rateOnRequest = "A consultar". */
@@ -53,7 +59,7 @@ export interface SwayPerson {
   whatsappPending?: boolean;
   /** Modelo «En vivo / Mis transmisiones» links (https). */
   liveLinks?: { platform: string; label: string; url: string }[];
-  /** Filled only for VIP visitors and the owner. */
+  /** Filled only for Caballeros (membresía activa, si la modelo lo pidió) and the owner. */
   whatsapp?: string;
   hasWhatsapp?: boolean;
   /** Owner-only: automatic reply to a first message. */
@@ -214,6 +220,31 @@ export interface SwayComment {
   replyAlias?: string;
   mine?: boolean;
   fromAuthor?: boolean;
+  /** Badge del autor del comentario (null si es modelo). */
+  badge?: SwayMemberBadge | null;
+}
+
+export type SwayMemberBadge = 'fantasma' | 'registrado' | 'caballero' | 'oro' | 'platino' | 'diamante';
+
+/** Post educativo (solo creadoras): link externo (url) y/o contenido interno (body). */
+export interface SwayEducationPost {
+  id: number;
+  area: 'seguridad' | 'marketing' | 'finanzas' | 'bienestar';
+  title: string;
+  summary: string;
+  url: string;
+  body: string;
+  at: string;
+}
+
+export interface SwayMembership {
+  active: boolean;
+  until: string;
+  priceCop: number;
+  days: number;
+  badge: SwayMemberBadge | null;
+  tokenBalance: number;
+  history: { id: number; priceCop: number; days: number; startsAt: string; expiresAt: string; source: string; at: string }[];
 }
 
 export interface SwayPost {
@@ -247,7 +278,7 @@ export interface SwayPost {
   /** Público: comenta cualquiera. Privado / Solo Fans / Exclusivo: solo fans activos. */
   canComment?: boolean;
   /** Why the viewer can't comment: 'ghost' (no registered account) or 'fans' (fans-only post). */
-  commentLock?: '' | 'ghost' | 'fans';
+  commentLock?: '' | 'ghost' | 'membership' | 'fans';
   commentRule?: 'todos' | 'fans';
   media?: SwayPostMedia[];
   mediaUrl?: string;
@@ -438,7 +469,7 @@ export const swayApi = {
     call<{ ok: boolean; already: boolean; reply: string }>(`/api/sway/info-request/${id}`, { method: 'POST', body: '{}' }),
   guest: () =>
     call<{ token: string; profile: SwayPerson; canSuper: boolean }>('/api/sway/guest', { method: 'POST', body: '{}' }),
-  chooseAccess: (as: 'creador' | 'usuario' | 'super', level?: 'fantasma' | 'registrado' | 'vip') =>
+  chooseAccess: (as: 'creador' | 'usuario' | 'super', level?: 'fantasma' | 'registrado' | 'caballero') =>
     call<{ profile: SwayPerson; mode: 'user' | 'super'; access: string }>('/api/sway/access', { method: 'POST', body: JSON.stringify({ as, level }) }),
   setPlan: (mode: '' | 'hoy' | 'semana') =>
     call<{ profile: SwayPerson }>('/api/sway/plan', { method: 'POST', body: JSON.stringify({ mode }) }),
@@ -570,6 +601,13 @@ export const swayApi = {
   myFans: () =>
     call<{ count: number; fans: { id: number; alias: string; photo: string; expiresAt: string }[] }>('/api/sway/my-fans'),
   wallet: () => call<SwayWallet>('/api/sway/wallet'),
+  membership: () => call<SwayMembership>('/api/sway/membership'),
+  education: () => call<{ posts: SwayEducationPost[] }>('/api/sway/education'),
+  addEducation: (body: { area: SwayEducationPost['area']; title: string; summary: string; url: string; body: string }) =>
+    call<{ post: SwayEducationPost }>('/api/sway/education', { method: 'POST', body: JSON.stringify(body) }, 'super'),
+  removeEducation: (id: number) =>
+    call<{ ok: boolean }>(`/api/sway/education/${id}`, { method: 'DELETE' }, 'super'),
+  buyMembership: () => call<SwayMembership & { ok: boolean }>('/api/sway/membership/buy', { method: 'POST' }),
   buyTokens: (packId: 'small' | 'medium' | 'large') =>
     call<{ ok: boolean; pack: SwayTokenPack; wallet: SwayWallet }>('/api/sway/tokens/buy', {
       method: 'POST',
