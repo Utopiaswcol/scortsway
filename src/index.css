@@ -621,27 +621,38 @@
   }
 }
 
+/* Pantallas previas a la app: el marco desplaza y cada pantalla crece con su contenido,
+   así los botones nunca quedan fuera de alcance (barras del navegador, texto grande, pantallas bajas). */
+.sway-gate-card {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sway-gate-card > * {
+  height: auto !important;
+  min-height: 100% !important;
+  overflow: clip !important;
+}
+
 @media (min-width: 768px) {
   /* Sin BottomNav en tablet/escritorio: no hace falta reservar su altura. */
   .pb-sway-nav {
     padding-bottom: 3.5rem;
   }
 
-  /* Pantallas previas a la app como tarjeta centrada (la transformación contiene sus capas fijas). */
+  /* Pantallas previas a la app como tarjeta centrada. Sin transform: los diálogos fijos de los pasos
+     deben quedar sobre la pantalla, no desplazarse con el contenido de la tarjeta. */
   .sway-gate-card {
     height: min(54rem, calc(100dvh - 4rem));
     max-width: 28rem;
-    overflow: hidden;
     border-radius: 1.75rem;
     border: 1px solid rgba(176, 148, 122, 0.22);
     background: #0c0c0c;
     box-shadow: 0 40px 90px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(193, 122, 74, 0.06);
-    transform: translateZ(0);
   }
 
   .sway-gate-card > * {
-    height: 100% !important;
-    min-height: 0 !important;
     max-width: none !important;
   }
 
@@ -668,8 +679,7 @@
     padding-bottom: max(2rem, var(--sab));
   }
 
-  /* Sin tarjeta: el panel derecho ocupa todo el alto y se desplaza.
-     Sin transform: los diálogos fijos de los pasos deben cubrir la pantalla, no el contenido desplazado. */
+  /* Sin tarjeta: el panel derecho ocupa todo el alto y se desplaza. */
   .sway-gate-card {
     height: 100%;
     max-width: none;
@@ -680,15 +690,11 @@
     border-left: 1px solid rgba(176, 148, 122, 0.16);
     background: #0c0c0c;
     box-shadow: none;
-    transform: none;
     padding-right: var(--sar);
   }
 
   .sway-gate-card > * {
-    height: auto !important;
-    min-height: 100% !important;
     max-width: none !important;
-    overflow: visible !important;
   }
 
   .sway-panel-sheet {

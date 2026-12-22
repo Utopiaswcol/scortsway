@@ -1,59 +1,121 @@
 /** Directory services offered by models. Shared by client and server. */
 
 export const MODEL_SERVICES = [
-  'Cena',
   'Acompañamiento',
-  'Solo conversar',
-  'Masaje',
-  'Soft',
-  'Full',
+  'Cenas y eventos',
+  'Novia por un día',
+  'Masajes',
+  'Encuentro suave',
+  'Encuentro completo',
+  'Show privado',
   'Videollamada',
   'Viajes',
-  'A domicilio',
-  'Sitio propio',
-  'Hoteles',
+  'Solo conversar',
   'Tríos',
+  'Parejas',
+  'Oral',
   'Anal',
+  'Juego de roles',
+  'Fetichismo',
+  'Dominación',
   'BDSM',
   'Orgías',
-  'Oral',
-  'Dominación',
-  'Fetichismo',
   'Otros',
 ] as const;
 
 export type ModelService = (typeof MODEL_SERVICES)[number];
 
-/** «Lugar» del servicio: su propio filtro en Explorar y línea propia en la tarjeta. */
-export const PLACE_SERVICES = ['A domicilio', 'Sitio propio', 'Hoteles'] as const satisfies readonly ModelService[];
+/** Nombres anteriores de tags que siguen llegando de datos guardados o enlaces viejos. */
+const LEGACY_SERVICE_NAMES: Record<string, ModelService> = {
+  Cena: 'Cenas y eventos',
+  Masaje: 'Masajes',
+  Soft: 'Encuentro suave',
+  Full: 'Encuentro completo',
+};
 
-/** Principales sugeridos: los que se ofrecen al elegir los 4 de la tarjeta. */
+/** Principales: los que se ofrecen al elegir los 4 de la tarjeta. */
 export const PRIMARY_SERVICES = [
-  'Cena',
   'Acompañamiento',
-  'Solo conversar',
-  'Masaje',
-  'Soft',
-  'Full',
+  'Cenas y eventos',
+  'Novia por un día',
+  'Masajes',
+  'Encuentro suave',
+  'Encuentro completo',
+  'Show privado',
   'Videollamada',
-  'A domicilio',
-  'Sitio propio',
-  'Hoteles',
+  'Viajes',
+  'Solo conversar',
 ] as const satisfies readonly ModelService[];
 
 /** Secundarios: solo en el perfil completo. */
-export const SECONDARY_SERVICES = ['Tríos', 'Anal', 'BDSM', 'Orgías', 'Oral', 'Dominación', 'Fetichismo', 'Viajes', 'Otros'] as const satisfies readonly ModelService[];
+export const SECONDARY_SERVICES = ['Tríos', 'Parejas', 'Oral', 'Anal', 'Juego de roles', 'Fetichismo', 'Dominación', 'BDSM', 'Orgías', 'Otros'] as const satisfies readonly ModelService[];
 
 export function isSecondaryService(service: string): boolean {
   return (SECONDARY_SERVICES as readonly string[]).includes(service);
 }
 
 /**
- * Explorar · Servicios, por importancia (los de lugar tienen su propia fila). Los más explícitos se abren con
- * «Otros». Filtra sobre principales + secundarios de cada modelo.
+ * Explorar · Servicios, por importancia. Los más explícitos se abren con «Otros».
+ * Filtra sobre principales + secundarios de cada modelo.
  */
-export const EXPLORE_MAIN_SERVICES = ['Full', 'Soft', 'Masaje', 'Cena', 'Acompañamiento', 'Solo conversar', 'Videollamada', 'Viajes'] as const satisfies readonly ModelService[];
-export const EXPLORE_OTHER_SERVICES = ['Tríos', 'Anal', 'BDSM', 'Orgías', 'Oral', 'Dominación', 'Fetichismo', 'Otros'] as const satisfies readonly ModelService[];
+export const EXPLORE_MAIN_SERVICES = ['Encuentro completo', 'Encuentro suave', 'Masajes', 'Novia por un día', 'Cenas y eventos', 'Acompañamiento', 'Show privado', 'Solo conversar', 'Videollamada', 'Viajes'] as const satisfies readonly ModelService[];
+export const EXPLORE_OTHER_SERVICES = ['Tríos', 'Parejas', 'Oral', 'Anal', 'Juego de roles', 'Fetichismo', 'Dominación', 'BDSM', 'Orgías', 'Otros'] as const satisfies readonly ModelService[];
+
+/** Lugar de servicio: campo propio de la creadora (varios a la vez), nunca un tag. */
+export const SERVICE_PLACES = ['domicilio', 'hotel', 'propio'] as const;
+
+export type ServicePlace = (typeof SERVICE_PLACES)[number];
+
+export const SERVICE_PLACE_LABELS: Record<ServicePlace, string> = {
+  domicilio: 'A domicilio',
+  hotel: 'Hotel',
+  propio: 'Lugar propio',
+};
+
+/** Antes el lugar se guardaba como tag; estos nombres se convierten al campo propio. */
+const LEGACY_PLACE_TAGS: Record<string, ServicePlace> = {
+  'A domicilio': 'domicilio',
+  Domicilio: 'domicilio',
+  Hoteles: 'hotel',
+  Hotel: 'hotel',
+  'Sitio propio': 'propio',
+  'Lugar propio': 'propio',
+};
+
+function rawList(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map((item) => String(item).trim());
+  if (typeof value !== 'string' || !value.trim()) return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.map((item) => String(item).trim()) : [];
+  } catch {
+    return value.split(',').map((item) => item.trim());
+  }
+}
+
+/** Lugares válidos, sin repetir y en orden fijo. Acepta ids o nombres de tag anteriores. */
+export function parseServicePlaces(value: unknown): ServicePlace[] {
+  const picked = new Set<ServicePlace>();
+  for (const item of rawList(value)) {
+    const id = (SERVICE_PLACES as readonly string[]).includes(item.toLowerCase()) ? (item.toLowerCase() as ServicePlace) : LEGACY_PLACE_TAGS[item];
+    if (id) picked.add(id);
+  }
+  return SERVICE_PLACES.filter((place) => picked.has(place));
+}
+
+/** Lugares que venían escondidos como tags (principales o secundarios) en datos guardados. */
+export function placesFromLegacyTags(...lists: unknown[]): ServicePlace[] {
+  return parseServicePlaces(lists.flatMap((list) => rawList(list).filter((item) => item in LEGACY_PLACE_TAGS)));
+}
+
+/** ¿La lista guardada todavía usa nombres viejos o lugares como tag? */
+export function hasLegacyServiceTags(value: unknown): boolean {
+  return rawList(value).some((item) => item in LEGACY_PLACE_TAGS || item in LEGACY_SERVICE_NAMES);
+}
+
+export function servicePlacesLabel(places: readonly ServicePlace[]): string {
+  return places.map((place) => SERVICE_PLACE_LABELS[place]).join(' · ');
+}
 
 /** Exclusive tag: a model offering only conversation carries no other service tag. */
 export const SOLO_CONVERSAR: ModelService = 'Solo conversar';
@@ -102,26 +164,212 @@ export function parseProfileKind(value: unknown): ProfileKind {
   return String(value || '').trim().toLowerCase() === 'cliente' ? 'cliente' : 'modelo';
 }
 
+/** Tags válidos sin repetir. Los nombres anteriores se traducen; los lugares (ya no son tags) se descartan. */
 export function parseServices(value: unknown): ModelService[] {
-  const raw = Array.isArray(value)
-    ? value.map(String)
-    : typeof value === 'string'
-      ? (() => {
-          try {
-            const parsed = JSON.parse(value);
-            return Array.isArray(parsed) ? parsed.map(String) : [];
-          } catch {
-            return value.split(',').map((item) => item.trim());
-          }
-        })()
-      : [];
   const allowed = new Set<string>(MODEL_SERVICES);
   const out: ModelService[] = [];
-  for (const item of raw) {
+  for (const raw of rawList(value)) {
+    const item = LEGACY_SERVICE_NAMES[raw] ?? raw;
     if (!allowed.has(item) || out.includes(item as ModelService)) continue;
     out.push(item as ModelService);
   }
   return out;
+}
+
+/** Atributos físicos: una opción por atributo, todos opcionales. f/m = etiqueta femenina/masculina. */
+export const ATTRIBUTE_KEYS = ['cuerpo', 'etnia', 'ojos', 'cabello', 'estatura', 'tatuajes', 'piercings'] as const;
+
+export type AttributeKey = (typeof ATTRIBUTE_KEYS)[number];
+
+export type ModelAttributes = Partial<Record<AttributeKey, string>>;
+
+export interface AttributeOption {
+  id: string;
+  f: string;
+  m?: string;
+  /** Solo se ofrece a perfiles femeninos (f) o masculinos (m). */
+  only?: 'f' | 'm';
+}
+
+export const ATTRIBUTE_LABELS: Record<AttributeKey, string> = {
+  cuerpo: 'Tipo de cuerpo',
+  etnia: 'Etnia',
+  ojos: 'Ojos',
+  cabello: 'Cabello',
+  estatura: 'Estatura',
+  tatuajes: 'Tatuajes',
+  piercings: 'Piercings',
+};
+
+export const ATTRIBUTE_OPTIONS: Record<AttributeKey, AttributeOption[]> = {
+  cuerpo: [
+    { id: 'delgado', f: 'Delgada', m: 'Delgado' },
+    { id: 'atletico', f: 'Atlética', m: 'Atlético' },
+    { id: 'promedio', f: 'Promedio' },
+    { id: 'curvy', f: 'Curvy', only: 'f' },
+    { id: 'voluptuoso', f: 'Voluptuosa', only: 'f' },
+    { id: 'musculoso', f: 'Musculoso', only: 'm' },
+    { id: 'grande', f: 'Talla grande', m: 'Robusto' },
+  ],
+  etnia: [
+    { id: 'latina', f: 'Latina', m: 'Latino' },
+    { id: 'mestiza', f: 'Mestiza', m: 'Mestizo' },
+    { id: 'blanca', f: 'Blanca', m: 'Blanco' },
+    { id: 'morena', f: 'Morena', m: 'Moreno' },
+    { id: 'afro', f: 'Afrodescendiente' },
+    { id: 'asiatica', f: 'Asiática', m: 'Asiático' },
+    { id: 'indigena', f: 'Indígena' },
+  ],
+  ojos: [
+    { id: 'cafe', f: 'Café' },
+    { id: 'negros', f: 'Negros' },
+    { id: 'miel', f: 'Miel' },
+    { id: 'verdes', f: 'Verdes' },
+    { id: 'azules', f: 'Azules' },
+    { id: 'grises', f: 'Grises' },
+  ],
+  cabello: [
+    { id: 'negro', f: 'Negro' },
+    { id: 'castano', f: 'Castaño' },
+    { id: 'rubio', f: 'Rubio' },
+    { id: 'pelirrojo', f: 'Pelirrojo' },
+    { id: 'otro', f: 'Otro color' },
+  ],
+  estatura: [
+    { id: 'baja', f: 'Baja · hasta 1,60 m', m: 'Bajo · hasta 1,65 m' },
+    { id: 'media', f: 'Media · 1,60–1,70 m', m: 'Medio · 1,65–1,78 m' },
+    { id: 'alta', f: 'Alta · más de 1,70 m', m: 'Alto · más de 1,78 m' },
+  ],
+  tatuajes: [
+    { id: 'si', f: 'Con tatuajes' },
+    { id: 'no', f: 'Sin tatuajes' },
+  ],
+  piercings: [
+    { id: 'si', f: 'Con piercings' },
+    { id: 'no', f: 'Sin piercings' },
+  ],
+};
+
+/** Hombre usa etiquetas masculinas; chica, trans y pareja las femeninas. */
+export function attributeGender(modelType: unknown): 'f' | 'm' {
+  return modelType === 'hombre' ? 'm' : 'f';
+}
+
+export function attributeOptionsFor(key: AttributeKey, gender: 'f' | 'm'): AttributeOption[] {
+  return ATTRIBUTE_OPTIONS[key].filter((option) => !option.only || option.only === gender);
+}
+
+export function attributeOptionLabel(key: AttributeKey, id: string, gender: 'f' | 'm'): string {
+  const option = ATTRIBUTE_OPTIONS[key].find((item) => item.id === id);
+  if (!option) return '';
+  return (gender === 'm' && option.m) || option.f;
+}
+
+/** Etiqueta corta (sin rango en cm) para chips de la tarjeta. */
+export function attributeChipLabel(key: AttributeKey, id: string, gender: 'f' | 'm'): string {
+  const label = attributeOptionLabel(key, id, gender).split(' · ')[0];
+  if (key === 'ojos') return `Ojos ${label.toLowerCase()}`;
+  if (key === 'cabello') return id === 'otro' ? 'Cabello de color' : `Cabello ${label.toLowerCase()}`;
+  if (key === 'estatura') return `Estatura ${attributeOptionLabel(key, id, 'f').split(' · ')[0].toLowerCase()}`;
+  if (key === 'cuerpo' && id === 'promedio') return 'Cuerpo promedio';
+  return label;
+}
+
+function attributeObject(value: unknown): Record<string, unknown> {
+  let raw: unknown = value;
+  if (typeof raw === 'string') {
+    try {
+      raw = raw.trim() ? JSON.parse(raw) : {};
+    } catch {
+      raw = {};
+    }
+  }
+  return raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+}
+
+/**
+ * Valida atributos enviados por la creadora: solo claves y opciones de la lista. Vacío = sin definir.
+ * strict: una clave u opción desconocida es error (API); sin strict se descarta (datos guardados).
+ */
+export function parseAttributes(value: unknown, strict = false): { ok: true; attributes: ModelAttributes } | { ok: false; error: string } {
+  if (value !== undefined && value !== null && value !== '' && (typeof value !== 'object' || Array.isArray(value)) && typeof value !== 'string') {
+    return { ok: false, error: 'Atributos inválidos.' };
+  }
+  const input = attributeObject(value);
+  const attributes: ModelAttributes = {};
+  for (const [key, raw] of Object.entries(input)) {
+    if (!(ATTRIBUTE_KEYS as readonly string[]).includes(key)) {
+      if (strict) return { ok: false, error: `Atributo desconocido: ${key.slice(0, 24)}` };
+      continue;
+    }
+    const id = raw === null || raw === undefined ? '' : String(raw).trim().toLowerCase();
+    if (!id) continue;
+    if (!ATTRIBUTE_OPTIONS[key as AttributeKey].some((option) => option.id === id)) {
+      if (strict) return { ok: false, error: `${ATTRIBUTE_LABELS[key as AttributeKey]}: opción no válida.` };
+      continue;
+    }
+    attributes[key as AttributeKey] = id;
+  }
+  return { ok: true, attributes };
+}
+
+export function attributesOf(value: unknown): ModelAttributes {
+  const parsed = parseAttributes(value);
+  return parsed.ok ? parsed.attributes : {};
+}
+
+/** Atributos destacados en la tarjeta de Explorar. */
+export const MAX_FEATURED_ATTRS = 2;
+
+/** Claves destacadas válidas: sin repetir, máx. 2 y solo de atributos que ella definió. */
+export function normalizeFeaturedAttrs(value: unknown, attributes: ModelAttributes): AttributeKey[] {
+  const out: AttributeKey[] = [];
+  for (const item of rawList(value)) {
+    const key = item.toLowerCase() as AttributeKey;
+    if (!(ATTRIBUTE_KEYS as readonly string[]).includes(key) || !attributes[key] || out.includes(key)) continue;
+    out.push(key);
+    if (out.length >= MAX_FEATURED_ATTRS) break;
+  }
+  return out;
+}
+
+/** Filtro de Explorar por atributo: ids válidos por clave (query «cuerpo=delgado,curvy»). */
+export function parseAttributeFilter(value: unknown, key: AttributeKey): string[] {
+  const valid = new Set(ATTRIBUTE_OPTIONS[key].map((option) => option.id));
+  return [...new Set(rawList(value).map((item) => item.toLowerCase()).filter((item) => valid.has(item)))];
+}
+
+/** Datos demo: atributos fijos por id para que los filtros tengan resultados. */
+export function demoAttributesFor(id: number, modelType: unknown): { attributes: ModelAttributes; featured: AttributeKey[] } {
+  const gender = attributeGender(modelType);
+  // Hash por atributo: con módulos simples sobre el id, unas combinaciones (p. ej. ojos + tatuajes) nunca salían.
+  const mix = (salt: number) => {
+    let x = Math.imul(id + 1, 374761393) + Math.imul(salt, 668265263);
+    x = Math.imul(x ^ (x >>> 13), 1274126177);
+    return (x ^ (x >>> 16)) >>> 0;
+  };
+  const pick = (key: AttributeKey, salt: number) => {
+    const options = attributeOptionsFor(key, gender);
+    return options[mix(salt) % options.length].id;
+  };
+  const attributes: ModelAttributes = {
+    cuerpo: pick('cuerpo', 1),
+    etnia: pick('etnia', 2),
+    ojos: pick('ojos', 3),
+    cabello: pick('cabello', 4),
+    estatura: pick('estatura', 5),
+  };
+  const ink = mix(6) % 3;
+  if (ink) attributes.tatuajes = ink === 1 ? 'si' : 'no';
+  const piercing = mix(7) % 4;
+  if (piercing) attributes.piercings = piercing === 1 ? 'si' : 'no';
+  const choices: AttributeKey[][] = [['cuerpo', 'ojos'], ['cabello'], ['etnia', 'estatura'], [], ['cuerpo'], ['ojos', 'cabello']];
+  return { attributes, featured: normalizeFeaturedAttrs(choices[mix(8) % choices.length], attributes) };
+}
+
+export function demoPlacesFor(id: number): ServicePlace[] {
+  const picks: ServicePlace[][] = [['hotel'], ['domicilio', 'hotel'], ['propio'], ['hotel', 'propio'], ['domicilio'], ['domicilio', 'hotel', 'propio']];
+  return picks[Math.abs(id) % picks.length];
 }
 
 /** fantasma: explora sin cuenta completa · registrado: sigue, comenta, guarda · vip: además WhatsApp y verificación de comunidad. */
@@ -470,12 +718,12 @@ export function scheduleLabel(schedule: ModelSchedule | null | undefined): strin
 
 export function defaultServicesFor(id: number): ModelService[] {
   const picks: ModelService[][] = [
-    ['Cena', 'Acompañamiento', 'Masaje', 'Hoteles'],
-    ['Soft', 'Masaje', 'Videollamada', 'Hoteles'],
-    ['Full', 'Cena', 'Sitio propio', 'Acompañamiento'],
-    ['Masaje', 'Acompañamiento', 'A domicilio', 'Soft'],
-    ['Cena', 'Soft', 'Hoteles', 'Videollamada'],
-    ['Full', 'Acompañamiento', 'Masaje', 'Sitio propio'],
+    ['Cenas y eventos', 'Acompañamiento', 'Masajes', 'Novia por un día'],
+    ['Encuentro suave', 'Masajes', 'Videollamada', 'Show privado'],
+    ['Encuentro completo', 'Cenas y eventos', 'Viajes', 'Acompañamiento'],
+    ['Masajes', 'Acompañamiento', 'Novia por un día', 'Encuentro suave'],
+    ['Cenas y eventos', 'Encuentro suave', 'Show privado', 'Videollamada'],
+    ['Encuentro completo', 'Acompañamiento', 'Masajes', 'Viajes'],
   ];
   return picks[Math.abs(id) % picks.length];
 }

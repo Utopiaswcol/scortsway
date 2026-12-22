@@ -5,6 +5,7 @@ import { BottomNav, type MainAppTab, type NavAudience } from './BottomNav';
 import { SwayDesktopNav } from './SwayDesktopNav';
 import { SwayGateFrame } from './SwayGateFrame';
 import { EducationSection } from './EducationSection';
+import { Inbox, Notices, SafetyActionSheet, clockTime, dayKey, dayLabel, type SheetItem } from './SwayInbox';
 import { SwayCover, SwayMural } from './SwayCover';
 import { SwayIdentity } from './SwayIdentity';
 import { SwayPrefs, type SeekGender } from './SwayPrefs';
@@ -19,8 +20,8 @@ import { validatePassword } from '../sway/passwordRules';
 import { LEGAL_DOCUMENTS, getLegalDocument, type LegalDocId } from '../sway/legalDocs';
 import { SexosferaHeaderBrand } from './SexosferaBrand';
 import { QuitSignupControl } from './QuitSignupControl';
-import { DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, LIVE_OTHER_LABEL_MAX, LIVE_STREAM_PLATFORMS, MAX_SERVICE_TAGS, MODEL_TYPES, PLACE_SERVICES, MODEL_TYPE_LABELS, SOLO_CONVERSAR, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_PRICE_COP, MEMBERSHIP_DAYS, nextMemberTier, isMemberTier, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type ModelSchedule } from '../sway/services';
-import { ModelExtraServicesPicker, ModelListingFields, ModelServicesPicker, ScheduleFields, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
+import { DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, LIVE_OTHER_LABEL_MAX, LIVE_STREAM_PLATFORMS, MAX_SERVICE_TAGS, MODEL_TYPES, MODEL_TYPE_LABELS, SOLO_CONVERSAR, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, SERVICE_PLACES, SERVICE_PLACE_LABELS, attributeChipLabel, attributeGender, attributeOptionLabel, attributeOptionsFor, normalizeFeaturedAttrs, type AttributeKey, type ModelAttributes, type ServicePlace, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_PRICE_COP, MEMBERSHIP_DAYS, nextMemberTier, isMemberTier, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type ModelSchedule } from '../sway/services';
+import { ModelAttributesFields, ModelExtraServicesPicker, ModelListingFields, ModelServicesPicker, ScheduleFields, ServicePlacesPicker, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
 
 const POST_BODY_MAX = 140;
 const POST_LIMIT_HINT = 'Máx. 2 fotos o 1 vídeo · 140 caracteres';
@@ -682,6 +683,19 @@ export const SwayProduct: React.FC = () => {
 
   const messagesSplit = (wide || phoneLandscape) && Boolean(me) && (chatId !== null || (openId === null && viewTab === 'chat'));
   const closeChat = () => goBackOr(() => setChatId(null));
+  const profileFromChat = (id: number) => {
+    setChatId(null);
+    openPerson(id);
+  };
+  const chatExtras = {
+    onProfile: profileFromChat,
+    creatorReplies: me?.profileKind === 'modelo',
+    infoMessage: me?.autoReply || '',
+  };
+  const inboxExtras = {
+    onProfile: profileFromChat,
+    viewerKind: me?.profileKind,
+  };
 
   return (
     <div className="relative mx-auto flex h-dvh max-w-md overflow-hidden text-[#e8eef6] md:max-w-none phl:max-w-none phl:pl-[var(--sal)] phl:pr-[var(--sar)]">
@@ -715,12 +729,13 @@ export const SwayProduct: React.FC = () => {
                 onNotify={() => setNotices(true)}
                 noticeUnread={noticeUnread}
                 activeId={chatId}
+                {...inboxExtras}
               />
             </div>
             <div className="h-full min-w-0 flex-1">
               {chatId !== null ? (
                 <React.Fragment key={chatId}>
-                  <Chat personId={chatId} mine={me!.id} onBack={closeChat} onGone={closeChat} />
+                  <Chat personId={chatId} mine={me!.id} onBack={closeChat} onGone={closeChat} {...chatExtras} />
                 </React.Fragment>
               ) : (
                 <div className="flex h-full flex-col items-center justify-center px-10 text-center phl:px-6">
@@ -738,7 +753,7 @@ export const SwayProduct: React.FC = () => {
         ) : (
           chatId !== null && (
             <div className="h-full md:mx-auto md:max-w-3xl md:border-x md:border-[#b0947a]/12">
-              <Chat personId={chatId} mine={me!.id} onBack={closeChat} onGone={closeChat} />
+              <Chat personId={chatId} mine={me!.id} onBack={closeChat} onGone={closeChat} {...chatExtras} />
             </div>
           )
         )}
@@ -797,6 +812,7 @@ export const SwayProduct: React.FC = () => {
               onOpen={(id) => setChatId(id)}
               onNotify={() => setNotices(true)}
               noticeUnread={noticeUnread}
+              {...inboxExtras}
             />
           </div>
         )}
@@ -890,12 +906,18 @@ export const SwayProduct: React.FC = () => {
           onOpen={(id) => {
             setNotices(false);
             refreshNoticeUnread();
+            setChatId(null);
             openPerson(id);
           }}
           onChat={(id) => {
             setNotices(false);
             refreshNoticeUnread();
             setChatId(id);
+          }}
+          onMyProfile={() => {
+            setNotices(false);
+            refreshNoticeUnread();
+            goTab('dual_profile');
           }}
           onChanged={() => {
             setProfileRev((value) => value + 1);
@@ -1891,8 +1913,21 @@ function Explore({
       return next.length >= MODEL_TYPES.length ? [] : MODEL_TYPES.filter((item) => next.includes(item));
     });
   const [services, setServices] = useState<string[]>([]);
-  const [lugar, setLugar] = useState<string[]>([]);
+  const [lugar, setLugar] = useState<ServicePlace[]>([]);
   const [othersOpen, setOthersOpen] = useState(false);
+  // «Más filtros · Apariencia»: varias opciones por atributo; aparte para no cargar los filtros principales.
+  const [attrs, setAttrs] = useState<Partial<Record<AttributeKey, string[]>>>({});
+  const [moreOpen, setMoreOpen] = useState(false);
+  const attrsKey = JSON.stringify(attrs);
+  const attrsPicked = ATTRIBUTE_KEYS.reduce((sum, key) => sum + (attrs[key]?.length || 0), 0);
+  const toggleAttr = (key: AttributeKey, id: string) =>
+    setAttrs((current) => {
+      const list = current[key] || [];
+      const nextList = list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
+      const next = { ...current, [key]: nextList };
+      if (nextList.length === 0) delete next[key];
+      return next;
+    });
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [ageMin, setAgeMin] = useState(EXPLORE_AGE_FLOOR);
@@ -1968,6 +2003,7 @@ function Explore({
           tipos,
           services,
           lugar,
+          attrs,
           ageMin,
           ageMax: ageMax >= EXPLORE_AGE_CEIL ? 99 : ageMax,
           usePrefs: false,
@@ -1980,7 +2016,8 @@ function Explore({
       live = false;
       window.clearTimeout(timer);
     };
-  }, [picked, near, tipos, services, lugar, ageMin, ageMax, mode]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [picked, near, tipos, services, lugar, attrsKey, ageMin, ageMax, mode]);
   const toggleService = (service: string) =>
     setServices((list) => (list.includes(service) ? list.filter((item) => item !== service) : [...list, service]));
   const otherPicked = services.filter((service) => (EXPLORE_OTHER_SERVICES as readonly string[]).includes(service));
@@ -1991,11 +2028,14 @@ function Explore({
     { key: 'verified', label: 'Verificadas', on: verifiedOnly, toggle: () => setVerifiedOnly((on) => !on), dot: '' },
   ];
   const statusActive = onlineOnly || availableOnly || featuredOnly || verifiedOnly;
-  const anyFilter = tipos.length > 0 || services.length > 0 || lugar.length > 0 || ageMin > EXPLORE_AGE_FLOOR || ageMax < EXPLORE_AGE_CEIL || statusActive;
+  const anyFilter = tipos.length > 0 || services.length > 0 || lugar.length > 0 || attrsPicked > 0 || ageMin > EXPLORE_AGE_FLOOR || ageMax < EXPLORE_AGE_CEIL || statusActive;
+  // Etiquetas de Apariencia según el tipo filtrado: solo Hombre = masculinas; si hay mezcla, se suman las de ambos.
+  const attrGenders: ('f' | 'm')[] = tipos.length === 1 && tipos[0] === 'hombre' ? ['m'] : tipos.length === 0 || tipos.includes('hombre') ? ['f', 'm'] : ['f'];
   const clearFilters = () => {
     setTipos([]);
     setServices([]);
     setLugar([]);
+    setAttrs({});
     setAgeMin(EXPLORE_AGE_FLOOR);
     setAgeMax(EXPLORE_AGE_CEIL);
     setOnlineOnly(false);
@@ -2148,7 +2188,7 @@ function Explore({
           )}
           <p className="mt-3 text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">LUGAR</p>
           <div className="scrollbar-none mt-1.5 flex gap-2 overflow-x-auto md:flex-wrap md:overflow-visible">
-            {PLACE_SERVICES.map((place) => (
+            {SERVICE_PLACES.map((place) => (
               <button
                 key={place}
                 type="button"
@@ -2156,7 +2196,7 @@ function Explore({
                 onClick={() => setLugar((list) => (list.includes(place) ? list.filter((item) => item !== place) : [...list, place]))}
                 className={`sway-chip shrink-0 ${lugar.includes(place) ? 'sway-chip-on' : ''}`}
               >
-                {place}
+                {SERVICE_PLACE_LABELS[place]}
               </button>
             ))}
           </div>
@@ -2183,6 +2223,48 @@ function Explore({
               setAgeMax(hi);
             }}
           />
+          <button
+            type="button"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen((open) => !open)}
+            className={`sway-chip mt-3 flex w-full items-center justify-between gap-2 px-3 py-2 ${moreOpen || attrsPicked > 0 ? 'sway-chip-on' : ''}`}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.7} />
+              Más filtros · Apariencia{attrsPicked > 0 ? ` · ${attrsPicked}` : ''}
+            </span>
+            <span aria-hidden>{moreOpen ? '▴' : '▾'}</span>
+          </button>
+          {moreOpen && (
+            <div className="mt-2 space-y-2.5 rounded-[0.7rem] border border-[#b0947a]/15 bg-[#16120f]/70 p-2.5">
+              {ATTRIBUTE_KEYS.map((key) => {
+                const labelGender = attrGenders.length === 1 ? attrGenders[0] : 'f';
+                const options = attrGenders
+                  .flatMap((gender) => attributeOptionsFor(key, gender))
+                  .filter((option, index, list) => list.findIndex((item) => item.id === option.id) === index);
+                const picked = attrs[key] || [];
+                return (
+                  <div key={key}>
+                    <p className="text-[0.58rem] tracking-[0.16em] text-[#d8c4a8]/65">{ATTRIBUTE_LABELS[key].toUpperCase()}</p>
+                    <div className="mt-1 flex flex-wrap gap-1.5" role="group" aria-label={ATTRIBUTE_LABELS[key]}>
+                      {options.map((option) => (
+                        <button
+                          key={option.id}
+                          type="button"
+                          aria-pressed={picked.includes(option.id)}
+                          onClick={() => toggleAttr(key, option.id)}
+                          className={`sway-chip px-2.5 py-1 text-[0.74rem] ${picked.includes(option.id) ? 'sway-chip-on' : ''}`}
+                        >
+                          {attributeOptionLabel(key, option.id, option.only || labelGender).split(' · ')[0]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+              <p className="text-[0.62rem] leading-snug text-[#e8eef6]/40">Varias opciones en un atributo suman resultados; entre atributos se combinan.</p>
+            </div>
+          )}
           </div>
         </aside>
         <section className="min-w-0" aria-label="Resultados">
@@ -2323,7 +2405,9 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
   const soloTalk = (person.services || []).includes(SOLO_CONVERSAR);
   const tags = soloTalk ? [] : (person.services || []).slice(0, MAX_SERVICE_TAGS);
   const community = person.verifiedUsers || (person.communityCount || 0) > 0;
-  const places = PLACE_SERVICES.filter((place) => !tags.includes(place) && (person.servicesExtra || []).includes(place));
+  const places = person.places || [];
+  const gender = attributeGender(person.modelType);
+  const featuredAttrs = normalizeFeaturedAttrs(person.featuredAttrs, person.attributes || {});
   const [photoOpen, setPhotoOpen] = useState(false);
   const hasPhoto = Boolean(person.photo) && !failed;
   // Sin tarifa en la tarjeta: se ve al abrir el perfil. La foto abre a pantalla completa; el resto abre el perfil.
@@ -2372,7 +2456,18 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
           )}
         </button>
         <div className="min-w-0 flex-1 py-2.5 pr-3 md:px-3.5 md:pb-3.5 md:pt-3 phl:py-2.5 phl:pl-0 phl:pr-2.5">
-          <p className="sway-name truncate font-sway text-[1.3rem] leading-tight text-[#f3ebe3] md:text-[1.4rem] phl:text-[1.25rem]">{person.alias}</p>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+            <p className="sway-name max-w-full shrink-0 truncate font-sway text-[1.3rem] leading-tight text-[#f3ebe3] md:text-[1.4rem] phl:text-[1.25rem]">{person.alias}</p>
+            {person.sellsContent && (
+              <span
+                title="Vende contenido: tiene publicaciones Solo Fans o Exclusivas"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[0.3rem] border border-[#C17A4A]/55 bg-[#C17A4A]/15 px-1.5 py-0.5 text-[0.58rem] font-medium tracking-[0.03em] text-[#f0c9a6]"
+              >
+                <Lock className="h-2.5 w-2.5" strokeWidth={2} aria-hidden />
+                Venta de contenido
+              </span>
+            )}
+          </div>
           <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[0.76rem] text-[#e8eef6]/60">
             <span className="shrink-0 text-[#C17A4A]">{type}</span>
             <span className="text-[#e8eef6]/28">·</span>
@@ -2383,7 +2478,7 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
           {places.length > 0 && (
             <p className="mt-1 flex min-w-0 items-center gap-1 text-[0.7rem] text-[#e8eef6]/62">
               <MapPin className="h-3 w-3 shrink-0 text-[#C17A4A]/80" strokeWidth={1.6} />
-              <span className="truncate">{places.join(' · ')}</span>
+              <span className="truncate">{places.map((place) => SERVICE_PLACE_LABELS[place]).join(' · ')}</span>
             </p>
           )}
           {(person.online || person.available) && (
@@ -2410,8 +2505,20 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
                   key={tag}
                   className="inline-flex items-center gap-0.5 rounded-[0.3rem] border border-[#C17A4A]/30 bg-[#C17A4A]/8 px-1.5 py-0.5 text-[0.66rem] text-[#e6c4a8]"
                 >
-                  {(PLACE_SERVICES as readonly string[]).includes(tag) && <MapPin className="h-2.5 w-2.5 text-[#C17A4A]/80" strokeWidth={1.8} aria-hidden />}
                   {tag}
+                </span>
+              ))}
+            </div>
+          )}
+          {featuredAttrs.length > 0 && (
+            <div className="mt-1.5 flex min-w-0 gap-1.5" aria-label="Atributos destacados">
+              {featuredAttrs.map((key) => (
+                <span
+                  key={key}
+                  title={ATTRIBUTE_LABELS[key]}
+                  className="min-w-0 truncate rounded-[0.3rem] border border-dashed border-[#e8eef6]/22 px-1.5 py-0.5 text-[0.64rem] text-[#e8eef6]/68"
+                >
+                  {attributeChipLabel(key, person.attributes?.[key] || '', gender)}
                 </span>
               ))}
             </div>
@@ -3167,6 +3274,115 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
         </div>
       )}
       {note && <p className="mt-2 text-[0.74rem] text-[#e0b08a]">{note}</p>}
+    </div>
+  );
+}
+
+/** Lugar de servicio: sección propia (A domicilio, Hotel, Lugar propio). */
+function ServicePlacesEditor({ person, onSaved }: { person: SwayPerson; onSaved: (profile: SwayPerson) => void }) {
+  const [places, setPlaces] = useState<ServicePlace[]>(person.places || []);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const dirty = places.join(',') !== (person.places || []).join(',');
+  const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    setNote('');
+    try {
+      const result = await swayApi.saveListing({ places });
+      onSaved(result.profile);
+      setNote('Guardado.');
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-4 pt-4">
+      <div>
+        <p className="mb-1 text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">¿DÓNDE OFRECES TU SERVICIO?</p>
+        <p className="mb-2.5 text-[0.74rem] leading-snug text-[#e8eef6]/50">Se muestra en tu tarjeta de Explorar y en tu perfil, y los usuarios pueden filtrar por lugar.</p>
+        <ServicePlacesPicker value={places} onChange={setPlaces} />
+      </div>
+      <button
+        type="button"
+        disabled={busy || !dirty}
+        onClick={() => void save()}
+        className="h-11 w-full rounded-[0.7rem] bg-[#C17A4A] text-sm font-medium text-[#16110d] disabled:opacity-50"
+      >
+        {busy ? 'Guardando…' : 'Guardar lugar de servicio'}
+      </button>
+      {note && <p className="text-[0.74rem] text-[#e0b08a]">{note}</p>}
+    </div>
+  );
+}
+
+/** Mis atributos: apariencia opcional (una opción por atributo) y hasta 2 destacados en la tarjeta. */
+function AttributesEditor({ person, onSaved }: { person: SwayPerson; onSaved: (profile: SwayPerson) => void }) {
+  const [attributes, setAttributes] = useState<ModelAttributes>(person.attributes || {});
+  const [featured, setFeatured] = useState<AttributeKey[]>(person.featuredAttrs || []);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const gender = attributeGender(person.modelType);
+  const shown = normalizeFeaturedAttrs(featured, attributes);
+  const soloTalk = (person.services || []).includes(SOLO_CONVERSAR);
+  const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    setNote('');
+    try {
+      const result = await swayApi.saveListing({ attributes, featuredAttrs: shown });
+      onSaved(result.profile);
+      setAttributes(result.profile.attributes || {});
+      setFeatured(result.profile.featuredAttrs || []);
+      setNote('Guardado.');
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-4 pt-4">
+      <p className="text-[0.74rem] leading-snug text-[#e8eef6]/50">
+        Opcional. Se ven en tu perfil como «Apariencia» y ayudan a que te encuentren con los filtros de Explorar.
+      </p>
+      <ModelAttributesFields value={attributes} onChange={setAttributes} gender={gender} featured={shown} onFeaturedChange={setFeatured} />
+      <div className="rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/80 px-3 py-2.5">
+        <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">ASÍ SE VE EN TU TARJETA</p>
+        {soloTalk ? (
+          <SoloTalkBox compact />
+        ) : (
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {(person.services || []).slice(0, MAX_SERVICE_TAGS).map((tag) => (
+              <span key={tag} className="rounded-[0.3rem] border border-[#C17A4A]/30 bg-[#C17A4A]/8 px-1.5 py-0.5 text-[0.66rem] text-[#e6c4a8]">
+                {tag}
+              </span>
+            ))}
+          </div>
+        )}
+        <div className="mt-1.5 flex min-w-0 gap-1.5">
+          {shown.length > 0 ? (
+            shown.map((key) => (
+              <span key={key} className="min-w-0 truncate rounded-[0.3rem] border border-dashed border-[#e8eef6]/22 px-1.5 py-0.5 text-[0.64rem] text-[#e8eef6]/68">
+                {attributeChipLabel(key, attributes[key] || '', gender)}
+              </span>
+            ))
+          ) : (
+            <span className="text-[0.64rem] text-[#e8eef6]/35">Sin atributos destacados</span>
+          )}
+        </div>
+      </div>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => void save()}
+        className="h-11 w-full rounded-[0.7rem] bg-[#C17A4A] text-sm font-medium text-[#16110d] disabled:opacity-50"
+      >
+        {busy ? 'Guardando…' : 'Guardar atributos'}
+      </button>
+      {note && <p className="text-[0.74rem] text-[#e0b08a]">{note}</p>}
     </div>
   );
 }
@@ -4613,14 +4829,14 @@ const AVAILABILITY_LABELS: Record<'ahora' | 'consultar', string> = {
 };
 
 /** Ficha pública de la modelo: servicios, tarifa, disponibilidad y contadores. */
-function ModelPublicPanel({ person, onEdit }: { person: SwayPerson; onEdit?: () => void }) {
+function ModelPublicPanel({ person, onEdit, onEditAttributes }: { person: SwayPerson; onEdit?: () => void; onEditAttributes?: () => void }) {
   const availability = person.availability || 'consultar';
   const main = (person.services || []).slice(0, MAX_SERVICE_TAGS);
   const soloTalk = main.includes(SOLO_CONVERSAR);
-  const allExtra = soloTalk ? [] : person.servicesExtra || [];
-  const places = PLACE_SERVICES.filter((place) => main.includes(place) || allExtra.includes(place));
-  // Secondary places already show in the LUGAR box.
-  const extra = allExtra.filter((service) => !(PLACE_SERVICES as readonly string[]).includes(service));
+  const extra = soloTalk ? [] : person.servicesExtra || [];
+  const places = person.places || [];
+  const gender = attributeGender(person.modelType);
+  const attributes = ATTRIBUTE_KEYS.filter((key) => person.attributes?.[key]);
   return (
     <div className="relative z-10 mt-4 space-y-3">
       <div className="grid grid-cols-3 gap-2">
@@ -4648,13 +4864,13 @@ function ModelPublicPanel({ person, onEdit }: { person: SwayPerson; onEdit?: () 
           <p className={`mt-0.5 text-[0.84rem] leading-snug ${person.schedule && person.schedule.mode !== 'consultar' ? 'text-[#f3ebe3]' : 'text-[#e8eef6]/70'}`}>{scheduleLabel(person.schedule)}</p>
         </div>
         <div className="min-w-0 rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-2.5 py-2">
-          <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">LUGAR</p>
+          <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">LUGAR DE SERVICIO</p>
           {places.length > 0 ? (
             <div className="mt-0.5 space-y-0.5">
               {places.map((place) => (
                 <p key={place} className="flex items-center gap-1 text-[0.84rem] leading-snug text-[#f3ebe3]">
                   <MapPin className="h-3 w-3 shrink-0 text-[#C17A4A]" strokeWidth={1.7} aria-hidden />
-                  {place}
+                  {SERVICE_PLACE_LABELS[place]}
                 </p>
               ))}
             </div>
@@ -4682,7 +4898,6 @@ function ModelPublicPanel({ person, onEdit }: { person: SwayPerson; onEdit?: () 
                   key={service}
                   className="inline-flex items-center gap-1 rounded-[0.35rem] border border-[#C17A4A]/55 bg-[#C17A4A]/18 px-2.5 py-1 text-[0.8rem] font-medium text-[#f0c9a6]"
                 >
-                  {(PLACE_SERVICES as readonly string[]).includes(service) && <MapPin className="h-3 w-3 text-[#C17A4A]" strokeWidth={1.8} aria-hidden />}
                   {service}
                 </span>
               ))}
@@ -4706,6 +4921,31 @@ function ModelPublicPanel({ person, onEdit }: { person: SwayPerson; onEdit?: () 
             ))}
           </div>
         </div>
+      )}
+      {attributes.length > 0 && (
+        <div>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">APARIENCIA</p>
+            {onEditAttributes && (
+              <button type="button" onClick={onEditAttributes} className="shrink-0 text-[0.74rem] text-[#C17A4A]">
+                Editar atributos
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-1.5" aria-label="Atributos físicos">
+            {attributes.map((key) => (
+              <span key={key} className="inline-flex items-baseline gap-1 rounded-[0.35rem] border border-dashed border-[#e8eef6]/20 px-2 py-0.5 text-[0.74rem] text-[#e8eef6]/78">
+                {key !== 'tatuajes' && key !== 'piercings' && <span className="text-[0.62rem] text-[#e8eef6]/42">{ATTRIBUTE_LABELS[key]}</span>}
+                {attributeOptionLabel(key, person.attributes?.[key] || '', gender).split(' · ')[0]}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+      {attributes.length === 0 && onEditAttributes && (
+        <button type="button" onClick={onEditAttributes} className="w-full rounded-[0.7rem] border border-dashed border-[#b0947a]/35 px-3 py-2.5 text-[0.8rem] text-[#e8eef6]/70">
+          Agrega tus atributos (opcional): cuerpo, ojos, cabello…
+        </button>
       )}
     </div>
   );
@@ -5521,7 +5761,7 @@ function ProfileView({
   const [fanToggleBusy, setFanToggleBusy] = useState(false);
   const [fanToggleNote, setFanToggleNote] = useState('');
   const [gearMenuOpen, setGearMenuOpen] = useState(false);
-  const [creatorSheet, setCreatorSheet] = useState<'' | 'stats' | 'listing' | 'whatsapp' | 'live' | 'video'>('');
+  const [creatorSheet, setCreatorSheet] = useState<'' | 'stats' | 'listing' | 'lugar' | 'attrs' | 'whatsapp' | 'live' | 'video'>('');
   const [gallerySection, setGallerySection] = useState<'todas' | GallerySection>('todas');
   const [historyOpen, setHistoryOpen] = useState(false);
   const [payoutOpen, setPayoutOpen] = useState(false);
@@ -5904,7 +6144,13 @@ function ProfileView({
 
       {isModel && <LiveLinksBar links={person.liveLinks || []} onEdit={mine ? () => setCreatorSheet('live') : undefined} />}
 
-      {isModel && <ModelPublicPanel person={person} onEdit={mine ? () => setCreatorSheet('listing') : undefined} />}
+      {isModel && (
+        <ModelPublicPanel
+          person={person}
+          onEdit={mine ? () => setCreatorSheet('listing') : undefined}
+          onEditAttributes={mine ? () => setCreatorSheet('attrs') : undefined}
+        />
+      )}
 
       {isModel && !mine && (
         <ContactActions
@@ -6811,7 +7057,7 @@ function ProfileView({
                 onClick={() => setGearMenuOpen(false)}
               >
                 <div
-                  className="w-full max-w-sm rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+                  className="max-h-[92dvh] w-full max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="flex items-center justify-between gap-3">
@@ -6835,6 +7081,8 @@ function ProfileView({
                         {([
                           ['stats', 'Estadísticas', 'Seguidores, fans y posts'],
                           ['listing', 'Tags, tarifa y estado', 'Lo que se ve en tu ficha'],
+                          ['lugar', 'Lugar de servicio', (person.places || []).length > 0 ? (person.places || []).map((place) => SERVICE_PLACE_LABELS[place]).join(' · ') : 'Sin elegir'],
+                          ['attrs', 'Mis atributos', `${Object.keys(person.attributes || {}).length} elegido(s) · ${(person.featuredAttrs || []).length} en tu tarjeta`],
                           ['whatsapp', 'WhatsApp y Pedir información', person.whatsappVerified ? 'WhatsApp verificado' : 'WhatsApp sin verificar'],
                           ['live', 'En vivo', `${(person.liveLinks || []).length} enlace(s)`],
                           ['video', 'Vídeo de presentación', person.introVideo ? 'Subido' : 'Sin vídeo'],
@@ -6929,7 +7177,11 @@ function ProfileView({
               ? 'Estadísticas'
               : creatorSheet === 'listing'
                 ? 'Tags, tarifa y estado'
-                : creatorSheet === 'whatsapp'
+                : creatorSheet === 'lugar'
+                  ? 'Lugar de servicio'
+                  : creatorSheet === 'attrs'
+                    ? 'Mis atributos'
+                    : creatorSheet === 'whatsapp'
                   ? 'WhatsApp y Pedir información'
                   : creatorSheet === 'video'
                     ? 'Vídeo de presentación'
@@ -6945,6 +7197,8 @@ function ProfileView({
               <ZoneControl person={person} onSaved={saveSelf} />
             </>
           )}
+          {creatorSheet === 'lugar' && <ServicePlacesEditor person={person} onSaved={saveSelf} />}
+          {creatorSheet === 'attrs' && <AttributesEditor person={person} onSaved={saveSelf} />}
           {creatorSheet === 'whatsapp' && (
             <div className="space-y-6 pt-4">
               <WhatsappSettings person={person} onSaved={saveSelf} />
@@ -9291,21 +9545,40 @@ function SafetySheet({
   );
 }
 
+const CHAT_QUICK_REPLIES = [
+  '¡Hola! Gracias por escribirme 😊',
+  'Te respondo en un momento.',
+  '¿Qué día y a qué hora te queda bien?',
+];
+
 function Chat({
   personId,
   mine,
   onBack,
   onGone,
+  onProfile,
+  creatorReplies = false,
+  infoMessage = '',
 }: {
   personId: number;
   mine: number;
   onBack: () => void;
   onGone?: () => void;
+  onProfile?: (id: number) => void;
+  /** Creadoras: respuestas rápidas (su mensaje predefinido primero). */
+  creatorReplies?: boolean;
+  infoMessage?: string;
 }) {
+  const quickReplies = creatorReplies ? [infoMessage.trim(), ...CHAT_QUICK_REPLIES].filter(Boolean) : [];
+  const hasInfoReply = creatorReplies && Boolean(infoMessage.trim());
   const [lines, setLines] = useState<SwayMessage[]>([]);
   const [alias, setAlias] = useState('');
   const [photo, setPhoto] = useState('');
   const [online, setOnline] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const [canReply, setCanReply] = useState(true);
+  const [replyBlocked, setReplyBlocked] = useState<'' | 'ghost' | 'peer_ghost'>('');
+  const [loaded, setLoaded] = useState(false);
   const [text, setText] = useState('');
   const [draftMedia, setDraftMedia] = useState<SwayMessageMedia[]>([]);
   const [error, setError] = useState('');
@@ -9314,8 +9587,6 @@ function Chat({
   const [muted, setMuted] = useState(false);
   const [threadMuted, setThreadMuted] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [menuNote, setMenuNote] = useState('');
-  const [menuBusy, setMenuBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -9332,6 +9603,9 @@ function Chat({
       setSpamNotice(Boolean(data.spamNotice));
       setMuted(Boolean(data.muted));
       setThreadMuted(Boolean(data.threadMuted));
+      setPinned(Boolean(data.pinned));
+      setCanReply(data.canReply !== false);
+      setReplyBlocked(data.replyBlockedReason || '');
       setError('');
       const textIds = data.messages
         .filter((line) => line.senderId !== mine && (!line.media || line.media.length === 0) && line.delivery !== 'seen')
@@ -9342,10 +9616,19 @@ function Chat({
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Cerrado.');
+    } finally {
+      setLoaded(true);
     }
   };
 
   useEffect(() => { void load(); }, [personId]);
+  useEffect(() => {
+    const tick = () => {
+      if (document.visibilityState === 'visible' && !busy) void load();
+    };
+    const id = window.setInterval(tick, 10000);
+    return () => window.clearInterval(id);
+  }, [personId, busy]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [lines.length, spamNotice]);
 
   const takeFiles = async (files: FileList | null) => {
@@ -9449,89 +9732,140 @@ function Chat({
     });
   };
 
-  const runChatMenu = async (action: 'mute' | 'block' | 'report' | 'delete') => {
-    if (menuBusy) return;
-    setMenuBusy(true);
-    setMenuNote('');
-    try {
-      if (action === 'mute') {
+  const leave = () => {
+    setMenuOpen(false);
+    onGone?.();
+    onBack();
+  };
+
+  const chatMenuItems: SheetItem[] = [
+    ...(onProfile
+      ? [{ key: 'profile', label: 'Ver perfil', icon: <UserRound className="h-4 w-4" strokeWidth={1.8} />, close: true, run: () => onProfile(personId) }]
+      : []),
+    {
+      key: 'pin',
+      label: pinned ? 'Desfijar conversación' : 'Fijar conversación',
+      icon: <Pin className="h-4 w-4" strokeWidth={1.8} />,
+      run: async () => {
+        const next = !pinned;
+        await swayApi.pinChat(personId, next);
+        setPinned(next);
+        return next ? 'Fijada arriba en Mensajes.' : 'Ya no está fijada.';
+      },
+    },
+    {
+      key: 'mute',
+      label: threadMuted ? 'Quitar silencio' : 'Silenciar',
+      icon: <Bell className="h-4 w-4" strokeWidth={1.8} />,
+      run: async () => {
         const next = !threadMuted;
         await swayApi.muteChat(personId, next);
         setThreadMuted(next);
-        setMenuNote(next ? 'Conversación silenciada.' : 'Silencio quitado.');
-        return;
-      }
-      if (action === 'report') {
-        await swayApi.reportChat(personId);
-        setMenuNote('Denuncia enviada.');
-        return;
-      }
-      if (action === 'block') {
-        await swayApi.blockUser(personId);
-        setMenuOpen(false);
-        onGone?.();
-        onBack();
-        return;
-      }
-      await swayApi.deleteChat(personId);
-      setMenuOpen(false);
-      onGone?.();
-      onBack();
-    } catch (err) {
-      setMenuNote(err instanceof Error ? err.message : 'No se pudo completar.');
-    } finally {
-      setMenuBusy(false);
-    }
-  };
+        return next ? 'Silenciada: no te avisaremos de sus mensajes.' : 'Silencio quitado.';
+      },
+    },
+    {
+      key: 'hide',
+      label: 'Archivar conversación',
+      icon: <Trash2 className="h-4 w-4" strokeWidth={1.8} />,
+      run: async () => {
+        await swayApi.deleteChat(personId);
+        leave();
+      },
+    },
+  ];
+
+  const status = online ? 'En línea' : threadMuted ? 'Silenciada' : pinned ? 'Fijada' : '';
+  const showQuickReplies = quickReplies.length > 0 && canReply && !muted && !error;
 
   return (
     <div className="flex h-full flex-col bg-black/45">
-      <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3 md:px-6 md:py-4 phl:px-4 phl:py-1.5">
-        <button type="button" onClick={onBack} className="text-sm text-[#a8c0e0]">Volver</button>
+      <div className="flex items-center gap-2 border-b border-white/10 px-2 py-2.5 md:px-4 md:py-3.5 phl:px-2 phl:py-1">
         <button
           type="button"
-          onClick={() => {
-            setMenuNote('');
-            setMenuOpen(true);
-          }}
-          className="flex min-w-0 flex-1 items-center gap-3 text-left"
-          aria-label={`Opciones de ${alias || 'conversación'}`}
+          onClick={onBack}
+          aria-label="Volver"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#e8eef6]/80 hover:bg-white/5 phl:h-8 phl:w-8"
         >
-          <Face person={{ alias, photo }} size="h-10 w-10" />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-baseline justify-between gap-3">
-              <p className="truncate font-sway text-2xl leading-none">{alias}</p>
-              <p className="shrink-0 text-[11px] tabular-nums text-white/40">{text.length}/280</p>
-            </div>
-            <p className="mt-1 flex items-center gap-1.5 text-[11px] text-white/45">
-              {online && (
-                <span className="inline-flex items-center gap-1 text-[#6ee7a8]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#3ddc84]" aria-hidden />
-                  En línea
-                </span>
-              )}
-              {online && <span className="text-white/25">·</span>}
-              <span>{threadMuted ? 'Silenciada · toca para opciones' : 'Toca para opciones'}</span>
-            </p>
-          </div>
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => (onProfile ? onProfile(personId) : setMenuOpen(true))}
+          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+          aria-label={onProfile ? `Ver perfil de ${alias || 'esta persona'}` : `Opciones de ${alias || 'conversación'}`}
+        >
+          <span className="relative shrink-0">
+            <Face person={{ alias, photo }} size="h-10 w-10 phl:h-8 phl:w-8" />
+            {online && <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[#12100e] bg-[#3ddc84]" aria-hidden />}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-sway text-[1.45rem] leading-none text-[#f3ebe3] phl:text-[1.15rem]">{alias || ' '}</span>
+            {status && (
+              <span className={`mt-1 flex items-center gap-1.5 text-[11px] phl:mt-0.5 ${online ? 'text-[#6ee7a8]' : 'text-white/45'}`}>
+                {online && <span className="h-1.5 w-1.5 rounded-full bg-[#3ddc84]" aria-hidden />}
+                {status}
+                {online && threadMuted && <span className="text-white/40">· Silenciada</span>}
+              </span>
+            )}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setMenuOpen(true)}
+          aria-label={`Opciones de ${alias || 'conversación'}`}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#e8eef6]/70 hover:bg-white/5 phl:h-8 phl:w-8"
+        >
+          <MoreHorizontal className="h-5 w-5" />
         </button>
       </div>
-      <div className="flex-1 space-y-2 overflow-y-auto px-4 py-4 md:px-6 md:py-5 phl:px-4 phl:py-3">
-        {error && <p className="text-sm text-[#d49262]">{error}</p>}
-        {!error && lines.length === 0 && <p className="text-sm text-white/50">Escribe poco y claro.</p>}
+      <div className="flex-1 overflow-y-auto px-3 py-3 md:px-6 md:py-5 phl:px-3 phl:py-2">
+        {error && (
+          <div className="mx-auto mt-6 max-w-sm rounded-[1rem] border border-[#d49262]/30 bg-[#1c1412]/70 px-5 py-4 text-center text-sm text-[#e6b08f]">{error}</div>
+        )}
+        {!error && loaded && lines.length === 0 && (
+          <div className="mx-auto mt-10 flex max-w-xs flex-col items-center text-center phl:mt-4">
+            <Face person={{ alias, photo }} size="h-16 w-16 phl:h-12 phl:w-12" />
+            <p className="mt-3 font-sway text-[1.4rem] text-[#f3ebe3]">{alias}</p>
+            <p className="mt-1.5 text-[0.82rem] leading-relaxed text-white/50">
+              {canReply ? 'Empieza con un saludo corto y respetuoso. Todo queda entre ustedes.' : 'Todavía no hay mensajes en esta conversación.'}
+            </p>
+          </div>
+        )}
         {lines.map((line, index) => {
           const mineLine = line.senderId === mine;
           const showSpam = spamNotice && index === lines.length - 1 && mineLine;
+          const prev = lines[index - 1];
+          const next = lines[index + 1];
+          const newDay = !prev || dayKey(prev.at) !== dayKey(line.at);
+          const sameAsPrev = Boolean(prev && !newDay && prev.senderId === line.senderId);
+          const sameAsNext = Boolean(next && dayKey(next.at) === dayKey(line.at) && next.senderId === line.senderId);
+          const corner = mineLine
+            ? `${sameAsPrev ? 'rounded-tr-md' : ''} ${sameAsNext ? 'rounded-br-md' : ''}`
+            : `${sameAsPrev ? 'rounded-tl-md' : ''} ${sameAsNext ? 'rounded-bl-md' : ''}`;
           return (
             <React.Fragment key={line.id}>
-              <div className={`max-w-[82%] rounded-2xl px-3 py-2 text-sm leading-relaxed lg:w-fit lg:min-w-[6rem] lg:max-w-[64%] ${mineLine ? 'sway-clay ml-auto' : 'border border-white/15 bg-black/40'}`}>
+              {newDay && dayLabel(line.at) && (
+                <div className="my-3 flex justify-center first:mt-0 phl:my-2">
+                  <span className="rounded-full border border-white/10 bg-[#12100e]/80 px-3 py-1 text-[0.66rem] tracking-[0.06em] text-white/50">
+                    {dayLabel(line.at)}
+                  </span>
+                </div>
+              )}
+              <div className={sameAsPrev ? 'mt-0.5' : 'mt-2.5'} />
+              <div className={`w-fit min-w-[5.5rem] max-w-[82%] rounded-2xl px-3 py-2 text-sm leading-relaxed lg:max-w-[64%] phl:max-w-[72%] ${corner} ${mineLine ? 'sway-clay ml-auto' : 'border border-white/12 bg-[#1a1614]/85'}`}>
                 <ChatMediaBlock line={line} mine={mineLine} personId={personId} onUpdated={updateLine} />
                 {line.body && (
                   <p className={`break-words whitespace-pre-wrap ${line.media?.length ? 'mt-2' : ''}`}>{line.body}</p>
                 )}
-                <div className="mt-1.5 flex items-center justify-end gap-1">
+                <div className="mt-1 flex items-center justify-end gap-1">
                   {mineLine && line.mediaAcceptance === 'rejected' && <span className="mr-auto text-[10px] text-[#e8eef6]/55">No aceptada</span>}
-                  <DeliveryTicks delivery={line.delivery} mine={mineLine} />
+                  <span className={`text-[10px] tabular-nums ${mineLine ? 'text-white/50' : 'text-white/38'}`}>{clockTime(line.at)}</span>
+                  {mineLine && (
+                    <span className="flex items-center" title={line.deliveryLabel || ''}>
+                      <DeliveryTicks delivery={line.delivery} mine />
+                    </span>
+                  )}
                 </div>
               </div>
               {showSpam && (
@@ -9549,8 +9883,38 @@ function Chat({
         )}
         <div ref={endRef} />
       </div>
-      {!error && (
+      {!error && loaded && !canReply && (
+        <div className="border-t border-white/10 px-4 py-3.5 text-center text-[0.8rem] leading-relaxed text-[#e8eef6]/55 md:px-6 phl:py-2 phl:pb-[max(0.5rem,var(--sab))]">
+          {replyBlocked === 'ghost'
+            ? 'Como fantasma solo recibes la respuesta a «Pedir información». Crea tu cuenta gratis para chatear.'
+            : replyBlocked === 'peer_ghost'
+              ? 'Este perfil es fantasma: no usa el chat interno. Ya recibió tu mensaje predefinido.'
+              : 'No puedes responder en esta conversación.'}
+        </div>
+      )}
+      {!error && canReply && (
         <form className="border-t border-white/10 p-3 md:px-5 md:py-4 phl:px-3 phl:pt-2 phl:pb-[max(0.5rem,var(--sab))]" onSubmit={(event) => { event.preventDefault(); void send(); }}>
+          {showQuickReplies && !text && !emojiOpen && draftMedia.length === 0 && (
+            <div className="-mx-1 mb-2 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]">
+              {quickReplies.map((reply, index) => (
+                <button
+                  key={`${index}-${reply.slice(0, 12)}`}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setText(reply.slice(0, 280));
+                    requestAnimationFrame(() => textRef.current?.focus());
+                  }}
+                  title={reply}
+                  className={`h-8 max-w-[16rem] shrink-0 truncate rounded-[0.5rem] border px-3 text-[0.74rem] disabled:opacity-50 phl:h-7 ${
+                    index === 0 && hasInfoReply ? 'border-[#C17A4A]/60 bg-[#C17A4A]/12 text-[#f3d2b6]' : 'border-white/14 bg-black/30 text-[#e8eef6]/72 hover:border-[#C17A4A]/40'
+                  }`}
+                >
+                  {index === 0 && hasInfoReply ? `Mi mensaje: ${reply}` : reply}
+                </button>
+              ))}
+            </div>
+          )}
           {draftMedia.length > 0 && (
             <div className="mb-2 flex gap-2 overflow-x-auto pb-1">
               {draftMedia.map((item, index) => (
@@ -9638,35 +10002,21 @@ function Chat({
           </div>
           {note && <p className="mt-2 text-[12px] text-[#a8c0e0]/85">{note}</p>}
           {muted && !note && <p className="mt-2 text-[12px] text-white/40">Envío en pausa un momento para cuidar la conversación.</p>}
+          {text.length > 220 && <p className="mt-1 text-right text-[11px] tabular-nums text-white/40">{text.length}/280</p>}
         </form>
       )}
       {menuOpen && (
-        <SafetySheet
+        <SafetyActionSheet
           title={alias || 'Conversación'}
-          note={menuNote}
-          busy={menuBusy}
+          subtitle={status || 'Conversación'}
+          photo={photo}
+          items={chatMenuItems}
+          onReport={(reason) => swayApi.reportChat(personId, reason).then(() => undefined)}
+          onBlock={async () => {
+            await swayApi.blockUser(personId);
+            leave();
+          }}
           onClose={() => setMenuOpen(false)}
-          items={[
-            {
-              label: threadMuted ? 'Quitar silencio' : 'Silenciar conversación',
-              onClick: () => void runChatMenu('mute'),
-            },
-            {
-              label: 'Bloquear',
-              tone: 'danger',
-              onClick: () => void runChatMenu('block'),
-            },
-            {
-              label: 'Denunciar conversación',
-              tone: 'danger',
-              onClick: () => void runChatMenu('report'),
-            },
-            {
-              label: 'Eliminar conversación',
-              tone: 'danger',
-              onClick: () => void runChatMenu('delete'),
-            },
-          ]}
         />
       )}
     </div>
@@ -10827,183 +11177,6 @@ function AdaptiveFlow({ type, onDone }: { type: ProfilePick; onDone: (profile: S
   );
 }
 
-function Inbox({
-  onOpen,
-  onNotify,
-  noticeUnread = 0,
-  activeId = null,
-}: {
-  onOpen: (id: number) => void;
-  onNotify?: () => void;
-  noticeUnread?: number;
-  activeId?: number | null;
-}) {
-  const [threads, setThreads] = useState<SwayInboxThread[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [menuThread, setMenuThread] = useState<SwayInboxThread | null>(null);
-  const [menuNote, setMenuNote] = useState('');
-  const [menuBusy, setMenuBusy] = useState(false);
-  const reload = () => {
-    setLoading(true);
-    swayApi.inbox()
-      .then((data) => setThreads(data.threads || []))
-      .catch(() => setThreads([]))
-      .finally(() => setLoading(false));
-  };
-  useEffect(() => { reload(); }, []);
-  const runInboxMenu = async (action: 'mute' | 'block' | 'report' | 'delete') => {
-    if (!menuThread || menuBusy) return;
-    const id = menuThread.id;
-    setMenuBusy(true);
-    setMenuNote('');
-    try {
-      if (action === 'mute') {
-        const next = !menuThread.muted;
-        await swayApi.muteChat(id, next);
-        setThreads((prev) => prev.map((item) => (item.id === id ? { ...item, muted: next, unread: next ? false : item.unread } : item)));
-        setMenuThread((prev) => (prev ? { ...prev, muted: next } : prev));
-        setMenuNote(next ? 'Conversación silenciada.' : 'Silencio quitado.');
-        return;
-      }
-      if (action === 'report') {
-        await swayApi.reportChat(id);
-        setMenuNote('Denuncia enviada.');
-        return;
-      }
-      if (action === 'block') {
-        await swayApi.blockUser(id);
-        setThreads((prev) => prev.filter((item) => item.id !== id));
-        setMenuThread(null);
-        return;
-      }
-      await swayApi.deleteChat(id);
-      setThreads((prev) => prev.filter((item) => item.id !== id));
-      setMenuThread(null);
-    } catch (err) {
-      setMenuNote(err instanceof Error ? err.message : 'No se pudo completar.');
-    } finally {
-      setMenuBusy(false);
-    }
-  };
-  return (
-    <div className="px-5 pb-28 pt-6 md:pb-12 lg:pt-8 phl:px-3 phl:pb-6 phl:pt-3">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-[0.68rem] tracking-[0.14em] text-[#C17A4A]/70 phl:hidden">CONVERSACIONES</p>
-          <h1 className="mt-2 font-sway text-[2.55rem] leading-none tracking-[0.02em] text-[#e8eef6] phl:mt-1 phl:text-[1.7rem]">Mensajes</h1>
-          <p className="mt-2 text-sm text-[#e8eef6]/48 phl:hidden">Solo chats. Las alertas viven en Notificaciones.</p>
-        </div>
-        {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
-      </div>
-      <div className="mt-6 space-y-2.5 phl:mt-3 phl:space-y-2">
-        {loading && <p className="text-sm text-[#e8eef6]/42">Cargando.</p>}
-        {!loading && threads.length === 0 && (
-          <div className="sway-card rounded-[1.2rem] px-5 py-9 text-center">
-            <p className="font-sway text-[1.65rem] leading-snug text-[#e8eef6]/88">Sin conversaciones</p>
-            <p className="mt-2 text-sm leading-relaxed text-[#e8eef6]/48">Cuando alguien te escriba, el hilo aparece aquí.</p>
-          </div>
-        )}
-        {threads.map((thread) => (
-          <div
-            key={thread.id}
-            className={`sway-card flex w-full items-center gap-3.5 rounded-[1.15rem] px-3.5 py-3.5 transition-colors phl:gap-2.5 phl:rounded-[0.9rem] phl:px-2.5 phl:py-2 ${
-              activeId === thread.id ? 'border-[#C17A4A]/70 bg-[#2a1e18]/90 shadow-[0_0_0_1px_rgba(193,122,74,0.25)]' : 'md:hover:border-[#C17A4A]/40'
-            }`}
-          >
-            <button
-              type="button"
-              onClick={() => {
-                setMenuNote('');
-                setMenuThread(thread);
-              }}
-              className="shrink-0"
-              aria-label={`Opciones de ${thread.alias}`}
-            >
-              <Face person={thread} size="h-12 w-12 phl:h-10 phl:w-10" />
-            </button>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-baseline justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuNote('');
-                    setMenuThread(thread);
-                  }}
-                  className="inline-flex min-w-0 items-center gap-1.5 text-left font-sway text-[1.2rem] leading-none text-[#e8eef6]"
-                >
-                  <span className="truncate">{thread.alias}</span>
-                  {thread.online && (
-                    <span className="inline-flex shrink-0 items-center gap-1 font-sans text-[0.6rem] tracking-[0.04em] text-[#9fe3b8]" title="En línea">
-                      <span className="h-2 w-2 rounded-full bg-[#3ddc84]" aria-hidden />
-                      En línea
-                    </span>
-                  )}
-                  {thread.muted ? <span className="shrink-0 text-[0.62rem] tracking-[0.04em] text-[#e8eef6]/40">Silenciada</span> : null}
-                </button>
-                {thread.unread && <span className="h-2 w-2 shrink-0 rounded-full bg-[#C17A4A]" />}
-              </div>
-              <button
-                type="button"
-                onClick={() => onOpen(thread.id)}
-                className="mt-1.5 block w-full truncate text-left text-sm text-[#e8eef6]/55"
-              >
-                {thread.preview}
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
-      {menuThread && (
-        <SafetySheet
-          title={menuThread.alias}
-          note={menuNote}
-          busy={menuBusy}
-          onClose={() => setMenuThread(null)}
-          items={[
-            {
-              label: menuThread.muted ? 'Quitar silencio' : 'Silenciar conversación',
-              onClick: () => void runInboxMenu('mute'),
-            },
-            {
-              label: 'Bloquear',
-              tone: 'danger',
-              onClick: () => void runInboxMenu('block'),
-            },
-            {
-              label: 'Denunciar conversación',
-              tone: 'danger',
-              onClick: () => void runInboxMenu('report'),
-            },
-            {
-              label: 'Eliminar conversación',
-              tone: 'danger',
-              onClick: () => void runInboxMenu('delete'),
-            },
-          ]}
-        />
-      )}
-    </div>
-  );
-}
-
-function noticeWhen(at?: string) {
-  if (!at) return '';
-  const ms = Date.parse(at);
-  if (Number.isNaN(ms)) return '';
-  const mins = Math.max(0, Math.round((Date.now() - ms) / 60000));
-  if (mins < 1) return 'Ahora';
-  if (mins < 60) return `hace ${mins} min`;
-  const hrs = Math.round(mins / 60);
-  if (hrs < 24) return `hace ${hrs} h`;
-  const days = Math.round(hrs / 24);
-  if (days < 7) return `hace ${days} d`;
-  try {
-    return new Date(ms).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
-  } catch {
-    return '';
-  }
-}
-
 const NOTIFY_PREF_KEY = 'sway_notify_on';
 
 function loadNotifyPref() {
@@ -11587,170 +11760,6 @@ function SettingsScreen({
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-function Notices({
-  onClose,
-  onOpen,
-  onChat,
-  onChanged,
-  onUnread,
-}: {
-  onClose: () => void;
-  onOpen?: (id: number) => void;
-  /** Compra de contenido: la modelo abre el chat con quien compró. */
-  onChat?: (id: number) => void;
-  onChanged?: () => void;
-  onUnread?: (count: number) => void;
-}) {
-  type NoticeTab = 'all' | 'connect' | 'message';
-  const [tab, setTab] = useState<NoticeTab>('all');
-  const [items, setItems] = useState<{ id: string; fromId?: number; alias: string; photo: string; text: string; at?: string; affinity?: number | null; kind?: string }[]>([]);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const reload = async () => {
-    try {
-      const data = await swayApi.notices();
-      setItems(data.notices);
-      onUnread?.(Math.max(0, Number(data.unread) || 0));
-      const ids = data.notices.map((item) => item.id);
-      if (ids.length > 0) {
-        await swayApi.readNotices(ids);
-        onUnread?.(0);
-      }
-    } catch {
-      setItems([]);
-    }
-  };
-  useEffect(() => { void reload(); }, []);
-  const respond = async (fromId: number, noticeId: string, action: 'accept' | 'reject') => {
-    if (busyId) return;
-    setBusyId(noticeId);
-    try {
-      if (action === 'accept') await swayApi.acceptConnect(fromId);
-      else await swayApi.rejectConnect(fromId);
-      await reload();
-      onChanged?.();
-    } catch {
-      /* keep list */
-    } finally {
-      setBusyId(null);
-    }
-  };
-  const openProfile = (fromId?: number) => {
-    if (fromId == null || !onOpen) return;
-    onOpen(fromId);
-  };
-  const visible = items.filter((item) => {
-    if (tab === 'connect') return item.kind === 'connect';
-    if (tab === 'message') return item.kind === 'message';
-    return true;
-  });
-  const emptyLabel =
-    tab === 'connect'
-      ? 'No tienes notificaciones de conexiones'
-      : tab === 'message'
-        ? 'No tienes notificaciones de mensajes'
-        : 'Todavía no llega nada.';
-  const isPendingConnect = (item: { kind?: string; text: string; id: string }) =>
-    item.kind === 'connect' && item.id.startsWith('c') && !item.id.startsWith('ca') && /quiere conectar/i.test(item.text);
-  return (
-    <div className="sway-panel-sheet fixed inset-0 z-50 mx-auto flex max-w-md flex-col sway-notices-backdrop text-[#e8eef6]">
-      <div className="flex items-center justify-between px-5 pt-5 md:px-7 md:pt-7 phl:pt-3">
-        <div>
-          <h2 className="font-sway text-[2.4rem] leading-none tracking-[0.02em] text-[#e8eef6] phl:text-[1.7rem]">Notificaciones</h2>
-          <p className="mt-2 text-sm text-[#e8eef6]/48 phl:hidden">Alertas de la sala. Los chats están en Mensajes.</p>
-        </div>
-        <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2"><X className="h-4 w-4" /></button>
-      </div>
-      <div className="mt-4 flex gap-2 px-5">
-        {([
-          { id: 'all' as const, label: 'Todas' },
-          { id: 'connect' as const, label: 'Conexiones' },
-          { id: 'message' as const, label: 'Mensajes' },
-        ]).map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setTab(item.id)}
-            className={`sway-select min-h-[2.4rem] flex-1 rounded-full px-2 py-1.5 font-sway text-[0.92rem] tracking-[0.03em] ${
-              tab === item.id ? 'sway-select-on' : 'border-[#8aa0bc]/18'
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-      <div className="mt-4 space-y-3 overflow-y-auto px-5 pb-10">
-        {visible.length === 0 && (
-          <p className="sway-card rounded-[1.1rem] px-5 py-10 text-center text-sm text-[#e8eef6]/48">{emptyLabel}</p>
-        )}
-        {visible.map((item) => (
-          <article key={item.id} className={`sway-card flex gap-3.5 rounded-[1.15rem] px-3.5 py-3.5 ${item.kind === 'connect' || item.kind === 'purchase' ? 'ring-1 ring-[#C17A4A]/28' : ''}`}>
-            <button
-              type="button"
-              disabled={item.fromId == null}
-              onClick={() => openProfile(item.fromId)}
-              className="shrink-0 disabled:opacity-100"
-              aria-label={`Abrir perfil de ${item.alias}`}
-            >
-              <Face person={item} size="h-12 w-12" />
-            </button>
-            <div className="min-w-0 flex-1 pt-0.5">
-              <div className="flex items-baseline justify-between gap-2">
-                <button
-                  type="button"
-                  disabled={item.fromId == null}
-                  onClick={() => openProfile(item.fromId)}
-                  className="min-w-0 truncate text-left font-sway text-[1.2rem] leading-none text-[#e8eef6] disabled:opacity-100"
-                >
-                  {item.alias}
-                </button>
-                <div className="flex shrink-0 items-baseline gap-2">
-                  {affinityPct(item.affinity) !== null && (affinityPct(item.affinity) as number) >= AFFINITY_HIGH && (
-                    <span className="sway-affinity text-[1.05rem] leading-none">{affinityPct(item.affinity)}%</span>
-                  )}
-                  {noticeWhen(item.at) && (
-                    <span className="text-[0.68rem] tracking-[0.02em] text-[#e8eef6]/42">{noticeWhen(item.at)}</span>
-                  )}
-                </div>
-              </div>
-              <p className={`mt-1.5 text-sm leading-snug ${item.kind === 'connect' ? 'text-[#9bb6e8]/90' : 'text-[#e8eef6]/62'}`}>{item.text}</p>
-              {isPendingConnect(item) && item.fromId != null && (
-                <div className="mt-3 flex gap-2">
-                  <button
-                    type="button"
-                    disabled={busyId === item.id}
-                    onClick={() => void respond(item.fromId!, item.id, 'accept')}
-                    className="h-9 flex-1 rounded-xl border border-[#6a9e7a]/70 bg-[#1a2a1e]/55 text-[0.78rem] tracking-[0.04em] text-[#a8d4b4] disabled:opacity-50"
-                  >
-                    Aceptar
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busyId === item.id}
-                    onClick={() => void respond(item.fromId!, item.id, 'reject')}
-                    className="h-9 flex-1 rounded-xl border border-[#d49262]/55 bg-[#1c1816]/45 text-[0.78rem] tracking-[0.04em] text-[#a8c0e0] disabled:opacity-50"
-                  >
-                    Rechazar
-                  </button>
-                </div>
-              )}
-              {item.kind === 'purchase' && item.fromId != null && onChat && (
-                <button
-                  type="button"
-                  onClick={() => onChat(item.fromId!)}
-                  className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-[0.6rem] border border-[#C17A4A]/55 px-3 text-[0.78rem] text-[#f0c9a6]"
-                >
-                  <MessageCircle className="h-3.5 w-3.5" strokeWidth={1.8} />
-                  Escribirle
-                </button>
-              )}
-            </div>
-          </article>
-        ))}
-      </div>
     </div>
   );
 }

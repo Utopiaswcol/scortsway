@@ -1,5 +1,16 @@
 import React, { useState } from 'react';
+import { Star } from 'lucide-react';
 import {
+  ATTRIBUTE_KEYS,
+  ATTRIBUTE_LABELS,
+  MAX_FEATURED_ATTRS,
+  SERVICE_PLACES,
+  SERVICE_PLACE_LABELS,
+  attributeOptionsFor,
+  normalizeFeaturedAttrs,
+  type AttributeKey,
+  type ModelAttributes,
+  type ServicePlace,
   MAX_SERVICE_TAGS,
   MODEL_TYPES,
   PRIMARY_SERVICES,
@@ -118,6 +129,121 @@ export function ModelExtraServicesPicker({
       </div>
       <p className={`mt-1.5 text-[0.68rem] text-[#e8eef6]/40 ${centered ? 'text-center' : ''}`}>
         Opcional · {value.length} {value.length === 1 ? 'secundario' : 'secundarios'} · solo se ven en tu perfil
+      </p>
+    </div>
+  );
+}
+
+/** Lugar de servicio: varios a la vez, independiente de los tags. */
+export function ServicePlacesPicker({ value, onChange, centered = false }: { value: ServicePlace[]; onChange: (next: ServicePlace[]) => void; centered?: boolean }) {
+  const toggle = (place: ServicePlace) => {
+    const next = value.includes(place) ? value.filter((item) => item !== place) : [...value, place];
+    onChange(SERVICE_PLACES.filter((item) => next.includes(item)));
+  };
+  return (
+    <div className="w-full">
+      <div className={`flex flex-wrap gap-2 ${centered ? 'justify-center' : ''}`}>
+        {SERVICE_PLACES.map((place) => (
+          <button key={place} type="button" aria-pressed={value.includes(place)} onClick={() => toggle(place)} className={`sway-chip ${value.includes(place) ? 'sway-chip-on' : ''}`}>
+            {value.includes(place) ? '✓ ' : ''}
+            {SERVICE_PLACE_LABELS[place]}
+          </button>
+        ))}
+      </div>
+      <p className={`mt-1.5 text-[0.68rem] text-[#e8eef6]/40 ${centered ? 'text-center' : ''}`}>
+        {value.length === 0 ? 'Sin elegir: tu perfil dirá «A consultar».' : 'Puedes marcar varios · se ve en tu tarjeta y en tu perfil'}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Mis atributos: una opción por atributo (tocar la marcada la quita). Con onFeaturedChange, la estrella de cada
+ * atributo elegido lo muestra en la tarjeta de Explorar (máx. MAX_FEATURED_ATTRS).
+ */
+export function ModelAttributesFields({
+  value,
+  onChange,
+  gender,
+  featured = [],
+  onFeaturedChange,
+  centered = false,
+}: {
+  value: ModelAttributes;
+  onChange: (next: ModelAttributes) => void;
+  gender: 'f' | 'm';
+  featured?: AttributeKey[];
+  onFeaturedChange?: (next: AttributeKey[]) => void;
+  centered?: boolean;
+}) {
+  const shown = normalizeFeaturedAttrs(featured, value);
+  const full = shown.length >= MAX_FEATURED_ATTRS;
+  const pick = (key: AttributeKey, id: string) => {
+    const next = { ...value };
+    if (next[key] === id) delete next[key];
+    else next[key] = id;
+    onChange(next);
+    if (onFeaturedChange && !next[key] && shown.includes(key)) onFeaturedChange(shown.filter((item) => item !== key));
+  };
+  const toggleFeatured = (key: AttributeKey) => {
+    if (!onFeaturedChange) return;
+    onFeaturedChange(shown.includes(key) ? shown.filter((item) => item !== key) : normalizeFeaturedAttrs([...shown, key], value));
+  };
+  return (
+    <div className="w-full space-y-3">
+      {onFeaturedChange && (
+        <p className={`flex items-center gap-1.5 rounded-[0.45rem] border border-[#b0947a]/20 bg-[#16120f]/70 px-2.5 py-1.5 text-[0.7rem] leading-snug text-[#e8eef6]/60 ${centered ? 'justify-center text-center' : ''}`}>
+          <Star className="h-3.5 w-3.5 shrink-0 text-[#C17A4A]" strokeWidth={1.8} aria-hidden />
+          <span>
+            Mostrar en tu tarjeta (máx. {MAX_FEATURED_ATTRS}): toca la estrella de un atributo elegido ·{' '}
+            <span className={full ? 'text-[#9fe3b8]/85' : 'text-[#f0c9a6]'}>{shown.length}/{MAX_FEATURED_ATTRS}</span>
+          </span>
+        </p>
+      )}
+      {ATTRIBUTE_KEYS.map((key) => {
+        const on = shown.includes(key);
+        const canFeature = Boolean(value[key]) && (on || !full);
+        return (
+          <div key={key}>
+            <div className={`mb-1.5 flex items-center gap-2 ${centered ? 'justify-center' : 'justify-between'}`}>
+              <p className="text-[0.66rem] tracking-[0.14em] text-[#d8c4a8]/70">{ATTRIBUTE_LABELS[key].toUpperCase()}</p>
+              {onFeaturedChange && value[key] && (
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  disabled={!canFeature}
+                  onClick={() => toggleFeatured(key)}
+                  title={canFeature ? undefined : `Ya destacas ${MAX_FEATURED_ATTRS}: quita uno para cambiarlo`}
+                  className={`inline-flex items-center gap-1 rounded-[0.35rem] border px-1.5 py-0.5 text-[0.64rem] transition-colors disabled:opacity-35 ${
+                    on ? 'border-[#C17A4A]/70 bg-[#C17A4A]/18 text-[#f0c9a6]' : 'border-[#b0947a]/25 text-[#e8eef6]/55'
+                  }`}
+                >
+                  <Star className="h-3 w-3" strokeWidth={1.8} fill={on ? 'currentColor' : 'none'} aria-hidden />
+                  {on ? 'En tu tarjeta' : 'Destacar'}
+                </button>
+              )}
+            </div>
+            <div className={`flex flex-wrap gap-1.5 ${centered ? 'justify-center' : ''}`} role="group" aria-label={ATTRIBUTE_LABELS[key]}>
+              {attributeOptionsFor(key, gender).map((option) => {
+                const picked = value[key] === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    aria-pressed={picked}
+                    onClick={() => pick(key, option.id)}
+                    className={`sway-chip px-2.5 py-1 text-[0.76rem] ${picked ? 'sway-chip-on' : ''}`}
+                  >
+                    {(gender === 'm' && option.m) || option.f}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+      <p className={`text-[0.68rem] text-[#e8eef6]/40 ${centered ? 'text-center' : ''}`}>
+        Todo es opcional · toca una opción marcada para quitarla · se usan en los filtros de Explorar
       </p>
     </div>
   );

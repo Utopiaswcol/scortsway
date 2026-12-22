@@ -18,12 +18,12 @@ export function QuitSignupControl({ onConfirm }: { onConfirm: () => void }) {
 
       {open && (
         <div
-          className="fixed inset-0 z-50 mx-auto flex max-w-md items-end bg-[#0c0c0c]/55 px-5 pb-10 backdrop-blur-[3px] sm:items-center sm:pb-0"
+          className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-[#0c0c0c]/55 px-5 pb-10 backdrop-blur-[3px] sm:items-center sm:py-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="quit-signup-title"
         >
-          <div className="sway-card w-full rounded-[1.2rem] px-5 py-6 text-center">
+          <div className="sway-card w-full max-w-md rounded-[1.2rem] px-5 py-6 text-center">
             <p id="quit-signup-title" className="font-sway text-[1.65rem] leading-snug text-[#e8eef6]">
               ¿Salir del registro?
             </p>

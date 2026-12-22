@@ -5,8 +5,8 @@ import { formatPlace, searchColombiaPlaces } from '../sway/colombiaPlaces';
 import { validateNick } from '../sway/nickRules';
 import { passwordStrength, validatePassword } from '../sway/passwordRules';
 import type { ProfilePick } from '../sway/questions';
-import { MAX_SERVICE_TAGS, mainServicesReady } from '../sway/services';
-import { ModelListingFields, ModelServicesPicker, listingPayload, type ModelListingValue } from './ModelListingFields';
+import { MAX_SERVICE_TAGS, attributeGender, mainServicesReady, type ModelAttributes, type ServicePlace } from '../sway/services';
+import { ModelAttributesFields, ModelListingFields, ModelServicesPicker, ServicePlacesPicker, listingPayload, type ModelListingValue } from './ModelListingFields';
 import { QuitSignupControl } from './QuitSignupControl';
 
 const AGE_BANDS = [
@@ -231,6 +231,9 @@ export function SwayIdentity({
   const [partnerAgeBand, setPartnerAgeBand] = useState<AgeBandId | ''>('');
   const [coupleComposition, setCoupleComposition] = useState<CoupleCompositionId | ''>('');
   const [services, setServices] = useState<string[]>([]);
+  const [places, setPlaces] = useState<ServicePlace[]>([]);
+  const [attributes, setAttributes] = useState<ModelAttributes>({});
+  const [attributesOpen, setAttributesOpen] = useState(false);
   const [listing, setListing] = useState<ModelListingValue>(() => ({
     modelType: profileType === 'hombre' ? 'hombre' : profileType === 'pareja' ? 'pareja' : 'chica',
     rateMin: '',
@@ -369,6 +372,8 @@ export function SwayIdentity({
         profileType,
         profileKind: 'modelo',
         services,
+        places,
+        attributes,
         ...listingPayload(listing),
         answers,
       }));
@@ -553,7 +558,26 @@ export function SwayIdentity({
             <p className="mt-1 text-center text-[0.68rem] text-[#e8eef6]/38">Los secundarios los agregas luego desde tu perfil.</p>
             <Guide show={Boolean(invite(soft.services))}>{invite(soft.services)}</Guide>
             <div className="mt-5">
+              <p className="mb-2 text-center text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">LUGAR DE SERVICIO</p>
+              <ServicePlacesPicker value={places} onChange={setPlaces} centered />
+            </div>
+            <div className="mt-5">
               <ModelListingFields value={listing} onChange={setListing} centered />
+            </div>
+            <div className="mt-5">
+              <button
+                type="button"
+                aria-expanded={attributesOpen}
+                onClick={() => setAttributesOpen((open) => !open)}
+                className={`sway-chip mx-auto flex items-center gap-1.5 ${attributesOpen || Object.keys(attributes).length > 0 ? 'sway-chip-on' : ''}`}
+              >
+                Mis atributos · opcional{Object.keys(attributes).length > 0 ? ` · ${Object.keys(attributes).length}` : ''} {attributesOpen ? '▴' : '▾'}
+              </button>
+              {attributesOpen && (
+                <div className="mt-3">
+                  <ModelAttributesFields value={attributes} onChange={setAttributes} gender={attributeGender(listing.modelType)} centered />
+                </div>
+              )}
             </div>
           </div>
         )}

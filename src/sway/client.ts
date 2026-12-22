@@ -1,4 +1,4 @@
-import type { ModelSchedule } from './services';
+import type { AttributeKey, ModelAttributes, ModelSchedule, ServicePlace } from './services';
 
 export type SwayProfileType = 'hombre' | 'mujer' | 'pareja' | '';
 
@@ -18,6 +18,12 @@ export interface SwayPerson {
   services: string[];
   /** Secondary tags: profile only, never on the Explorar card. */
   servicesExtra?: string[];
+  /** Lugar de servicio (campo propio, varios). */
+  places?: ServicePlace[];
+  /** Atributos físicos, una opción por atributo. */
+  attributes?: ModelAttributes;
+  /** Hasta 2 atributos destacados en la tarjeta de Explorar. */
+  featuredAttrs?: AttributeKey[];
   schedule?: ModelSchedule | null;
   userLevel: string;
   /** Usuario: Fantasma / Registrado / Caballero (Oro, Platino, Diamante por tokens). Null en modelos. */
@@ -130,6 +136,8 @@ export interface SwayPerson {
   isFan?: boolean;
   fanExpiresAt?: string | null;
   hasFanContent?: boolean;
+  /** Creator has Solo Fans or Exclusivo posts: shows «Venta de contenido» next to her name. */
+  sellsContent?: boolean;
   tokenBalance?: number;
   earnedTokens?: number;
   earnedUsd?: number;
@@ -331,6 +339,36 @@ export interface SwayInboxThread {
   muted?: boolean;
   online?: boolean;
   affinity: number | null;
+  unreadCount?: number;
+  pinned?: boolean;
+  lastFromMe?: boolean;
+  lastDelivery?: SwayDelivery;
+  /** Hubo «Pedir información» en este hilo. */
+  infoRequest?: boolean;
+  peerGhost?: boolean;
+  peerKind?: SwayProfileKind;
+}
+
+export type SwayNoticeCategory = 'likes' | 'comments' | 'followers' | 'fans' | 'money' | 'verification' | 'info' | 'system' | 'message';
+
+export interface SwayNotice {
+  id: string;
+  kind: string;
+  category: SwayNoticeCategory;
+  fromId?: number;
+  alias: string;
+  photo: string;
+  /** Parte en negrita: «Ana» o «Ana y 3 más». */
+  lead: string;
+  text: string;
+  detail: string;
+  at: string;
+  affinity: number | null;
+  actors: { id: number; alias: string; photo: string }[];
+  count: number;
+  target: { type: 'post' | 'profile' | 'chat' | 'verify'; id?: number } | null;
+  action: '' | 'connect' | 'write';
+  read: boolean;
 }
 
 export interface SwaySession {
@@ -445,7 +483,7 @@ export const swayApi = {
     call<{ profile: SwayPerson }>('/api/sway/bio', { method: 'POST', body: JSON.stringify({ bio }) }),
   savePhoto: (photo: string) =>
     call<{ profile: SwayPerson }>('/api/sway/photo', { method: 'POST', body: JSON.stringify({ photo }) }),
-  saveListing: (body: { modelType?: SwayModelType; services?: string[]; servicesExtra?: string[]; schedule?: ModelSchedule; rateMin?: number; rateMax?: number; rateOnRequest?: boolean; whatsapp?: string; autoReply?: string }) =>
+  saveListing: (body: { modelType?: SwayModelType; services?: string[]; servicesExtra?: string[]; places?: ServicePlace[]; attributes?: ModelAttributes; featuredAttrs?: AttributeKey[]; schedule?: ModelSchedule; rateMin?: number; rateMax?: number; rateOnRequest?: boolean; whatsapp?: string; autoReply?: string }) =>
     call<{ profile: SwayPerson }>('/api/sway/listing', { method: 'POST', body: JSON.stringify(body) }),
   stats: () => call<SwayStats>('/api/sway/stats'),
   setStatus: (body: { online?: boolean; available?: boolean }) =>
@@ -518,7 +556,7 @@ export const swayApi = {
     seekAgeMax: number;
   }) =>
     call<{ profile: SwayPerson }>('/api/sway/prefs', { method: 'POST', body: JSON.stringify(body) }),
-  people: (query: { city?: string; role?: string; near?: { lat: number; lng: number } | null; verified?: boolean; style?: string; band?: string; usePrefs?: boolean; kind?: SwayProfileKind | 'all'; services?: string[]; lugar?: string[]; ageMin?: number; ageMax?: number; explore?: boolean; tipo?: SwayModelType | ''; tipos?: SwayModelType[] }, mode?: 'user' | 'super') => {
+  people: (query: { city?: string; role?: string; near?: { lat: number; lng: number } | null; verified?: boolean; style?: string; band?: string; usePrefs?: boolean; kind?: SwayProfileKind | 'all'; services?: string[]; lugar?: string[]; attrs?: Partial<Record<AttributeKey, string[]>>; ageMin?: number; ageMax?: number; explore?: boolean; tipo?: SwayModelType | ''; tipos?: SwayModelType[] }, mode?: 'user' | 'super') => {
     const params = new URLSearchParams();
     if (query.city) params.set('city', query.city);
     if (query.role) params.set('role', query.role);
@@ -539,6 +577,9 @@ export const swayApi = {
     if (query.tipos?.length) params.set('tipo', query.tipos.join(','));
     else if (query.tipo) params.set('tipo', query.tipo);
     if (query.lugar?.length) params.set('lugar', query.lugar.join(','));
+    for (const [key, ids] of Object.entries(query.attrs || {})) {
+      if (ids?.length) params.set(key, ids.join(','));
+    }
     return call<{ people: SwayPerson[] }>(`/api/sway/people?${params}`, {}, mode);
   },
   profile: (id: number) => call<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; saved: SwayPost[]; chatOpen: boolean; viewer?: SwayPerson }>(`/api/sway/profiles/${id}`),
@@ -586,7 +627,7 @@ export const swayApi = {
       `/api/sway/events/${id}/ask`,
       { method: 'POST' }
     ),
-  inbox: () => call<{ threads: SwayInboxThread[] }>('/api/sway/inbox'),
+  inbox: () => call<{ threads: SwayInboxThread[]; ghost?: boolean }>('/api/sway/inbox'),
   post: (body: {
     body?: string;
     media?: SwayPostMedia[];
@@ -704,7 +745,18 @@ export const swayApi = {
       muted?: boolean;
       mutedUntil?: string;
       threadMuted?: boolean;
+      pinned?: boolean;
+      peerId?: number;
+      peerKind?: SwayProfileKind;
+      peerGhost?: boolean;
+      canReply?: boolean;
+      replyBlockedReason?: '' | 'ghost' | 'peer_ghost';
     }>(`/api/sway/messages/${id}`),
+  pinChat: (id: number, pinned = true) =>
+    call<{ ok: boolean; pinned: boolean; id: number }>(`/api/sway/chat/${id}/pin`, {
+      method: 'POST',
+      body: JSON.stringify({ pinned }),
+    }),
   send: (id: number, body: string, media: SwayMessageMedia[] = []) =>
     call<{ ok: boolean; message: SwayMessage; spamNotice?: boolean; muted?: boolean }>(
       `/api/sway/messages/${id}`,
@@ -718,22 +770,23 @@ export const swayApi = {
     call<{ ok: boolean; message: SwayMessage }>(`/api/sway/messages/${peerId}/media/${messageId}/reject`, { method: 'POST', body: '{}' }),
   notices: () =>
     call<{
-      notices: {
-        id: string;
-        fromId?: number;
-        alias: string;
-        photo: string;
-        text: string;
-        at: string;
-        affinity?: number | null;
-        kind?: string;
-      }[];
+      notices: SwayNotice[];
       unread: number;
+      counts?: { all: number; interactions: number; messages: number };
+      mutedCount?: number;
     }>('/api/sway/notices'),
   readNotices: (ids: string[]) =>
     call<{ ok: boolean }>('/api/sway/notices/read', {
       method: 'POST',
       body: JSON.stringify({ ids }),
+    }),
+  hideNotice: (id: string) =>
+    call<{ ok: boolean; id: string }>('/api/sway/notices/hide', { method: 'POST', body: JSON.stringify({ id }) }),
+  noticeMutes: () => call<{ muted: { id: number; alias: string; photo: string }[] }>('/api/sway/notices/mutes'),
+  muteNotices: (id: number, muted = true) =>
+    call<{ ok: boolean; muted: boolean; id: number }>(`/api/sway/notices/mute/${id}`, {
+      method: 'POST',
+      body: JSON.stringify({ muted }),
     }),
   strip: () => call<{ people: SwayPerson[] }>('/api/sway/strip')
 };

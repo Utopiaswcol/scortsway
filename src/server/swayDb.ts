@@ -9,7 +9,7 @@ import { applyAdaptive, normalizeAdaptive, phrasesFrom, type AdaptiveAnswers } f
 import { cityName, sameCity } from '../sway/cityName';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
-import { DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_PRICE_COP, MODEL_TYPES, PLACE_SERVICES, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, defaultServicesFor, isSecondaryService, memberBadgeFor, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseLiveLinks, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, whatsappVisibleTo, type EducationArea, type MemberBadge, type ModelService, type ModelType, type ProfileKind, type UserLevel } from '../sway/services';
+import { DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_PRICE_COP, MODEL_TYPES, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, attributesOf, defaultServicesFor, demoAttributesFor, demoPlacesFor, hasLegacyServiceTags, isSecondaryService, memberBadgeFor, normalizeFeaturedAttrs, parseAttributeFilter, parseAttributes, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseLiveLinks, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, whatsappVisibleTo, type AttributeKey, type EducationArea, type MemberBadge, type ModelAttributes, type ModelService, type ModelType, type ProfileKind, type ServicePlace, type UserLevel } from '../sway/services';
 import { enrichTestAccount, furnishDemoProfiles } from './demoSeed';
 import { sendRecoveryEmail } from './swayMail';
 import {
@@ -97,6 +97,9 @@ interface ProfileRow {
   whatsapp_code_expires?: string;
   live_links?: string;
   services_extra?: string;
+  service_places?: string;
+  attributes?: string;
+  featured_attrs?: string;
   schedule?: string;
   intro_video_at?: string;
   geo_lat?: number | null;
@@ -377,8 +380,46 @@ function db() {
   topUpDemoTags();
   seedDemoLiveLinks();
   seedDemoZones();
+  seedDemoAttributes();
+  seedShowcaseDemo();
   seedEducation();
   return database;
+}
+
+/**
+ * Demo accounts only, once: a handful of creators (one or two per type) get everything switched on so the app
+ * can be shown working end to end — Destacada, Disponible, mensaje predefinido and content for sale
+ * (one Solo Fans post and one Exclusivo post), which makes «Venta de contenido» show on their card.
+ */
+const SHOWCASE_TYPES = ['chica', 'chica', 'trans', 'pareja', 'hombre', 'chica'];
+const SHOWCASE_POSTS = [
+  { visibility: 'fans', body: 'Sesión nueva solo para mis fans. Gracias por estar aquí 💋', price: 0 },
+  { visibility: 'exclusive', body: 'Set exclusivo en alta calidad. Desbloqueo permanente.', price: 60 },
+] as const;
+
+function seedShowcaseDemo() {
+  const pending = db().prepare(`SELECT COUNT(*) AS n FROM profiles WHERE showcase_seeded = 1`).get() as { n: number };
+  if (Number(pending.n) > 0) return;
+  const pickOne = db().prepare(`SELECT p.id, p.alias, p.auto_reply FROM profiles p JOIN users u ON u.id = p.id
+    WHERE p.profile_kind = 'modelo' AND u.email LIKE '%@sway.demo' AND p.model_type = ? AND p.photo != ''
+      AND p.showcase_seeded = 0 AND COALESCE(u.suspended, 0) = 0
+    ORDER BY p.id LIMIT 1`);
+  const stamp = db().prepare(`UPDATE profiles SET showcase_seeded = 1, featured = 1, available = 1, online_toggle = 1,
+    auto_reply = CASE WHEN TRIM(auto_reply) = '' THEN ? ELSE auto_reply END WHERE id = ?`);
+  const hasPost = db().prepare('SELECT 1 AS ok FROM posts WHERE author_id = ? AND visibility = ? LIMIT 1');
+  const insertPost = db().prepare(
+    "INSERT INTO posts (author_id, body, media_url, media_kind, media, visibility, pinned, album, price_tokens) VALUES (?, ?, ?, 'image', ?, ?, 0, 0, ?)"
+  );
+  for (const type of SHOWCASE_TYPES) {
+    const row = pickOne.get(type) as { id: number; alias: string; auto_reply: string } | undefined;
+    if (!row) continue;
+    stamp.run(`Hola, soy ${row.alias}. Gracias por escribirme; te respondo en un rato con disponibilidad y tarifas.`, row.id);
+    SHOWCASE_POSTS.forEach((post, index) => {
+      if (hasPost.get(row.id, post.visibility)) return;
+      const img = `https://picsum.photos/seed/scortsway-showcase-${row.id}-${index}/900/1100`;
+      insertPost.run(row.id, post.body, img, JSON.stringify([{ url: img, kind: 'image' }]), post.visibility, post.price);
+    });
+  }
 }
 
 /** Fichas base de Educación (una por área). INSERT OR IGNORE por slug: no pisa ediciones ni duplica. */
@@ -476,6 +517,43 @@ function seedDemoLiveLinks() {
 }
 
 /**
+ * Tags guardados con nombres viejos («Cena», «Full»…) pasan al nombre actual, y los lugares que estaban como tag
+ * (principal o secundario) pasan a service_places. Solo toca filas que aún tienen valores viejos: idempotente.
+ */
+function migrateLegacyServiceTags() {
+  const rows = db().prepare(`SELECT id, services, services_extra, service_places FROM profiles`).all() as { id: number; services: string; services_extra: string; service_places: string }[];
+  const stamp = db().prepare('UPDATE profiles SET services = ?, services_extra = ?, service_places = ? WHERE id = ?');
+  for (const row of rows) {
+    if (!hasLegacyServiceTags(row.services) && !hasLegacyServiceTags(row.services_extra)) continue;
+    const places = parseServicePlaces([...parseServicePlaces(row.service_places), ...placesFromLegacyTags(row.services, row.services_extra)]);
+    const services = normalizeModelServices(row.services);
+    stamp.run(JSON.stringify(services), JSON.stringify(normalizeExtraServices(row.services_extra, services)), JSON.stringify(places), row.id);
+  }
+}
+
+/**
+ * Demo accounts only, once per profile: sample physical attributes, 0–2 featured on the card and a place of
+ * service when none is set, so the Explorar filters have results. Marked as seeded so clearing them sticks.
+ */
+function seedDemoAttributes() {
+  const demos = db().prepare(`SELECT p.id, p.model_type, p.profile_type, p.attributes, p.service_places FROM profiles p JOIN users u ON u.id = p.id
+    WHERE p.profile_kind = 'modelo' AND u.email LIKE '%@sway.demo' AND p.attributes_seeded = 0`).all() as { id: number; model_type: string; profile_type: string; attributes: string; service_places: string }[];
+  const stamp = db().prepare('UPDATE profiles SET attributes = ?, featured_attrs = ?, service_places = ?, attributes_seeded = 1 WHERE id = ?');
+  for (const row of demos) {
+    const current = attributesOf(row.attributes);
+    const demo = demoAttributesFor(row.id, parseModelType(row.model_type, row.profile_type));
+    const attributes = Object.keys(current).length > 0 ? current : demo.attributes;
+    const places = parseServicePlaces(row.service_places);
+    stamp.run(
+      JSON.stringify(attributes),
+      JSON.stringify(normalizeFeaturedAttrs(demo.featured, attributes)),
+      JSON.stringify(places.length > 0 ? places : demoPlacesFor(row.id)),
+      row.id,
+    );
+  }
+}
+
+/**
  * Demo accounts only: models without 4 suggested main tags get them completed (secondary ones move to
  * secondary), plus secondary tags and a sample schedule. Runs on every boot (fresh databases are seeded after
  * migrate); models already at 4 suggested main tags are untouched.
@@ -511,6 +589,7 @@ function migrate() {
   const names = new Set((db().prepare('PRAGMA table_info(profiles)').all() as { name: string }[]).map((column) => column.name));
   const add = (name: string, ddl: string) => {
     if (!names.has(name)) db().exec(`ALTER TABLE profiles ADD COLUMN ${ddl}`);
+    names.add(name);
   };
   add('bond', "bond TEXT NOT NULL DEFAULT 'social'");
   add('limits', "limits TEXT NOT NULL DEFAULT '[]'");
@@ -584,6 +663,14 @@ function migrate() {
   const legacyVip = db().prepare(`SELECT id FROM profiles WHERE user_level = 'vip'`).all() as { id: number }[];
   for (const row of legacyVip) grantMembership(row.id, MEMBERSHIP_DAYS, 0, 'migracion');
   db().prepare(`UPDATE profiles SET user_level = 'registrado' WHERE user_level = 'vip'`).run();
+  // Lugar de servicio y atributos físicos: campos propios. Va antes de normalizar tags para no perder los lugares
+  // que antes se guardaban como tag («A domicilio», «Sitio propio», «Hoteles»).
+  add('services_extra', "services_extra TEXT NOT NULL DEFAULT '[]'");
+  add('service_places', "service_places TEXT NOT NULL DEFAULT '[]'");
+  add('attributes', "attributes TEXT NOT NULL DEFAULT '{}'");
+  add('featured_attrs', "featured_attrs TEXT NOT NULL DEFAULT '[]'");
+  add('attributes_seeded', 'attributes_seeded INTEGER NOT NULL DEFAULT 0');
+  migrateLegacyServiceTags();
   const emptyServices = db().prepare(`SELECT id, services, profile_kind FROM profiles`).all() as { id: number; services: string; profile_kind: string }[];
   const stampServices = db().prepare('UPDATE profiles SET services = ? WHERE id = ?');
   for (const row of emptyServices) {
@@ -629,6 +716,7 @@ function migrate() {
   add('whatsapp_code_expires', "whatsapp_code_expires TEXT NOT NULL DEFAULT ''");
   add('live_links', "live_links TEXT NOT NULL DEFAULT '[]'");
   add('live_links_seeded', 'live_links_seeded INTEGER NOT NULL DEFAULT 0');
+  add('showcase_seeded', 'showcase_seeded INTEGER NOT NULL DEFAULT 0');
   if (waIsNew) {
     // Números cargados antes de existir la verificación (datos demo) quedan como verificados.
     db().prepare(`UPDATE profiles SET whatsapp_verified = 1 WHERE whatsapp != ''`).run();
@@ -889,6 +977,30 @@ function migrate() {
     CREATE INDEX IF NOT EXISTS idx_security_audit_user ON security_audit_logs(user_id, id DESC);
     CREATE INDEX IF NOT EXISTS idx_security_audit_event ON security_audit_logs(event, created_at DESC);
   `);
+  db().exec(`
+    CREATE TABLE IF NOT EXISTS conversation_pins (
+      user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      peer_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (user_id, peer_id)
+    );
+    CREATE TABLE IF NOT EXISTS notice_mutes (
+      user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      peer_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (user_id, peer_id)
+    );
+    CREATE TABLE IF NOT EXISTS notice_hides (
+      user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      notice_id TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (user_id, notice_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_messages_recipient_state ON messages(recipient_id, delivery_state);
+    CREATE INDEX IF NOT EXISTS idx_feed_follows_followed ON feed_follows(followed_id, created_at DESC);
+  `);
+  const reactionNames = new Set((db().prepare('PRAGMA table_info(reactions)').all() as { name: string }[]).map((column) => column.name));
+  if (!reactionNames.has('created_at')) db().exec("ALTER TABLE reactions ADD COLUMN created_at TEXT NOT NULL DEFAULT ''");
   db().exec(`
     INSERT OR IGNORE INTO content_purchases (buyer_id, creator_id, post_id, creator_alias, body, media, tokens, purchased_at)
     SELECT u.user_id, p.author_id, p.id, COALESCE(a.alias, ''), p.body, p.media, u.tokens, u.created_at
@@ -1621,6 +1733,11 @@ function hasFanPosts(creatorId: number): boolean {
   return Boolean(row?.ok);
 }
 
+function sellsContent(creatorId: number): boolean {
+  const row = db().prepare("SELECT 1 AS ok FROM posts WHERE author_id = ? AND visibility IN ('fans', 'exclusive') LIMIT 1").get(creatorId) as { ok: number } | undefined;
+  return Boolean(row?.ok);
+}
+
 function seedFanClubDemo(javierId: number | null) {
   const idOf = (email: string) =>
     (db().prepare('SELECT id FROM users WHERE email = ?').get(email) as { id: number } | undefined)?.id ?? null;
@@ -1927,6 +2044,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     profileKind: parseProfileKind(row.profile_kind),
     services: parseProfileKind(row.profile_kind) === 'modelo' ? parseServices(row.services) : [],
     servicesExtra: parseProfileKind(row.profile_kind) === 'modelo' ? normalizeExtraServices(row.services_extra, parseServices(row.services)) : [],
+    ...placeAndAttributesOf(row),
     schedule: parseProfileKind(row.profile_kind) === 'modelo' ? scheduleOf(row.schedule) : null,
     userLevel: userLevelOf(row),
     memberBadge: memberBadgeOf(row),
@@ -2007,6 +2125,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     isFan: mine ? false : activeFanMembership(viewerId, row.id).active,
     fanExpiresAt: mine ? null : activeFanMembership(viewerId, row.id).expiresAt,
     hasFanContent: hasFanPosts(row.id),
+    sellsContent: isModel && sellsContent(row.id),
     ...(mine ? (() => {
       const w = walletOf(row.id);
       return { tokenBalance: w.balance, earnedTokens: w.earnedTokens, earnedUsd: w.earnedUsd };
@@ -2171,6 +2290,51 @@ function isListedActive(person: { online?: boolean; available?: boolean }) {
 /** Explorar: 2 = En línea y Disponible, 1 = solo una de las dos, 0 = ninguna. */
 function exploreStatusRank(person: { online?: boolean; available?: boolean }) {
   return (person.online ? 1 : 0) + (person.available ? 1 : 0);
+}
+
+/** Lugar de servicio, atributos físicos y los (máx. 2) destacados en la tarjeta. Solo modelos. */
+function placeAndAttributesOf(row: ProfileRow) {
+  if (parseProfileKind(row.profile_kind) !== 'modelo') return { places: [] as ServicePlace[], attributes: {} as ModelAttributes, featuredAttrs: [] as AttributeKey[] };
+  const attributes = attributesOf(row.attributes);
+  return {
+    places: parseServicePlaces(row.service_places),
+    attributes,
+    featuredAttrs: normalizeFeaturedAttrs(row.featured_attrs, attributes),
+  };
+}
+
+type ProfileExtras = { places: ServicePlace[]; attributes: ModelAttributes; featuredAttrs: AttributeKey[] };
+
+/**
+ * Lugar, atributos y destacados que envía la creadora. Valores fuera de lista = error. Lo que no venga se conserva;
+ * si quita un atributo destacado, el destacado se cae solo.
+ */
+function parseProfileExtras(body: Record<string, unknown>, current?: ProfileRow): { ok: true; extras: ProfileExtras } | { ok: false; error: string; field: string } {
+  let places = parseServicePlaces(current?.service_places);
+  if (body.places !== undefined) {
+    if (!Array.isArray(body.places) || body.places.some((item) => parseServicePlaces([item]).length === 0)) {
+      return { ok: false, error: 'Lugar de servicio no válido.', field: 'places' };
+    }
+    places = parseServicePlaces(body.places);
+  }
+  let attributes = attributesOf(current?.attributes);
+  if (body.attributes !== undefined) {
+    const parsed = parseAttributes(body.attributes, true);
+    if (parsed.ok === false) return { ok: false, error: parsed.error, field: 'attributes' };
+    attributes = parsed.attributes;
+  }
+  let featuredAttrs = normalizeFeaturedAttrs(current?.featured_attrs, attributes);
+  if (body.featuredAttrs !== undefined) {
+    const raw = Array.isArray(body.featuredAttrs) ? body.featuredAttrs.map((item) => String(item)) : null;
+    if (!raw || raw.length > MAX_FEATURED_ATTRS) {
+      return { ok: false, error: `Destaca hasta ${MAX_FEATURED_ATTRS} atributos en tu tarjeta.`, field: 'featuredAttrs' };
+    }
+    featuredAttrs = normalizeFeaturedAttrs(raw, attributes);
+    if (featuredAttrs.length !== new Set(raw).size) {
+      return { ok: false, error: 'Solo puedes destacar atributos que ya elegiste.', field: 'featuredAttrs' };
+    }
+  }
+  return { ok: true, extras: { places, attributes, featuredAttrs } };
 }
 
 /** Directory listing fields. Clients never carry type, rate or featured. */
@@ -2356,6 +2520,15 @@ function muteChat(meId: number, otherId: number) {
 
 function clearChatWarned(meId: number, otherId: number) {
   db().prepare('DELETE FROM chat_limits WHERE sender_id = ? AND recipient_id = ?').run(meId, otherId);
+}
+
+/** SQLite datetime('now') is UTC without zone; avisos and threads travel as ISO so «hace 5 min» is right in any zone. */
+function noticeIso(at: string | null | undefined): string {
+  const raw = String(at || '').trim();
+  if (!raw) return '';
+  const normalized = /(?:[zZ]|[+-]\d\d:\d\d)$/.test(raw) ? raw : `${raw.replace(' ', 'T')}Z`;
+  const ms = Date.parse(normalized);
+  return Number.isNaN(ms) ? '' : new Date(ms).toISOString();
 }
 
 function packMessage(row: MessageRow, viewerId: number) {
@@ -2707,6 +2880,14 @@ export function mountSway(app: Express) {
         DEFAULT_INFO_MESSAGE,
         id
       );
+      // Paso opcional del registro: lo que no esté en la lista se descarta sin frenar la cuenta.
+      const signupAttributes = attributesOf(body.attributes);
+      db().prepare('UPDATE profiles SET service_places = ?, attributes = ?, featured_attrs = ? WHERE id = ?').run(
+        JSON.stringify(parseServicePlaces(body.places)),
+        JSON.stringify(signupAttributes),
+        JSON.stringify(normalizeFeaturedAttrs(body.featuredAttrs, signupAttributes)),
+        id
+      );
       const save = db().prepare(`INSERT INTO affinity_answers (user_id, block, q_index, question_id, option_index, option_label)
         VALUES (?, ?, ?, ?, ?, ?)`);
       questions.forEach((question, index) => {
@@ -3027,7 +3208,11 @@ export function mountSway(app: Express) {
     const tipoQuery = String(req.query.tipo || '').trim().toLowerCase();
     const tipoList = tipoQuery.split(',').map((item) => item.trim()).filter((item) => (MODEL_TYPES as readonly string[]).includes(item));
     const wantedTypes = tipoQuery && tipoQuery !== 'todas' && tipoList.length > 0 && tipoList.length < MODEL_TYPES.length ? new Set(tipoList) : null;
-    const wantedPlaces = parseServices(String(req.query.lugar || '')).filter((item) => (PLACE_SERVICES as readonly string[]).includes(item));
+    const wantedPlaces = parseServicePlaces(String(req.query.lugar || ''));
+    // Apariencia: varias opciones por atributo (cualquiera vale); entre atributos deben cumplirse todos.
+    const wantedAttributes = ATTRIBUTE_KEYS
+      .map((key) => [key, parseAttributeFilter(String(req.query[key] || ''), key)] as const)
+      .filter(([, ids]) => ids.length > 0);
     const ageMinQ = Number(req.query.ageMin);
     const ageMaxQ = Number(req.query.ageMax);
     // «Cerca de mí»: el cliente manda su posición ya redondeada; aquí se vuelve a redondear y no se guarda.
@@ -3063,10 +3248,17 @@ export function mountSway(app: Express) {
           const styles = parseList(row.styles);
           if (!styles.includes(style)) return false;
         }
-        if (wantedServices.length > 0 || wantedPlaces.length > 0) {
+        if (wantedServices.length > 0) {
           const offered = [...parseServices(row.services), ...parseServices(row.services_extra)];
-          if (wantedServices.length > 0 && !wantedServices.some((item) => offered.includes(item))) return false;
-          if (wantedPlaces.length > 0 && !wantedPlaces.some((item) => offered.includes(item))) return false;
+          if (!wantedServices.some((item) => offered.includes(item))) return false;
+        }
+        if (wantedPlaces.length > 0) {
+          const places = parseServicePlaces(row.service_places);
+          if (!wantedPlaces.some((item) => places.includes(item))) return false;
+        }
+        if (wantedAttributes.length > 0) {
+          const attributes = attributesOf(row.attributes);
+          if (!wantedAttributes.every(([key, ids]) => ids.includes(attributes[key] || ''))) return false;
         }
         if (wantedTypes && !wantedTypes.has(parseModelType(row.model_type, row.profile_type))) return false;
         if (!(row.age_max >= from && row.age_min <= to)) return false;
@@ -3197,6 +3389,8 @@ export function mountSway(app: Express) {
       if (parsed.ok === false) return res.status(400).json({ error: parsed.error, field: 'schedule' });
       schedule = JSON.stringify(parsed.schedule);
     }
+    const extras = parseProfileExtras(body, me);
+    if (extras.ok === false) return res.status(400).json({ error: extras.error, field: extras.field });
     const modelType = body.modelType === undefined ? parseModelType(me.model_type, me.profile_type) : parseModelType(body.modelType, me.profile_type);
     const rate = body.rateMin === undefined && body.rateOnRequest === undefined
       ? parseRate(me.rate_min, me.rate_max, me.rate_on_request)
@@ -3219,9 +3413,12 @@ export function mountSway(app: Express) {
     if (whatsapp !== String(me.whatsapp || '')) {
       db().prepare(`UPDATE profiles SET whatsapp_verified = 0, whatsapp_code = '', whatsapp_code_expires = '' WHERE id = ?`).run(me.id);
     }
-    db().prepare('UPDATE profiles SET services = ?, services_extra = ?, schedule = ?, model_type = ?, rate_min = ?, rate_max = ?, rate_on_request = ?, whatsapp = ?, auto_reply = ? WHERE id = ?').run(
+    db().prepare('UPDATE profiles SET services = ?, services_extra = ?, service_places = ?, attributes = ?, featured_attrs = ?, schedule = ?, model_type = ?, rate_min = ?, rate_max = ?, rate_on_request = ?, whatsapp = ?, auto_reply = ? WHERE id = ?').run(
       JSON.stringify(services),
       JSON.stringify(servicesExtra),
+      JSON.stringify(extras.extras.places),
+      JSON.stringify(extras.extras.attributes),
+      JSON.stringify(extras.extras.featuredAttrs),
       schedule,
       modelType,
       rate.rateMin,
@@ -4525,7 +4722,7 @@ export function mountSway(app: Express) {
     if (!post || !canSeePost(post, me.id)) return res.status(404).json({ error: 'Ese post no está.' });
     const current = db().prepare('SELECT kind FROM reactions WHERE post_id = ? AND user_id = ?').get(id, me.id) as { kind: string } | undefined;
     if (current?.kind === kind) db().prepare('DELETE FROM reactions WHERE post_id = ? AND user_id = ?').run(id, me.id);
-    else db().prepare('INSERT INTO reactions (post_id, user_id, kind) VALUES (?, ?, ?) ON CONFLICT(post_id, user_id) DO UPDATE SET kind = excluded.kind').run(id, me.id, kind);
+    else db().prepare("INSERT INTO reactions (post_id, user_id, kind, created_at) VALUES (?, ?, ?, datetime('now')) ON CONFLICT(post_id, user_id) DO UPDATE SET kind = excluded.kind, created_at = excluded.created_at").run(id, me.id, kind);
     const next = db().prepare('SELECT * FROM posts WHERE id = ?').get(id) as PostRow;
     res.json({ post: postCard(next, me.id) });
   });
@@ -4717,7 +4914,26 @@ export function mountSway(app: Express) {
     db().prepare(
       'INSERT INTO conversation_hides (user_id, peer_id) VALUES (?, ?) ON CONFLICT(user_id, peer_id) DO NOTHING'
     ).run(me.id, id);
+    db().prepare('DELETE FROM conversation_pins WHERE user_id = ? AND peer_id = ?').run(me.id, id);
     res.json({ ok: true, deleted: true, id });
+  });
+
+  app.post('/api/sway/chat/:id/pin', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id) || id === me.id) return res.status(400).json({ error: 'No válido.' });
+    if (!rowById(id)) return res.status(404).json({ error: 'No está en la sala.' });
+    const wantPin = req.body?.pinned === undefined ? true : Boolean(req.body.pinned);
+    if (wantPin) {
+      const count = (db().prepare('SELECT COUNT(*) AS n FROM conversation_pins WHERE user_id = ? AND peer_id != ?').get(me.id, id) as { n: number }).n;
+      if (count >= 5) return res.status(400).json({ error: 'Puedes fijar hasta 5 conversaciones.' });
+      db().prepare(
+        'INSERT INTO conversation_pins (user_id, peer_id) VALUES (?, ?) ON CONFLICT(user_id, peer_id) DO NOTHING'
+      ).run(me.id, id);
+    } else {
+      db().prepare('DELETE FROM conversation_pins WHERE user_id = ? AND peer_id = ?').run(me.id, id);
+    }
+    res.json({ ok: true, pinned: wantPin, id });
   });
 
   app.post('/api/sway/posts/:id/comments', auth, (req, res) => {
@@ -4759,9 +4975,19 @@ export function mountSway(app: Express) {
     db().prepare('DELETE FROM conversation_hides WHERE user_id = ? AND peer_id = ?').run(me.id, other.id);
     db().prepare(`UPDATE messages SET delivery_state = 'delivered'
       WHERE recipient_id = ? AND sender_id = ? AND delivery_state = 'sent'`).run(me.id, other.id);
-    const rows = db().prepare(`SELECT id, sender_id, recipient_id, body, created_at, media, delivery_state, media_acceptance FROM messages
+    const allRows = db().prepare(`SELECT id, sender_id, recipient_id, body, created_at, media, delivery_state, media_acceptance FROM messages
       WHERE (sender_id = ? AND recipient_id = ?) OR (sender_id = ? AND recipient_id = ?) ORDER BY id`)
       .all(me.id, other.id, other.id, me.id) as MessageRow[];
+    const ghostViewer = isGhost(me);
+    const peerGhost = isGhost(other);
+    // Fantasma: sin chat interno; solo ve su «Pedir información» y la respuesta predefinida que le sigue.
+    const rows = ghostViewer
+      ? allRows.filter((row, index) => {
+        if (row.sender_id === me.id) return row.body === INFO_REQUEST_BODY;
+        const prev = allRows[index - 1];
+        return Boolean(prev && prev.sender_id === me.id && prev.body === INFO_REQUEST_BODY);
+      })
+      : allRows;
     const streak = consecutiveOutgoing(me.id, other.id);
     const limit = chatMuteUntil(me.id, other.id);
     const threadMuted = Boolean(
@@ -4778,6 +5004,16 @@ export function mountSway(app: Express) {
       muted: limit.muted,
       mutedUntil: limit.mutedUntil,
       threadMuted,
+      pinned: Boolean(db().prepare('SELECT 1 AS ok FROM conversation_pins WHERE user_id = ? AND peer_id = ?').get(me.id, other.id)),
+      peerId: other.id,
+      peerKind: parseProfileKind(other.profile_kind),
+      peerGhost,
+      canReply: !ghostViewer && !peerGhost && other.id !== me.id,
+      replyBlockedReason: ghostViewer
+        ? 'ghost'
+        : peerGhost
+          ? 'peer_ghost'
+          : '',
     });
   });
 
@@ -4815,6 +5051,9 @@ export function mountSway(app: Express) {
     }
     if (!canWrite(me, other)) {
       return res.status(403).json({ error: 'El chat se abre con ✅ Verificado (tuyo o suyo) o cuando están conectados.' });
+    }
+    if (isGhost(other)) {
+      return res.status(403).json({ error: 'Este perfil es fantasma: no usa el chat interno. Ya recibió tu mensaje de «Pedir información».', field: 'peer_ghost' });
     }
     const body = String(req.body?.body || '').trim().slice(0, 280);
     const parsed = sanitizeIncomingMedia(req.body?.media);
@@ -4919,291 +5158,466 @@ export function mountSway(app: Express) {
     res.json({ ok: true, message: packMessage(updated, me.id) });
   });
 
+  /**
+   * Notificaciones: interacciones agrupadas por tipo (me gusta, comentarios, seguidores, fans, compras/propinas,
+   * verificaciones, pedidos de información, sistema) + un aviso por persona con mensajes sin leer.
+   */
   app.get('/api/sway/notices', auth, (req, res) => {
     const me = viewer(req);
+    const meKind = parseProfileKind(me.profile_kind);
     const myTaste = tasteOf(me);
+    const blockedSet = blockedIdsBothWays(me.id);
+    const idsOf = (sql: string) =>
+      new Set((db().prepare(sql).all(me.id) as { id: number }[]).map((row) => row.id));
+    const noticeMuted = idsOf('SELECT peer_id AS id FROM notice_mutes WHERE user_id = ?');
+    const chatMuted = idsOf('SELECT peer_id AS id FROM conversation_mutes WHERE user_id = ?');
+    const chatHidden = idsOf('SELECT peer_id AS id FROM conversation_hides WHERE user_id = ?');
+    const hiddenNotices = new Set(
+      (db().prepare('SELECT notice_id AS id FROM notice_hides WHERE user_id = ?').all(me.id) as { id: string }[]).map((row) => row.id)
+    );
+    const allowed = (id: number | null | undefined) => id != null && id !== me.id && !blockedSet.has(id) && !noticeMuted.has(id);
+    const affinityCache = new Map<number, number | null>();
     const affinityOf = (profileId: number) => {
-      const row = rowById(profileId);
-      return row ? readAffinity(myTaste, tasteOf(row)).score : null;
+      if (!affinityCache.has(profileId)) {
+        const row = rowById(profileId);
+        affinityCache.set(profileId, row ? readAffinity(myTaste, tasteOf(row)).score : null);
+      }
+      return affinityCache.get(profileId) ?? null;
     };
-    const connectRows = db().prepare(`SELECT c.from_id AS id, p.alias, p.photo, c.created_at AS at
+    const short = (value: string | null | undefined, max: number) => {
+      const text = String(value || '').replace(/\s+/g, ' ').trim();
+      return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+    };
+    type Actor = { id: number; alias: string; photo: string };
+    type NoticeTarget = { type: 'post' | 'profile' | 'chat' | 'verify'; id?: number } | null;
+    type Notice = {
+      id: string;
+      kind: string;
+      category: 'likes' | 'comments' | 'followers' | 'fans' | 'money' | 'verification' | 'info' | 'system' | 'message';
+      fromId?: number;
+      alias: string;
+      photo: string;
+      lead: string;
+      text: string;
+      detail: string;
+      at: string;
+      affinity: number | null;
+      actors: Actor[];
+      count: number;
+      target: NoticeTarget;
+      action: '' | 'connect' | 'write';
+    };
+    const out: Notice[] = [];
+    const push = (item: Partial<Notice> & Pick<Notice, 'id' | 'kind' | 'category' | 'text'>) => {
+      out.push({
+        alias: '',
+        photo: '',
+        lead: item.alias || '',
+        detail: '',
+        affinity: null,
+        actors: item.fromId != null ? [{ id: item.fromId, alias: item.alias || '', photo: item.photo || '' }] : [],
+        count: 1,
+        target: null,
+        action: '',
+        ...item,
+        at: noticeIso(item.at),
+      });
+    };
+    const groupLead = (actors: Actor[], count: number) =>
+      count > 1 ? `${actors[0]?.alias || 'Alguien'} y ${count - 1} más` : actors[0]?.alias || 'Alguien';
+
+    // Seguidores y conexiones.
+    const pending = db().prepare(`SELECT c.from_id AS id, p.alias, p.photo, c.created_at AS at
       FROM connections c JOIN profiles p ON p.id = c.from_id
-      WHERE c.to_id = ? AND c.status = 'pending' ORDER BY c.created_at DESC LIMIT 20`).all(me.id) as { id: number; alias: string; photo: string; at: string }[];
-    const acceptedRows = db().prepare(`SELECT c.to_id AS id, p.alias, p.photo, c.created_at AS at
+      WHERE c.to_id = ? AND c.status = 'pending' ORDER BY c.created_at DESC LIMIT 20`).all(me.id) as (Actor & { at: string })[];
+    for (const row of pending) {
+      if (!allowed(row.id)) continue;
+      const affinity = affinityOf(row.id);
+      push({
+        id: `c${row.id}`, kind: 'connect', category: 'followers', fromId: row.id, alias: row.alias, photo: row.photo,
+        text: 'quiere conectar contigo', detail: affinity !== null && affinity >= 70 ? `${affinity}% de afinidad` : '',
+        at: row.at, affinity, target: { type: 'profile', id: row.id }, action: 'connect',
+      });
+    }
+    const accepted = db().prepare(`SELECT c.to_id AS id, p.alias, p.photo, c.updated_at AS at
       FROM connections c JOIN profiles p ON p.id = c.to_id
-      WHERE c.from_id = ? AND c.status = 'accepted' ORDER BY c.created_at DESC LIMIT 10`).all(me.id) as { id: number; alias: string; photo: string; at: string }[];
-    const messageRows = db().prepare(`SELECT m.id, m.sender_id AS senderId, m.body, m.created_at AS at, m.media, p.alias, p.photo
-      FROM messages m JOIN profiles p ON p.id = m.sender_id
-      WHERE m.recipient_id = ? AND IFNULL(m.delivery_state, '') != 'seen'
-      ORDER BY m.id DESC LIMIT 15`).all(me.id) as { id: number; senderId: number; body: string; at: string; media: string; alias: string; photo: string }[];
-    const comments = db().prepare(`SELECT c.id, c.author_id AS authorId, p.alias, p.photo, c.body, c.created_at AS at
-      FROM comments c
-      JOIN posts po ON po.id = c.post_id
-      JOIN profiles p ON p.id = c.author_id
-      WHERE po.author_id = ? AND c.author_id != ?
-      ORDER BY c.id DESC LIMIT 10`).all(me.id, me.id) as { id: number; authorId: number; alias: string; photo: string; body: string; at: string }[];
-    const likes = db().prepare(`SELECT r.post_id AS postId, r.user_id AS userId, p.alias, p.photo, po.body AS postBody
-      FROM reactions r
-      JOIN posts po ON po.id = r.post_id
-      JOIN profiles p ON p.id = r.user_id
-      WHERE po.author_id = ? AND r.user_id != ? AND r.kind = 'like'
-      ORDER BY r.post_id DESC LIMIT 10`).all(me.id, me.id) as { postId: number; userId: number; alias: string; photo: string; postBody: string }[];
-    const eventAsks = db().prepare(`SELECT er.event_id AS eventId, er.user_id AS userId, p.alias, p.photo, e.title
-      FROM event_requests er
-      JOIN events e ON e.id = er.event_id
-      JOIN profiles p ON p.id = er.user_id
-      WHERE e.host_id = ? AND er.user_id != ?
-      ORDER BY er.event_id DESC LIMIT 10`).all(me.id, me.id) as { eventId: number; userId: number; alias: string; photo: string; title: string }[];
+      WHERE c.from_id = ? AND c.status = 'accepted' ORDER BY c.updated_at DESC LIMIT 10`).all(me.id) as (Actor & { at: string })[];
+    for (const row of accepted) {
+      if (!allowed(row.id)) continue;
+      push({
+        id: `ca${row.id}`, kind: 'connect_accepted', category: 'followers', fromId: row.id, alias: row.alias, photo: row.photo,
+        text: 'aceptó tu conexión', at: row.at, affinity: affinityOf(row.id), target: { type: 'profile', id: row.id },
+      });
+    }
+    const follows = db().prepare(`SELECT f.follower_id AS id, p.alias, p.photo, f.created_at AS at
+      FROM feed_follows f JOIN profiles p ON p.id = f.follower_id
+      WHERE f.followed_id = ? ORDER BY f.created_at DESC LIMIT 80`).all(me.id) as (Actor & { at: string })[];
+    const followDays = new Map<string, (Actor & { at: string })[]>();
+    for (const row of follows) {
+      if (!allowed(row.id)) continue;
+      const day = String(row.at || '').slice(0, 10) || 'sin-fecha';
+      followDays.set(day, [...(followDays.get(day) || []), row]);
+    }
+    for (const [day, group] of followDays) {
+      const first = group[0];
+      const actors = group.slice(0, 3).map(({ id, alias, photo }) => ({ id, alias, photo }));
+      push({
+        id: `f${day}-${group.length}`, kind: 'follow', category: 'followers', fromId: first.id, alias: first.alias, photo: first.photo,
+        lead: groupLead(actors, group.length), text: group.length > 1 ? 'empezaron a seguirte' : 'empezó a seguirte',
+        at: first.at, actors, count: group.length, target: { type: 'profile', id: first.id },
+      });
+    }
+
+    // Club de fans.
+    const fans = db().prepare(`SELECT f.fan_id AS id, p.alias, p.photo, f.created_at AS createdAt, f.updated_at AS at
+      FROM fan_memberships f JOIN profiles p ON p.id = f.fan_id
+      WHERE f.creator_id = ? ORDER BY f.updated_at DESC LIMIT 15`).all(me.id) as (Actor & { at: string; createdAt: string })[];
+    for (const row of fans) {
+      if (!allowed(row.id)) continue;
+      const renewed = row.createdAt !== row.at;
+      push({
+        id: `fan${row.id}-${String(row.at).replace(/\D/g, '')}`, kind: 'fan', category: 'fans', fromId: row.id, alias: row.alias, photo: row.photo,
+        text: renewed ? 'renovó su lugar en tu Club de fans' : 'se unió a tu Club de fans', at: row.at,
+        target: { type: 'chat', id: row.id }, action: 'write',
+      });
+    }
+
+    // Compras, desbloqueos y propinas.
     const purchases = db().prepare(`SELECT cp.id, cp.buyer_id AS buyerId, cp.tokens, cp.body, cp.purchased_at AS at, p.alias, p.photo
-      FROM content_purchases cp
-      JOIN profiles p ON p.id = cp.buyer_id
-      WHERE cp.creator_id = ? AND cp.buyer_id != ?
-      ORDER BY cp.id DESC LIMIT 10`).all(me.id, me.id) as { id: number; buyerId: number; tokens: number; body: string; at: string; alias: string; photo: string }[];
-    const highAffinity = db().prepare(`SELECT u.email, u.is_super, p.* FROM profiles p JOIN users u ON u.id = p.id WHERE p.id != ? AND p.active = 1`).all(me.id) as ProfileRow[];
-    const affinityHits = highAffinity
-      .map((row) => ({ row, score: readAffinity(myTaste, tasteOf(row)).score }))
-      .filter((item) => item.score >= 80)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 4)
-      .map((item) => ({
-        id: `a${item.row.id}`,
-        fromId: item.row.id,
-        alias: item.row.alias,
-        photo: item.row.photo,
-        text: `Alta afinidad · ${item.score}%`,
-        at: '',
-        affinity: item.score,
-        kind: 'affinity',
-        rank: 1
-      }));
-    const packed = [
-      ...purchases
-        .filter((item) => !isBlockedEitherWay(me.id, item.buyerId))
-        .map((item) => {
-          const short = (item.body || '').trim();
-          const label = short ? ` · ${short.length > 32 ? `${short.slice(0, 30)}…` : short}` : '';
-          return {
-            id: `p${item.id}`,
-            fromId: item.buyerId,
-            alias: item.alias,
-            photo: item.photo,
-            text: `compró tu contenido · ${item.tokens} tokens${label}`,
-            at: item.at,
-            affinity: affinityOf(item.buyerId),
-            kind: 'purchase',
-            rank: 0
-          };
-        }),
-      ...connectRows.map((item) => {
-        const affinity = affinityOf(item.id);
-        return {
-          id: `c${item.id}`,
-          fromId: item.id,
-          alias: item.alias,
-          photo: item.photo,
-          text: affinity !== null && affinity >= 70
-            ? `quiere conectar contigo · ${affinity}% afinidad`
-            : 'quiere conectar contigo',
-          at: item.at,
-          affinity,
-          kind: 'connect',
-          rank: 0
-        };
-      }),
-      ...acceptedRows.map((item) => {
-        const affinity = affinityOf(item.id);
-        return {
-          id: `ca${item.id}`,
-          fromId: item.id,
-          alias: item.alias,
-          photo: item.photo,
-          text: 'aceptó tu conexión',
-          at: item.at,
-          affinity,
-          kind: 'connect',
-          rank: 0
-        };
-      }),
-      ...(() => {
-        const seenSenders = new Set<number>();
-        const out: {
-          id: string; fromId: number; alias: string; photo: string; text: string;
-          at: string; affinity: number | null; kind: string; rank: number;
-        }[] = [];
-        for (const item of messageRows) {
-          if (seenSenders.has(item.senderId)) continue;
-          seenSenders.add(item.senderId);
-          const affinity = affinityOf(item.senderId);
-          let preview = (item.body || '').trim();
-          if (!preview) {
-            try {
-              const media = JSON.parse(item.media || '[]');
-              preview = Array.isArray(media) && media.length > 0 ? 'Foto o vídeo' : 'Nuevo mensaje';
-            } catch {
-              preview = 'Nuevo mensaje';
-            }
-          } else if (preview.length > 64) {
-            preview = `${preview.slice(0, 62)}…`;
-          }
-          out.push({
-            id: `m${item.id}`,
-            fromId: item.senderId,
-            alias: item.alias,
-            photo: item.photo,
-            text: preview,
-            at: item.at,
-            affinity,
-            kind: 'message',
-            rank: 0
-          });
+      FROM content_purchases cp JOIN profiles p ON p.id = cp.buyer_id
+      WHERE cp.creator_id = ? AND cp.buyer_id != ? ORDER BY cp.id DESC LIMIT 15`).all(me.id, me.id) as {
+      id: number; buyerId: number; tokens: number; body: string; at: string; alias: string; photo: string;
+    }[];
+    for (const row of purchases) {
+      if (!allowed(row.buyerId)) continue;
+      push({
+        id: `p${row.id}`, kind: 'purchase', category: 'money', fromId: row.buyerId, alias: row.alias, photo: row.photo,
+        text: `desbloqueó tu contenido · ${row.tokens} tokens`, detail: short(row.body, 60), at: row.at,
+        affinity: affinityOf(row.buyerId), target: { type: 'chat', id: row.buyerId }, action: 'write',
+      });
+    }
+    const tips = db().prepare(`SELECT t.id, t.peer_id AS peerId, t.tokens, t.note, t.created_at AS at, p.alias, p.photo
+      FROM token_transactions t JOIN profiles p ON p.id = t.peer_id
+      WHERE t.user_id = ? AND t.kind = 'tip_earn' ORDER BY t.id DESC LIMIT 15`).all(me.id) as {
+      id: number; peerId: number; tokens: number; note: string; at: string; alias: string; photo: string;
+    }[];
+    for (const row of tips) {
+      if (!allowed(row.peerId)) continue;
+      const note = String(row.note || '');
+      const split = note.indexOf(': ');
+      push({
+        id: `t${row.id}`, kind: 'tip', category: 'money', fromId: row.peerId, alias: row.alias, photo: row.photo,
+        text: `te envió una propina de ${row.tokens} tokens`, detail: split >= 0 ? short(note.slice(split + 2), 80) : '',
+        at: row.at, target: { type: 'chat', id: row.peerId }, action: 'write',
+      });
+    }
+
+    // Me gusta agrupados por publicación.
+    const likes = db().prepare(`SELECT r.post_id AS postId, r.user_id AS id, p.alias, p.photo, r.created_at AS at, po.body AS postBody
+      FROM reactions r JOIN posts po ON po.id = r.post_id JOIN profiles p ON p.id = r.user_id
+      WHERE po.author_id = ? AND r.user_id != ? AND r.kind = 'like'
+      ORDER BY r.created_at DESC, r.rowid DESC LIMIT 200`).all(me.id, me.id) as (Actor & { postId: number; at: string; postBody: string })[];
+    const likePosts = new Map<number, (Actor & { postId: number; at: string; postBody: string })[]>();
+    for (const row of likes) {
+      if (!allowed(row.id)) continue;
+      likePosts.set(row.postId, [...(likePosts.get(row.postId) || []), row]);
+    }
+    for (const [postId, group] of [...likePosts].slice(0, 12)) {
+      const first = group[0];
+      const actors = group.slice(0, 3).map(({ id, alias, photo }) => ({ id, alias, photo }));
+      push({
+        id: `l${postId}-${group.length}`, kind: 'like', category: 'likes', fromId: first.id, alias: first.alias, photo: first.photo,
+        lead: groupLead(actors, group.length),
+        text: group.length > 1 ? 'dieron me gusta a tu publicación' : 'le dio me gusta a tu publicación',
+        detail: short(first.postBody, 56), at: group.map((row) => row.at).filter(Boolean).sort().pop() || '',
+        actors, count: group.length, target: { type: 'post', id: postId },
+      });
+    }
+
+    // Comentarios y respuestas.
+    const comments = db().prepare(`SELECT c.id, c.post_id AS postId, c.author_id AS authorId, p.alias, p.photo, c.body, c.created_at AS at
+      FROM comments c JOIN posts po ON po.id = c.post_id JOIN profiles p ON p.id = c.author_id
+      WHERE po.author_id = ? AND c.author_id != ? ORDER BY c.id DESC LIMIT 20`).all(me.id, me.id) as {
+      id: number; postId: number; authorId: number; alias: string; photo: string; body: string; at: string;
+    }[];
+    for (const row of comments) {
+      if (!allowed(row.authorId)) continue;
+      push({
+        id: `cm${row.id}`, kind: 'comment', category: 'comments', fromId: row.authorId, alias: row.alias, photo: row.photo,
+        text: 'comentó tu publicación', detail: short(row.body, 90), at: row.at, target: { type: 'post', id: row.postId },
+      });
+    }
+    const replies = db().prepare(`SELECT c.id, c.post_id AS postId, c.author_id AS authorId, p.alias, p.photo, c.body, c.created_at AS at
+      FROM comments c JOIN posts po ON po.id = c.post_id JOIN profiles p ON p.id = c.author_id
+      WHERE c.reply_to = ? AND c.author_id = po.author_id AND c.author_id != ? ORDER BY c.id DESC LIMIT 15`).all(me.id, me.id) as {
+      id: number; postId: number; authorId: number; alias: string; photo: string; body: string; at: string;
+    }[];
+    for (const row of replies) {
+      if (!allowed(row.authorId)) continue;
+      push({
+        id: `rp${row.id}`, kind: 'reply', category: 'comments', fromId: row.authorId, alias: row.alias, photo: row.photo,
+        text: 'respondió a tu comentario', detail: short(row.body, 90), at: row.at, target: { type: 'post', id: row.postId },
+      });
+    }
+
+    // Pedidos de información.
+    const infoAsks = db().prepare(`SELECT MAX(m.id) AS mid, m.sender_id AS id, MAX(m.created_at) AS at, p.alias, p.photo
+      FROM messages m JOIN profiles p ON p.id = m.sender_id
+      WHERE m.recipient_id = ? AND m.body = ? GROUP BY m.sender_id ORDER BY mid DESC LIMIT 20`).all(me.id, INFO_REQUEST_BODY) as (Actor & { mid: number; at: string })[];
+    for (const row of infoAsks) {
+      if (!allowed(row.id)) continue;
+      const asker = rowById(row.id);
+      const ghost = isGhost(asker);
+      push({
+        id: `ir${row.mid}`, kind: 'info', category: 'info', fromId: row.id, alias: row.alias, photo: row.photo,
+        text: 'pidió información',
+        detail: meKind === 'modelo'
+          ? ghost ? 'Perfil fantasma · recibió tu mensaje predefinido' : 'Recibió tu mensaje predefinido'
+          : '',
+        at: row.at, target: { type: 'chat', id: row.id }, action: ghost ? '' : 'write',
+      });
+    }
+    const eventAsks = db().prepare(`SELECT er.event_id AS eventId, er.user_id AS id, p.alias, p.photo, e.title
+      FROM event_requests er JOIN events e ON e.id = er.event_id JOIN profiles p ON p.id = er.user_id
+      WHERE e.host_id = ? AND er.user_id != ? ORDER BY er.event_id DESC LIMIT 10`).all(me.id, me.id) as (Actor & { eventId: number; title: string })[];
+    for (const row of eventAsks) {
+      if (!allowed(row.id)) continue;
+      push({
+        id: `e${row.eventId}-${row.id}`, kind: 'event_ask', category: 'info', fromId: row.id, alias: row.alias, photo: row.photo,
+        text: 'pidió información de tu evento', detail: short(row.title, 48), target: { type: 'profile', id: row.id },
+      });
+    }
+
+    // Verificaciones.
+    const review = db().prepare(`SELECT id, status, note, reviewed_at AS at FROM verification_requests
+      WHERE user_id = ? AND status IN ('approved', 'rejected') AND reviewed_at != '' ORDER BY id DESC LIMIT 1`).get(me.id) as
+      | { id: number; status: string; note: string; at: string } | undefined;
+    if (review) {
+      const approved = review.status === 'approved';
+      push({
+        id: `v${review.id}-${review.status}`, kind: 'verify', category: 'verification', alias: 'Scortsway', lead: 'Scortsway',
+        text: approved ? 'aprobó tu verificación ✅' : 'no pudo aprobar tu verificación',
+        detail: short(review.note, 90), at: review.at, target: { type: 'verify' },
+      });
+    }
+    const vouches = db().prepare(`SELECT v.id AS vid, v.author_id AS id, p.alias, p.photo, v.created_at AS at
+      FROM verifications v JOIN profiles p ON p.id = v.author_id
+      WHERE v.subject_id = ? AND v.kind = 'user' ORDER BY v.id DESC LIMIT 10`).all(me.id) as (Actor & { vid: number; at: string })[];
+    for (const row of vouches) {
+      if (!allowed(row.id)) continue;
+      push({
+        id: `vu${row.vid}`, kind: 'verify_user', category: 'verification', fromId: row.id, alias: row.alias, photo: row.photo,
+        text: 'te dio la verificación de comunidad', at: row.at, target: { type: 'profile', id: row.id },
+      });
+    }
+
+    // Mensajes sin leer: un aviso por persona (sin silenciados, ocultos ni pedidos de información).
+    const unreadMessages = db().prepare(`SELECT m.id, m.sender_id AS senderId, m.body, m.created_at AS at, m.media, p.alias, p.photo
+      FROM messages m JOIN profiles p ON p.id = m.sender_id
+      WHERE m.recipient_id = ? AND m.delivery_state != 'seen' AND m.body != ?
+      ORDER BY m.id DESC LIMIT 300`).all(me.id, INFO_REQUEST_BODY) as {
+      id: number; senderId: number; body: string; at: string; media: string; alias: string; photo: string;
+    }[];
+    const bySender = new Map<number, typeof unreadMessages>();
+    for (const row of unreadMessages) {
+      if (!allowed(row.senderId) || chatMuted.has(row.senderId) || chatHidden.has(row.senderId)) continue;
+      bySender.set(row.senderId, [...(bySender.get(row.senderId) || []), row]);
+    }
+    for (const [senderId, group] of [...bySender].slice(0, 20)) {
+      const latest = group[0];
+      let preview = short(latest.body, 80);
+      if (!preview) {
+        try {
+          const media = JSON.parse(latest.media || '[]');
+          preview = Array.isArray(media) && media.length > 0 ? 'Foto o video' : 'Nuevo mensaje';
+        } catch {
+          preview = 'Nuevo mensaje';
         }
-        return out;
-      })(),
-      ...affinityHits,
-      ...likes.map((item) => {
-        const affinity = affinityOf(item.userId);
-        const short = (item.postBody || 'tu post').trim();
-        const label = short.length > 40 ? `${short.slice(0, 38)}…` : short || 'tu post';
-        return {
-          id: `l${item.postId}-${item.userId}`,
-          fromId: item.userId,
-          alias: item.alias,
-          photo: item.photo,
-          text: `Le gustó · ${label}`,
-          at: '',
-          affinity,
-          kind: 'like',
-          rank: 2
-        };
-      }),
-      ...eventAsks.map((item) => {
-        const affinity = affinityOf(item.userId);
-        const title = item.title.length > 42 ? `${item.title.slice(0, 40)}…` : item.title;
-        return {
-          id: `e${item.eventId}-${item.userId}`,
-          fromId: item.userId,
-          alias: item.alias,
-          photo: item.photo,
-          text: `Pidió información · ${title}`,
-          at: '',
-          affinity,
-          kind: 'event_ask',
-          rank: 2
-        };
-      }),
-      ...comments.map((item) => {
-        const affinity = affinityOf(item.authorId);
-        const short = item.body.length > 64 ? `${item.body.slice(0, 62)}…` : item.body;
-        return {
-          id: `cm${item.id}`,
-          fromId: item.authorId,
-          alias: item.alias,
-          photo: item.photo,
-          text: `Comentó · ${short}`,
-          at: item.at,
-          affinity,
-          kind: 'comment',
-          rank: 3
-        };
-      })
-    ];
-    // Deduplicate by id so the same alert never appears twice.
+      }
+      push({
+        id: `m${latest.id}`, kind: 'message', category: 'message', fromId: senderId, alias: latest.alias, photo: latest.photo,
+        text: group.length > 1 ? `te envió ${group.length} mensajes` : 'te escribió', detail: preview, at: latest.at,
+        count: group.length, affinity: affinityOf(senderId), target: { type: 'chat', id: senderId },
+      });
+    }
+
+    // Sistema: bienvenida y sugerencias por afinidad.
+    const account = db().prepare('SELECT created_at AS at FROM users WHERE id = ?').get(me.id) as { at: string } | undefined;
+    const joinedMs = Date.parse(noticeIso(account?.at));
+    if (Number.isFinite(joinedMs) && Date.now() - joinedMs < 14 * 24 * 60 * 60 * 1000) {
+      push({
+        id: 'sys-welcome', kind: 'system', category: 'system', alias: 'Scortsway', lead: 'Scortsway', text: 'te da la bienvenida',
+        detail: meKind === 'modelo'
+          ? 'Completa tu perfil y tu mensaje de «Pedir información» para recibir más contactos.'
+          : 'Explora perfiles, guarda tus favoritos y escribe siempre con respeto.',
+        at: account?.at || '',
+      });
+    }
+    if (meKind !== 'modelo') {
+      const candidates = db().prepare(`SELECT u.email, u.is_super, p.* FROM profiles p JOIN users u ON u.id = p.id WHERE p.id != ? AND p.active = 1`).all(me.id) as ProfileRow[];
+      candidates
+        .filter((row) => allowed(row.id))
+        .map((row) => ({ row, score: readAffinity(myTaste, tasteOf(row)).score }))
+        .filter((item) => item.score >= 80)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 3)
+        .forEach((item) => push({
+          id: `a${item.row.id}`, kind: 'affinity', category: 'system', fromId: item.row.id, alias: item.row.alias, photo: item.row.photo,
+          text: 'tiene alta afinidad contigo', detail: `${item.score}% de afinidad`, affinity: item.score,
+          target: { type: 'profile', id: item.row.id },
+        }));
+    }
+
     const seen = new Set<string>();
-    const unique = packed.filter((item) => {
-      if (seen.has(item.id)) return false;
+    const unique = out.filter((item) => {
+      if (seen.has(item.id) || hiddenNotices.has(item.id)) return false;
       seen.add(item.id);
       return true;
     });
-    // Connection / message alerts first, then other alerts by rank / recency.
     unique.sort((a, b) => {
-      if (a.rank !== b.rank) return a.rank - b.rank;
-      const aHot = (a.affinity ?? 0) >= 70 ? 1 : 0;
-      const bHot = (b.affinity ?? 0) >= 70 ? 1 : 0;
-      if (a.kind !== 'connect' && b.kind !== 'connect' && a.kind !== 'message' && b.kind !== 'message' && aHot !== bHot) {
-        return bHot - aHot;
-      }
-      return String(b.at).localeCompare(String(a.at));
+      const aPending = a.action === 'connect' ? 1 : 0;
+      const bPending = b.action === 'connect' ? 1 : 0;
+      if (aPending !== bPending) return bPending - aPending;
+      if (!a.at !== !b.at) return a.at ? -1 : 1;
+      return b.at.localeCompare(a.at);
     });
-    const notices = unique.slice(0, 24).map(({ rank: _rank, ...rest }) => rest);
     const readIds = new Set(
-      (db().prepare('SELECT notice_id AS id FROM notice_reads WHERE user_id = ?').all(me.id) as { id: string }[])
-        .map((row) => row.id)
+      (db().prepare('SELECT notice_id AS id FROM notice_reads WHERE user_id = ?').all(me.id) as { id: string }[]).map((row) => row.id)
     );
-    const unread = notices.filter((item) => !readIds.has(item.id)).length;
-    res.json({ notices, unread });
+    const notices = unique.slice(0, 60).map((item) => ({ ...item, read: readIds.has(item.id) }));
+    const unreadOf = (list: typeof notices) => list.filter((item) => !item.read).length;
+    res.json({
+      notices,
+      unread: unreadOf(notices),
+      counts: {
+        all: unreadOf(notices),
+        interactions: unreadOf(notices.filter((item) => item.category !== 'message')),
+        messages: unreadOf(notices.filter((item) => item.category === 'message')),
+      },
+      mutedCount: noticeMuted.size,
+    });
   });
 
   app.post('/api/sway/notices/read', auth, (req, res) => {
     const me = viewer(req);
     const raw = Array.isArray(req.body?.ids) ? req.body.ids.map(String) : [];
-    const ids = [...new Set(raw.map((id: string) => id.trim()).filter(Boolean))].slice(0, 40);
+    const ids = [...new Set(raw.map((id: string) => id.trim().slice(0, 80)).filter(Boolean))].slice(0, 200) as string[];
     const mark = db().prepare(
       `INSERT INTO notice_reads (user_id, notice_id) VALUES (?, ?)
        ON CONFLICT(user_id, notice_id) DO NOTHING`
     );
-    for (const id of ids) mark.run(me.id, id);
-    res.json({ ok: true });
+    withTx(db(), () => {
+      for (const id of ids) mark.run(me.id, id);
+    });
+    res.json({ ok: true, count: ids.length });
+  });
+
+  app.post('/api/sway/notices/hide', auth, (req, res) => {
+    const me = viewer(req);
+    const id = String(req.body?.id || '').trim().slice(0, 80);
+    if (!id) return res.status(400).json({ error: 'No válido.' });
+    db().prepare(
+      'INSERT INTO notice_hides (user_id, notice_id) VALUES (?, ?) ON CONFLICT(user_id, notice_id) DO NOTHING'
+    ).run(me.id, id);
+    db().prepare(
+      'INSERT INTO notice_reads (user_id, notice_id) VALUES (?, ?) ON CONFLICT(user_id, notice_id) DO NOTHING'
+    ).run(me.id, id);
+    res.json({ ok: true, id });
+  });
+
+  app.post('/api/sway/notices/mute/:id', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id) || id === me.id) return res.status(400).json({ error: 'No válido.' });
+    if (!rowById(id)) return res.status(404).json({ error: 'No está en la sala.' });
+    const wantMute = req.body?.muted === undefined ? true : Boolean(req.body.muted);
+    if (wantMute) {
+      db().prepare(
+        'INSERT INTO notice_mutes (user_id, peer_id) VALUES (?, ?) ON CONFLICT(user_id, peer_id) DO NOTHING'
+      ).run(me.id, id);
+    } else {
+      db().prepare('DELETE FROM notice_mutes WHERE user_id = ? AND peer_id = ?').run(me.id, id);
+    }
+    res.json({ ok: true, muted: wantMute, id });
+  });
+
+  app.get('/api/sway/notices/mutes', auth, (req, res) => {
+    const me = viewer(req);
+    const rows = db().prepare(`SELECT p.id, p.alias, p.photo FROM notice_mutes m JOIN profiles p ON p.id = m.peer_id
+      WHERE m.user_id = ? ORDER BY m.created_at DESC LIMIT 100`).all(me.id) as { id: number; alias: string; photo: string }[];
+    res.json({ muted: rows });
   });
 
   app.get('/api/sway/inbox', auth, (req, res) => {
     const me = viewer(req);
-    const blocked = new Set(
-      (db().prepare('SELECT blocked_id AS id FROM blocks WHERE blocker_id = ?').all(me.id) as { id: number }[]).map((row) => row.id)
+    const blocked = blockedIdsBothWays(me.id);
+    const idsOf = (sql: string) =>
+      new Set((db().prepare(sql).all(me.id) as { id: number }[]).map((row) => row.id));
+    const hidden = idsOf('SELECT peer_id AS id FROM conversation_hides WHERE user_id = ?');
+    const muted = idsOf('SELECT peer_id AS id FROM conversation_mutes WHERE user_id = ?');
+    const pinned = idsOf('SELECT peer_id AS id FROM conversation_pins WHERE user_id = ?');
+    const unreadBy = new Map(
+      (db().prepare(`SELECT sender_id AS id, COUNT(*) AS n FROM messages
+        WHERE recipient_id = ? AND delivery_state != 'seen' GROUP BY sender_id`).all(me.id) as { id: number; n: number }[])
+        .map((row) => [row.id, row.n] as const)
     );
-    const hidden = new Set(
-      (db().prepare('SELECT peer_id AS id FROM conversation_hides WHERE user_id = ?').all(me.id) as { id: number }[]).map((row) => row.id)
+    const infoPeers = new Set(
+      (db().prepare(`SELECT DISTINCT CASE WHEN sender_id = ? THEN recipient_id ELSE sender_id END AS id FROM messages
+        WHERE (sender_id = ? OR recipient_id = ?) AND body = ?`).all(me.id, me.id, me.id, INFO_REQUEST_BODY) as { id: number }[])
+        .map((row) => row.id)
     );
-    const muted = new Set(
-      (db().prepare('SELECT peer_id AS id FROM conversation_mutes WHERE user_id = ?').all(me.id) as { id: number }[]).map((row) => row.id)
-    );
-    const rows = db().prepare(`
-      SELECT m.id, m.sender_id AS senderId, m.recipient_id AS recipientId, m.body, m.created_at AS at, m.media, m.delivery_state AS delivery
-      FROM messages m
-      WHERE m.sender_id = ? OR m.recipient_id = ?
-      ORDER BY m.id DESC
-      LIMIT 200
-    `).all(me.id, me.id) as {
-      id: number; senderId: number; recipientId: number; body: string; at: string; media: string; delivery: string;
-    }[];
-    const seen = new Set<number>();
-    const threads: {
-      id: number; alias: string; photo: string; preview: string; at: string; unread: boolean; muted: boolean; affinity: number | null;
-    }[] = [];
+    const latest = db().prepare(`SELECT MAX(id) AS id, CASE WHEN sender_id = ? THEN recipient_id ELSE sender_id END AS peer
+      FROM messages WHERE sender_id = ? OR recipient_id = ? GROUP BY peer ORDER BY id DESC LIMIT 120`).all(me.id, me.id, me.id) as { id: number; peer: number }[];
+    const pick = db().prepare('SELECT id, sender_id AS senderId, body, created_at AS at, media, delivery_state AS delivery FROM messages WHERE id = ?');
+    const ghostViewer = isGhost(me);
     const myTaste = tasteOf(me);
-    for (const row of rows) {
-      const peerId = row.senderId === me.id ? row.recipientId : row.senderId;
-      if (seen.has(peerId)) continue;
-      seen.add(peerId);
-      if (blocked.has(peerId) || hidden.has(peerId)) continue;
+    const threads: {
+      id: number; alias: string; photo: string; preview: string; at: string; unread: boolean; unreadCount: number; muted: boolean;
+      pinned: boolean; online: boolean; affinity: number | null; lastFromMe: boolean; lastDelivery: string; infoRequest: boolean;
+      peerGhost: boolean; peerKind: string; lastId: number;
+    }[] = [];
+    for (const item of latest) {
+      const peerId = item.peer;
+      if (peerId === me.id || blocked.has(peerId) || hidden.has(peerId)) continue;
       const peer = rowById(peerId);
-      if (!peer) continue;
-      let preview = (row.body || '').trim();
+      if (!peer || peer.suspended) continue;
+      const row = pick.get(item.id) as { id: number; senderId: number; body: string; at: string; media: string; delivery: string } | undefined;
+      if (!row) continue;
+      let preview = String(row.body || '').replace(/\s+/g, ' ').trim();
       if (!preview) {
         try {
           const media = JSON.parse(row.media || '[]');
-          preview = Array.isArray(media) && media.length > 0 ? 'Foto o vídeo' : 'Conversación';
+          preview = Array.isArray(media) && media.length > 0 ? 'Foto o video' : 'Conversación';
         } catch {
           preview = 'Conversación';
         }
-      } else if (preview.length > 72) {
-        preview = `${preview.slice(0, 70)}…`;
+      } else if (preview.length > 90) {
+        preview = `${preview.slice(0, 88)}…`;
       }
-      const isMuted = muted.has(peerId);
-      const unread = !isMuted && row.recipientId === me.id && row.delivery !== 'seen';
+      const unreadCount = unreadBy.get(peerId) || 0;
       threads.push({
         id: peer.id,
         alias: peer.alias,
         photo: peer.photo,
         preview,
-        at: row.at,
-        unread,
-        muted: isMuted,
+        at: noticeIso(row.at),
+        unread: unreadCount > 0 && !muted.has(peerId),
+        unreadCount,
+        muted: muted.has(peerId),
+        pinned: pinned.has(peerId),
         online: isOnlineNow(peer),
         affinity: readAffinity(myTaste, tasteOf(peer)).score,
+        lastFromMe: row.senderId === me.id,
+        lastDelivery: row.delivery || 'sent',
+        infoRequest: infoPeers.has(peerId),
+        peerGhost: isGhost(peer),
+        peerKind: parseProfileKind(peer.profile_kind),
+        lastId: row.id,
       });
-      if (threads.length >= 40) break;
+      if (threads.length >= 60) break;
     }
-    res.json({ threads });
+    threads.sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.lastId - a.lastId);
+    res.json({ threads: threads.map(({ lastId: _lastId, ...rest }) => rest), ghost: ghostViewer });
   });
 
   app.get('/api/sway/strip', auth, (req, res) => {
