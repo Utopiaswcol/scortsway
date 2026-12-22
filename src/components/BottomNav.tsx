@@ -30,6 +30,7 @@ interface BottomNavProps {
   onHome?: () => void;
   onInicio?: () => void;
   doorActive?: boolean;
+  className?: string;
 }
 
 export const BottomNav: React.FC<BottomNavProps> = ({
@@ -40,7 +41,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   onLeave,
   onHome,
   onInicio,
-  doorActive = false
+  doorActive = false,
+  className = ''
 }) => {
   const go = (tab: MainAppTab) => {
     haptics.selection();
@@ -73,7 +75,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   };
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#8aa0bc]/18 bg-[linear-gradient(180deg,rgba(26,8,10,0.55)_0%,rgba(18,4,6,0.92)_55%,rgba(14,3,5,0.98)_100%)] pb-safe pt-1.5 backdrop-blur-xl">
+    <nav className={`fixed bottom-0 left-0 right-0 z-40 ${className} border-t border-[#8aa0bc]/18 bg-[linear-gradient(180deg,rgba(26,8,10,0.55)_0%,rgba(18,4,6,0.92)_55%,rgba(14,3,5,0.98)_100%)] pb-safe pt-1.5 backdrop-blur-xl`}>
       <div className="mx-auto flex max-w-md items-end px-1.5">
         {item('feed', 'Inicio', Home, inicio)}
         {audience === 'creadora'

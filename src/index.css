@@ -595,3 +595,77 @@
 .sway-profile-enter {
   animation: swayProfileIn 380ms ease-out both;
 }
+
+/* Teclado: anillo cobre solo con foco visible (no al tocar). */
+:where(button, a, [role='button'], [role='tab'], [role='switch'], summary):focus-visible {
+  outline: 2px solid rgba(193, 122, 74, 0.8);
+  outline-offset: 2px;
+}
+
+.sway-chip,
+.sway-model-card {
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 200ms ease, transform 200ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sway-chip:not(:disabled):not(.sway-chip-on):hover {
+    border-color: rgba(193, 122, 74, 0.55);
+    color: #f6e6d8;
+  }
+
+  .sway-select:not(:disabled):hover {
+    border-color: rgba(193, 122, 74, 0.6);
+  }
+}
+
+@media (min-width: 768px) {
+  /* Sin BottomNav en tablet/escritorio: no hace falta reservar su altura. */
+  .pb-sway-nav {
+    padding-bottom: 3.5rem;
+  }
+
+  /* Pantallas previas a la app como tarjeta centrada (la transformación contiene sus capas fijas). */
+  .sway-gate-card {
+    height: min(54rem, calc(100dvh - 4rem));
+    max-width: 28rem;
+    overflow: hidden;
+    border-radius: 1.75rem;
+    border: 1px solid rgba(176, 148, 122, 0.22);
+    background: #0c0c0c;
+    box-shadow: 0 40px 90px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(193, 122, 74, 0.06);
+    transform: translateZ(0);
+  }
+
+  .sway-gate-card > * {
+    height: 100% !important;
+    min-height: 0 !important;
+    max-width: none !important;
+  }
+
+  /* Ajustes, Notificaciones y hojas a pantalla completa: diálogo centrado sobre la app atenuada. */
+  .sway-panel-sheet {
+    top: 2rem;
+    bottom: 2rem;
+    max-width: 36rem;
+    overflow: hidden;
+    border-radius: 1.35rem;
+    border: 1px solid rgba(176, 148, 122, 0.22);
+    box-shadow: 0 0 0 100vmax rgba(6, 5, 4, 0.66), 0 30px 80px rgba(0, 0, 0, 0.6);
+    animation: swayDialogIn 220ms ease-out both;
+  }
+
+  .sway-model-card:hover {
+    box-shadow: 0 0 0 1px rgba(193, 122, 74, 0.18), 0 18px 38px rgba(0, 0, 0, 0.45);
+    transform: translateY(-2px);
+  }
+}
+
+/* Solo opacidad: un transform dejaría atrapadas las capas fijas internas del panel. */
+@keyframes swayDialogIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

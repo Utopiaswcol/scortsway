@@ -40,7 +40,7 @@ export function EducationSection({ bell, canManage = false }: { bell?: React.Rea
   const visible = (posts || []).filter((post) => area === 'todas' || post.area === area);
 
   return (
-    <div className="px-5 pb-28 pt-6">
+    <div className="px-5 pb-28 pt-6 md:pb-12">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[0.68rem] tracking-[0.14em] text-[#C17A4A]/70">PARA CREADORAS</p>
@@ -85,11 +85,11 @@ export function EducationSection({ bell, canManage = false }: { bell?: React.Rea
         )
       )}
 
-      <div className="mt-4 space-y-3">
-        {posts === null && <p className="text-sm text-[#e8eef6]/42">Cargando…</p>}
-        {error && <p className="text-sm text-[#e0b08a]">{error}</p>}
+      <div className="mt-4 space-y-3 md:grid md:grid-cols-2 md:items-start md:gap-4 md:space-y-0">
+        {posts === null && <p className="text-sm text-[#e8eef6]/42 md:col-span-full">Cargando…</p>}
+        {error && <p className="text-sm text-[#e0b08a] md:col-span-full">{error}</p>}
         {posts !== null && !error && visible.length === 0 && (
-          <p className="sway-card rounded-[1.1rem] px-5 py-8 text-center text-sm text-[#e8eef6]/48">Todavía no hay guías en esta área.</p>
+          <p className="sway-card rounded-[1.1rem] px-5 py-8 text-center text-sm text-[#e8eef6]/48 md:col-span-full">Todavía no hay guías en esta área.</p>
         )}
         {visible.map((post) => {
           const Icon = AREA_ICONS[post.area] || ShieldCheck;
