@@ -1936,6 +1936,7 @@ function Explore({
   const [availableOnly, setAvailableOnly] = useState(false);
   const [featuredOnly, setFeaturedOnly] = useState(false);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [sellsOnly, setSellsOnly] = useState(false);
   const [fetched, setFetched] = useState<SwayPerson[]>([]);
   // Estado se filtra en el cliente sobre la lista ya cargada: respuesta inmediata, sin otra petición.
   const people = useMemo(
@@ -1945,9 +1946,10 @@ function Explore({
           (!onlineOnly || person.online) &&
           (!availableOnly || person.available) &&
           (!featuredOnly || person.featured) &&
-          (!verifiedOnly || person.verifiedApp || person.verifiedUsers || (person.communityCount || 0) > 0),
+          (!verifiedOnly || person.verifiedApp || person.verifiedUsers || (person.communityCount || 0) > 0) &&
+          (!sellsOnly || person.sellsContent),
       ),
-    [fetched, onlineOnly, availableOnly, featuredOnly, verifiedOnly],
+    [fetched, onlineOnly, availableOnly, featuredOnly, verifiedOnly, sellsOnly],
   );
   const suggestions = useMemo(() => {
     const seen = new Set<string>();
@@ -2026,8 +2028,9 @@ function Explore({
     { key: 'available', label: 'Disponible', on: availableOnly, toggle: () => setAvailableOnly((on) => !on), dot: 'bg-[#f0c9a6]' },
     { key: 'featured', label: 'Destacadas', on: featuredOnly, toggle: () => setFeaturedOnly((on) => !on), dot: '' },
     { key: 'verified', label: 'Verificadas', on: verifiedOnly, toggle: () => setVerifiedOnly((on) => !on), dot: '' },
+    { key: 'sells', label: 'Venta de contenido', on: sellsOnly, toggle: () => setSellsOnly((on) => !on), dot: '' },
   ];
-  const statusActive = onlineOnly || availableOnly || featuredOnly || verifiedOnly;
+  const statusActive = onlineOnly || availableOnly || featuredOnly || verifiedOnly || sellsOnly;
   const anyFilter = tipos.length > 0 || services.length > 0 || lugar.length > 0 || attrsPicked > 0 || ageMin > EXPLORE_AGE_FLOOR || ageMax < EXPLORE_AGE_CEIL || statusActive;
   // Etiquetas de Apariencia según el tipo filtrado: solo Hombre = masculinas; si hay mezcla, se suman las de ambos.
   const attrGenders: ('f' | 'm')[] = tipos.length === 1 && tipos[0] === 'hombre' ? ['m'] : tipos.length === 0 || tipos.includes('hombre') ? ['f', 'm'] : ['f'];
@@ -2042,6 +2045,7 @@ function Explore({
     setAvailableOnly(false);
     setFeaturedOnly(false);
     setVerifiedOnly(false);
+    setSellsOnly(false);
   };
   const chooseCity = (name: string) => {
     const next = cityName(name) || name;
@@ -2211,6 +2215,7 @@ function Explore({
                 className={`sway-chip inline-flex shrink-0 items-center gap-1.5 ${item.on ? 'sway-chip-on' : ''}`}
               >
                 {item.dot && <span className={`h-1.5 w-1.5 rounded-full ${item.dot}`} aria-hidden />}
+                {item.key === 'sells' && <Lock className="h-3 w-3 text-[#C17A4A]" strokeWidth={1.8} aria-hidden />}
                 {item.label}
               </button>
             ))}
