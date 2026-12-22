@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BadgeCheck, BarChart3, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Coins, Crown, Globe, Images, LocateFixed, Lock, MapPin, Maximize2, MessagesSquare, Video, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ShieldCheck, Smile, ThumbsDown, ThumbsUp, Trash2, UserRound, Users, X } from 'lucide-react';
+import { BadgeCheck, BarChart3, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Coins, Crown, Globe, Images, LocateFixed, Lock, MapPin, Maximize2, MessagesSquare, Video, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ShieldCheck, SlidersHorizontal, Smile, ThumbsDown, ThumbsUp, Trash2, UserRound, Users, X } from 'lucide-react';
 import { BottomNav, type MainAppTab, type NavAudience } from './BottomNav';
 import { SwayDesktopNav } from './SwayDesktopNav';
 import { SwayGateFrame } from './SwayGateFrame';
@@ -82,9 +82,11 @@ function softVibrate() {
   }
 }
 
-/** Escritorio / tablet horizontal (≥1024px): Mensajes en dos paneles. */
-function useMinWidth(px: number) {
-  const query = `(min-width: ${px}px)`;
+/** Igual que la variante `phl:` de index.css. */
+const PHONE_LANDSCAPE_QUERY = '(orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px)';
+
+/** Escritorio / tablet horizontal (≥1024px) y teléfono en horizontal: Mensajes en dos paneles. */
+function useMedia(query: string) {
   const [matches, setMatches] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
   useEffect(() => {
     const media = window.matchMedia(query);
@@ -97,7 +99,8 @@ function useMinWidth(px: number) {
 }
 
 export const SwayProduct: React.FC = () => {
-  const wide = useMinWidth(1024);
+  const wide = useMedia('(min-width: 1024px)');
+  const phoneLandscape = useMedia(PHONE_LANDSCAPE_QUERY);
   const [gate, setGate] = useState<Gate>('cover');
   const [mode, setMode] = useState<Mode>('user');
   const [me, setMe] = useState<SwayPerson | null>(null);
@@ -677,11 +680,11 @@ export const SwayProduct: React.FC = () => {
     clearPreview();
   };
 
-  const messagesSplit = wide && Boolean(me) && (chatId !== null || (openId === null && viewTab === 'chat'));
+  const messagesSplit = (wide || phoneLandscape) && Boolean(me) && (chatId !== null || (openId === null && viewTab === 'chat'));
   const closeChat = () => goBackOr(() => setChatId(null));
 
   return (
-    <div className="relative mx-auto flex h-dvh max-w-md overflow-hidden text-[#e8eef6] md:max-w-none">
+    <div className="relative mx-auto flex h-dvh max-w-md overflow-hidden text-[#e8eef6] md:max-w-none phl:max-w-none phl:pl-[var(--sal)] phl:pr-[var(--sar)]">
       <div className="pointer-events-none absolute inset-0 sway-app-backdrop" />
       <div className="pointer-events-none absolute inset-0 sway-app-texture" />
       {me && !hardLocked && (
@@ -706,7 +709,7 @@ export const SwayProduct: React.FC = () => {
       <main className={`relative h-full min-w-0 flex-1 overflow-y-auto ${hardLocked ? 'pointer-events-none select-none blur-[2px]' : ''}`}>
         {messagesSplit ? (
           <div className="flex h-full">
-            <div className="h-full w-[22rem] shrink-0 overflow-y-auto border-r border-[#b0947a]/14 bg-[#0e0c0b]/35 xl:w-[25rem]">
+            <div className="h-full w-[22rem] shrink-0 overflow-y-auto border-r border-[#b0947a]/14 bg-[#0e0c0b]/35 xl:w-[25rem] phl:w-[40%] phl:max-w-[19rem]">
               <Inbox
                 onOpen={(id) => setChatId(id)}
                 onNotify={() => setNotices(true)}
@@ -720,11 +723,11 @@ export const SwayProduct: React.FC = () => {
                   <Chat personId={chatId} mine={me!.id} onBack={closeChat} onGone={closeChat} />
                 </React.Fragment>
               ) : (
-                <div className="flex h-full flex-col items-center justify-center px-10 text-center">
-                  <span className="flex h-16 w-16 items-center justify-center rounded-full border border-[#C17A4A]/35 bg-[#C17A4A]/10">
-                    <MessageCircle className="h-7 w-7 text-[#C17A4A]" strokeWidth={1.3} />
+                <div className="flex h-full flex-col items-center justify-center px-10 text-center phl:px-6">
+                  <span className="flex h-16 w-16 items-center justify-center rounded-full border border-[#C17A4A]/35 bg-[#C17A4A]/10 phl:h-12 phl:w-12">
+                    <MessageCircle className="h-7 w-7 text-[#C17A4A] phl:h-5 phl:w-5" strokeWidth={1.3} />
                   </span>
-                  <p className="mt-5 font-sway text-[2rem] leading-none text-[#f3ebe3]">Tus conversaciones</p>
+                  <p className="mt-5 font-sway text-[2rem] leading-none text-[#f3ebe3] phl:mt-3 phl:text-[1.5rem]">Tus conversaciones</p>
                   <p className="mt-3 max-w-[22rem] text-sm leading-relaxed text-[#e8eef6]/48">
                     Elige un chat de la lista para leerlo aquí. Todo queda entre ustedes.
                   </p>
@@ -835,7 +838,7 @@ export const SwayProduct: React.FC = () => {
           onNotify={() => setNotices(true)}
           doorActive={sheet}
           onPropose={canPost ? () => openCompose('nav') : undefined}
-          className="md:hidden"
+          className="md:hidden phl:hidden"
         />
       )}
       {(notices || settings) && (
@@ -843,7 +846,7 @@ export const SwayProduct: React.FC = () => {
           type="button"
           tabIndex={-1}
           aria-label="Cerrar"
-          className="fixed inset-0 z-[49] hidden cursor-default md:block"
+          className="fixed inset-0 z-[49] hidden cursor-default md:block phl:block"
           onClick={() => {
             if (settings) goBackOr(() => setSettings(false));
             else {
@@ -854,7 +857,7 @@ export const SwayProduct: React.FC = () => {
         />
       )}
       {softNudge && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-[4.6rem] z-40 px-4 md:bottom-6">
+        <div className="pointer-events-none absolute inset-x-0 bottom-[4.6rem] z-40 px-4 md:bottom-6 phl:bottom-3">
           <div className="pointer-events-auto sway-card mx-auto flex max-w-md items-center gap-3 rounded-[1.05rem] px-4 py-3">
             <p className="min-w-0 flex-1 text-[0.78rem] leading-snug text-[#e8eef6]/70">
               Vista rápida lista. Completa tu perfil para seguir explorando con afinidad precisa.
@@ -866,8 +869,8 @@ export const SwayProduct: React.FC = () => {
         </div>
       )}
       {hardLocked && (
-        <div className="absolute inset-0 z-50 flex items-end justify-center bg-[#0c0c0c]/42 px-5 pb-10 backdrop-blur-[3px] md:items-center md:pb-0">
-          <div className="sway-card w-full rounded-[1.2rem] px-6 py-7 text-center md:max-w-md md:px-8 md:py-9">
+        <div className="absolute inset-0 z-50 flex items-end justify-center bg-[#0c0c0c]/42 px-5 pb-10 backdrop-blur-[3px] md:items-center md:pb-0 phl:items-center phl:pb-0">
+          <div className="sway-card w-full rounded-[1.2rem] px-6 py-7 text-center md:max-w-md md:px-8 md:py-9 phl:max-w-md phl:py-5">
             <p className="font-sway text-[1.85rem] leading-snug text-[#e8eef6]">Completa tu perfil</p>
             <p className="mt-3 text-sm leading-relaxed text-[#e8eef6]/68">
               Para ver perfiles y ser visto, completa unas preguntas breves. Esto ayuda a mostrar personas con las que tienes más afinidad.
@@ -1142,14 +1145,14 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
   }
 
   return (
-    <div className="relative flex h-dvh flex-col bg-black px-6 py-8 text-white">
+    <div className="relative flex h-dvh flex-col bg-black px-6 py-8 text-white phl:px-8 phl:py-4">
       <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-56" />
-      <button type="button" onClick={onBack} className="relative text-sm text-[#C17A4A]">Volver</button>
-      <h1 className="relative mt-8 font-sway text-5xl">Entrar</h1>
-      <p className="relative mt-2 text-sm text-white/60">Privado. Claro. Deseado.</p>
-      <label className="relative mt-8 text-sm text-white/60">Correo</label>
+      <button type="button" onClick={onBack} className="relative text-sm text-[#C17A4A] phl:self-start">Volver</button>
+      <h1 className="relative mt-8 font-sway text-5xl phl:mt-2 phl:text-[2.3rem]">Entrar</h1>
+      <p className="relative mt-2 text-sm text-white/60 phl:mt-1">Privado. Claro. Deseado.</p>
+      <label className="relative mt-8 text-sm text-white/60 phl:mt-4">Correo</label>
       <input className="sway-field mt-1" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" />
-      <label className="relative mt-4 text-sm text-white/60">Contraseña</label>
+      <label className="relative mt-4 text-sm text-white/60 phl:mt-3">Contraseña</label>
       <input className="sway-field mt-1" type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" />
       <button
         type="button"
@@ -1170,7 +1173,7 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
       <button
         type="button"
         disabled={busy}
-        className="sway-select relative mt-8 flex h-14 w-full items-center justify-center font-sway text-lg disabled:opacity-50"
+        className="sway-select relative mt-8 flex h-14 w-full items-center justify-center font-sway text-lg disabled:opacity-50 phl:mt-5 phl:h-12 phl:shrink-0"
         onClick={() => void submitLogin()}
       >
         {busy ? '…' : 'Entrar'}
@@ -1209,19 +1212,19 @@ function AccessChooser({
       type="button"
       disabled={Boolean(busy)}
       onClick={() => void choose(as)}
-      className="relative w-full rounded-[0.8rem] border border-[#C17A4A]/45 bg-[#16120f]/90 px-4 py-3.5 text-left transition-colors hover:border-[#C17A4A] disabled:opacity-60"
+      className="relative w-full rounded-[0.8rem] border border-[#C17A4A]/45 bg-[#16120f]/90 px-4 py-3.5 text-left transition-colors hover:border-[#C17A4A] disabled:opacity-60 phl:py-2.5"
     >
-      <p className="font-sway text-[1.35rem] leading-none text-[#f3ebe3]">{busy === as ? 'Entrando…' : title}</p>
+      <p className="font-sway text-[1.35rem] leading-none text-[#f3ebe3] phl:text-[1.2rem]">{busy === as ? 'Entrando…' : title}</p>
       <p className="mt-1.5 text-[0.74rem] leading-snug text-[#e8eef6]/55">{hint}</p>
     </button>
   );
   return (
-    <div className="relative flex h-dvh flex-col justify-end overflow-hidden bg-[#0c0c0c] px-6 pb-10 text-white">
+    <div className="relative flex h-dvh flex-col justify-end overflow-hidden bg-[#0c0c0c] px-6 pb-10 text-white phl:px-8 phl:pb-4 phl:pt-4">
       <div className="pointer-events-none absolute inset-0"><SwayMural className="h-full w-full" /><div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/65 to-[#0c0c0c]" /></div>
       <p className="relative text-[0.66rem] tracking-[0.2em] text-[#C17A4A]">ELIGE TU ACCESO</p>
-      <p className="relative mt-1.5 font-sway text-5xl">{alias}</p>
-      <p className="relative mt-2 text-sm text-white/60">Esta cuenta puede entrar de tres maneras.</p>
-      <div className="relative mt-6 space-y-2.5">
+      <p className="relative mt-1.5 font-sway text-5xl phl:mt-1 phl:text-[2.1rem]">{alias}</p>
+      <p className="relative mt-2 text-sm text-white/60 phl:mt-1">Esta cuenta puede entrar de tres maneras.</p>
+      <div className="relative mt-6 space-y-2.5 phl:mt-3 phl:space-y-2">
         {option('creador', 'Entrar como Creador', 'Perfil completo de modelo: publica gratis, ficha en Explorar y estadísticas.')}
         <div>
           {option('usuario', 'Entrar como Usuario', 'Perfil limitado de cliente: nick y nivel. Explora y escribe a modelos.')}
@@ -1237,7 +1240,7 @@ function AccessChooser({
         {option('super', 'Entrar como Super usuario', 'Admin: editar cualquier perfil, verificar y destacar modelos.')}
       </div>
       {note && <p className="relative mt-3 text-sm text-[#e0b08a]">{note}</p>}
-      <button type="button" onClick={onLogout} className="relative mt-5 text-center text-[0.78rem] text-white/45">Salir</button>
+      <button type="button" onClick={onLogout} className="relative mt-5 text-center text-[0.78rem] text-white/45 phl:mt-3">Salir</button>
     </div>
   );
 }
@@ -1890,6 +1893,7 @@ function Explore({
   const [services, setServices] = useState<string[]>([]);
   const [lugar, setLugar] = useState<string[]>([]);
   const [othersOpen, setOthersOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [ageMin, setAgeMin] = useState(EXPLORE_AGE_FLOOR);
   const [ageMax, setAgeMax] = useState(EXPLORE_AGE_CEIL);
@@ -2006,17 +2010,28 @@ function Explore({
     setSuggesting(false);
   };
   return (
-    <div className="relative min-h-full pb-28 md:pb-14">
-      <div className="relative px-5 pt-5 md:px-8 md:pt-8 lg:mx-auto lg:grid lg:max-w-[88rem] lg:grid-cols-[18.5rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[20rem_minmax(0,1fr)] xl:gap-10 xl:px-10">
+    <div className="relative min-h-full pb-28 md:pb-14 phl:pb-8">
+      <div className="relative px-5 pt-5 md:px-8 md:pt-8 phl:px-6 phl:pt-3 lg:mx-auto lg:grid lg:max-w-[88rem] lg:grid-cols-[18.5rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[20rem_minmax(0,1fr)] xl:gap-10 xl:px-10">
         <aside className="scrollbar-none lg:sticky lg:top-0 lg:-mt-8 lg:max-h-dvh lg:self-start lg:overflow-y-auto lg:pb-8 lg:pt-8">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <SexosferaHeaderBrand className="lg:hidden" />
-              <h1 className="mt-1.5 font-sway text-[1.45rem] font-medium tracking-[0.04em] text-[#e8eef6]/62 md:text-[2.4rem] md:leading-none md:text-[#f3ebe3] lg:mt-0">Explorar</h1>
+              <SexosferaHeaderBrand className="lg:hidden phl:hidden" />
+              <h1 className="mt-1.5 font-sway text-[1.45rem] font-medium tracking-[0.04em] text-[#e8eef6]/62 md:text-[2.4rem] md:leading-none md:text-[#f3ebe3] lg:mt-0 phl:mt-0 phl:text-[1.7rem] phl:leading-none phl:text-[#f3ebe3]">Explorar</h1>
             </div>
-            {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-expanded={filtersOpen}
+                onClick={() => setFiltersOpen((open) => !open)}
+                className={`sway-chip hidden h-9 gap-1.5 px-3 phl:inline-flex ${filtersOpen || anyFilter ? 'sway-chip-on' : ''}`}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.7} />
+                Filtros{anyFilter ? ' ·' : ''} {filtersOpen ? '▴' : '▾'}
+              </button>
+              {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
+            </div>
           </div>
-          <p className="mt-1 text-[0.72rem] leading-snug text-[#e8eef6]/42 md:mt-2 md:text-[0.85rem]">
+          <p className="mt-1 text-[0.72rem] leading-snug text-[#e8eef6]/42 md:mt-2 md:text-[0.85rem] phl:hidden">
             Modelos por ciudad, servicio y edad.
           </p>
           <div className="mt-2.5 flex items-center gap-2">
@@ -2071,6 +2086,7 @@ function Explore({
               ))}
             </div>
           )}
+          <div className={filtersOpen ? '' : 'phl:hidden'}>
           <div className="mt-3 flex items-baseline justify-between gap-2">
             <p className="text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">TIPO DE MODELO</p>
             {prefTypes.length > 0 && wantKey && tipos.join(',') === prefTypes.join(',') && (
@@ -2167,9 +2183,10 @@ function Explore({
               setAgeMax(hi);
             }}
           />
+          </div>
         </aside>
         <section className="min-w-0" aria-label="Resultados">
-          <div className="mt-4 flex items-center justify-between gap-2 text-[0.7rem] text-[#e8eef6]/45 md:text-[0.8rem] lg:mt-1 lg:min-h-[2.5rem] lg:border-b lg:border-[#b0947a]/12 lg:pb-3">
+          <div className="mt-4 flex items-center justify-between gap-2 text-[0.7rem] text-[#e8eef6]/45 md:text-[0.8rem] phl:mt-3 lg:mt-1 lg:min-h-[2.5rem] lg:border-b lg:border-[#b0947a]/12 lg:pb-3">
             <span className="tabular-nums" aria-live="polite">
               <span className="mr-2 hidden font-sway text-[1.35rem] text-[#f3ebe3] lg:inline">{near ? 'Cerca de ti' : picked || 'Todas las ciudades'}</span>
               {loading && people.length === 0 ? 'Buscando…' : `${people.length} ${people.length === 1 ? 'modelo' : 'modelos'}`}
@@ -2182,12 +2199,12 @@ function Explore({
             )}
           </div>
           <div
-            className={`mt-2 space-y-3 transition-opacity duration-150 md:mt-4 md:grid md:grid-cols-3 md:gap-4 md:space-y-0 lg:grid-cols-2 xl:grid-cols-3 xl:gap-5 2xl:grid-cols-4 ${
+            className={`mt-2 space-y-3 transition-opacity duration-150 md:mt-4 md:grid md:grid-cols-3 md:gap-4 md:space-y-0 phl:mt-2 phl:grid phl:grid-cols-2 phl:gap-3 phl:space-y-0 lg:grid-cols-2 xl:grid-cols-3 xl:gap-5 2xl:grid-cols-4 ${
               loading && people.length > 0 ? 'opacity-70' : ''
             }`}
           >
             {!loading && people.length === 0 && (
-              <div className="sway-card rounded-[0.9rem] px-5 py-9 text-center md:col-span-full md:py-16">
+              <div className="sway-card rounded-[0.9rem] px-5 py-9 text-center md:col-span-full md:py-16 phl:col-span-full phl:py-8">
                 <p className="font-sway text-lg text-[#e8eef6]/70 md:text-2xl">No hay modelos con estos filtros.</p>
                 <p className="mt-1.5 text-[0.8rem] text-[#e8eef6]/45">Prueba ampliar la edad o quitar algún servicio.</p>
               </div>
@@ -2323,9 +2340,9 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
         }
       }}
       aria-label={`Abrir perfil de ${person.alias}`}
-      className={`sway-model-card w-full cursor-pointer overflow-hidden rounded-[0.9rem] text-left md:h-full md:rounded-[1.05rem] ${person.featured ? 'sway-model-card--featured' : ''}`}
+      className={`sway-model-card w-full cursor-pointer overflow-hidden rounded-[0.9rem] text-left md:h-full md:rounded-[1.05rem] phl:h-full ${person.featured ? 'sway-model-card--featured' : ''}`}
     >
-      <div className="flex items-stretch gap-3 md:h-full md:flex-col md:gap-0">
+      <div className="flex items-stretch gap-3 md:h-full md:flex-col md:gap-0 phl:h-full phl:flex-row phl:gap-2.5">
         <button
           type="button"
           disabled={!hasPhoto}
@@ -2334,7 +2351,7 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
             setPhotoOpen(true);
           }}
           aria-label={`Ver foto de ${person.alias} a pantalla completa`}
-          className="group relative min-h-[10.25rem] w-[8.5rem] shrink-0 overflow-hidden bg-[#1a1512] disabled:cursor-pointer md:aspect-[4/5] md:min-h-0 md:w-full"
+          className="group relative min-h-[10.25rem] w-[8.5rem] shrink-0 overflow-hidden bg-[#1a1512] disabled:cursor-pointer md:aspect-[4/5] md:min-h-0 md:w-full phl:aspect-auto phl:min-h-[8.75rem] phl:w-[clamp(5.75rem,13vw,7rem)]"
         >
           {hasPhoto ? (
             <img src={person.photo} alt="" onError={() => setFailed(true)} className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
@@ -2354,8 +2371,8 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
             </span>
           )}
         </button>
-        <div className="min-w-0 flex-1 py-2.5 pr-3 md:px-3.5 md:pb-3.5 md:pt-3">
-          <p className="sway-name truncate font-sway text-[1.3rem] leading-tight text-[#f3ebe3] md:text-[1.4rem]">{person.alias}</p>
+        <div className="min-w-0 flex-1 py-2.5 pr-3 md:px-3.5 md:pb-3.5 md:pt-3 phl:py-2.5 phl:pl-0 phl:pr-2.5">
+          <p className="sway-name truncate font-sway text-[1.3rem] leading-tight text-[#f3ebe3] md:text-[1.4rem] phl:text-[1.25rem]">{person.alias}</p>
           <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[0.76rem] text-[#e8eef6]/60">
             <span className="shrink-0 text-[#C17A4A]">{type}</span>
             <span className="text-[#e8eef6]/28">·</span>
@@ -2539,8 +2556,8 @@ function HeaderAvailableSwitch({ person, onSaved }: { person: SwayPerson; onSave
 /** Hoja a pantalla completa para las secciones de Ajustes de la creadora. */
 function CreatorSheet({ title, kicker, onClose, children }: { title: string; kicker?: string; onClose: () => void; children: React.ReactNode }) {
   const sheet = (
-    <div className="fixed inset-0 z-[125] flex justify-center bg-black/70 backdrop-blur-[3px] md:items-center md:p-8" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="flex h-full w-full max-w-md flex-col bg-[#0f0d0c] md:h-auto md:max-h-[min(52rem,calc(100dvh-4rem))] md:max-w-xl md:overflow-hidden md:rounded-[1.35rem] md:border md:border-[#b0947a]/22 md:shadow-[0_30px_80px_rgba(0,0,0,0.6)]">
+    <div className="fixed inset-0 z-[125] flex justify-center bg-black/70 backdrop-blur-[3px] md:items-center md:p-8 phl:items-center phl:p-2" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="flex h-full w-full max-w-md flex-col bg-[#0f0d0c] md:h-auto md:max-h-[min(52rem,calc(100dvh-4rem))] md:max-w-xl md:overflow-hidden md:rounded-[1.35rem] md:border md:border-[#b0947a]/22 md:shadow-[0_30px_80px_rgba(0,0,0,0.6)] phl:h-auto phl:max-h-[calc(100dvh-1rem)] phl:max-w-xl phl:overflow-hidden phl:rounded-[1.1rem] phl:border phl:border-[#b0947a]/22">
         <div className="flex items-center justify-between gap-3 border-b border-[#b0947a]/15 px-5 py-4">
           <div className="min-w-0">
             {kicker && <p className="text-[0.62rem] tracking-[0.16em] text-[#C17A4A]/85">{kicker}</p>}
@@ -2845,7 +2862,7 @@ function IntroVideoBlock({ person, onEdit }: { person: SwayPerson; onEdit?: () =
           </button>
         )}
       </div>
-      <video key={person.introVideo} src={person.introVideo} controls playsInline preload="metadata" className="block max-h-[62vh] w-full bg-black" />
+      <video key={person.introVideo} src={person.introVideo} controls playsInline preload="metadata" className="block max-h-[62vh] w-full bg-black phl:max-h-[78dvh]" />
     </div>
   );
 }
@@ -3210,7 +3227,7 @@ function LegalDocModal({ docId, onClose }: { docId: LegalDocId; onClose: () => v
       onClick={onClose}
     >
       <div
-        className="max-h-[84dvh] w-full max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] p-5 text-left text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="max-h-[84dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] p-5 text-left text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -3491,7 +3508,7 @@ function TokenWalletModal({
       onClick={onClose}
     >
       <div
-        className="max-h-[86dvh] w-full max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="max-h-[86dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3">
@@ -3697,7 +3714,7 @@ function MyFansModal({
       onClick={onClose}
     >
       <div
-        className="max-h-[82dvh] w-full max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="max-h-[82dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3">
@@ -3768,7 +3785,7 @@ function TokenHistoryModal({ onClose }: { onClose: () => void }) {
       onClick={onClose}
     >
       <div
-        className="max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="max-h-[85dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3">
@@ -3894,7 +3911,7 @@ function PayoutSettingsModal({
       onClick={onClose}
     >
       <div
-        className="max-h-[86dvh] w-full max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="max-h-[86dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3">
@@ -4039,7 +4056,7 @@ function TipTokensModal({
       onClick={onClose}
     >
       <div
-        className="max-h-[86dvh] w-full max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="max-h-[86dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3">
@@ -4545,7 +4562,7 @@ function KnowPersonSheet({
   };
   const modal = (
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/72 px-4 backdrop-blur-[3px]" role="dialog" aria-modal="true">
-      <div className="sway-card max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-[1.35rem] border border-[#8aa0bc]/25 px-5 py-5">
+      <div className="sway-card max-h-[85dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.35rem] border border-[#8aa0bc]/25 px-5 py-5">
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
             <p className="text-[0.68rem] tracking-[0.12em] text-[#5b9aff]/80">COMUNIDAD</p>
@@ -5269,7 +5286,7 @@ function ClientProfile({
     }
   };
   return (
-    <div className="relative mx-auto w-full max-w-[40rem] px-5 pb-sway-nav pt-5 md:px-8 md:pt-8">
+    <div className="relative mx-auto w-full max-w-[40rem] px-5 pb-sway-nav pt-5 md:px-8 md:pt-8 phl:px-6 phl:pt-2">
       <div className="relative z-20 mb-4 flex min-h-[2.5rem] items-center justify-between gap-2">
         <div>
           {onBack && (
@@ -5584,7 +5601,7 @@ function ProfileView({
   }, [panel, id]);
   if (blocked) {
     return (
-      <div className="mx-auto w-full max-w-[54rem] px-6 pb-sway-nav pt-10 md:px-10">
+      <div className="mx-auto w-full max-w-[54rem] px-6 pb-sway-nav pt-10 md:px-10 phl:pt-4">
         {onBack && <button type="button" onClick={onBack} className="mb-6 text-sm text-[#C17A4A]">Volver</button>}
         <div className="sway-card rounded-[1.2rem] px-5 py-7 text-center">
           <p className="font-sway text-[1.7rem] text-[#e8eef6]">Completa tu perfil</p>
@@ -5762,7 +5779,7 @@ function ProfileView({
     );
   }
   return (
-    <div className="relative mx-auto w-full max-w-[54rem] px-5 pb-sway-nav pt-5 md:px-10 md:pt-8">
+    <div className="relative mx-auto w-full max-w-[54rem] px-5 pb-sway-nav pt-5 md:px-10 md:pt-8 phl:px-6 phl:pt-2">
       <div className={`pointer-events-none absolute inset-0 sway-type-${tone}`} />
       <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-48" />
       <div className="relative z-20 mb-3 flex min-h-[2.5rem] items-center justify-between gap-2">
@@ -5821,14 +5838,14 @@ function ProfileView({
             }}
           />
         ) : (
-          <Face person={person} size="h-[6.75rem] w-[6.75rem] md:h-[8.5rem] md:w-[8.5rem]" onOpen={() => setFaceOpen(true)} />
+          <Face person={person} size="h-[6.75rem] w-[6.75rem] md:h-[8.5rem] md:w-[8.5rem] phl:h-[5.5rem] phl:w-[5.5rem]" onOpen={() => setFaceOpen(true)} />
         )}
         <div className="min-w-0 flex-1">
           {!isModel && (
             <p className={`text-[0.8rem] tracking-[0.04em] ${kind.startsWith('Pareja') ? 'text-[#C17A4A]/90' : 'text-[#e8eef6]/58'}`}>{kind}</p>
           )}
           <h1
-            className={`sway-name truncate font-sway text-[2rem] leading-[1.12] tracking-[0.01em] text-[#e8eef6] md:text-[2.75rem] ${isModel ? '' : 'mt-1'}`}
+            className={`sway-name truncate font-sway text-[2rem] leading-[1.12] tracking-[0.01em] text-[#e8eef6] md:text-[2.75rem] phl:text-[2.05rem] ${isModel ? '' : 'mt-1'}`}
             title={person.alias}
           >
             {person.alias}
@@ -6518,7 +6535,7 @@ function ProfileView({
           )}
           {person.galleryOpen || mine ? (
             shownGalleryTiles.length > 0 ? (
-              <div className="grid grid-cols-3 gap-1.5 sm:gap-2 md:grid-cols-4 md:gap-3">
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2 md:grid-cols-4 md:gap-3 phl:grid-cols-5 phl:gap-2">
                 {shownGalleryTiles.map((tile) => (
                   <button
                     key={tile.key}
@@ -7720,7 +7737,7 @@ function GalleryAddSheet({
 
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 px-3 py-5">
-      <div className="max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-[1.4rem] border border-[#C17A4A]/25 bg-[linear-gradient(180deg,#102038_0%,#0c0c0c_48%,#120506_100%)] px-5 pb-6 pt-5">
+      <div className="max-h-[88dvh] w-full phl:max-h-[92dvh] max-w-md overflow-y-auto rounded-[1.4rem] border border-[#C17A4A]/25 bg-[linear-gradient(180deg,#102038_0%,#0c0c0c_48%,#120506_100%)] px-5 pb-6 pt-5">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-[0.62rem] tracking-[0.2em] text-[#C17A4A]/85">GALERÍA</p>
@@ -8182,12 +8199,12 @@ function WantTypesPicker({ value, onChange }: { value: SwayModelType[]; onChange
     else onChange(MODEL_TYPES.filter((item) => item === type || value.includes(item)));
   };
   return (
-    <div className="grid grid-cols-2 gap-2">
+    <div className="grid grid-cols-2 gap-2 phl:grid-cols-4">
       <button
         type="button"
         onClick={() => onChange(all ? [] : [...MODEL_TYPES])}
         aria-pressed={all}
-        className={`sway-chip col-span-2 h-11 text-[0.9rem] ${all ? 'sway-chip-on' : ''}`}
+        className={`sway-chip col-span-2 h-11 text-[0.9rem] phl:col-span-4 phl:h-10 ${all ? 'sway-chip-on' : ''}`}
       >
         {all && <Check className="mr-1.5 h-3.5 w-3.5" strokeWidth={2} />}
         Todas
@@ -8200,7 +8217,7 @@ function WantTypesPicker({ value, onChange }: { value: SwayModelType[]; onChange
             type="button"
             onClick={() => toggle(type)}
             aria-pressed={on}
-            className={`sway-chip h-11 text-[0.9rem] ${on ? 'sway-chip-on' : ''}`}
+            className={`sway-chip h-11 text-[0.9rem] phl:h-10 ${on ? 'sway-chip-on' : ''}`}
           >
             {on && <Check className="mr-1.5 h-3.5 w-3.5" strokeWidth={2} />}
             {WANT_TYPE_LABELS[type]}
@@ -8233,14 +8250,14 @@ function WantTypesGate({ onSaved }: { onSaved: (profile: SwayPerson) => void }) 
     }
   };
   return (
-    <div className="absolute inset-0 z-[60] flex items-end justify-center bg-[#0c0c0c]/70 px-4 pb-8 backdrop-blur-[3px] md:items-center md:pb-0" role="dialog" aria-modal="true" aria-labelledby="want-types-title">
-      <div className="w-full rounded-[1rem] border border-[#b0947a]/22 bg-[#16120f] px-5 py-6 shadow-[0_24px_60px_rgba(0,0,0,0.5)] md:max-w-lg md:rounded-[1.35rem] md:px-8 md:py-8">
+    <div className="absolute inset-0 z-[60] flex items-end justify-center bg-[#0c0c0c]/70 px-4 pb-8 backdrop-blur-[3px] md:items-center md:pb-0 phl:items-center phl:py-2" role="dialog" aria-modal="true" aria-labelledby="want-types-title">
+      <div className="w-full rounded-[1rem] border border-[#b0947a]/22 bg-[#16120f] px-5 py-6 shadow-[0_24px_60px_rgba(0,0,0,0.5)] md:max-w-lg md:rounded-[1.35rem] md:px-8 md:py-8 phl:max-h-[calc(100dvh-1rem)] phl:max-w-xl phl:overflow-y-auto phl:px-6 phl:py-4">
         <p className="text-[0.64rem] tracking-[0.18em] text-[#C17A4A]">PREFERENCIAS</p>
-        <h2 id="want-types-title" className="mt-1.5 font-sway text-[1.75rem] leading-tight text-[#f3ebe3]">Qué quiero ver</h2>
-        <p className="mt-2 text-[0.8rem] leading-relaxed text-[#e8eef6]/58">
+        <h2 id="want-types-title" className="mt-1.5 font-sway text-[1.75rem] leading-tight text-[#f3ebe3] phl:mt-1 phl:text-[1.5rem]">Qué quiero ver</h2>
+        <p className="mt-2 text-[0.8rem] leading-relaxed text-[#e8eef6]/58 phl:mt-1">
           Elige qué perfiles quieres en tu Inicio. Puedes marcar varios y cambiarlo cuando quieras en Ajustes.
         </p>
-        <div className="mt-5">
+        <div className="mt-5 phl:mt-3">
           <WantTypesPicker value={picked} onChange={setPicked} />
         </div>
         {note && <p className="mt-3 text-[0.78rem] text-[#e0b08a]">{note}</p>}
@@ -8248,7 +8265,7 @@ function WantTypesGate({ onSaved }: { onSaved: (profile: SwayPerson) => void }) 
           type="button"
           disabled={busy || picked.length === 0}
           onClick={() => void save()}
-          className="mt-5 flex h-12 w-full items-center justify-center rounded-[0.8rem] bg-[#C17A4A] text-[0.95rem] font-medium text-[#16110d] disabled:opacity-45"
+          className="mt-5 phl:mt-3 phl:h-11 flex h-12 w-full items-center justify-center rounded-[0.8rem] bg-[#C17A4A] text-[0.95rem] font-medium text-[#16110d] disabled:opacity-45"
         >
           {busy ? 'Guardando…' : 'Continuar'}
         </button>
@@ -8333,55 +8350,57 @@ function Feed({
     }
   };
   return (
-    <div className="px-5 pb-28 pt-5 md:px-8 md:pb-14 md:pt-8">
+    <div className="px-5 pb-28 pt-5 md:px-8 md:pb-14 md:pt-8 phl:px-6 phl:pb-8 phl:pt-3">
       <div className="mx-auto w-full max-w-[42rem] xl:grid xl:max-w-[70rem] xl:grid-cols-[minmax(0,42rem)_20rem] xl:justify-center xl:gap-12">
         <div className="min-w-0">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <SexosferaHeaderBrand className="lg:hidden" />
-              <h1 className="mt-1.5 font-sway text-[1.45rem] font-medium tracking-[0.04em] text-[#e8eef6]/62 md:text-[2.4rem] md:leading-none md:text-[#f3ebe3] lg:mt-0">Inicio</h1>
+              <SexosferaHeaderBrand className="lg:hidden phl:hidden" />
+              <h1 className="mt-1.5 font-sway text-[1.45rem] font-medium tracking-[0.04em] text-[#e8eef6]/62 md:text-[2.4rem] md:leading-none md:text-[#f3ebe3] lg:mt-0 phl:mt-0 phl:text-[1.7rem] phl:leading-none phl:text-[#f3ebe3]">Inicio</h1>
             </div>
             {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
           </div>
           <div
             key={strip.length > 0 ? 'strip-ready' : 'strip-empty'}
-            className="scrollbar-none mt-4 -mx-5 flex gap-3 overflow-x-auto px-5 pb-1 snap-x snap-mandatory md:-mx-8 md:mt-6 md:px-8 xl:hidden"
+            className="scrollbar-none mt-4 -mx-5 flex gap-3 overflow-x-auto px-5 pb-1 snap-x snap-mandatory md:-mx-8 md:mt-6 md:px-8 xl:hidden phl:-mx-6 phl:mt-3 phl:gap-2 phl:px-6"
           >
             {strip.map((person) => (
               <button
                 key={person.id}
                 type="button"
                 onClick={() => onOpen(person.id)}
-                className="sway-card w-[5rem] shrink-0 snap-start rounded-[1.15rem] px-2 py-3.5 text-center"
+                className="sway-card w-[5rem] shrink-0 snap-start rounded-[1.15rem] px-2 py-3.5 text-center phl:flex phl:w-auto phl:max-w-[10.5rem] phl:items-center phl:gap-2 phl:rounded-full phl:py-1.5 phl:pl-1.5 phl:pr-3.5 phl:text-left"
               >
-                <Face person={person} size="mx-auto h-14 w-14" ringClass={person.featured ? 'sway-ring ring-2 ring-[#C17A4A]' : 'sway-ring'} />
-                <p className="mt-2.5 truncate text-[11px] text-[#e8eef6]/75">{person.alias.split(' ')[0]}</p>
-                {person.featured ? (
-                  <p className="mt-1 truncate text-[0.55rem] tracking-[0.1em] text-[#C17A4A]">DESTACADA</p>
-                ) : (
-                  <p className="mt-1 inline-flex items-center gap-1 truncate text-[0.55rem] tracking-[0.1em] text-[#9fe3b8]/90">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#3ddc84]" aria-hidden />
-                    ACTIVA
-                  </p>
-                )}
+                <Face person={person} size="mx-auto h-14 w-14 phl:mx-0 phl:h-9 phl:w-9 phl:shrink-0" ringClass={person.featured ? 'sway-ring ring-2 ring-[#C17A4A]' : 'sway-ring'} />
+                <span className="contents phl:block phl:min-w-0">
+                  <p className="mt-2.5 truncate text-[11px] text-[#e8eef6]/75 phl:mt-0 phl:text-[0.78rem]">{person.alias.split(' ')[0]}</p>
+                  {person.featured ? (
+                    <p className="mt-1 truncate text-[0.55rem] tracking-[0.1em] text-[#C17A4A] phl:mt-0.5">DESTACADA</p>
+                  ) : (
+                    <p className="mt-1 inline-flex items-center gap-1 truncate text-[0.55rem] tracking-[0.1em] text-[#9fe3b8]/90 phl:mt-0.5">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#3ddc84]" aria-hidden />
+                      ACTIVA
+                    </p>
+                  )}
+                </span>
               </button>
             ))}
             {onMorePlanHoy && (
               <button
                 type="button"
                 onClick={onMorePlanHoy}
-                className="sway-card flex w-[5rem] shrink-0 snap-start flex-col items-center justify-center rounded-[1.15rem] border border-[#C17A4A]/35 px-2 py-3.5 text-center"
+                className="sway-card flex w-[5rem] shrink-0 snap-start flex-col items-center justify-center rounded-[1.15rem] border border-[#C17A4A]/35 px-2 py-3.5 text-center phl:w-auto phl:flex-row phl:gap-2 phl:rounded-full phl:py-1.5 phl:pl-1.5 phl:pr-3.5"
                 aria-label="Ver más modelos en Explorar"
               >
-                <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#C17A4A]/40 bg-[#1c1816]/55 text-[#C17A4A]">
+                <span className="flex h-14 w-14 items-center justify-center phl:h-9 phl:w-9 rounded-full border border-[#C17A4A]/40 bg-[#1c1816]/55 text-[#C17A4A]">
                   <ChevronRight className="h-5 w-5" strokeWidth={1.7} />
                 </span>
-                <p className="mt-2.5 font-sway text-[0.95rem] leading-none text-[#e8eef6]">Más</p>
-                <p className="mt-1 text-[0.55rem] tracking-[0.06em] text-[#C17A4A]/80">Explorar</p>
+                <p className="mt-2.5 font-sway text-[0.95rem] leading-none text-[#e8eef6] phl:mt-0">Más</p>
+                <p className="mt-1 text-[0.55rem] tracking-[0.06em] text-[#C17A4A]/80 phl:hidden">Explorar</p>
               </button>
             )}
           </div>
-          <div className="mt-5 flex gap-2">
+          <div className="mt-5 flex gap-2 phl:mt-3">
             {([['para-ti', 'Para ti'], ['siguiendo', 'Siguiendo'], ['top', 'Top']] as const).map(([id, label]) => (
               <button key={id} type="button" onClick={() => setTab(id)} className={`sway-chip flex-1 ${tab === id ? 'sway-chip-on' : ''}`}>
                 {label}
@@ -8392,7 +8411,7 @@ function Feed({
             <button
               type="button"
               onClick={onCompose}
-              className="mt-5 flex w-full items-center gap-3 rounded-[1.15rem] border border-[#8aa0bc]/22 bg-[#1c1816]/45 px-4 py-3.5 text-left transition-colors hover:border-[#C17A4A]/35"
+              className="mt-5 flex w-full items-center gap-3 rounded-[1.15rem] border border-[#8aa0bc]/22 bg-[#1c1816]/45 px-4 py-3.5 text-left phl:mt-3 phl:py-2.5 transition-colors hover:border-[#C17A4A]/35"
             >
               <span className="min-w-0 flex-1">
                 <span className="block text-[0.95rem] text-[#e8eef6]/55">¿Qué estás pensando?</span>
@@ -8916,7 +8935,7 @@ function PostCard({
       )}
       {!post.locked && media.length === 1 && media[0].kind === 'image' && (
         <button type="button" onClick={() => setViewerAt(0)} className="relative mt-3 block w-full px-2 text-left" aria-label="Ver foto a pantalla completa">
-          <img src={media[0].url} alt="" className="max-h-[34rem] w-full rounded-[0.85rem] bg-[#071120] object-contain" />
+          <img src={media[0].url} alt="" className="max-h-[34rem] phl:max-h-[78dvh] w-full rounded-[0.85rem] bg-[#071120] object-contain" />
           {post.pinned && (
             <span className="absolute left-3 top-2.5 inline-flex items-center gap-1 rounded-md bg-[#0c0c0c]/78 px-2 py-1 text-[0.62rem] tracking-[0.14em] text-[#C17A4A]">
               <Pin className="h-3 w-3" strokeWidth={1.6} />
@@ -8953,7 +8972,7 @@ function PostCard({
             >
               {item.kind === 'video' ? (
                 <>
-                  <video src={item.url} muted playsInline preload="metadata" className="pointer-events-none max-h-[30rem] w-full rounded-[0.85rem] bg-black object-contain" />
+                  <video src={item.url} muted playsInline preload="metadata" className="pointer-events-none max-h-[30rem] phl:max-h-[78dvh] w-full rounded-[0.85rem] bg-black object-contain" />
                   <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
                     <span className="rounded-full border border-[#C17A4A]/45 bg-[#0c0c0c]/72 p-3 text-[#C17A4A]">
                       <Play className="h-5 w-5" fill="currentColor" strokeWidth={1.2} />
@@ -8964,7 +8983,7 @@ function PostCard({
                 <img
                   src={item.url}
                   alt=""
-                  className="max-h-[30rem] w-full rounded-[0.85rem] bg-[#071120] object-contain"
+                  className="max-h-[30rem] phl:max-h-[78dvh] w-full rounded-[0.85rem] bg-[#071120] object-contain"
                 />
               )}
             </button>
@@ -9467,7 +9486,7 @@ function Chat({
 
   return (
     <div className="flex h-full flex-col bg-black/45">
-      <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3 md:px-6 md:py-4">
+      <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3 md:px-6 md:py-4 phl:px-4 phl:py-1.5">
         <button type="button" onClick={onBack} className="text-sm text-[#a8c0e0]">Volver</button>
         <button
           type="button"
@@ -9497,7 +9516,7 @@ function Chat({
           </div>
         </button>
       </div>
-      <div className="flex-1 space-y-2 overflow-y-auto px-4 py-4 md:px-6 md:py-5">
+      <div className="flex-1 space-y-2 overflow-y-auto px-4 py-4 md:px-6 md:py-5 phl:px-4 phl:py-3">
         {error && <p className="text-sm text-[#d49262]">{error}</p>}
         {!error && lines.length === 0 && <p className="text-sm text-white/50">Escribe poco y claro.</p>}
         {lines.map((line, index) => {
@@ -9531,7 +9550,7 @@ function Chat({
         <div ref={endRef} />
       </div>
       {!error && (
-        <form className="border-t border-white/10 p-3 md:px-5 md:py-4" onSubmit={(event) => { event.preventDefault(); void send(); }}>
+        <form className="border-t border-white/10 p-3 md:px-5 md:py-4 phl:px-3 phl:pt-2 phl:pb-[max(0.5rem,var(--sab))]" onSubmit={(event) => { event.preventDefault(); void send(); }}>
           {draftMedia.length > 0 && (
             <div className="mb-2 flex gap-2 overflow-x-auto pb-1">
               {draftMedia.map((item, index) => (
@@ -9554,7 +9573,7 @@ function Chat({
             </div>
           )}
           {emojiOpen && (
-            <div className="mb-2 max-h-36 overflow-y-auto rounded-xl border border-white/12 bg-black/55 p-2">
+            <div className="mb-2 max-h-36 phl:max-h-[6.5rem] overflow-y-auto rounded-xl border border-white/12 bg-black/55 p-2">
               <div className="grid grid-cols-8 gap-1">
                 {CHAT_EMOJIS.map((emoji, index) => (
                   <button
@@ -10342,7 +10361,7 @@ function EventEditSheet({
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c0c0c]/65 px-3 py-5 backdrop-blur-[3px]" role="dialog" aria-modal="true">
       <div
-        className="sway-card max-h-[86dvh] w-full max-w-md overflow-y-auto rounded-[1.35rem] border border-[#8aa0bc]/25 px-5 py-5"
+        className="sway-card max-h-[86dvh] w-full phl:max-h-[92dvh] max-w-md overflow-y-auto rounded-[1.35rem] border border-[#8aa0bc]/25 px-5 py-5"
         style={{ background: 'linear-gradient(180deg, #3a1a1c 0%, #102038 100%)' }}
       >
         <div className="mb-4 flex items-center justify-between">
@@ -10465,7 +10484,7 @@ function EventCompose({ mode, onClose, onCreated }: { mode: Mode; onClose: () =>
 
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 px-3 py-5">
-      <div className="max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-[1.4rem] border border-[#C17A4A]/28 bg-[linear-gradient(180deg,#102038_0%,#0c0c0c_42%,#081422_100%)] px-5 pb-6 pt-5">
+      <div className="max-h-[88dvh] w-full phl:max-h-[92dvh] max-w-md overflow-y-auto rounded-[1.4rem] border border-[#C17A4A]/28 bg-[linear-gradient(180deg,#102038_0%,#0c0c0c_42%,#081422_100%)] px-5 pb-6 pt-5">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-[0.62rem] tracking-[0.22em] text-[#C17A4A]/85">NUEVO EVENTO</p>
@@ -10612,19 +10631,19 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
   };
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/75 px-3 pb-3 pt-5 sm:items-center md:backdrop-blur-[3px]">
-      <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[1.1rem] border border-[#b0947a]/20 bg-[#121010] px-5 pb-5 pt-4 shadow-[0_-12px_40px_rgba(0,0,0,0.5)] md:max-w-lg md:rounded-[1.35rem] md:px-7 md:pb-7 md:pt-6 md:shadow-[0_30px_80px_rgba(0,0,0,0.6)]">
+    <div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/75 px-3 pb-3 pt-5 sm:items-center md:backdrop-blur-[3px] phl:py-2">
+      <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[1.1rem] border border-[#b0947a]/20 bg-[#121010] px-5 pb-5 pt-4 shadow-[0_-12px_40px_rgba(0,0,0,0.5)] md:max-w-lg md:rounded-[1.35rem] md:px-7 md:pb-7 md:pt-6 md:shadow-[0_30px_80px_rgba(0,0,0,0.6)] phl:max-h-[calc(100dvh-1rem)] phl:max-w-2xl phl:px-6 phl:pb-0 phl:pt-3">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="font-sway text-[1.9rem] leading-none text-[#f3ebe3]">Nuevo post</h2>
-            <p className="mt-1.5 text-[0.74rem] text-[#e8eef6]/50">Tú decides quién lo ve y quién comenta.</p>
+            <h2 className="font-sway text-[1.9rem] leading-none text-[#f3ebe3] phl:text-[1.5rem]">Nuevo post</h2>
+            <p className="mt-1.5 text-[0.74rem] text-[#e8eef6]/50 phl:mt-1">Tú decides quién lo ve y quién comenta.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-[0.6rem] border border-[#b0947a]/25 p-2 text-[#e8eef6]/70"><X className="h-4 w-4" /></button>
         </div>
-        <div className="mt-4 space-y-4">
+        <div className="mt-4 space-y-4 phl:mt-3 phl:space-y-3">
           <div>
             <textarea
-              className="sway-field h-24 py-3"
+              className="sway-field h-24 py-3 phl:h-16 phl:py-2"
               maxLength={POST_BODY_MAX}
               placeholder={hasVideo ? 'Un texto corto para tu vídeo' : '¿Qué quieres compartir hoy?'}
               value={body}
@@ -10650,14 +10669,16 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
             maxVideoSeconds={visibility === 'fans' || visibility === 'exclusive' ? 60 : 15}
           />
           {note && <p className="text-sm text-[#e0b08a]">{note}</p>}
-          <button
-            type="button"
-            className="h-12 w-full rounded-[0.8rem] bg-[#C17A4A] text-[1rem] font-medium tracking-[0.03em] text-[#16110d] shadow-[0_10px_24px_rgba(193,122,74,0.3)] transition-opacity disabled:opacity-50"
-            disabled={busy || reading}
-            onClick={() => void publish()}
-          >
-            {busy ? 'Publicando…' : reading ? 'Espera…' : 'Publicar'}
-          </button>
+          <div className="phl:sticky phl:bottom-0 phl:z-10 phl:-mx-6 phl:border-t phl:border-[#b0947a]/12 phl:bg-[#121010] phl:px-6 phl:pb-3 phl:pt-2.5">
+            <button
+              type="button"
+              className="h-12 w-full rounded-[0.8rem] bg-[#C17A4A] text-[1rem] font-medium tracking-[0.03em] text-[#16110d] shadow-[0_10px_24px_rgba(193,122,74,0.3)] transition-opacity disabled:opacity-50 phl:h-11 phl:shadow-none"
+              disabled={busy || reading}
+              onClick={() => void publish()}
+            >
+              {busy ? 'Publicando…' : reading ? 'Espera…' : 'Publicar'}
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -10865,16 +10886,16 @@ function Inbox({
     }
   };
   return (
-    <div className="px-5 pb-28 pt-6 md:pb-12 lg:pt-8">
+    <div className="px-5 pb-28 pt-6 md:pb-12 lg:pt-8 phl:px-3 phl:pb-6 phl:pt-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[0.68rem] tracking-[0.14em] text-[#C17A4A]/70">CONVERSACIONES</p>
-          <h1 className="mt-2 font-sway text-[2.55rem] leading-none tracking-[0.02em] text-[#e8eef6]">Mensajes</h1>
-          <p className="mt-2 text-sm text-[#e8eef6]/48">Solo chats. Las alertas viven en Notificaciones.</p>
+          <p className="text-[0.68rem] tracking-[0.14em] text-[#C17A4A]/70 phl:hidden">CONVERSACIONES</p>
+          <h1 className="mt-2 font-sway text-[2.55rem] leading-none tracking-[0.02em] text-[#e8eef6] phl:mt-1 phl:text-[1.7rem]">Mensajes</h1>
+          <p className="mt-2 text-sm text-[#e8eef6]/48 phl:hidden">Solo chats. Las alertas viven en Notificaciones.</p>
         </div>
         {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
       </div>
-      <div className="mt-6 space-y-2.5">
+      <div className="mt-6 space-y-2.5 phl:mt-3 phl:space-y-2">
         {loading && <p className="text-sm text-[#e8eef6]/42">Cargando.</p>}
         {!loading && threads.length === 0 && (
           <div className="sway-card rounded-[1.2rem] px-5 py-9 text-center">
@@ -10885,7 +10906,7 @@ function Inbox({
         {threads.map((thread) => (
           <div
             key={thread.id}
-            className={`sway-card flex w-full items-center gap-3.5 rounded-[1.15rem] px-3.5 py-3.5 transition-colors ${
+            className={`sway-card flex w-full items-center gap-3.5 rounded-[1.15rem] px-3.5 py-3.5 transition-colors phl:gap-2.5 phl:rounded-[0.9rem] phl:px-2.5 phl:py-2 ${
               activeId === thread.id ? 'border-[#C17A4A]/70 bg-[#2a1e18]/90 shadow-[0_0_0_1px_rgba(193,122,74,0.25)]' : 'md:hover:border-[#C17A4A]/40'
             }`}
           >
@@ -10898,7 +10919,7 @@ function Inbox({
               className="shrink-0"
               aria-label={`Opciones de ${thread.alias}`}
             >
-              <Face person={thread} size="h-12 w-12" />
+              <Face person={thread} size="h-12 w-12 phl:h-10 phl:w-10" />
             </button>
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline justify-between gap-2">
@@ -11259,13 +11280,13 @@ function SettingsScreen({
 
   return (
     <div className="sway-panel-sheet fixed inset-0 z-50 mx-auto flex max-w-md flex-col sway-notices-backdrop text-[#e8eef6]">
-      <div className="flex items-center justify-between px-5 pt-5 md:px-7 md:pt-7">
+      <div className="flex items-center justify-between px-5 pt-5 md:px-7 md:pt-7 phl:pt-3">
         <div>
-          <h2 className="font-sway text-[2.2rem] leading-none tracking-[0.02em] text-[#e8eef6]">
+          <h2 className="font-sway text-[2.2rem] leading-none tracking-[0.02em] text-[#e8eef6] phl:text-[1.7rem]">
             {panel === 'home' ? 'Configuración' : panel === 'want' ? 'Preferencias' : 'Cuenta'}
           </h2>
           {panel === 'home' && (
-            <p className="mt-1.5 text-sm text-[#e8eef6]/48">Gestiona tu cuenta y preferencias.</p>
+            <p className="mt-1.5 text-sm text-[#e8eef6]/48 phl:hidden">Gestiona tu cuenta y preferencias.</p>
           )}
         </div>
         <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2">
@@ -11636,10 +11657,10 @@ function Notices({
     item.kind === 'connect' && item.id.startsWith('c') && !item.id.startsWith('ca') && /quiere conectar/i.test(item.text);
   return (
     <div className="sway-panel-sheet fixed inset-0 z-50 mx-auto flex max-w-md flex-col sway-notices-backdrop text-[#e8eef6]">
-      <div className="flex items-center justify-between px-5 pt-5 md:px-7 md:pt-7">
+      <div className="flex items-center justify-between px-5 pt-5 md:px-7 md:pt-7 phl:pt-3">
         <div>
-          <h2 className="font-sway text-[2.4rem] leading-none tracking-[0.02em] text-[#e8eef6]">Notificaciones</h2>
-          <p className="mt-2 text-sm text-[#e8eef6]/48">Alertas de la sala. Los chats están en Mensajes.</p>
+          <h2 className="font-sway text-[2.4rem] leading-none tracking-[0.02em] text-[#e8eef6] phl:text-[1.7rem]">Notificaciones</h2>
+          <p className="mt-2 text-sm text-[#e8eef6]/48 phl:hidden">Alertas de la sala. Los chats están en Mensajes.</p>
         </div>
         <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2"><X className="h-4 w-4" /></button>
       </div>

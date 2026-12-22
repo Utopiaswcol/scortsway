@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Teléfono en horizontal: poca altura. Nunca coincide con escritorio (lg). */
+@custom-variant phl (@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px));
+
 @layer base {
   :root {
     --sat: env(safe-area-inset-top, 0px);
@@ -657,6 +660,50 @@
   .sway-model-card:hover {
     box-shadow: 0 0 0 1px rgba(193, 122, 74, 0.18), 0 18px 38px rgba(0, 0, 0, 0.45);
     transform: translateY(-2px);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) {
+  .pb-sway-nav {
+    padding-bottom: max(2rem, var(--sab));
+  }
+
+  /* Sin tarjeta: el panel derecho ocupa todo el alto y se desplaza.
+     Sin transform: los diálogos fijos de los pasos deben cubrir la pantalla, no el contenido desplazado. */
+  .sway-gate-card {
+    height: 100%;
+    max-width: none;
+    overflow-x: hidden;
+    overflow-y: auto;
+    border-radius: 0;
+    border: 0;
+    border-left: 1px solid rgba(176, 148, 122, 0.16);
+    background: #0c0c0c;
+    box-shadow: none;
+    transform: none;
+    padding-right: var(--sar);
+  }
+
+  .sway-gate-card > * {
+    height: auto !important;
+    min-height: 100% !important;
+    max-width: none !important;
+    overflow: visible !important;
+  }
+
+  .sway-panel-sheet {
+    top: max(0.5rem, var(--sat));
+    bottom: max(0.5rem, var(--sab));
+    max-width: 36rem;
+    overflow: hidden;
+    border-radius: 1.1rem;
+    border: 1px solid rgba(176, 148, 122, 0.22);
+    box-shadow: 0 0 0 100vmax rgba(6, 5, 4, 0.66), 0 20px 60px rgba(0, 0, 0, 0.6);
+    animation: swayDialogIn 220ms ease-out both;
+  }
+
+  .sway-model-card:hover {
+    transform: none;
   }
 }
 

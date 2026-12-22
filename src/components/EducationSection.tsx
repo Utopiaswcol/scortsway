@@ -40,17 +40,17 @@ export function EducationSection({ bell, canManage = false }: { bell?: React.Rea
   const visible = (posts || []).filter((post) => area === 'todas' || post.area === area);
 
   return (
-    <div className="px-5 pb-28 pt-6 md:pb-12">
+    <div className="px-5 pb-28 pt-6 md:pb-12 phl:px-6 phl:pb-8 phl:pt-3">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[0.68rem] tracking-[0.14em] text-[#C17A4A]/70">PARA CREADORAS</p>
-          <h1 className="mt-2 font-sway text-[2.55rem] leading-none tracking-[0.02em] text-[#e8eef6]">Educación</h1>
-          <p className="mt-2 text-sm text-[#e8eef6]/48">Guías cortas para trabajar segura, crecer y cuidarte.</p>
+          <h1 className="mt-2 font-sway text-[2.55rem] leading-none tracking-[0.02em] text-[#e8eef6] phl:mt-1 phl:text-[1.7rem]">Educación</h1>
+          <p className="mt-2 text-sm text-[#e8eef6]/48 phl:mt-1 phl:text-[0.78rem]">Guías cortas para trabajar segura, crecer y cuidarte.</p>
         </div>
         {bell}
       </div>
 
-      <div className="mt-5 flex flex-wrap gap-2">
+      <div className="mt-5 flex flex-wrap gap-2 phl:mt-3">
         {(['todas', ...EDUCATION_AREAS] as const).map((id) => (
           <button
             key={id}
