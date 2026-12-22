@@ -543,7 +543,7 @@ function migrateLegacyServiceTags() {
  */
 function seedDemoAttributes() {
   const demos = db().prepare(`SELECT p.id, p.model_type, p.profile_type, p.attributes, p.service_places FROM profiles p JOIN users u ON u.id = p.id
-    WHERE p.profile_kind = 'modelo' AND u.email LIKE '%@sway.demo' AND p.attributes_seeded = 0`).all() as { id: number; model_type: string; profile_type: string; attributes: string; service_places: string }[];
+    WHERE p.profile_kind = 'modelo' AND (${DEMO_CREATOR_EMAILS_SQL} OR u.email = ?) AND p.attributes_seeded = 0`).all(TEST_EMAIL) as { id: number; model_type: string; profile_type: string; attributes: string; service_places: string }[];
   const stamp = db().prepare('UPDATE profiles SET attributes = ?, featured_attrs = ?, service_places = ?, attributes_seeded = 1 WHERE id = ?');
   for (const row of demos) {
     const current = attributesOf(row.attributes);
@@ -564,9 +564,11 @@ function seedDemoAttributes() {
  * secondary), plus secondary tags and a sample schedule. Runs on every boot (fresh databases are seeded after
  * migrate); models already at 4 suggested main tags are untouched.
  */
+const DEMO_CREATOR_EMAILS_SQL = `(u.email LIKE '%@sway.demo' OR u.email LIKE '%@sway.local' OR u.email IN ('distisexmen@sway.com', 'distrisexella@sway.com'))`;
+
 function topUpDemoTags() {
   const demos = db().prepare(`SELECT p.id, p.services, p.services_extra, p.schedule FROM profiles p JOIN users u ON u.id = p.id
-    WHERE p.profile_kind = 'modelo' AND u.email LIKE '%@sway.demo'`).all() as { id: number; services: string; services_extra: string; schedule: string }[];
+    WHERE p.profile_kind = 'modelo' AND (${DEMO_CREATOR_EMAILS_SQL} OR (u.email = ? AND p.services IN ('', '[]')))`).all(TEST_EMAIL) as { id: number; services: string; services_extra: string; schedule: string }[];
   const pool: string[] = PRIMARY_SERVICES.filter((tag) => tag !== SOLO_CONVERSAR);
   const secondaryPool: string[] = [...SECONDARY_SERVICES];
   const schedules = [
@@ -740,6 +742,7 @@ function migrate() {
   // «Pedir información» necesita un mensaje predefinido: las modelos sin mensaje reciben uno base.
   db().prepare(`UPDATE profiles SET auto_reply = ? WHERE profile_kind = 'modelo' AND TRIM(auto_reply) = ''`).run(DEFAULT_INFO_MESSAGE);
   backfillModelTypes();
+  db().prepare('UPDATE profiles SET adaptive_done = 1 WHERE adaptive_done = 0').run();
   const commentNames = new Set((db().prepare('PRAGMA table_info(comments)').all() as { name: string }[]).map((column) => column.name));
   if (!commentNames.has('reply_to')) db().exec('ALTER TABLE comments ADD COLUMN reply_to INTEGER NOT NULL DEFAULT 0');
   // Migrate single preview id into the allow-list so soft onboarding keeps working.
@@ -2061,7 +2064,8 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     coupleComposition: (row.couple_composition || '') as '' | 'hombre_mujer' | 'dos_mujeres' | 'dos_hombres',
     quizDone: row.taste_version >= 2 || (db().prepare('SELECT COUNT(*) AS n FROM affinity_answers WHERE user_id = ? AND block = ?').get(row.id, QUIZ_BLOCK) as { n: number }).n >= 8,
     prefsDone: Boolean(row.prefs_done) && seekGenders.length > 0,
-    adaptiveDone: Boolean(row.adaptive_done),
+    // Scortsway no usa el cuestionario de afinidad: nadie queda limitado a «un perfil y completa tu perfil».
+    adaptiveDone: true,
     previewUsed: Boolean(row.preview_used || row.preview_profile_seen) || previewIdsOf(row).length > 0,
     previewProfileId: row.preview_profile_id || 0,
     previewCount: previewIdsOf(row).length,
@@ -2862,7 +2866,7 @@ export function mountSway(app: Express) {
         preview_used: 0,
         preview_profile_id: 0,
         preview_ids: '[]',
-        adaptive_done: 0
+        adaptive_done: 1
       });
       db().prepare(`UPDATE profiles SET partner_alias = ?, partner_email = ?, age_band = ?, department = ?, couple_composition = ? WHERE id = ?`).run(
         '',
@@ -3310,26 +3314,9 @@ export function mountSway(app: Express) {
   app.get('/api/sway/profiles/:id', auth, (req, res) => {
     const row = rowById(Number(req.params.id));
     if (!row || row.suspended) return res.status(404).json({ error: 'No está en la sala.' });
-    let me = viewer(req);
+    const me = viewer(req);
     if (row.id !== me.id && isBlockedEitherWay(me.id, row.id)) {
       return res.status(404).json({ error: 'Este perfil no está disponible.' });
-    }
-    if (row.id !== me.id && !me.adaptive_done) {
-      const seen = previewIdsOf(me);
-      if (seen.includes(row.id)) {
-        // Reabrir un perfil ya visto en el preview sigue permitido.
-      } else if (seen.length < PREVIEW_MAX) {
-        const next = [...seen, row.id];
-        db().prepare(
-          `UPDATE profiles SET preview_used = 1, preview_profile_seen = 1, preview_profile_id = ?, preview_ids = ? WHERE id = ?`
-        ).run(row.id, JSON.stringify(next), me.id);
-        me = rowById(me.id)!;
-      } else {
-        return res.status(403).json({
-          error: 'Ya exploraste un poco. Completa tu perfil para seguir con más personas.',
-          field: 'adaptive',
-        });
-      }
     }
     const mine = row.id === me.id;
     const profile = limitedProfileView(publicProfile(row, me.id), mine);
@@ -4791,7 +4778,6 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/follow/:id', auth, (req, res) => {
     const me = viewer(req);
-    if (isGhost(me)) return res.status(403).json({ error: GHOST_BLOCKED, field: 'ghost' });
     const id = Number(req.params.id);
     if (!Number.isFinite(id) || id === me.id) return res.status(400).json({ error: 'No válido.' });
     if (!rowById(id)) return res.status(404).json({ error: 'No está en la sala.' });

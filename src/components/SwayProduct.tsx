@@ -5041,6 +5041,16 @@ function ContactActions({
       WhatsApp
     </button>
   );
+  const followButton = (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => void toggleFollow()}
+      className={`h-12 rounded-[0.8rem] border px-4 text-[0.88rem] disabled:opacity-50 ${following ? 'border-[#C17A4A]/60 bg-[#C17A4A]/12 text-[#f0c9a6]' : 'border-[#b0947a]/30 text-[#e8eef6]/85'}`}
+    >
+      {following ? 'Siguiendo' : 'Seguir'}
+    </button>
+  );
   const infoButton = (primary: boolean) => (
     <button
       type="button"
@@ -5060,7 +5070,10 @@ function ContactActions({
     <div className="relative z-10 mt-4 space-y-2">
       {ghost ? (
         <>
-          {infoButton(true)}
+          <div className="grid grid-cols-[1fr_auto] gap-2">
+            {infoButton(true)}
+            {followButton}
+          </div>
           {whatsappButton}
         </>
       ) : (
@@ -5074,14 +5087,7 @@ function ContactActions({
               <MessageCircle className="h-4 w-4" strokeWidth={1.8} />
               Enviar mensaje
             </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void toggleFollow()}
-              className={`h-12 rounded-[0.8rem] border px-4 text-[0.88rem] disabled:opacity-50 ${following ? 'border-[#C17A4A]/60 bg-[#C17A4A]/12 text-[#f0c9a6]' : 'border-[#b0947a]/30 text-[#e8eef6]/85'}`}
-            >
-              {following ? 'Siguiendo' : 'Seguir'}
-            </button>
+            {followButton}
           </div>
           <div className="grid grid-cols-2 gap-2">
             {whatsappButton}
@@ -5096,7 +5102,7 @@ function ContactActions({
           <p className="mt-1 text-[0.86rem] leading-relaxed text-[#f3ebe3]/90">{infoReply}</p>
         </div>
       )}
-      {ghost && <p className="text-center text-[0.7rem] text-[#e8eef6]/42">Crea tu cuenta gratis para seguir, comentar, guardar y escribirle.</p>}
+      {ghost && <p className="text-center text-[0.7rem] text-[#e8eef6]/42">Crea tu cuenta gratis para comentar, guardar y escribirle.</p>}
       {note && <p className="text-center text-[0.72rem] text-[#e0b08a]">{note}</p>}
     </div>
   );
