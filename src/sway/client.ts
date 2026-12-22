@@ -418,6 +418,11 @@ async function call<T>(path: string, options: RequestInit = {}, mode?: 'user' | 
   if (mode === 'super') headers.set('X-Sway-Mode', 'super');
   const response = await fetch(path, { ...options, headers });
   const data = await response.json().catch(() => ({}));
+  if (response.status === 401 && token && path !== '/api/sway/login') {
+    // The session no longer exists on the server (e.g. a redeploy reset the database): back to the cover to sign in again.
+    saveToken('');
+    window.location.reload();
+  }
   if (!response.ok) {
     const error = new Error(data.error || 'No se pudo completar.') as Error & { field?: string };
     error.field = data.field;
