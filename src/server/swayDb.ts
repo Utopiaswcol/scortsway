@@ -377,6 +377,7 @@ function db() {
   `);
   migrate();
   seed();
+  backfillModelTypes();
   topUpDemoTags();
   seedDemoLiveLinks();
   seedDemoZones();
@@ -391,6 +392,11 @@ function db() {
  * can be shown working end to end — Destacada, Disponible, mensaje predefinido and content for sale
  * (one Solo Fans post and one Exclusivo post), which makes «Venta de contenido» show on their card.
  */
+/** Runs again after seeding: on a fresh database the demo creators are inserted after migrate() without a type. */
+function backfillModelTypes() {
+  db().prepare(`UPDATE profiles SET model_type = CASE profile_type WHEN 'hombre' THEN 'hombre' WHEN 'pareja' THEN 'pareja' ELSE 'chica' END WHERE model_type = '' AND profile_kind = 'modelo'`).run();
+}
+
 const SHOWCASE_TYPES = ['chica', 'chica', 'trans', 'pareja', 'hombre', 'chica'];
 const SHOWCASE_POSTS = [
   { visibility: 'fans', body: 'Sesión nueva solo para mis fans. Gracias por estar aquí 💋', price: 0 },
@@ -733,7 +739,7 @@ function migrate() {
   topUpDemoTags();
   // «Pedir información» necesita un mensaje predefinido: las modelos sin mensaje reciben uno base.
   db().prepare(`UPDATE profiles SET auto_reply = ? WHERE profile_kind = 'modelo' AND TRIM(auto_reply) = ''`).run(DEFAULT_INFO_MESSAGE);
-  db().prepare(`UPDATE profiles SET model_type = CASE profile_type WHEN 'hombre' THEN 'hombre' WHEN 'pareja' THEN 'pareja' ELSE 'chica' END WHERE model_type = '' AND profile_kind = 'modelo'`).run();
+  backfillModelTypes();
   const commentNames = new Set((db().prepare('PRAGMA table_info(comments)').all() as { name: string }[]).map((column) => column.name));
   if (!commentNames.has('reply_to')) db().exec('ALTER TABLE comments ADD COLUMN reply_to INTEGER NOT NULL DEFAULT 0');
   // Migrate single preview id into the allow-list so soft onboarding keeps working.
