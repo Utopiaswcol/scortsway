@@ -11,7 +11,7 @@ export function QuitSignupControl({ onConfirm }: { onConfirm: () => void }) {
         type="button"
         aria-label="Cerrar registro"
         onClick={() => setOpen(true)}
-        className="absolute right-4 top-4 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-[#8aa0bc]/28 bg-[#0c0c0c]/55 text-[#e8eef6]/75 transition-colors hover:border-[#C17A4A]/45 hover:text-[#e8eef6]"
+        className="absolute right-4 top-4 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-[#b0947a]/28 bg-[#0c0c0c]/55 text-[#e8eef6]/75 transition-colors hover:border-[#C17A4A]/45 hover:text-[#e8eef6]"
       >
         <X className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.5} />
       </button>
@@ -42,7 +42,7 @@ export function QuitSignupControl({ onConfirm }: { onConfirm: () => void }) {
               </button>
               <button
                 type="button"
-                className="sway-select flex h-12 w-full items-center justify-center font-sway text-[1.02rem] text-[#a8c0e0]"
+                className="sway-select flex h-12 w-full items-center justify-center font-sway text-[1.02rem] text-[#e0b08a]"
                 onClick={() => {
                   setOpen(false);
                   onConfirm();

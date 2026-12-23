@@ -30,7 +30,7 @@ const COUPLE_COMPOSITIONS = [
 type CoupleCompositionId = (typeof COUPLE_COMPOSITIONS)[number]['id'];
 
 const quizBackdrop =
-  'radial-gradient(ellipse 120% 90% at 8% -10%, rgba(193,122,74,0.34) 0%, rgba(18,40,68,0.2) 34%, transparent 60%), linear-gradient(180deg, #1a1614 0%, #1c1816 28%, #12100e 62%, #0c0c0c 100%)';
+  'radial-gradient(ellipse 120% 90% at 8% -10%, rgba(193,122,74,0.34) 0%, rgba(48,32,24,0.18) 34%, transparent 60%), linear-gradient(180deg, #1a1614 0%, #1c1816 28%, #12100e 62%, #0c0c0c 100%)';
 
 const softHintClass = 'mt-1.5 text-center text-[0.82rem] leading-snug tracking-[0.02em] text-[#e2c4b0]/78';
 
@@ -651,7 +651,7 @@ export function SwayIdentity({
                 autoComplete="off"
               />
               {suggestions.length > 0 && (
-                <div className="mt-2 overflow-hidden rounded-[0.45rem] border border-[#8aa0bc]/35 bg-[#120608]/95">
+                <div className="mt-2 overflow-hidden rounded-[0.45rem] border border-[#b0947a]/35 bg-[#120608]/95">
                   {suggestions.map((item) => (
                     <button
                       key={`${item.m}-${item.d}-${item.hint || ''}`}
@@ -661,7 +661,7 @@ export function SwayIdentity({
                         setPlace({ m: item.m, d: item.d });
                         setPlaceQuery('');
                       }}
-                      className="block w-full border-b border-[#8aa0bc]/15 px-4 py-3 text-left last:border-b-0"
+                      className="block w-full border-b border-[#b0947a]/15 px-4 py-3 text-left last:border-b-0"
                     >
                       <span className="block font-sway text-[0.98rem] text-[#e8eef6]">{formatPlace(item)}</span>
                       {item.hint && (
@@ -678,7 +678,7 @@ export function SwayIdentity({
         </>
         )}
 
-        <div className="space-y-3.5 border-t border-[#8aa0bc]/20 pt-5">
+        <div className="space-y-3.5 border-t border-[#b0947a]/20 pt-5">
           <p className="text-center text-[0.78rem] tracking-[0.16em] text-[#d8c4a8]/75">CONFIRMACIÓN</p>
           <div className="space-y-1.5 text-center font-sway text-[1.02rem] leading-relaxed text-[#e8eef6]/92">
             <p>{nickReady ? confirmedNick : '—'}</p>

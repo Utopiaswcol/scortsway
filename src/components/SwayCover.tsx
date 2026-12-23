@@ -22,14 +22,14 @@ export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate, onGuest
           fetchPriority="high"
           className="block h-full w-full object-cover object-[center_22%]"
           style={{
-            filter: 'brightness(0.86) contrast(1.05) saturate(0.42) hue-rotate(188deg) sepia(0.22)',
+            filter: 'brightness(0.78) contrast(1.06) saturate(0.52) sepia(0.18)',
           }}
           draggable={false}
         />
         <div
           className="pointer-events-none absolute inset-0"
           style={{
-            background: 'rgba(10, 22, 40, 0.32)',
+            background: 'rgba(28, 18, 12, 0.28)',
             mixBlendMode: 'multiply',
           }}
           aria-hidden
@@ -41,21 +41,21 @@ export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate, onGuest
         <h1 className="sr-only">Scortsway</h1>
         <SexosferaLockup wordSize="xl" className="mt-1 w-full max-w-[16.5rem]" />
 
-        <p className="mt-[7%] phl:mt-3 font-sway text-[clamp(0.95rem,4.1vw,1.08rem)] font-medium leading-none tracking-[0.02em] text-[#d5dde8]">
+        <p className="mt-[7%] phl:mt-3 font-sway text-[clamp(0.95rem,4.1vw,1.08rem)] font-medium leading-none tracking-[0.02em] text-[#e8ddd4]">
           Privado. Discreto.
         </p>
 
         <button
           type="button"
           onClick={onCreate}
-          className="mt-[7.8%] phl:mt-5 flex h-[6.2%] min-h-[3.35rem] w-[56.5%] max-w-[20.3rem] items-center justify-center rounded-[0.7rem] border border-[#1a4068] bg-[#2a1e18] font-sway text-[clamp(1.02rem,4.4vw,1.15rem)] font-medium tracking-[0.01em] text-[#eef3fa]"
+          className="sway-btn sway-btn-primary mt-[7.8%] phl:mt-5 flex h-[6.2%] min-h-[3.35rem] w-[56.5%] max-w-[20.3rem] font-sway text-[clamp(1.02rem,4.4vw,1.15rem)] font-medium tracking-[0.01em]"
         >
           Crear cuenta
         </button>
         <button
           type="button"
           onClick={onEnter}
-          className="mt-[2.2%] flex h-[5.6%] min-h-[3.15rem] w-[56.5%] max-w-[20.3rem] items-center justify-center rounded-[0.7rem] border border-[#2a4468] bg-[#161311] font-sway text-[clamp(1.02rem,4.4vw,1.15rem)] font-medium tracking-[0.01em] text-[#d5dde8]"
+          className="sway-btn sway-btn-secondary mt-[2.2%] flex h-[5.6%] min-h-[3.15rem] w-[56.5%] max-w-[20.3rem] font-sway text-[clamp(1.02rem,4.4vw,1.15rem)] font-medium tracking-[0.01em]"
         >
           Entrar
         </button>
@@ -68,17 +68,17 @@ export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate, onGuest
             Explorar sin cuenta
           </button>
         )}
-        <p className="mt-3 max-w-[18rem] text-center text-[0.68rem] leading-snug text-[#e8eef6]/45">
+        <p className="mt-3 max-w-[18rem] text-center text-[0.68rem] leading-snug text-[#f3ebe3]/48">
           Crea tu cuenta para comprar tokens y activar 6 meses de Usuario Platino con descuento.
         </p>
 
         <div className="mt-auto flex flex-col items-center pt-5 phl:pt-3">
-          <p className="flex items-center gap-2 font-sway text-[0.78rem] leading-none text-[#b8c4d6]">
-            <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.7} color="#b8c4d6" />
+          <p className="flex items-center gap-2 font-sway text-[0.78rem] leading-none text-[#c4b8ae]">
+            <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.7} color="#c4b8ae" />
             Privacidad y seguridad garantizadas
           </p>
-          <p className="mt-[0.95rem] text-[0.92rem] tracking-[0.2em] text-[#dce4f0]">+18</p>
-          <span className="mt-[1.05rem] h-px w-[3.4rem] bg-[#7a90b0]/85" />
+          <p className="mt-[0.95rem] text-[0.92rem] tracking-[0.2em] text-[#f3ebe3]/88">+18</p>
+          <span className="mt-[1.05rem] h-px w-[3.4rem] bg-[#b0947a]/85" />
         </div>
       </div>
     </div>

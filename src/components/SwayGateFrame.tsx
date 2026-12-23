@@ -18,7 +18,7 @@ export function SwayGateFrame({ children }: { children: React.ReactNode }) {
           alt=""
           aria-hidden
           className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[center_22%] opacity-60"
-          style={{ filter: 'brightness(0.7) contrast(1.05) saturate(0.4) hue-rotate(188deg) sepia(0.25)' }}
+          style={{ filter: 'brightness(0.62) contrast(1.06) saturate(0.48) sepia(0.2)' }}
           draggable={false}
         />
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,rgba(12,12,12,0.25)_0%,rgba(12,12,12,0.55)_55%,#0c0c0c_100%)]" />

@@ -11,13 +11,18 @@
     --sar: env(safe-area-inset-right, 0px);
     --sway-cream: #f3ebe3;
     --sway-affinity: #f6e6d8;
-    --sway-border-thin: rgba(176, 148, 122, 0.32);
-    --sway-card-bg: rgba(28, 24, 22, 0.88);
+    --sway-muted: rgba(243, 235, 227, 0.62);
+    --sway-faint: rgba(243, 235, 227, 0.42);
+    --sway-border-thin: rgba(176, 148, 122, 0.34);
+    --sway-card-bg: rgba(28, 24, 22, 0.9);
     --sway-page-deep: #0c0c0c;
+    --sway-surface: #16120f;
     --sway-warm-glow: rgba(193, 122, 74, 0.28);
     --sway-burgundy: #141210;
     --sway-verify: rgba(193, 122, 74, 0.82);
     --sway-accent: #C17A4A;
+    --sway-accent-soft: #e0a77c;
+    --sway-ink: #16110d;
   }
 
   html, body {
@@ -44,7 +49,7 @@
   /* Shared onboarding → app atmosphere */
   .sway-app-backdrop {
     background:
-      radial-gradient(ellipse 120% 90% at 6% -8%, rgba(193, 122, 74, 0.22) 0%, rgba(48, 32, 24, 0.18) 28%, transparent 58%),
+      radial-gradient(ellipse 120% 90% at 6% -8%, rgba(193, 122, 74, 0.2) 0%, rgba(48, 32, 24, 0.16) 28%, transparent 58%),
       linear-gradient(180deg, #1a1614 0%, #141210 28%, #101010 62%, #0c0c0c 100%);
   }
 
@@ -58,8 +63,8 @@
   .sway-card {
     border: 1px solid var(--sway-border-thin);
     background: var(--sway-card-bg);
-    box-shadow: 0 4px 18px rgba(2, 8, 20, 0.28);
-    backdrop-filter: blur(6px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(232, 196, 168, 0.05);
+    backdrop-filter: blur(8px);
   }
 
   .sway-verify {
@@ -125,15 +130,15 @@
       radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.14), transparent 42%),
       linear-gradient(180deg, #d49262 0%, #C17A4A 100%);
     border: 1px solid #d4a07a;
-    box-shadow: inset 0 1px 0 rgba(220, 236, 255, 0.3);
-    color: #ffffff;
+    box-shadow: inset 0 1px 0 rgba(255, 236, 220, 0.28);
+    color: #16110d;
   }
 
   .sway-kicker {
     font-size: 0.58rem;
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: #c4a48a;
+    color: #c9a88c;
   }
 
   .sway-tag {
@@ -151,8 +156,71 @@
   }
 
   .sway-outline {
-    border: 1px solid rgba(255, 255, 255, 0.28);
-    background: rgba(8, 18, 36, 0.45);
+    border: 1px solid rgba(176, 148, 122, 0.34);
+    background: rgba(22, 18, 16, 0.72);
+  }
+
+  .sway-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border-radius: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    transition: background-color 160ms ease, border-color 160ms ease, box-shadow 180ms ease, transform 160ms ease, opacity 160ms ease;
+  }
+
+  .sway-btn-primary {
+    border: 1px solid rgba(212, 160, 122, 0.55);
+    background: linear-gradient(180deg, #d08a58 0%, #C17A4A 100%);
+    color: #16110d;
+    box-shadow: 0 8px 22px rgba(193, 122, 74, 0.22), inset 0 1px 0 rgba(255, 236, 220, 0.28);
+  }
+
+  .sway-btn-secondary {
+    border: 1px solid rgba(176, 148, 122, 0.4);
+    background: rgba(22, 18, 16, 0.94);
+    color: #f3ebe3;
+  }
+
+  .sway-btn-ghost {
+    border: 1px solid rgba(176, 148, 122, 0.28);
+    background: transparent;
+    color: rgba(243, 235, 227, 0.72);
+  }
+
+  .sway-dialog-overlay {
+    background: rgba(8, 7, 6, 0.74);
+    backdrop-filter: blur(6px);
+  }
+
+  .sway-dialog {
+    border: 1px solid rgba(193, 122, 74, 0.32);
+    background: linear-gradient(180deg, #1c1816 0%, #141210 100%);
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(232, 196, 168, 0.08);
+  }
+
+  .sway-offer {
+    border: 1px solid rgba(193, 122, 74, 0.58);
+    background: linear-gradient(90deg, rgba(193, 122, 74, 0.22) 0%, rgba(193, 122, 74, 0.07) 100%);
+  }
+
+  .sway-locked {
+    position: relative;
+    overflow: hidden;
+    background: #16120f;
+  }
+
+  .sway-locked-veil {
+    background:
+      linear-gradient(180deg, rgba(12, 12, 12, 0.22) 0%, rgba(12, 12, 12, 0.58) 100%),
+      radial-gradient(ellipse 70% 55% at 50% 42%, rgba(193, 122, 74, 0.12), transparent 68%);
+  }
+
+  .sway-bottom-nav {
+    border-top: 1px solid rgba(176, 148, 122, 0.18);
+    background: linear-gradient(180deg, rgba(22, 18, 16, 0.78) 0%, rgba(14, 12, 11, 0.94) 52%, rgba(10, 9, 8, 0.98) 100%);
   }
 
   .sway-bad {
@@ -171,7 +239,7 @@
       radial-gradient(ellipse 55% 70% at 92% 10%, rgba(193, 122, 74, 0.12), transparent 52%);
   }
 
-  /* Subtle profile-type atmospheres — navy family */
+  /* Subtle profile-type atmospheres — warm charcoal family */
   .sway-type-hombre,
   .sway-type-mujer,
   .sway-type-pareja {
@@ -180,22 +248,14 @@
       linear-gradient(165deg, rgba(28, 22, 18, 0.45) 0%, rgba(16, 14, 12, 0.16) 48%, transparent 78%);
   }
 
-  .sway-card-hombre {
-    background:
-      linear-gradient(145deg, rgba(28, 52, 88, 0.55) 0%, rgba(18, 36, 64, 0.78) 55%, rgba(14, 28, 52, 0.88) 100%);
-  }
-
-  .sway-card-mujer {
-    background:
-      linear-gradient(145deg, rgba(32, 56, 96, 0.72) 0%, rgba(20, 40, 72, 0.82) 48%, rgba(14, 30, 56, 0.88) 100%);
-  }
-
+  .sway-card-hombre,
+  .sway-card-mujer,
   .sway-card-pareja {
     background:
-      linear-gradient(135deg, rgba(28, 50, 86, 0.62) 0%, rgba(20, 40, 72, 0.8) 48%, rgba(14, 30, 56, 0.88) 100%);
+      linear-gradient(145deg, rgba(36, 28, 24, 0.72) 0%, rgba(22, 18, 16, 0.86) 52%, rgba(14, 12, 11, 0.94) 100%);
   }
 
-  /* Explore cards — deep navy + type-tinted premium edge */
+  /* Explore cards — warm charcoal + copper edge */
   .sway-explore-card {
     border: 1px solid rgba(176, 148, 122, 0.24);
     background:
@@ -217,30 +277,20 @@
       linear-gradient(165deg, rgba(32, 26, 22, 0.96) 0%, rgba(20, 17, 15, 0.97) 52%, rgba(12, 11, 10, 0.98) 100%);
   }
 
-  .sway-ring.sway-ring-hombre {
-    box-shadow:
-      0 0 0 1.5px rgba(150, 178, 210, 0.5),
-      0 0 10px rgba(100, 140, 180, 0.12);
-  }
-
-  .sway-ring.sway-ring-mujer {
-    box-shadow:
-      0 0 0 1.5px rgba(160, 190, 230, 0.5),
-      0 0 10px rgba(110, 150, 200, 0.12);
-  }
-
+  .sway-ring.sway-ring-hombre,
+  .sway-ring.sway-ring-mujer,
   .sway-ring.sway-ring-pareja {
     box-shadow:
-      0 0 0 1.5px rgba(160, 180, 210, 0.5),
-      0 0 10px rgba(120, 150, 190, 0.12);
+      0 0 0 1.5px rgba(193, 122, 74, 0.48),
+      0 0 10px rgba(193, 122, 74, 0.12);
   }
 
   .sway-explore-bar-track {
     height: 2px;
     overflow: hidden;
     border-radius: 999px;
-    background: rgba(180, 205, 245, 0.16);
-    box-shadow: inset 0 0 0 1px rgba(180, 205, 245, 0.12);
+    background: rgba(176, 148, 122, 0.2);
+    box-shadow: inset 0 0 0 1px rgba(176, 148, 122, 0.12);
   }
 
   .sway-explore-bar-fill {
@@ -258,8 +308,8 @@
     height: 3rem;
     width: 100%;
     border-radius: 0.75rem;
-    border: 1px solid rgba(138, 160, 188, 0.4);
-    background: rgba(16, 14, 12, 0.92);
+    border: 1px solid rgba(176, 148, 122, 0.36);
+    background: rgba(16, 14, 12, 0.94);
     padding: 0 0.75rem;
     color: #f3ebe3;
   }
@@ -273,11 +323,11 @@
     border-color: rgba(193, 122, 74, 0.75);
   }
 
-  /* Onboarding select: dark navy + thin blue border; selected = brighter border */
+  /* Onboarding select: warm charcoal + copper border; selected = brighter copper */
   .sway-select {
     border-radius: 0.45rem;
-    border: 1px solid rgba(138, 160, 188, 0.42);
-    background: rgba(16, 14, 12, 0.92);
+    border: 1px solid rgba(176, 148, 122, 0.38);
+    background: rgba(16, 14, 12, 0.94);
     color: #f3ebe3;
     transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
   }
@@ -293,19 +343,19 @@
     align-items: center;
     justify-content: center;
     border-radius: 0.45rem;
-    border: 1px solid rgba(176, 148, 122, 0.34);
-    background: rgba(22, 18, 16, 0.92);
-    padding: 0.38rem 0.7rem;
+    border: 1px solid rgba(176, 148, 122, 0.36);
+    background: rgba(22, 18, 16, 0.94);
+    padding: 0.4rem 0.72rem;
     font-size: 0.78rem;
     letter-spacing: 0.03em;
-    color: rgba(243, 235, 227, 0.86);
+    color: rgba(243, 235, 227, 0.88);
   }
 
   .sway-chip-on {
     border-color: #C17A4A;
-    background: rgba(193, 122, 74, 0.16);
+    background: rgba(193, 122, 74, 0.18);
     color: #f6e6d8;
-    box-shadow: 0 0 0 1px rgba(193, 122, 74, 0.28);
+    box-shadow: 0 0 0 1px rgba(193, 122, 74, 0.22), inset 0 1px 0 rgba(232, 196, 168, 0.08);
   }
 
   /* Badges de usuario: Fantasma / Registrado / Caballero / Oro / Platino / Diamante. */
@@ -396,19 +446,19 @@
   }
 
   .sway-model-card {
-    border: 1px solid rgba(176, 148, 122, 0.18);
-    background: linear-gradient(160deg, rgba(28, 23, 20, 0.96) 0%, rgba(16, 14, 13, 0.98) 100%);
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32);
+    border: 1px solid rgba(176, 148, 122, 0.22);
+    background: linear-gradient(160deg, rgba(30, 24, 21, 0.97) 0%, rgba(16, 14, 13, 0.98) 100%);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(232, 196, 168, 0.04);
     transition: border-color 0.15s ease;
   }
 
   .sway-model-card:hover {
-    border-color: rgba(193, 122, 74, 0.45);
+    border-color: rgba(193, 122, 74, 0.48);
   }
 
   .sway-model-card--featured {
-    border-color: rgba(193, 122, 74, 0.6);
-    box-shadow: 0 0 0 1px rgba(193, 122, 74, 0.22), 0 12px 28px rgba(0, 0, 0, 0.38);
+    border-color: rgba(193, 122, 74, 0.58);
+    box-shadow: 0 0 0 1px rgba(193, 122, 74, 0.18), 0 12px 28px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(232, 196, 168, 0.08);
   }
 
   .sway-chip:disabled,
@@ -547,7 +597,7 @@
   }
 
   .border-luxe {
-    border-color: rgba(255, 255, 255, 0.07);
+    border-color: rgba(176, 148, 122, 0.14);
   }
 
   .border-luxe-gold {
@@ -618,6 +668,16 @@
 
   .sway-select:not(:disabled):hover {
     border-color: rgba(193, 122, 74, 0.6);
+  }
+
+  .sway-btn-primary:hover {
+    box-shadow: 0 12px 26px rgba(193, 122, 74, 0.3), inset 0 1px 0 rgba(255, 236, 220, 0.32);
+  }
+
+  .sway-btn-secondary:hover,
+  .sway-btn-ghost:hover {
+    border-color: rgba(193, 122, 74, 0.5);
+    color: #f6e6d8;
   }
 }
 

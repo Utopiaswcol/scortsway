@@ -242,7 +242,7 @@ export function SafetyActionSheet({
       type="button"
       disabled={busy}
       onClick={onClick}
-      className={`flex w-full items-center gap-3 border-b border-[#8aa0bc]/10 px-5 py-3.5 text-left text-[0.95rem] transition-colors last:border-b-0 hover:bg-white/[0.03] disabled:opacity-50 phl:py-2.5 ${
+      className={`flex w-full items-center gap-3 border-b border-[#b0947a]/10 px-5 py-3.5 text-left text-[0.95rem] transition-colors last:border-b-0 hover:bg-white/[0.03] disabled:opacity-50 phl:py-2.5 ${
         opts.tone === 'danger' ? 'text-[#eba0a0]' : 'text-[#e8eef6]'
       }`}
     >
@@ -263,7 +263,7 @@ export function SafetyActionSheet({
         className="relative z-[131] flex max-h-[88dvh] w-full max-w-[26rem] flex-col overflow-hidden rounded-t-[1.35rem] border border-[#b0947a]/22 bg-[#12100e] pb-[max(0.25rem,var(--sab))] shadow-[0_-12px_40px_rgba(0,0,0,0.5)] md:rounded-[1.25rem] md:pb-0 phl:max-h-[92dvh] phl:rounded-[1.1rem] phl:pb-0"
       >
         <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-[#e8eef6]/15 md:hidden phl:hidden" />
-        <div className="flex items-center gap-3 border-b border-[#8aa0bc]/12 px-5 pb-3 pt-3 phl:py-2">
+        <div className="flex items-center gap-3 border-b border-[#b0947a]/12 px-5 pb-3 pt-3 phl:py-2">
           {photo !== undefined && <Avatar alias={title} photo={photo} size="h-9 w-9" textSize="text-base" />}
           <div className="min-w-0 flex-1">
             <p className="truncate font-sway text-[1.2rem] leading-tight text-[#f3ebe3]">
@@ -322,7 +322,7 @@ export function SafetyActionSheet({
             </>
           )}
         </div>
-        {note && <p className="border-t border-[#8aa0bc]/12 px-5 py-2.5 text-center text-[0.76rem] text-[#f0c9a6]">{note}</p>}
+        {note && <p className="border-t border-[#b0947a]/12 px-5 py-2.5 text-center text-[0.76rem] text-[#f0c9a6]">{note}</p>}
       </div>
     </div>,
     document.body
@@ -340,7 +340,7 @@ function FilterChip({ on, onClick, children, count }: { on: boolean; onClick: ()
       className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[0.5rem] border px-3 text-[0.76rem] tracking-[0.02em] transition-colors phl:h-7 phl:px-2.5 phl:text-[0.7rem] ${
         on
           ? 'border-[#C17A4A]/70 bg-[#C17A4A]/16 text-[#f3d2b6]'
-          : 'border-[#8aa0bc]/20 bg-[#1c1816]/40 text-[#e8eef6]/62 hover:border-[#C17A4A]/40 hover:text-[#e8eef6]/85'
+          : 'border-[#b0947a]/20 bg-[#1c1816]/40 text-[#e8eef6]/62 hover:border-[#C17A4A]/40 hover:text-[#e8eef6]/85'
       }`}
     >
       {children}
@@ -356,7 +356,7 @@ function BellButton({ unread, onClick }: { unread: number; onClick: () => void }
       type="button"
       onClick={onClick}
       aria-label={count > 0 ? `Notificaciones, ${count} sin leer` : 'Notificaciones'}
-      className="relative mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#8aa0bc]/28 bg-[#1c1816]/55 text-[#e8eef6]/75 phl:mt-0 phl:h-9 phl:w-9"
+      className="relative mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#b0947a]/28 bg-[#1c1816]/55 text-[#e8eef6]/75 phl:mt-0 phl:h-9 phl:w-9"
     >
       <Bell className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.3} />
       {count > 0 && (
@@ -441,7 +441,7 @@ function ThreadRow({
           ? 'border-[#C17A4A]/60 bg-[#2a1e18]/85'
           : bold
             ? 'border-[#C17A4A]/22 bg-[#1c1612]/70 hover:border-[#C17A4A]/40'
-            : 'border-transparent hover:border-[#8aa0bc]/16 hover:bg-[#1c1816]/45'
+            : 'border-transparent hover:border-[#b0947a]/16 hover:bg-[#1c1816]/45'
       }`}
     >
       <button
@@ -656,7 +656,7 @@ export function Inbox({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Buscar por nombre o mensaje"
-              className="h-11 w-full rounded-[0.8rem] border border-[#8aa0bc]/20 bg-[#141110]/70 pl-10 pr-9 text-[0.88rem] text-[#e8eef6] placeholder:text-[#e8eef6]/32 focus:border-[#C17A4A]/55 focus:outline-none phl:h-9 phl:text-[0.8rem]"
+              className="h-11 w-full rounded-[0.8rem] border border-[#b0947a]/20 bg-[#141110]/70 pl-10 pr-9 text-[0.88rem] text-[#e8eef6] placeholder:text-[#e8eef6]/32 focus:border-[#C17A4A]/55 focus:outline-none phl:h-9 phl:text-[0.8rem]"
               aria-label="Buscar conversaciones"
             />
             {query && (
@@ -757,7 +757,7 @@ const CATEGORY_META: Record<SwayNoticeCategory, { label: string; icon: React.Rea
   money: { label: 'Compras y propinas', icon: <Coins className="h-2.5 w-2.5" strokeWidth={2.4} />, tint: 'bg-[#C17A4A] text-[#1a0d06]' },
   verification: { label: 'Verificación', icon: <BadgeCheck className="h-2.5 w-2.5" strokeWidth={2.4} />, tint: 'bg-[#4aa3c4] text-white' },
   info: { label: 'Pedidos de información', icon: <Info className="h-2.5 w-2.5" strokeWidth={2.4} />, tint: 'bg-[#a07ac9] text-white' },
-  system: { label: 'Sistema', icon: <Sparkles className="h-2.5 w-2.5" strokeWidth={2.4} />, tint: 'bg-[#8aa0bc] text-[#12100e]' },
+  system: { label: 'Sistema', icon: <Sparkles className="h-2.5 w-2.5" strokeWidth={2.4} />, tint: 'bg-[#b0947a] text-[#12100e]' },
   message: { label: 'Mensajes', icon: <MessageCircle className="h-2.5 w-2.5" strokeWidth={2.4} />, tint: 'bg-[#3d9c6a] text-white' },
 };
 
@@ -853,7 +853,7 @@ function NoticeRow({
             type="button"
             disabled={busy}
             onClick={() => onRespond('reject')}
-            className="h-8 flex-1 rounded-[0.5rem] border border-[#8aa0bc]/28 text-[0.76rem] text-[#e8eef6]/75 disabled:opacity-50"
+            className="h-8 flex-1 rounded-[0.5rem] border border-[#b0947a]/28 text-[0.76rem] text-[#e8eef6]/75 disabled:opacity-50"
           >
             Rechazar
           </button>
@@ -1038,7 +1038,7 @@ export function Notices({
     <div className="sway-panel-sheet sway-notices-backdrop fixed inset-0 z-50 mx-auto flex max-w-md flex-col text-[#e8eef6]">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-5 pt-5 md:px-7 md:pt-7 phl:grid-cols-[minmax(0,1fr)_auto_auto] phl:px-4 phl:pt-2.5">
         <h2 className="col-start-1 row-start-1 truncate font-sway text-[2.3rem] leading-none tracking-[0.02em] text-[#e8eef6] phl:text-[1.5rem]">Notificaciones</h2>
-        <button type="button" onClick={onClose} aria-label="Cerrar" className="col-start-2 row-start-1 rounded-full border border-[#8aa0bc]/28 p-2 phl:col-start-3 phl:p-1.5">
+        <button type="button" onClick={onClose} aria-label="Cerrar" className="col-start-2 row-start-1 rounded-full border border-[#b0947a]/28 p-2 phl:col-start-3 phl:p-1.5">
           <X className="h-4 w-4" />
         </button>
         <div className="col-span-2 row-start-2 mt-2 flex min-h-[2rem] items-center justify-between gap-3 phl:col-span-1 phl:col-start-2 phl:row-start-1 phl:mt-0">
@@ -1058,7 +1058,7 @@ export function Notices({
         </div>
       </div>
 
-      <div className="mt-3 flex gap-1 border-b border-[#8aa0bc]/14 px-5 md:px-7 phl:mt-2 phl:px-4" role="tablist">
+      <div className="mt-3 flex gap-1 border-b border-[#b0947a]/14 px-5 md:px-7 phl:mt-2 phl:px-4" role="tablist">
         {tabs.map((item) => (
           <button
             key={item.id}
@@ -1213,7 +1213,7 @@ function MutedFooter({ count, onChanged }: { count: number; onChanged: () => voi
     swayApi.noticeMutes().then((data) => setPeople(data.muted || [])).catch(() => setPeople([]));
   }, [open, count]);
   return (
-    <div className="mx-2 mt-6 rounded-[0.9rem] border border-[#8aa0bc]/14 px-4 py-3 text-[0.78rem] text-[#e8eef6]/50">
+    <div className="mx-2 mt-6 rounded-[0.9rem] border border-[#b0947a]/14 px-4 py-3 text-[0.78rem] text-[#e8eef6]/50">
       <button type="button" onClick={() => setOpen((value) => !value)} className="flex w-full items-center gap-2 text-left">
         <BellOff className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
         <span className="flex-1">Silenciaste los avisos de {count} {count === 1 ? 'perfil' : 'perfiles'}.</span>

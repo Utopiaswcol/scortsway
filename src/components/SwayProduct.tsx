@@ -1029,8 +1029,8 @@ function GuestOfferChips({ compact = false }: { compact?: boolean }) {
 
 function GuestSignupSheet({ onClose, onCreate }: { onClose: () => void; onCreate: () => void }) {
   return (
-    <div className="fixed inset-0 z-[140] flex items-end justify-center bg-[#0c0c0c]/72 px-4 pb-8 backdrop-blur-[3px] md:items-center md:pb-0" role="dialog" aria-modal="true" aria-labelledby="guest-signup-title">
-      <div className="w-full max-w-md rounded-[1.1rem] border border-[#C17A4A]/40 bg-[#16120f] px-5 py-6 shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
+    <div className="sway-dialog-overlay fixed inset-0 z-[140] flex items-end justify-center px-4 pb-8 md:items-center md:pb-0" role="dialog" aria-modal="true" aria-labelledby="guest-signup-title">
+      <div className="sway-dialog w-full max-w-md rounded-[1.1rem] px-5 py-6">
         <p className="text-[0.64rem] tracking-[0.18em] text-[#C17A4A]">OFERTA PLATINO</p>
         <h2 id="guest-signup-title" className="mt-1.5 font-sway text-[1.7rem] leading-tight text-[#f3ebe3]">Crea tu cuenta</h2>
         <p className="mt-2 text-[0.88rem] leading-relaxed text-[#e8eef6]/72">{GUEST_SIGNUP_MESSAGE}</p>
@@ -1040,10 +1040,10 @@ function GuestSignupSheet({ onClose, onCreate }: { onClose: () => void; onCreate
         <p className="mt-3 text-[0.78rem] text-[#f0c9a6]">
           ${MEMBERSHIP_PRICE_COP.toLocaleString('es-CO')} COP · 6 meses
         </p>
-        <button type="button" onClick={onCreate} className="mt-5 h-12 w-full rounded-[0.8rem] bg-[#C17A4A] text-[0.95rem] font-medium text-[#16110d]">
+        <button type="button" onClick={onCreate} className="sway-btn sway-btn-primary mt-5 h-12 w-full text-[0.95rem]">
           Crear cuenta
         </button>
-        <button type="button" onClick={onClose} className="mt-2 h-11 w-full rounded-[0.8rem] border border-[#b0947a]/22 text-[0.82rem] text-[#e8eef6]/62">
+        <button type="button" onClick={onClose} className="sway-btn sway-btn-ghost mt-2 h-11 w-full text-[0.82rem]">
           Seguir mirando
         </button>
       </div>
@@ -1148,7 +1148,7 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
 
   if (mode === 'recover') {
     return (
-      <div className="relative flex h-dvh flex-col overflow-y-auto bg-[#0c0c0c] px-6 py-8 text-[#e8eef6]">
+      <div className="relative flex h-dvh flex-col overflow-y-auto bg-[#0c0c0c] px-6 py-8 text-[#f3ebe3]">
         <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-56" />
         <button type="button" onClick={goLogin} className="relative text-sm text-[#C17A4A]">Volver a entrar</button>
         <h1 className="relative mt-8 font-sway text-5xl">Recuperar cuenta</h1>
@@ -1176,7 +1176,7 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
         <button
           type="button"
           disabled={busy}
-          className="sway-select relative mt-8 flex h-14 w-full items-center justify-center font-sway text-lg disabled:opacity-50"
+          className="sway-btn sway-btn-primary relative mt-8 flex h-14 w-full font-sway text-lg disabled:opacity-50"
           onClick={() => void submitRecoverRequest()}
         >
           {busy ? 'Enviando…' : 'Enviar instrucciones al correo'}
@@ -1187,7 +1187,7 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
 
   if (mode === 'recover-code') {
     return (
-      <div className="relative flex h-dvh flex-col overflow-y-auto bg-[#0c0c0c] px-6 py-8 text-[#e8eef6]">
+      <div className="relative flex h-dvh flex-col overflow-y-auto bg-[#0c0c0c] px-6 py-8 text-[#f3ebe3]">
         <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-56" />
         <button type="button" onClick={goRecover} className="relative text-sm text-[#C17A4A]">Volver</button>
         <h1 className="relative mt-8 font-sway text-5xl">Código</h1>
@@ -1231,7 +1231,7 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
         <button
           type="button"
           disabled={busy}
-          className="sway-select relative mt-8 flex h-14 w-full items-center justify-center font-sway text-lg disabled:opacity-50"
+          className="sway-btn sway-btn-primary relative mt-8 flex h-14 w-full font-sway text-lg disabled:opacity-50"
           onClick={() => void submitRecoverConfirm()}
         >
           {busy ? '…' : 'Guardar clave nueva'}
@@ -1241,14 +1241,14 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
   }
 
   return (
-    <div className="relative flex h-dvh flex-col bg-black px-6 py-8 text-white phl:px-8 phl:py-4">
+    <div className="relative flex h-dvh flex-col bg-[#0c0c0c] px-6 py-8 text-[#f3ebe3] phl:px-8 phl:py-4">
       <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-56" />
       <button type="button" onClick={onBack} className="relative text-sm text-[#C17A4A] phl:self-start">Volver</button>
       <h1 className="relative mt-8 font-sway text-5xl phl:mt-2 phl:text-[2.3rem]">Entrar</h1>
-      <p className="relative mt-2 text-sm text-white/60 phl:mt-1">Privado. Claro. Deseado.</p>
-      <label className="relative mt-8 text-sm text-white/60 phl:mt-4">Correo</label>
+      <p className="relative mt-2 text-sm text-[#f3ebe3]/62 phl:mt-1">Privado. Discreto.</p>
+      <label className="relative mt-8 text-sm text-[#f3ebe3]/62 phl:mt-4">Correo</label>
       <input className="sway-field mt-1" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" />
-      <label className="relative mt-4 text-sm text-white/60 phl:mt-3">Contraseña</label>
+      <label className="relative mt-4 text-sm text-[#f3ebe3]/62 phl:mt-3">Contraseña</label>
       <input className="sway-field mt-1" type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" />
       <button
         type="button"
@@ -1260,7 +1260,7 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
       <button
         type="button"
         onClick={goRecover}
-        className="relative mt-3 self-start text-[0.82rem] tracking-[0.04em] text-[#C17A4A] transition-colors hover:text-[#8eb6ff]"
+        className="relative mt-3 self-start text-[0.82rem] tracking-[0.04em] text-[#C17A4A] transition-colors hover:text-[#e0a77c]"
       >
         ¿Olvidaste tu clave? Recuperar cuenta
       </button>
@@ -1269,7 +1269,7 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
       <button
         type="button"
         disabled={busy}
-        className="sway-select relative mt-8 flex h-14 w-full items-center justify-center font-sway text-lg disabled:opacity-50 phl:mt-5 phl:h-12 phl:shrink-0"
+        className="sway-btn sway-btn-primary relative mt-8 flex h-14 w-full font-sway text-lg disabled:opacity-50 phl:mt-5 phl:h-12 phl:shrink-0"
         onClick={() => void submitLogin()}
       >
         {busy ? '…' : 'Entrar'}
@@ -1428,7 +1428,7 @@ function WhoAreYou({ onExit, onPick }: { onExit: () => void; onPick: (type: Prof
       style={{
         /* Navy only — same shell as prefs / identity / quiz (no warm art). */
         background:
-          'radial-gradient(ellipse 110% 80% at 12% -8%, rgba(193,122,74,0.38) 0%, rgba(18,40,68,0.18) 36%, transparent 62%), linear-gradient(180deg, #1a1614 0%, #1c1816 30%, #12100e 64%, #0c0c0c 100%)',
+          'radial-gradient(ellipse 110% 80% at 12% -8%, rgba(193,122,74,0.38) 0%, rgba(48,32,24,0.16) 36%, transparent 62%), linear-gradient(180deg, #1a1614 0%, #1c1816 30%, #12100e 64%, #0c0c0c 100%)',
       }}
     >
       <QuitSignupControl onConfirm={onExit} />
@@ -1472,9 +1472,9 @@ function WhoAreYou({ onExit, onPick }: { onExit: () => void; onPick: (type: Prof
             {busy ? '…' : 'Continuar'}
           </button>
         )}
-        {error && <p className="mt-4 text-center text-sm text-[#a8c0e0]">{error}</p>}
+        {error && <p className="mt-4 text-center text-sm text-[#e0b08a]">{error}</p>}
       </div>
-      <p className="relative pb-8 text-center text-[0.72rem] tracking-[0.06em] text-[#8aa0bc]/75">
+      <p className="relative pb-8 text-center text-[0.72rem] tracking-[0.06em] text-[#b0947a]/75">
         Esto define tu experiencia
       </p>
       <style>{`@keyframes swayRise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}`}</style>
@@ -1501,7 +1501,7 @@ function markHonestySeen() {
 }
 
 const quizBackdrop =
-  'radial-gradient(ellipse 120% 90% at 8% -10%, rgba(193,122,74,0.34) 0%, rgba(18,40,68,0.2) 34%, transparent 60%), linear-gradient(180deg, #1a1614 0%, #1c1816 28%, #12100e 62%, #0c0c0c 100%)';
+  'radial-gradient(ellipse 120% 90% at 8% -10%, rgba(193,122,74,0.34) 0%, rgba(48,32,24,0.18) 34%, transparent 60%), linear-gradient(180deg, #1a1614 0%, #1c1816 28%, #12100e 62%, #0c0c0c 100%)';
 
 function AffinityQuiz({ guestType, onDone, onGuestDone, onExit }: {
   guestType?: ProfilePick;
@@ -1680,8 +1680,8 @@ function AffinityQuiz({ guestType, onDone, onGuestDone, onExit }: {
         }}
       />
       <div className="relative pt-10 text-center">
-        <p className="text-[0.8rem] tracking-[0.2em] text-[#9bb6e8]/90">PREGUNTA {step + 1} DE {total}</p>
-        <div className="mx-auto mt-3 h-px w-[88%] overflow-hidden bg-[#8aa0bc]/25">
+        <p className="text-[0.8rem] tracking-[0.2em] text-[#c4a48a]/90">PREGUNTA {step + 1} DE {total}</p>
+        <div className="mx-auto mt-3 h-px w-[88%] overflow-hidden bg-[#b0947a]/25">
           <div className="h-full bg-[#C17A4A]/70 transition-[width] duration-500 ease-out" style={{ width: `${Math.max(8, progress * 100)}%` }} />
         </div>
       </div>
@@ -1714,10 +1714,10 @@ function AffinityQuiz({ guestType, onDone, onGuestDone, onExit }: {
             );
           })}
         </div>
-        {error && <p className="mt-5 text-sm text-[#a8c0e0]">{error}</p>}
+        {error && <p className="mt-5 text-sm text-[#e0b08a]">{error}</p>}
       </div>
 
-      <p className="relative mb-8 mt-auto text-center text-[0.84rem] tracking-[0.06em] text-[#9bb6e8]/80">
+      <p className="relative mb-8 mt-auto text-center text-[0.84rem] tracking-[0.06em] text-[#c4a48a]/80">
         Bloque 1 • Afinidad de estilo
       </p>
     </div>
@@ -1877,7 +1877,7 @@ function OwnProfilePhoto({
         {busy ? 'Guardando…' : 'Cambiar foto'}
       </button>
       {note && !previewOpen && (
-        <p className={`mt-1 max-w-[6.75rem] text-center text-[0.62rem] leading-snug ${note.includes('actualizada') ? 'text-[#a8d4b4]' : 'text-[#a8c0e0]'}`}>
+        <p className={`mt-1 max-w-[6.75rem] text-center text-[0.62rem] leading-snug ${note.includes('actualizada') ? 'text-[#a8d4b4]' : 'text-[#e0b08a]'}`}>
           {note}
         </p>
       )}
@@ -1892,7 +1892,7 @@ function OwnProfilePhoto({
           >
             <div className="absolute inset-0 bg-[#0c0c0c]/62 backdrop-blur-[2px]" aria-hidden />
             <div
-              className="sway-card relative z-10 w-full max-w-[22rem] rounded-[1.35rem] border border-[#8aa0bc]/30 px-5 py-5"
+              className="sway-card relative z-10 w-full max-w-[22rem] rounded-[1.35rem] border border-[#b0947a]/30 px-5 py-5"
               style={{ background: 'linear-gradient(180deg, #1c1816 0%, #0c0c0c 100%)' }}
               onClick={(event) => event.stopPropagation()}
             >
@@ -1902,7 +1902,7 @@ function OwnProfilePhoto({
                   type="button"
                   onClick={() => setPreviewOpen(false)}
                   aria-label="Cerrar"
-                  className="rounded-full border border-[#8aa0bc]/35 p-2 text-[#e8eef6]"
+                  className="rounded-full border border-[#b0947a]/35 p-2 text-[#e8eef6]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1924,7 +1924,7 @@ function OwnProfilePhoto({
               </button>
               <p className="mt-2.5 text-center text-[0.7rem] text-[#e8eef6]/50">Elige una imagen de la galería · JPEG o PNG</p>
               {note && (
-                <p className={`mt-2 text-center text-[0.78rem] ${note.includes('actualizada') ? 'text-[#a8d4b4]' : 'text-[#a8c0e0]'}`}>
+                <p className={`mt-2 text-center text-[0.78rem] ${note.includes('actualizada') ? 'text-[#a8d4b4]' : 'text-[#e0b08a]'}`}>
                   {note}
                 </p>
               )}
@@ -1972,8 +1972,8 @@ function ExploreMainToggle({
       type="button"
       aria-pressed={on}
       onClick={onToggle}
-      className={`flex h-11 w-full items-center gap-2.5 rounded-[0.8rem] border px-3.5 text-left transition-colors ${
-        on ? 'border-[#C17A4A] bg-[#C17A4A]/20' : 'border-[#C17A4A]/35 bg-[#C17A4A]/[0.06] hover:bg-[#C17A4A]/12'
+      className={`flex h-[3.15rem] w-full items-center gap-2.5 rounded-[0.8rem] border px-3.5 text-left transition-colors ${
+        on ? 'border-[#C17A4A] bg-[#C17A4A]/20 shadow-[inset_0_1px_0_rgba(232,196,168,0.1)]' : 'border-[#C17A4A]/32 bg-[#16120f]/88 hover:border-[#C17A4A]/50 hover:bg-[#C17A4A]/10'
       }`}
     >
       {icon}
@@ -2183,7 +2183,7 @@ function Explore({
           <div className="flex items-start justify-between gap-3">
             <div>
               <SexosferaHeaderBrand className="lg:hidden phl:hidden" />
-              <h1 className="mt-1.5 font-sway text-[1.45rem] font-medium tracking-[0.04em] text-[#e8eef6]/62 md:text-[2.4rem] md:leading-none md:text-[#f3ebe3] lg:mt-0 phl:mt-0 phl:text-[1.7rem] phl:leading-none phl:text-[#f3ebe3]">Explorar</h1>
+              <h1 className="mt-1.5 font-sway text-[1.7rem] font-medium tracking-[0.03em] text-[#f3ebe3] md:text-[2.4rem] md:leading-none lg:mt-0 phl:mt-0 phl:text-[1.7rem] phl:leading-none">Explorar</h1>
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -2198,7 +2198,7 @@ function Explore({
               {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
             </div>
           </div>
-          <p className="mt-1 text-[0.72rem] leading-snug text-[#e8eef6]/42 md:mt-2 md:text-[0.85rem] phl:hidden">
+          <p className="mt-1.5 text-[0.76rem] leading-snug text-[#f3ebe3]/52 md:mt-2 md:text-[0.85rem] phl:hidden">
             Modelos por ciudad, servicio y edad.
           </p>
           <div className="mt-2.5 flex items-center gap-2">
@@ -2246,7 +2246,7 @@ function Explore({
                   key={name}
                   type="button"
                   onClick={() => chooseCity(name)}
-                  className="block w-full border-b border-[#8aa0bc]/10 px-4 py-2.5 text-left font-sway text-[1.05rem] text-[#e8eef6] last:border-0"
+                  className="block w-full border-b border-[#b0947a]/10 px-4 py-2.5 text-left font-sway text-[1.05rem] text-[#e8eef6] last:border-0"
                 >
                   {name}
                 </button>
@@ -2531,9 +2531,9 @@ function Pill({ on, onClick, children, compact = false }: { on: boolean; onClick
     <button
       type="button"
       onClick={onClick}
-      className={`sway-select shrink-0 rounded-full font-sway tracking-[0.03em] ${
+      className={`sway-chip shrink-0 font-sway tracking-[0.03em] ${
         compact ? 'px-3 py-1 text-[0.88rem]' : 'px-3.5 py-1.5 text-[0.95rem]'
-      } ${on ? 'sway-select-on' : 'border-[#8aa0bc]/18'}`}
+      } ${on ? 'sway-chip-on' : ''}`}
     >
       {children}
     </button>
@@ -2544,7 +2544,7 @@ function Pill({ on, onClick, children, compact = false }: { on: boolean; onClick
 function NoviaOfferBox({ compact = false, price }: { compact?: boolean; price?: number }) {
   return (
     <div
-      className={`flex items-center gap-2 rounded-[0.55rem] border border-[#C17A4A]/70 bg-gradient-to-r from-[#C17A4A]/25 to-[#C17A4A]/8 ${
+      className={`sway-offer flex items-center gap-2 rounded-[0.55rem] ${
         compact ? 'mt-2 px-2 py-1.5' : 'px-3 py-2.5'
       }`}
     >
@@ -2563,7 +2563,7 @@ function NoviaOfferBox({ compact = false, price }: { compact?: boolean; price?: 
 function SoloTalkBox({ compact = false }: { compact?: boolean }) {
   return (
     <div
-      className={`flex items-center gap-2 rounded-[0.55rem] border border-[#C17A4A]/70 bg-gradient-to-r from-[#C17A4A]/25 to-[#C17A4A]/8 ${
+      className={`sway-offer flex items-center gap-2 rounded-[0.55rem] ${
         compact ? 'mt-2 px-2 py-1.5' : 'px-3 py-2.5'
       }`}
     >
@@ -2697,7 +2697,7 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
                 <span
                   key={key}
                   title={ATTRIBUTE_LABELS[key]}
-                  className="min-w-0 truncate rounded-[0.3rem] border border-dashed border-[#e8eef6]/22 px-1.5 py-0.5 text-[0.64rem] text-[#e8eef6]/68"
+                  className="min-w-0 truncate rounded-[0.3rem] border border-[#b0947a]/28 bg-[#16120f]/70 px-1.5 py-0.5 text-[0.64rem] text-[#f3ebe3]/72"
                 >
                   {attributeChipLabel(key, person.attributes?.[key] || '', gender)}
                 </span>
@@ -3723,13 +3723,13 @@ function LegalDocModal({ docId, onClose }: { docId: LegalDocId; onClose: () => v
   const doc = getLegalDocument(docId);
   const modal = (
     <div
-      className="fixed inset-0 z-[130] flex items-center justify-center bg-[#050d1a]/78 px-4 backdrop-blur-[4px]"
+      className="fixed inset-0 z-[130] flex items-center justify-center bg-[#0c0c0c]/78 px-4 backdrop-blur-[4px]"
       role="dialog"
       aria-modal="true"
       onClick={onClose}
     >
       <div
-        className="max-h-[84dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] p-5 text-left text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="max-h-[84dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#1c1816] to-[#12100e] p-5 text-left text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -3741,7 +3741,7 @@ function LegalDocModal({ docId, onClose }: { docId: LegalDocId; onClose: () => v
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="shrink-0 rounded-full border border-[#8aa0bc]/25 p-1.5 text-[#e8eef6]/75"
+            className="shrink-0 rounded-full border border-[#b0947a]/25 p-1.5 text-[#e8eef6]/75"
           >
             <X className="h-4 w-4" />
           </button>
@@ -3754,7 +3754,7 @@ function LegalDocModal({ docId, onClose }: { docId: LegalDocId; onClose: () => v
             </div>
           ))}
         </div>
-        <p className="mt-4 border-t border-[#8aa0bc]/16 pt-3 text-[0.7rem] text-[#e8eef6]/45">
+        <p className="mt-4 border-t border-[#b0947a]/16 pt-3 text-[0.7rem] text-[#e8eef6]/45">
           {doc.updatedNote}
         </p>
         <button
@@ -3826,14 +3826,14 @@ function LegalConsentScreen({
       className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-y-auto px-6 pb-10 pt-8 text-[#e8eef6]"
       style={{
         background:
-          'radial-gradient(ellipse 120% 90% at 8% -10%, rgba(193,122,74,0.34) 0%, rgba(18,40,68,0.2) 34%, transparent 60%), linear-gradient(180deg, #1a1614 0%, #1c1816 28%, #12100e 62%, #0c0c0c 100%)',
+          'radial-gradient(ellipse 120% 90% at 8% -10%, rgba(193,122,74,0.34) 0%, rgba(48,32,24,0.18) 34%, transparent 60%), linear-gradient(180deg, #1a1614 0%, #1c1816 28%, #12100e 62%, #0c0c0c 100%)',
       }}
     >
       <div className="flex items-center justify-between">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1 rounded-full border border-[#8aa0bc]/25 bg-[#161311]/60 px-3 py-1.5 text-xs text-[#e8eef6]/75"
+          className="inline-flex items-center gap-1 rounded-[0.55rem] border border-[#b0947a]/28 bg-[#161311]/70 px-3 py-1.5 text-xs text-[#f3ebe3]/78"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
           Volver
@@ -3857,7 +3857,7 @@ function LegalConsentScreen({
             className={`flex items-start gap-3 rounded-[1rem] border px-3.5 py-3 transition-colors ${
               item.checked
                 ? 'border-[#C17A4A]/65 bg-[#241c18]/80'
-                : 'border-[#8aa0bc]/22 bg-[#141210]/70'
+                : 'border-[#b0947a]/22 bg-[#141210]/70'
             }`}
           >
             <button
@@ -3871,7 +3871,7 @@ function LegalConsentScreen({
               className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
                 item.checked
                   ? 'border-[#C17A4A] bg-[#C17A4A] text-white'
-                  : 'border-[#8aa0bc]/45 bg-transparent text-transparent'
+                  : 'border-[#b0947a]/45 bg-transparent text-transparent'
               }`}
             >
               <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
@@ -3905,14 +3905,14 @@ function LegalConsentScreen({
         <button type="button" onClick={() => setDocView('adult')} className="underline-offset-2 hover:underline">
           Aviso de contenido adulto
         </button>
-        <span className="text-[#8aa0bc]/40">·</span>
+        <span className="text-[#b0947a]/40">·</span>
         <button type="button" onClick={() => setDocView('refunds')} className="underline-offset-2 hover:underline">
           Política de reembolsos
         </button>
       </div>
 
       <div className="mt-auto pt-6">
-        <p className="mb-3.5 text-center text-[0.78rem] leading-relaxed text-[#9bb6e8]/80">
+        <p className="mb-3.5 text-center text-[0.78rem] leading-relaxed text-[#c4a48a]/80">
           Tus datos están protegidos. Solo se usan para mejorar tu experiencia y la afinidad dentro de Scortsway.
         </p>
         <button
@@ -3923,10 +3923,10 @@ function LegalConsentScreen({
             softVibrate();
             onAccept();
           }}
-          className={`flex h-12 w-full items-center justify-center rounded-2xl font-sway text-[1.08rem] tracking-[0.02em] transition-all ${
+          className={`sway-btn flex h-12 w-full font-sway text-[1.08rem] tracking-[0.02em] ${
             allAccepted
-              ? 'bg-[#C17A4A] text-white shadow-[0_8px_24px_rgba(193,122,74,0.35)]'
-              : 'border border-[#8aa0bc]/25 bg-[#1c1816]/60 text-[#e8eef6]/40'
+              ? 'sway-btn-primary'
+              : 'sway-btn-ghost opacity-70'
           }`}
         >
           Continuar
@@ -4212,13 +4212,13 @@ function MyFansModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050d1a]/78 px-4 backdrop-blur-[4px]"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c0c0c]/78 px-4 backdrop-blur-[4px]"
       role="dialog"
       aria-modal="true"
       onClick={onClose}
     >
       <div
-        className="max-h-[82dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="max-h-[82dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#1c1816] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3">
@@ -4226,7 +4226,7 @@ function MyFansModal({
             <Crown className="h-5 w-5 text-[#C17A4A]" strokeWidth={1.8} />
             <h2 className="font-sway text-[1.45rem] leading-none">Mi club de fans</h2>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/25 p-1.5 text-[#e8eef6]/70">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/25 p-1.5 text-[#e8eef6]/70">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -4237,7 +4237,7 @@ function MyFansModal({
         <div className="mt-4 space-y-2">
           {fans === null && <p className="py-4 text-center text-sm text-[#e8eef6]/50">Cargando…</p>}
           {fans && fans.length === 0 && (
-            <p className="rounded-[0.95rem] border border-[#8aa0bc]/18 bg-[#0a182e]/65 px-4 py-5 text-center text-sm text-[#e8eef6]/55">
+            <p className="rounded-[0.95rem] border border-[#b0947a]/18 bg-[#16120f]/65 px-4 py-5 text-center text-sm text-[#e8eef6]/55">
               Aún no tienes fans activos.
             </p>
           )}
@@ -4250,7 +4250,7 @@ function MyFansModal({
                   onClose();
                   onOpenPerson?.(fan.id);
                 }}
-                className="flex w-full items-center gap-3 rounded-[0.95rem] border border-[#8aa0bc]/22 bg-[#0a182e]/75 px-3.5 py-2.5 text-left transition-colors hover:border-[#C17A4A]/50"
+                className="flex w-full items-center gap-3 rounded-[0.95rem] border border-[#b0947a]/22 bg-[#16120f]/75 px-3.5 py-2.5 text-left transition-colors hover:border-[#C17A4A]/50"
               >
                 <Face person={{ alias: fan.alias, photo: fan.photo }} size="h-10 w-10" />
                 <div className="min-w-0 flex-1">
@@ -4283,13 +4283,13 @@ function TokenHistoryModal({ onClose }: { onClose: () => void }) {
   const txs = wallet?.transactions || [];
   const modal = (
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050d1a]/78 px-4 backdrop-blur-[4px]"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c0c0c]/78 px-4 backdrop-blur-[4px]"
       role="dialog"
       aria-modal="true"
       onClick={onClose}
     >
       <div
-        className="max-h-[85dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="max-h-[85dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#1c1816] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3">
@@ -4297,7 +4297,7 @@ function TokenHistoryModal({ onClose }: { onClose: () => void }) {
             <Coins className="h-5 w-5 text-[#C17A4A]" strokeWidth={1.8} />
             <h2 className="font-sway text-[1.4rem] leading-none">Historial de tokens</h2>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/25 p-1.5 text-[#e8eef6]/70">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/25 p-1.5 text-[#e8eef6]/70">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -4308,7 +4308,7 @@ function TokenHistoryModal({ onClose }: { onClose: () => void }) {
         <div className="mt-4 space-y-2">
           {!wallet && !note && <p className="py-5 text-center text-sm text-[#e8eef6]/50">Cargando…</p>}
           {wallet && txs.length === 0 && (
-            <p className="rounded-[0.95rem] border border-[#8aa0bc]/18 bg-[#0a182e]/65 px-4 py-5 text-center text-sm text-[#e8eef6]/55">
+            <p className="rounded-[0.95rem] border border-[#b0947a]/18 bg-[#16120f]/65 px-4 py-5 text-center text-sm text-[#e8eef6]/55">
               Aún no tienes movimientos de tokens.
             </p>
           )}
@@ -4317,7 +4317,7 @@ function TokenHistoryModal({ onClose }: { onClose: () => void }) {
             return (
               <div
                 key={tx.id}
-                className="flex items-center justify-between gap-3 rounded-[0.9rem] border border-[#8aa0bc]/20 bg-[#0a182e]/75 px-3.5 py-2.5"
+                className="flex items-center justify-between gap-3 rounded-[0.9rem] border border-[#b0947a]/20 bg-[#16120f]/75 px-3.5 py-2.5"
               >
                 <div className="min-w-0 flex-1">
                   <p className="text-xs leading-snug text-[#e8eef6]/88">{tx.note || tx.kind}</p>
@@ -4409,13 +4409,13 @@ function PayoutSettingsModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050d1a]/78 px-4 backdrop-blur-[4px]"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c0c0c]/78 px-4 backdrop-blur-[4px]"
       role="dialog"
       aria-modal="true"
       onClick={onClose}
     >
       <div
-        className="max-h-[86dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="max-h-[86dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#1c1816] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3">
@@ -4423,12 +4423,12 @@ function PayoutSettingsModal({
             <Coins className="h-5 w-5 text-[#C17A4A]" strokeWidth={1.8} />
             <h2 className="font-sway text-[1.4rem] leading-none">Ajustes de pago / retiro</h2>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/25 p-1.5 text-[#e8eef6]/70">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/25 p-1.5 text-[#e8eef6]/70">
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="mt-4 rounded-[1rem] border border-[#8aa0bc]/22 bg-[#0a182e]/75 px-4 py-3">
+        <div className="mt-4 rounded-[1rem] border border-[#b0947a]/22 bg-[#16120f]/75 px-4 py-3">
           <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]/80">Saldo de creador</p>
           <div className="mt-1.5 flex items-baseline justify-between gap-2">
             <p className="font-sway text-[1.55rem] leading-none text-[#e8eef6]">${earnedUsd.toFixed(2)} USD</p>
@@ -4457,7 +4457,7 @@ function PayoutSettingsModal({
                   className={`rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
                     method === item
                       ? 'border-[#C17A4A] bg-[#C17A4A]/25 text-[#e8eef6]'
-                      : 'border-[#8aa0bc]/25 bg-black/25 text-[#e8eef6]/70'
+                      : 'border-[#b0947a]/25 bg-black/25 text-[#e8eef6]/70'
                   }`}
                 >
                   {item}
@@ -4554,13 +4554,13 @@ function TipTokensModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050d1a]/78 px-4 backdrop-blur-[4px]"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c0c0c]/78 px-4 backdrop-blur-[4px]"
       role="dialog"
       aria-modal="true"
       onClick={onClose}
     >
       <div
-        className="max-h-[86dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="max-h-[86dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#1c1816] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3">
@@ -4568,7 +4568,7 @@ function TipTokensModal({
             <Coins className="h-5 w-5 text-[#C17A4A]" strokeWidth={1.8} />
             <h2 className="font-sway text-[1.4rem] leading-none">Enviar propina</h2>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/25 p-1.5 text-[#e8eef6]/70">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/25 p-1.5 text-[#e8eef6]/70">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -4576,7 +4576,7 @@ function TipTokensModal({
           Apoya directamente a <span className="text-[#e8eef6]">{creator.alias}</span> sin necesidad de unirte a su Club de fans.
         </p>
 
-        <div className="mt-3.5 rounded-[0.95rem] border border-[#8aa0bc]/22 bg-[#0a182e]/75 px-3.5 py-2.5 text-xs text-[#e8eef6]/80">
+        <div className="mt-3.5 rounded-[0.95rem] border border-[#b0947a]/22 bg-[#16120f]/75 px-3.5 py-2.5 text-xs text-[#e8eef6]/80">
           Tu saldo disponible:{' '}
           <span className="font-medium text-[#e8eef6]">{balance === null ? '…' : `${balance} tokens`}</span>
         </div>
@@ -4595,7 +4595,7 @@ function TipTokensModal({
                 className={`rounded-lg border px-3 py-1.5 text-xs transition-colors ${
                   amount === preset
                     ? 'border-[#C17A4A] bg-[#C17A4A]/25 text-[#e8eef6]'
-                    : 'border-[#8aa0bc]/25 bg-black/25 text-[#e8eef6]/70'
+                    : 'border-[#b0947a]/25 bg-black/25 text-[#e8eef6]/70'
                 }`}
               >
                 {preset}t
@@ -4630,7 +4630,7 @@ function TipTokensModal({
             value={message}
             onChange={(e) => setMessage(e.target.value.slice(0, 140))}
             placeholder="Escribe una nota corta…"
-            className="mt-1.5 h-10 w-full rounded-xl border border-[#8aa0bc]/30 bg-[#100e0c] px-3 text-sm text-[#e8eef6] outline-none placeholder:text-[#e8eef6]/35 focus:border-[#C17A4A]"
+            className="mt-1.5 h-10 w-full rounded-xl border border-[#b0947a]/30 bg-[#100e0c] px-3 text-sm text-[#e8eef6] outline-none placeholder:text-[#e8eef6]/35 focus:border-[#C17A4A]"
           />
         </div>
 
@@ -4659,7 +4659,7 @@ function TipTokensModal({
             type="button"
             disabled={busy}
             onClick={onClose}
-            className="flex h-10 w-full items-center justify-center rounded-xl border border-[#8aa0bc]/28 text-xs text-[#e8eef6]/75"
+            className="flex h-10 w-full items-center justify-center rounded-xl border border-[#b0947a]/28 text-xs text-[#e8eef6]/75"
           >
             Cancelar
           </button>
@@ -4807,7 +4807,7 @@ function ProfilePhotoPromptModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050d1a]/75 px-5 backdrop-blur-[4px]"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c0c0c]/75 px-5 backdrop-blur-[4px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="photo-prompt-title"
@@ -4816,7 +4816,7 @@ function ProfilePhotoPromptModal({
       }}
     >
       <div
-        className="w-full max-w-sm rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] px-5 py-6 text-center text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="w-full max-w-sm rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#1c1816] to-[#12100e] px-5 py-6 text-center text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 id="photo-prompt-title" className="font-sway text-[1.55rem] leading-tight text-[#e8eef6]">
@@ -4844,7 +4844,7 @@ function ProfilePhotoPromptModal({
             type="button"
             disabled={busy}
             onClick={() => inputRef.current?.click()}
-            className="flex h-11 w-full items-center justify-center rounded-xl bg-[#C17A4A] text-[0.95rem] font-medium tracking-[0.02em] text-white shadow-[0_8px_22px_rgba(193,122,74,0.38)] transition-opacity disabled:opacity-55"
+            className="sway-btn sway-btn-primary flex h-11 w-full text-[0.95rem] tracking-[0.02em] disabled:opacity-55"
           >
             {busy ? 'Subiendo foto…' : 'Subir foto'}
           </button>
@@ -4852,7 +4852,7 @@ function ProfilePhotoPromptModal({
             type="button"
             disabled={busy}
             onClick={onLater}
-            className="flex h-10 w-full items-center justify-center rounded-xl border border-[#8aa0bc]/28 bg-transparent text-[0.88rem] text-[#e8eef6]/75 transition-colors hover:text-[#e8eef6] disabled:opacity-45"
+            className="sway-btn sway-btn-ghost flex h-10 w-full text-[0.88rem] disabled:opacity-45"
           >
             Más tarde
           </button>
@@ -4873,14 +4873,14 @@ function VerifyExplainModal({
 }) {
   const modal = (
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050d1a]/75 px-5 backdrop-blur-[4px]"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c0c0c]/75 px-5 backdrop-blur-[4px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="verify-explain-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] px-5 py-6 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="w-full max-w-sm rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#1c1816] to-[#12100e] px-5 py-6 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -4896,7 +4896,7 @@ function VerifyExplainModal({
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="rounded-full border border-[#8aa0bc]/25 p-1.5 text-[#e8eef6]/70"
+            className="rounded-full border border-[#b0947a]/25 p-1.5 text-[#e8eef6]/70"
           >
             <X className="h-4 w-4" />
           </button>
@@ -4906,7 +4906,7 @@ function VerifyExplainModal({
           Una foto donde se lea tu nick junto a tu rostro ayuda a que otros sepan que eres real. Solo la ve el equipo de Scortsway. No aparece en tu perfil ni la ven otros usuarios.
         </p>
 
-        <ul className="mt-4 space-y-2.5 rounded-[0.95rem] border border-[#8aa0bc]/20 bg-[#0a182e]/70 px-3.5 py-3 text-[0.84rem] text-[#e8eef6]/85">
+        <ul className="mt-4 space-y-2.5 rounded-[0.95rem] border border-[#b0947a]/20 bg-[#16120f]/70 px-3.5 py-3 text-[0.84rem] text-[#e8eef6]/85">
           <li className="flex items-start gap-2.5">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />
             <span>Los perfiles verificados generan más confianza.</span>
@@ -4932,7 +4932,7 @@ function VerifyExplainModal({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-10 w-full items-center justify-center rounded-xl border border-[#8aa0bc]/28 bg-transparent text-[0.88rem] text-[#e8eef6]/75 transition-colors hover:text-[#e8eef6]"
+            className="flex h-10 w-full items-center justify-center rounded-xl border border-[#b0947a]/28 bg-transparent text-[0.88rem] text-[#e8eef6]/75 transition-colors hover:text-[#e8eef6]"
           >
             Más tarde
           </button>
@@ -4994,7 +4994,7 @@ function VerifyRequestSheet({
           <p className="text-[0.68rem] tracking-[0.14em] text-[#C17A4A]/75">VERIFICACIÓN OFICIAL</p>
           <p className="mt-1 font-sway text-[1.35rem] leading-none text-[#e8eef6]">Pedir ✅ Verificado</p>
         </div>
-        <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2">
+        <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/28 p-2">
           <X className="h-4 w-4" />
         </button>
       </div>
@@ -5003,7 +5003,7 @@ function VerifyRequestSheet({
           Sube una foto donde se vea claramente tu nick <span className="text-[#C17A4A]">{person.alias}</span> escrito
           (papel o similar) junto a tu rostro. Solo con esa foto Scortsway otorga el ✅ oficial.
         </p>
-        <div className="mt-4 flex min-h-[12rem] items-center justify-center overflow-hidden rounded-[1.1rem] border border-[#8aa0bc]/22 bg-[#14080a]">
+        <div className="mt-4 flex min-h-[12rem] items-center justify-center overflow-hidden rounded-[1.1rem] border border-[#b0947a]/22 bg-[#14080a]">
           {preview ? (
             <img src={preview} alt="" className="max-h-72 w-full object-contain" />
           ) : (
@@ -5033,7 +5033,7 @@ function VerifyRequestSheet({
           {busy ? 'Enviando…' : 'Enviar a revisión'}
         </button>
         {note && (
-          <p className={`mt-3 text-center text-[0.8rem] ${note.includes('Listo') || note.includes('Pedido') ? 'text-[#a8d4b4]' : 'text-[#a8c0e0]'}`}>
+          <p className={`mt-3 text-center text-[0.8rem] ${note.includes('Listo') || note.includes('Pedido') ? 'text-[#a8d4b4]' : 'text-[#e0b08a]'}`}>
             {note}
           </p>
         )}
@@ -5070,13 +5070,13 @@ function KnowPersonSheet({
   };
   const modal = (
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/72 px-4 backdrop-blur-[3px]" role="dialog" aria-modal="true">
-      <div className="sway-card max-h-[85dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.35rem] border border-[#8aa0bc]/25 px-5 py-5">
+      <div className="sway-card max-h-[85dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.35rem] border border-[#b0947a]/25 px-5 py-5">
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
             <p className="text-[0.68rem] tracking-[0.12em] text-[#5b9aff]/80">COMUNIDAD</p>
             <p className="mt-1 font-sway text-[1.35rem] leading-none text-[#e8eef6]">Conozco a {person.alias}</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/28 p-2">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -5103,7 +5103,7 @@ function KnowPersonSheet({
         >
           {busy ? 'Guardando…' : 'Confirmar'}
         </button>
-        {note && <p className="mt-2 text-center text-[0.78rem] text-[#a8c0e0]">{note}</p>}
+        {note && <p className="mt-2 text-center text-[0.78rem] text-[#e0b08a]">{note}</p>}
       </div>
     </div>
   );
@@ -5310,8 +5310,8 @@ function NoviaOfferModal({
   onClose: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c0c0c]/78 px-4 backdrop-blur-[3px]" role="dialog" aria-modal="true" aria-labelledby="novia-offer-title">
-      <div className="max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-[1.15rem] border border-[#C17A4A]/40 bg-[#16120f] px-5 py-5 shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
+    <div className="sway-dialog-overlay fixed inset-0 z-[120] flex items-center justify-center px-4" role="dialog" aria-modal="true" aria-labelledby="novia-offer-title">
+      <div className="sway-dialog max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-[1.15rem] px-5 py-5">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
             <p className="text-[0.64rem] tracking-[0.16em] text-[#C17A4A]">OFERTA</p>
@@ -5835,11 +5835,11 @@ function MembershipCard({ person, ghost, onSelf }: { person: SwayPerson; ghost: 
   };
   if (ghost) {
     return (
-      <div className="overflow-hidden rounded-[0.95rem] border border-[#C17A4A]/55 bg-[#16120f]/95 shadow-[0_12px_28px_rgba(193,122,74,0.12)]">
-        <div className="border-b border-[#C17A4A]/20 bg-[#C17A4A]/10 px-4 py-3.5">
+      <div className="overflow-hidden rounded-[0.95rem] border border-[#C17A4A]/55 bg-[#16120f]/95 shadow-[0_12px_28px_rgba(193,122,74,0.14)]">
+        <div className="border-b border-[#C17A4A]/22 bg-[#C17A4A]/12 px-4 py-3.5">
           <p className="text-[0.64rem] tracking-[0.16em] text-[#C17A4A]">OFERTA PARA TI</p>
           <p className="mt-1 font-sway text-[1.5rem] leading-tight text-[#f3ebe3]">6 meses de Usuario Platino</p>
-          <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#e8eef6]/64">
+          <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#f3ebe3]/66">
             Crea tu cuenta para comprar tokens, desbloquear contenido y activar el descuento.
           </p>
         </div>
@@ -5848,13 +5848,13 @@ function MembershipCard({ person, ghost, onSelf }: { person: SwayPerson; ghost: 
           <p className="mt-3 font-sway text-[1.4rem] leading-none text-[#f0c9a6]">
             ${MEMBERSHIP_PRICE_COP.toLocaleString('es-CO')} COP
           </p>
-          <p className="mt-1.5 text-[0.7rem] leading-snug text-[#e8eef6]/45">
+          <p className="mt-1.5 text-[0.7rem] leading-snug text-[#f3ebe3]/48">
             Opcional. Puedes seguir mirando sin pagar.
           </p>
           <button
             type="button"
             onClick={() => askGuestAccount()}
-            className="mt-3.5 h-11 w-full rounded-[0.75rem] bg-[#C17A4A] text-sm font-medium text-[#16110d]"
+            className="sway-btn sway-btn-primary mt-3.5 h-11 w-full text-sm"
           >
             Crear cuenta y comprar
           </button>
@@ -6077,7 +6077,7 @@ function ClientProfile({
                         ACTIVA
                       </span>
                     ) : null}
-                    <ChevronRight className="h-4 w-4 shrink-0 text-[#8aa0bc]/55" />
+                    <ChevronRight className="h-4 w-4 shrink-0 text-[#b0947a]/55" />
                   </button>
                 ))}
               </div>
@@ -6495,7 +6495,7 @@ function ProfileView({
               type="button"
               onClick={() => setGearMenuOpen(true)}
               aria-label="Configuración"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#8aa0bc]/28 text-[#e8eef6]/80"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#b0947a]/28 text-[#e8eef6]/80"
             >
               <Settings className="h-[1.05rem] w-[1.05rem]" strokeWidth={1.6} />
             </button>
@@ -6508,7 +6508,7 @@ function ProfileView({
                 setSafetyOpen(true);
               }}
               aria-label="Más opciones"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#8aa0bc]/28 text-[#e8eef6]/70"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#b0947a]/28 text-[#e8eef6]/70"
             >
               <MoreHorizontal className="h-[1.05rem] w-[1.05rem]" strokeWidth={1.6} />
             </button>
@@ -6737,7 +6737,7 @@ function ProfileView({
                   className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:opacity-50 ${
                     person.fanClubEnabled !== false
                       ? 'border-[#C17A4A]/70 bg-[#C17A4A]'
-                      : 'border-[#8aa0bc]/35 bg-[#0a182e]'
+                      : 'border-[#b0947a]/35 bg-[#16120f]'
                   }`}
                 >
                   <span
@@ -6750,13 +6750,13 @@ function ProfileView({
             </div>
 
             {(fanToggleNote || person.fanClubEnabled === false) && (
-              <p className="mt-2 text-[0.72rem] leading-snug text-[#9bb6e8]/80">
+              <p className="mt-2 text-[0.72rem] leading-snug text-[#c4a48a]/80">
                 {fanToggleNote || 'Los fans actuales mantendrán el acceso hasta que termine su membresía.'}
               </p>
             )}
 
             {person.fanClubEnabled !== false && fanPriceEditing && (
-              <div className="mt-3 rounded-[0.9rem] border border-[#C17A4A]/30 bg-[#0a182e]/85 px-3.5 py-3">
+              <div className="mt-3 rounded-[0.9rem] border border-[#C17A4A]/30 bg-[#16120f]/85 px-3.5 py-3">
                 <p className="text-xs text-[#e8eef6]/78">Define un precio entre 50 y 500 tokens por 30 días:</p>
                 <div className="mt-2.5 flex flex-wrap items-center gap-2">
                   {[100, 150, 200, 300].map((preset) => {
@@ -6772,7 +6772,7 @@ function ProfileView({
                         className={`rounded-lg border px-3 py-1.5 text-xs transition-colors ${
                           active
                             ? 'border-[#C17A4A] bg-[#C17A4A]/25 text-[#e8eef6]'
-                            : 'border-[#8aa0bc]/25 bg-black/25 text-[#e8eef6]/70'
+                            : 'border-[#b0947a]/25 bg-black/25 text-[#e8eef6]/70'
                         }`}
                       >
                         {preset}t
@@ -6857,7 +6857,7 @@ function ProfileView({
       {!mine && !hidePaid && (
         <div className="relative z-10 mt-3.5 space-y-2">
           {person.isFan ? (
-            <div className="flex items-center justify-between gap-2 rounded-[0.95rem] border border-[#C17A4A]/40 bg-[#122a4d]/70 px-3.5 py-2.5">
+            <div className="flex items-center justify-between gap-2 rounded-[0.95rem] border border-[#C17A4A]/40 bg-[#241c18]/70 px-3.5 py-2.5">
               <div className="min-w-0">
                 <p className="inline-flex items-center gap-1.5 text-[0.82rem] font-medium text-[#e0b08a]">
                   <Crown className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
@@ -6934,7 +6934,7 @@ function ProfileView({
 
       {!mine && !isModel && status === 'pending_in' && (
         <div className="relative z-10 mt-4 space-y-2.5">
-          <p className="text-center text-[0.78rem] tracking-[0.04em] text-[#9bb6e8]/85">Quiere conectar contigo</p>
+          <p className="text-center text-[0.78rem] tracking-[0.04em] text-[#c4a48a]/85">Quiere conectar contigo</p>
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
@@ -6984,7 +6984,7 @@ function ProfileView({
         </div>
       )}
       {!mine && actionNote && (
-        <p className={`relative z-10 mt-2 text-center text-[0.72rem] ${/enviada|Conectados|Pendiente/i.test(actionNote) ? 'text-[#a8d4b4]' : 'text-[#a8c0e0]'}`}>
+        <p className={`relative z-10 mt-2 text-center text-[0.72rem] ${/enviada|Conectados|Pendiente/i.test(actionNote) ? 'text-[#a8d4b4]' : 'text-[#e0b08a]'}`}>
           {actionNote}
         </p>
       )}
@@ -7116,7 +7116,7 @@ function ProfileView({
               {topBars.map((bar) => (
                 <div key={bar.label} className="flex items-center gap-2.5">
                   <span className="w-[4.6rem] shrink-0 text-[0.7rem] tracking-[0.02em] text-[#e8eef6]/55">{bar.label}</span>
-                  <span className="h-[0.28rem] flex-1 overflow-hidden rounded-full bg-[#8aa0bc]/14">
+                  <span className="h-[0.28rem] flex-1 overflow-hidden rounded-full bg-[#b0947a]/14">
                     <span className="block h-full rounded-full bg-[linear-gradient(90deg,#C17A4A,#C17A4A)]" style={{ width: `${Math.max(0, Math.min(100, bar.value))}%` }} />
                   </span>
                   <span className="w-8 text-right text-[0.7rem] tabular-nums text-[#C17A4A]">{Math.round(bar.value)}%</span>
@@ -7166,10 +7166,10 @@ function ProfileView({
       {editing && !mine && viewer && mode === 'super' && (
         <Editor person={person} viewer={viewer} onSaved={(next) => { setData({ ...data, profile: next }); setEditing(false); }} />
       )}
-      <div className="relative -mx-5 mt-7 overflow-x-auto border-b border-[#8aa0bc]/18 text-sm scrollbar-none">
+      <div className="relative -mx-5 mt-7 overflow-x-auto border-b border-[#b0947a]/22 text-sm scrollbar-none">
         <div className="flex min-w-max gap-5 px-5 pr-8">
           {tabs.map(([tabId, label]) => (
-            <button key={tabId} type="button" onClick={() => setPanel(tabId)} className={`shrink-0 pb-2.5 tracking-[0.03em] ${panel === tabId ? 'border-b border-[#C17A4A] text-[#e8eef6]' : 'text-[#e8eef6]/40'}`}>{label}</button>
+            <button key={tabId} type="button" onClick={() => setPanel(tabId)} className={`shrink-0 pb-2.5 tracking-[0.03em] ${panel === tabId ? 'border-b-2 border-[#C17A4A] text-[#f3ebe3]' : 'text-[#f3ebe3]/46'}`}>{label}</button>
           ))}
         </div>
       </div>
@@ -7287,7 +7287,7 @@ function ProfileView({
                         }
                         setLightbox(tile);
                       }}
-                      className="group relative aspect-square w-full overflow-hidden rounded-[0.85rem] bg-[#16120f] shadow-[0_10px_24px_rgba(0,0,0,0.28)] ring-1 ring-[#C17A4A]/16 transition-[transform,box-shadow] duration-300 hover:ring-[#C17A4A]/35"
+                      className={`group relative aspect-square w-full overflow-hidden rounded-[0.85rem] bg-[#16120f] shadow-[0_10px_24px_rgba(0,0,0,0.28)] ring-1 transition-[transform,box-shadow] duration-300 ${tile.locked ? 'sway-locked ring-[#C17A4A]/28 hover:ring-[#C17A4A]/48' : 'ring-[#C17A4A]/16 hover:ring-[#C17A4A]/35'}`}
                     >
                       {tile.locked ? (
                         <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden px-2 text-center">
@@ -7295,19 +7295,19 @@ function ProfileView({
                             <img
                               src={tile.previewUrl}
                               alt=""
-                              className="absolute inset-0 h-full w-full scale-115 object-cover blur-[12px] brightness-95"
+                              className="absolute inset-0 h-full w-full scale-110 object-cover blur-[14px] brightness-[0.72] saturate-[0.7]"
                             />
                           )}
-                          <span className="absolute inset-0 bg-[#0c0c0c]/35" />
+                          <span className="sway-locked-veil absolute inset-0" />
                           <span className="relative flex flex-col items-center">
-                            <span className="flex h-8 w-8 items-center justify-center rounded-[0.4rem] border border-[#C17A4A]/45 bg-[#0c0c0c]/65 text-[#f0c9a6] backdrop-blur-sm">
+                            <span className="flex h-9 w-9 items-center justify-center rounded-[0.45rem] border border-[#C17A4A]/55 bg-[#16120f]/78 text-[#f0c9a6] shadow-[0_8px_18px_rgba(0,0,0,0.35)] backdrop-blur-sm">
                               <Lock className="h-3.5 w-3.5" strokeWidth={1.9} />
                             </span>
-                            <span className="mt-1.5 rounded-[0.3rem] border border-[#C17A4A]/40 bg-[#0c0c0c]/70 px-1.5 py-0.5 text-[0.54rem] font-medium tracking-[0.1em] text-[#f6dcc4]">
+                            <span className="mt-2 rounded-[0.3rem] border border-[#C17A4A]/45 bg-[#16120f]/82 px-1.5 py-0.5 text-[0.54rem] font-medium tracking-[0.12em] text-[#f6dcc4]">
                               {tile.exclusive ? 'EXCLUSIVO' : tile.private ? 'PRIVADO' : 'SOLO FANS'}
                             </span>
-                            <span className="mt-0.5 text-[0.58rem] font-medium text-[#f6dcc4] drop-shadow">
-                              {tile.exclusive ? `${tile.priceTokens || 50}t` : tile.private ? 'Cuenta' : `${person.fanClubPrice || 150}t`}
+                            <span className="mt-1 text-[0.62rem] font-medium tracking-[0.04em] text-[#f6dcc4]">
+                              {tile.exclusive ? `${tile.priceTokens || 50} tokens` : tile.private ? 'Requiere cuenta' : `${person.fanClubPrice || 150} tokens`}
                             </span>
                           </span>
                         </div>
@@ -7548,13 +7548,13 @@ function ProfileView({
         (typeof document !== 'undefined'
           ? createPortal(
               <div
-                className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050d1a]/78 px-4 backdrop-blur-[4px]"
+                className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c0c0c]/78 px-4 backdrop-blur-[4px]"
                 role="dialog"
                 aria-modal="true"
                 onClick={() => setGearMenuOpen(false)}
               >
                 <div
-                  className="max-h-[92dvh] w-full max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+                  className="max-h-[92dvh] w-full max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#1c1816] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="flex items-center justify-between gap-3">
@@ -7566,7 +7566,7 @@ function ProfileView({
                       type="button"
                       onClick={() => setGearMenuOpen(false)}
                       aria-label="Cerrar"
-                      className="rounded-full border border-[#8aa0bc]/25 p-1.5 text-[#e8eef6]/70"
+                      className="rounded-full border border-[#b0947a]/25 p-1.5 text-[#e8eef6]/70"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -7593,7 +7593,7 @@ function ProfileView({
                               setGearMenuOpen(false);
                               setCreatorSheet(id);
                             }}
-                            className="flex w-full items-center justify-between rounded-xl border border-[#C17A4A]/28 bg-[#0a182e]/75 px-4 py-2.5 text-left text-sm text-[#e8eef6] hover:border-[#C17A4A]/60"
+                            className="flex w-full items-center justify-between rounded-xl border border-[#C17A4A]/28 bg-[#16120f]/75 px-4 py-2.5 text-left text-sm text-[#e8eef6] hover:border-[#C17A4A]/60"
                           >
                             <span className="min-w-0">
                               <span className="block">{label}</span>
@@ -7611,7 +7611,7 @@ function ProfileView({
                         setGearMenuOpen(false);
                         setHistoryOpen(true);
                       }}
-                      className="flex w-full items-center justify-between rounded-xl border border-[#8aa0bc]/20 bg-[#0a182e]/75 px-4 py-3 text-left text-sm text-[#e8eef6] hover:border-[#C17A4A]/50"
+                      className="flex w-full items-center justify-between rounded-xl border border-[#b0947a]/20 bg-[#16120f]/75 px-4 py-3 text-left text-sm text-[#e8eef6] hover:border-[#C17A4A]/50"
                     >
                       <span>Historial de tokens</span>
                       <ChevronRight className="h-4 w-4 text-[#e8eef6]/45" />
@@ -7622,7 +7622,7 @@ function ProfileView({
                         setGearMenuOpen(false);
                         setPayoutOpen(true);
                       }}
-                      className="flex w-full items-center justify-between rounded-xl border border-[#8aa0bc]/20 bg-[#0a182e]/75 px-4 py-3 text-left text-sm text-[#e8eef6] hover:border-[#C17A4A]/50"
+                      className="flex w-full items-center justify-between rounded-xl border border-[#b0947a]/20 bg-[#16120f]/75 px-4 py-3 text-left text-sm text-[#e8eef6] hover:border-[#C17A4A]/50"
                     >
                       <span>Ajustes de pago / retiro</span>
                       <ChevronRight className="h-4 w-4 text-[#e8eef6]/45" />
@@ -7633,7 +7633,7 @@ function ProfileView({
                         setGearMenuOpen(false);
                         setMyFansOpen(true);
                       }}
-                      className="flex w-full items-center justify-between rounded-xl border border-[#8aa0bc]/20 bg-[#0a182e]/75 px-4 py-3 text-left text-sm text-[#e8eef6] hover:border-[#C17A4A]/50"
+                      className="flex w-full items-center justify-between rounded-xl border border-[#b0947a]/20 bg-[#16120f]/75 px-4 py-3 text-left text-sm text-[#e8eef6] hover:border-[#C17A4A]/50"
                     >
                       <span>Mi Club de Fans</span>
                       <ChevronRight className="h-4 w-4 text-[#e8eef6]/45" />
@@ -7644,7 +7644,7 @@ function ProfileView({
                         setGearMenuOpen(false);
                         onSettings?.();
                       }}
-                      className="flex w-full items-center justify-between rounded-xl border border-[#8aa0bc]/20 bg-[#0a182e]/75 px-4 py-3 text-left text-sm text-[#e8eef6] hover:border-[#C17A4A]/50"
+                      className="flex w-full items-center justify-between rounded-xl border border-[#b0947a]/20 bg-[#16120f]/75 px-4 py-3 text-left text-sm text-[#e8eef6] hover:border-[#C17A4A]/50"
                     >
                       <span>Ajustes y Privacidad</span>
                       <ChevronRight className="h-4 w-4 text-[#e8eef6]/45" />
@@ -8073,7 +8073,7 @@ function MediaFullscreenViewer({
           type="button"
           onClick={onClose}
           aria-label="Cerrar"
-          className="pointer-events-auto rounded-full border border-[#8aa0bc]/35 bg-[#0c0c0c]/78 p-2.5 text-[#e8eef6] shadow-[0_8px_20px_rgba(0,0,0,0.4)] backdrop-blur-md"
+          className="pointer-events-auto rounded-full border border-[#b0947a]/35 bg-[#0c0c0c]/78 p-2.5 text-[#e8eef6] shadow-[0_8px_20px_rgba(0,0,0,0.4)] backdrop-blur-md"
         >
           <X className="h-5 w-5" strokeWidth={1.7} />
         </button>
@@ -8113,7 +8113,7 @@ function MediaFullscreenViewer({
               aria-label="Anterior"
               disabled={index <= 0}
               onClick={() => go(index - 1)}
-              className="absolute left-2 z-10 rounded-full border border-[#8aa0bc]/35 bg-[#0c0c0c]/78 p-2.5 text-[#e8eef6] disabled:opacity-25"
+              className="absolute left-2 z-10 rounded-full border border-[#b0947a]/35 bg-[#0c0c0c]/78 p-2.5 text-[#e8eef6] disabled:opacity-25"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -8122,7 +8122,7 @@ function MediaFullscreenViewer({
               aria-label="Siguiente"
               disabled={index >= safeItems.length - 1}
               onClick={() => go(index + 1)}
-              className="absolute right-2 z-10 rounded-full border border-[#8aa0bc]/35 bg-[#0c0c0c]/78 p-2.5 text-[#e8eef6] disabled:opacity-25"
+              className="absolute right-2 z-10 rounded-full border border-[#b0947a]/35 bg-[#0c0c0c]/78 p-2.5 text-[#e8eef6] disabled:opacity-25"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
@@ -8130,7 +8130,7 @@ function MediaFullscreenViewer({
         )}
       </div>
       {footer ? (
-        <div className="shrink-0 border-t border-[#8aa0bc]/12 bg-[#050d1a]/92 px-4 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3">
+        <div className="shrink-0 border-t border-[#b0947a]/12 bg-[#0c0c0c]/92 px-4 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3">
           {footer}
         </div>
       ) : (
@@ -8167,7 +8167,7 @@ function ProfileFaceLightbox({
       aria-modal="true"
       onClick={onClose}
     >
-      <button type="button" onClick={onClose} aria-label="Cerrar" className="absolute right-4 top-[max(0.85rem,env(safe-area-inset-top))] rounded-full border border-[#8aa0bc]/35 p-2.5 text-[#e8eef6]">
+      <button type="button" onClick={onClose} aria-label="Cerrar" className="absolute right-4 top-[max(0.85rem,env(safe-area-inset-top))] rounded-full border border-[#b0947a]/35 p-2.5 text-[#e8eef6]">
         <X className="h-5 w-5" />
       </button>
       <span className="font-sway text-7xl text-[#C17A4A]">{person.alias.slice(0, 1) || '?'}</span>
@@ -8343,7 +8343,7 @@ function GalleryTileFullscreen({
           type="button"
           onClick={onClose}
           aria-label="Cerrar"
-          className="pointer-events-auto rounded-full border border-[#8aa0bc]/35 bg-[#0c0c0c]/78 p-2.5 text-[#e8eef6] shadow-[0_8px_20px_rgba(0,0,0,0.4)] backdrop-blur-md"
+          className="pointer-events-auto rounded-full border border-[#b0947a]/35 bg-[#0c0c0c]/78 p-2.5 text-[#e8eef6] shadow-[0_8px_20px_rgba(0,0,0,0.4)] backdrop-blur-md"
         >
           <X className="h-5 w-5" strokeWidth={1.7} />
         </button>
@@ -8375,7 +8375,7 @@ function GalleryTileFullscreen({
               aria-label="Anterior"
               disabled={index <= 0}
               onClick={() => go(index - 1)}
-              className="absolute left-2 z-10 rounded-full border border-[#8aa0bc]/35 bg-[#0c0c0c]/78 p-2.5 text-[#e8eef6] disabled:opacity-25"
+              className="absolute left-2 z-10 rounded-full border border-[#b0947a]/35 bg-[#0c0c0c]/78 p-2.5 text-[#e8eef6] disabled:opacity-25"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -8384,7 +8384,7 @@ function GalleryTileFullscreen({
               aria-label="Siguiente"
               disabled={index >= items.length - 1}
               onClick={() => go(index + 1)}
-              className="absolute right-2 z-10 rounded-full border border-[#8aa0bc]/35 bg-[#0c0c0c]/78 p-2.5 text-[#e8eef6] disabled:opacity-25"
+              className="absolute right-2 z-10 rounded-full border border-[#b0947a]/35 bg-[#0c0c0c]/78 p-2.5 text-[#e8eef6] disabled:opacity-25"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
@@ -8392,7 +8392,7 @@ function GalleryTileFullscreen({
         )}
       </div>
       {footer ? (
-        <div className="shrink-0 border-t border-[#8aa0bc]/12 bg-[#050d1a]/92 px-4 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3">
+        <div className="shrink-0 border-t border-[#b0947a]/12 bg-[#0c0c0c]/92 px-4 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3">
           {footer}
         </div>
       ) : (
@@ -8507,7 +8507,7 @@ function GalleryAddSheet({
                 : 'Máx. 2 fotos o 1 vídeo ≤15 s. Con dos fotos puedes marcar Álbum.'}
             </p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/28 p-2">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -8559,10 +8559,10 @@ function GalleryAddSheet({
               className={`flex w-full items-center gap-3 rounded-[1.15rem] border px-3.5 py-3.5 text-left transition-colors ${
                 asAlbum
                   ? 'border-[#C17A4A]/55 bg-[#C17A4A]/12'
-                  : 'border-[#8aa0bc]/18 bg-black/25'
+                  : 'border-[#b0947a]/18 bg-black/25'
               }`}
             >
-              <span className={`flex h-10 w-10 items-center justify-center rounded-xl border ${asAlbum ? 'border-[#C17A4A]/45 text-[#C17A4A]' : 'border-[#8aa0bc]/22 text-[#e8eef6]/45'}`}>
+              <span className={`flex h-10 w-10 items-center justify-center rounded-xl border ${asAlbum ? 'border-[#C17A4A]/45 text-[#C17A4A]' : 'border-[#b0947a]/22 text-[#e8eef6]/45'}`}>
                 <Images className="h-4 w-4" strokeWidth={1.6} />
               </span>
               <span className="min-w-0 flex-1">
@@ -8571,11 +8571,11 @@ function GalleryAddSheet({
                   Las dos fotos quedan juntas en la cuadrícula y se abren como un set.
                 </span>
               </span>
-              <span className={`h-5 w-5 shrink-0 rounded-full border ${asAlbum ? 'border-[#C17A4A] bg-[#C17A4A]' : 'border-[#8aa0bc]/35'}`} />
+              <span className={`h-5 w-5 shrink-0 rounded-full border ${asAlbum ? 'border-[#C17A4A] bg-[#C17A4A]' : 'border-[#b0947a]/35'}`} />
             </button>
           )}
 
-          {note && <p className="rounded-xl border border-[#a8c0e0]/25 bg-[#a8c0e0]/08 px-3 py-2 text-sm text-[#a8c0e0]">{note}</p>}
+          {note && <p className="rounded-xl border border-[#e0b08a]/25 bg-[#e0b08a]/08 px-3 py-2 text-sm text-[#e0b08a]">{note}</p>}
           {okNote && !note && <p className="rounded-xl border border-[#C17A4A]/25 bg-[#C17A4A]/08 px-3 py-2 text-sm text-[#C17A4A]/9">{okNote}</p>}
 
           <button
@@ -8718,7 +8718,7 @@ function InviteList({
               className="min-w-0 flex-1 text-left"
             >
               <span className="block truncate font-sway text-[1.15rem] leading-none text-[#e8eef6]">{person.alias}</span>
-              <span className="mt-1.5 block text-[0.72rem] text-[#9bb6e8]/80">Quiere conectar · perfil limitado</span>
+              <span className="mt-1.5 block text-[0.72rem] text-[#c4a48a]/80">Quiere conectar · perfil limitado</span>
             </button>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
@@ -8734,7 +8734,7 @@ function InviteList({
               type="button"
               disabled={busyId === person.id}
               onClick={() => void respond(person.id, 'reject')}
-              className="h-10 rounded-xl border border-[#d49262]/55 bg-[#1c1816]/45 text-[0.8rem] tracking-[0.04em] text-[#a8c0e0] disabled:opacity-50"
+              className="h-10 rounded-xl border border-[#d49262]/55 bg-[#1c1816]/45 text-[0.8rem] tracking-[0.04em] text-[#e0b08a] disabled:opacity-50"
             >
               {busyId === person.id ? '…' : 'Rechazar'}
             </button>
@@ -8862,7 +8862,7 @@ function TasteEditor({ person, onSaved, onCancel }: { person: SwayPerson; onSave
       <Choice title="Relación" options={BONDS.map((item) => item.label)} selected={[bondLabel(bond)]} onToggle={(label) => setBond(BONDS.find((item) => item.label === label)?.id || bond)} />
       <Choice title="Acuerdos" options={[...LIMITS]} selected={limits} onToggle={(value) => toggle(limits, value, setLimits)} />
       <Choice title="Intereses" options={[...INTERESTS]} selected={interests} onToggle={(value) => toggle(interests, value, setInterests)} />
-      {note && <p className="text-sm text-[#a8c0e0]">{note}</p>}
+      {note && <p className="text-sm text-[#e0b08a]">{note}</p>}
       <div className="flex gap-2">
         <button type="button" disabled={busy} className="sway-clay h-11 flex-1 rounded-2xl disabled:opacity-50" onClick={save}>Guardar</button>
         <button type="button" className="sway-outline h-11 rounded-2xl px-4 text-sm" onClick={onCancel}>Cancelar</button>
@@ -8933,11 +8933,11 @@ function NotifyBell({ unread, onClick }: { unread: number; onClick: () => void }
       type="button"
       onClick={onClick}
       aria-label={count > 0 ? `Notificaciones, ${count} sin leer` : 'Notificaciones'}
-      className="relative mt-1 flex h-11 w-11 items-center justify-center rounded-full border border-[#8aa0bc]/28 bg-[#1c1816]/55 text-[#e8eef6]/75"
+      className="relative mt-1 flex h-11 w-11 items-center justify-center rounded-full border border-[#b0947a]/28 bg-[#1c1816]/55 text-[#e8eef6]/75"
     >
       <Bell className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.3} />
       {count > 0 && (
-        <span className="absolute -right-0.5 -top-0.5 flex h-[1.05rem] min-w-[1.05rem] items-center justify-center rounded-full border border-[#3a1418] bg-[#c47852] px-1 text-[0.58rem] font-medium tabular-nums leading-none text-[#1a0a0c]">
+        <span className="absolute -right-0.5 -top-0.5 flex h-[1.05rem] min-w-[1.05rem] items-center justify-center rounded-full border border-[#2a1c14] bg-[#C17A4A] px-1 text-[0.58rem] font-medium tabular-nums leading-none text-[#16110d]">
           {count > 9 ? '9+' : count}
         </span>
       )}
@@ -9170,7 +9170,7 @@ function Feed({
             <button
               type="button"
               onClick={onCompose}
-              className="mt-5 flex w-full items-center gap-3 rounded-[1.15rem] border border-[#8aa0bc]/22 bg-[#1c1816]/45 px-4 py-3.5 text-left phl:mt-3 phl:py-2.5 transition-colors hover:border-[#C17A4A]/35"
+              className="mt-5 flex w-full items-center gap-3 rounded-[1.15rem] border border-[#b0947a]/22 bg-[#1c1816]/45 px-4 py-3.5 text-left phl:mt-3 phl:py-2.5 transition-colors hover:border-[#C17A4A]/35"
             >
               <span className="min-w-0 flex-1">
                 <span className="block text-[0.95rem] text-[#e8eef6]/55">¿Qué estás pensando?</span>
@@ -9546,7 +9546,7 @@ function PostCard({
             </span>
           )}
           {post.visibility === 'private' && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-[#8aa0bc]/35 bg-[#0e203b]/80 px-2 py-1 text-[0.65rem] tracking-[0.1em] text-[#c8d8ee]">
+            <span className="inline-flex items-center gap-1 rounded-md border border-[#b0947a]/35 bg-[#0e203b]/80 px-2 py-1 text-[0.65rem] tracking-[0.1em] text-[#c8d8ee]">
               PRIVADO
             </span>
           )}
@@ -9585,7 +9585,7 @@ function PostCard({
               onClick={() => setMenuOpen(false)}
             />
             <div
-              className="fixed z-[71] w-[13.5rem] overflow-hidden rounded-[0.95rem] border border-[#8aa0bc]/25 bg-[#12100e] shadow-[0_12px_28px_rgba(2,8,20,0.45)]"
+              className="fixed z-[71] w-[13.5rem] overflow-hidden rounded-[0.95rem] border border-[#b0947a]/25 bg-[#12100e] shadow-[0_12px_28px_rgba(2,8,20,0.45)]"
               style={{ top: menuPos.top, right: menuPos.right }}
               role="menu"
             >
@@ -9593,7 +9593,7 @@ function PostCard({
                 type="button"
                 disabled={busy}
                 onClick={() => void runMenu('hide')}
-                className="block w-full border-b border-[#8aa0bc]/12 px-3.5 py-2.5 text-left text-[0.78rem] text-[#e8eef6]/88 disabled:opacity-50"
+                className="block w-full border-b border-[#b0947a]/12 px-3.5 py-2.5 text-left text-[0.78rem] text-[#e8eef6]/88 disabled:opacity-50"
               >
                 No me interesa este post
               </button>
@@ -9601,7 +9601,7 @@ function PostCard({
                 type="button"
                 disabled={busy}
                 onClick={() => void runMenu('follow')}
-                className="block w-full border-b border-[#8aa0bc]/12 px-3.5 py-2.5 text-left text-[0.78rem] text-[#e8eef6]/88 disabled:opacity-50"
+                className="block w-full border-b border-[#b0947a]/12 px-3.5 py-2.5 text-left text-[0.78rem] text-[#e8eef6]/88 disabled:opacity-50"
               >
                 {following ? 'Dejar de seguir' : 'Seguir'}
               </button>
@@ -9609,7 +9609,7 @@ function PostCard({
                 type="button"
                 disabled={busy}
                 onClick={() => void runMenu('block')}
-                className="block w-full border-b border-[#8aa0bc]/12 px-3.5 py-2.5 text-left text-[0.78rem] text-[#e8eef6]/88 disabled:opacity-50"
+                className="block w-full border-b border-[#b0947a]/12 px-3.5 py-2.5 text-left text-[0.78rem] text-[#e8eef6]/88 disabled:opacity-50"
               >
                 Bloquear
               </button>
@@ -9617,11 +9617,11 @@ function PostCard({
                 type="button"
                 disabled={busy}
                 onClick={() => void runMenu('report')}
-                className="block w-full px-3.5 py-2.5 text-left text-[0.78rem] text-[#a8c0e0] disabled:opacity-50"
+                className="block w-full px-3.5 py-2.5 text-left text-[0.78rem] text-[#e0b08a] disabled:opacity-50"
               >
                 Denunciar post
               </button>
-              {menuNote && <p className="border-t border-[#8aa0bc]/12 px-3.5 py-2 text-[0.68rem] text-[#9bb6e8]">{menuNote}</p>}
+              {menuNote && <p className="border-t border-[#b0947a]/12 px-3.5 py-2 text-[0.68rem] text-[#c4a48a]">{menuNote}</p>}
             </div>
           </>,
           document.body
@@ -9784,7 +9784,7 @@ function PostCard({
         <button
           type="button"
           onClick={() => react('dislike')}
-          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 ${post.mine === 'dislike' ? 'text-[#a8c0e0]' : ''}`}
+          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 ${post.mine === 'dislike' ? 'text-[#e0b08a]' : ''}`}
         >
           <ThumbsDown className="h-3.5 w-3.5" strokeWidth={1.4} />
           No me gusta{own && typeof post.dislikes === 'number' ? ` · ${post.dislikes}` : ''}
@@ -9824,7 +9824,7 @@ function PostCard({
               type="button"
               disabled={busy}
               onClick={remove}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 text-[#a8c0e0]/80"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 text-[#e0b08a]/80"
             >
               <Trash2 className="h-3.5 w-3.5" strokeWidth={1.4} />
               Borrar
@@ -9991,7 +9991,7 @@ function ChatMediaBlock({
               )}
               {blurred && (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/30">
-                  <span className="rounded-full border border-white/15 bg-black/45 px-3 py-1 text-[10px] tracking-[0.14em] text-[#a8c0e0]/80 uppercase">Privado</span>
+                  <span className="rounded-full border border-white/15 bg-black/45 px-3 py-1 text-[10px] tracking-[0.14em] text-[#e0b08a]/80 uppercase">Privado</span>
                 </div>
               )}
             </div>
@@ -10001,10 +10001,10 @@ function ChatMediaBlock({
       {pendingForMe && (
         <div className="flex gap-2">
           <button type="button" disabled={busy} onClick={() => void act('accept')} className="sway-clay flex-1 rounded-lg px-3 py-1.5 text-[12px] disabled:opacity-50">Ver</button>
-          <button type="button" disabled={busy} onClick={() => void act('reject')} className="flex-1 rounded-lg border border-white/15 bg-black/35 px-3 py-1.5 text-[12px] text-[#a8c0e0]/85 disabled:opacity-50">No ver</button>
+          <button type="button" disabled={busy} onClick={() => void act('reject')} className="flex-1 rounded-lg border border-white/15 bg-black/35 px-3 py-1.5 text-[12px] text-[#e0b08a]/85 disabled:opacity-50">No ver</button>
         </div>
       )}
-      {mine && rejected && <p className="text-[11px] text-[#a8c0e0]/75">No aceptada</p>}
+      {mine && rejected && <p className="text-[11px] text-[#e0b08a]/75">No aceptada</p>}
       {!mine && rejected && <p className="text-[11px] text-white/40">No vista</p>}
     </div>
   );
@@ -10035,8 +10035,8 @@ function SafetySheet({
   return createPortal(
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c0c0c]/62 px-5 backdrop-blur-[3px]">
       <button type="button" aria-label="Cerrar" className="absolute inset-0 cursor-default" onClick={onClose} />
-      <div className="relative z-[121] w-full max-w-[22rem] overflow-hidden rounded-[1.2rem] border border-[#8aa0bc]/28 bg-[#12100e] shadow-[0_18px_40px_rgba(2,8,20,0.55)]">
-        <p className="border-b border-[#8aa0bc]/12 px-4 py-3 text-center text-[0.72rem] tracking-[0.08em] text-[#e8eef6]/45">
+      <div className="relative z-[121] w-full max-w-[22rem] overflow-hidden rounded-[1.2rem] border border-[#b0947a]/28 bg-[#12100e] shadow-[0_18px_40px_rgba(2,8,20,0.55)]">
+        <p className="border-b border-[#b0947a]/12 px-4 py-3 text-center text-[0.72rem] tracking-[0.08em] text-[#e8eef6]/45">
           {title}
         </p>
         {items.map((item, index) => (
@@ -10046,17 +10046,17 @@ function SafetySheet({
             disabled={busy}
             onClick={item.onClick}
             className={`block w-full px-4 py-3.5 text-center font-sway text-[1.05rem] disabled:opacity-50 ${
-              index < items.length - 1 ? 'border-b border-[#8aa0bc]/12' : ''
+              index < items.length - 1 ? 'border-b border-[#b0947a]/12' : ''
             } ${item.tone === 'danger' ? 'text-[#e8a0a0]' : 'text-[#e8eef6]'}`}
           >
             {item.label}
           </button>
         ))}
-        {note && <p className="border-t border-[#8aa0bc]/12 px-4 py-2.5 text-center text-[0.72rem] text-[#9bb6e8]">{note}</p>}
+        {note && <p className="border-t border-[#b0947a]/12 px-4 py-2.5 text-center text-[0.72rem] text-[#c4a48a]">{note}</p>}
         <button
           type="button"
           onClick={onClose}
-          className="block w-full border-t border-[#8aa0bc]/18 px-4 py-3.5 text-center font-sway text-[1.02rem] text-[#C17A4A]"
+          className="block w-full border-t border-[#b0947a]/18 px-4 py-3.5 text-center font-sway text-[1.02rem] text-[#C17A4A]"
         >
           Cancelar
         </button>
@@ -10451,7 +10451,7 @@ function Chat({
                     className="absolute right-1 top-1 rounded-full bg-black/60 p-0.5"
                     onClick={() => setDraftMedia((prev) => prev.filter((_, i) => i !== index))}
                   >
-                    <X className="h-3 w-3 text-[#a8c0e0]" />
+                    <X className="h-3 w-3 text-[#e0b08a]" />
                   </button>
                 </div>
               ))}
@@ -10479,7 +10479,7 @@ function Chat({
             <button
               type="button"
               aria-label="Adjuntar"
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-black/35 text-[#a8c0e0] disabled:opacity-40"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-black/35 text-[#e0b08a] disabled:opacity-40"
               disabled={muted || busy}
               onClick={() => fileRef.current?.click()}
             >
@@ -10498,7 +10498,7 @@ function Chat({
               type="button"
               aria-label="Emojis"
               aria-expanded={emojiOpen}
-              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border text-[#a8c0e0] disabled:opacity-40 ${
+              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border text-[#e0b08a] disabled:opacity-40 ${
                 emojiOpen ? 'border-[#C17A4A]/55 bg-[#1c1816]/70' : 'border-white/15 bg-black/35'
               }`}
               disabled={muted || busy}
@@ -10521,7 +10521,7 @@ function Chat({
               Enviar
             </button>
           </div>
-          {note && <p className="mt-2 text-[12px] text-[#a8c0e0]/85">{note}</p>}
+          {note && <p className="mt-2 text-[12px] text-[#e0b08a]/85">{note}</p>}
           {muted && !note && <p className="mt-2 text-[12px] text-white/40">Envío en pausa un momento para cuidar la conversación.</p>}
           {text.length > 220 && <p className="mt-1 text-right text-[11px] tabular-nums text-white/40">{text.length}/280</p>}
         </form>
@@ -10647,7 +10647,7 @@ function BioLine({ bio, onSaved }: { bio: string; onSaved: (person: SwayPerson) 
         <button type="button" className="text-sm text-[#e8eef6]/50" onClick={() => setEditing(false)}>Cancelar</button>
         <span className="ml-auto text-[11px] text-[#e8eef6]/35">{value.length}/180</span>
       </div>
-      {note && <p className="mt-2 text-sm text-[#a8c0e0]">{note}</p>}
+      {note && <p className="mt-2 text-sm text-[#e0b08a]">{note}</p>}
     </div>
   );
 }
@@ -10844,7 +10844,7 @@ function EventCard({
     return () => onOverlayChange?.(false);
   }, [viewerAt, onOverlayChange]);
   return (
-    <article className="overflow-hidden rounded-[1.35rem] border border-[#C17A4A]/22 bg-[linear-gradient(180deg,rgba(16,36,64,0.92)_0%,rgba(8,18,36,0.96)_100%)] shadow-[0_18px_40px_rgba(0,0,0,0.28)]">
+    <article className="overflow-hidden rounded-[1.15rem] border border-[#C17A4A]/22 bg-[linear-gradient(180deg,rgba(28,23,20,0.96)_0%,rgba(14,12,11,0.98)_100%)] shadow-[0_18px_40px_rgba(0,0,0,0.28)]">
       {viewerAt != null && media.length > 0 && (
         <MediaFullscreenViewer
           items={media}
@@ -10863,7 +10863,7 @@ function EventCard({
         </button>
         <div className="flex shrink-0 items-center gap-2">
           {example ? (
-            <span className="rounded-md border border-[#a8c0e0]/50 bg-[#a8c0e0]/14 px-2 py-1 text-[0.58rem] tracking-[0.16em] text-[#a8c0e0]">
+            <span className="rounded-md border border-[#e0b08a]/50 bg-[#e0b08a]/14 px-2 py-1 text-[0.58rem] tracking-[0.16em] text-[#e0b08a]">
               EJEMPLO
             </span>
           ) : (
@@ -10927,7 +10927,7 @@ function EventCard({
         </div>
 
         {locked && !example && (
-          <p className="mt-3 text-[0.78rem] tracking-[0.06em] text-[#a8c0e0]/85">
+          <p className="mt-3 text-[0.78rem] tracking-[0.06em] text-[#e0b08a]/85">
             {event.closed ? 'Cerrado' : 'Lleno'}
           </p>
         )}
@@ -10955,7 +10955,7 @@ function EventCard({
               <p className="text-[0.72rem] text-[#e8eef6]/40">WhatsApp en la tarjeta: +{event.whatsapp}</p>
             ) : null}
             {(event.interested || []).length > 0 && (
-              <div className="rounded-[0.95rem] border border-[#8aa0bc]/22 bg-[#0c1830]/55 px-3 py-2.5">
+              <div className="rounded-[0.95rem] border border-[#b0947a]/22 bg-[#0c1830]/55 px-3 py-2.5">
                 <p className="text-[0.58rem] tracking-[0.14em] text-[#C17A4A]/75">INTERESADOS</p>
                 <div className="mt-2 space-y-2">
                   {(event.interested || []).slice(0, 8).map((person) => (
@@ -11116,7 +11116,7 @@ function MediaSlots({
   };
 
   return (
-    <section className="rounded-[1.15rem] border border-[#8aa0bc]/20 bg-[#0c0c0c]/55 p-3.5">
+    <section className="rounded-[1.15rem] border border-[#b0947a]/20 bg-[#0c0c0c]/55 p-3.5">
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-[0.68rem] tracking-[0.18em] text-[#e8eef6]/55">
@@ -11232,7 +11232,7 @@ function EventEditSheet({
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c0c0c]/65 px-3 py-5 backdrop-blur-[3px]" role="dialog" aria-modal="true">
       <div
-        className="sway-card max-h-[86dvh] w-full phl:max-h-[92dvh] max-w-md overflow-y-auto rounded-[1.35rem] border border-[#8aa0bc]/25 px-5 py-5"
+        className="sway-card max-h-[86dvh] w-full phl:max-h-[92dvh] max-w-md overflow-y-auto rounded-[1.35rem] border border-[#b0947a]/25 px-5 py-5"
         style={{ background: 'linear-gradient(180deg, #3a1a1c 0%, #102038 100%)' }}
       >
         <div className="mb-4 flex items-center justify-between">
@@ -11240,7 +11240,7 @@ function EventEditSheet({
             <p className="text-[0.68rem] tracking-[0.14em] text-[#C17A4A]/75">MIS EVENTOS</p>
             <p className="mt-1 font-sway text-[1.45rem] leading-none text-[#e8eef6]">Editar evento</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/35 p-2">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/35 p-2">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -11250,7 +11250,7 @@ function EventEditSheet({
             <input
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              className="mt-1.5 h-11 w-full rounded-2xl border border-[#8aa0bc]/25 bg-[#14080a]/70 px-3.5 text-sm text-[#e8eef6] outline-none"
+              className="mt-1.5 h-11 w-full rounded-2xl border border-[#b0947a]/25 bg-[#14080a]/70 px-3.5 text-sm text-[#e8eef6] outline-none"
             />
           </label>
           <label className="block">
@@ -11258,7 +11258,7 @@ function EventEditSheet({
             <input
               value={day}
               onChange={(event) => setDay(event.target.value)}
-              className="mt-1.5 h-11 w-full rounded-2xl border border-[#8aa0bc]/25 bg-[#14080a]/70 px-3.5 text-sm text-[#e8eef6] outline-none"
+              className="mt-1.5 h-11 w-full rounded-2xl border border-[#b0947a]/25 bg-[#14080a]/70 px-3.5 text-sm text-[#e8eef6] outline-none"
             />
           </label>
           <label className="block">
@@ -11267,7 +11267,7 @@ function EventEditSheet({
               value={description}
               onChange={(event) => setDescription(event.target.value.slice(0, 280))}
               rows={3}
-              className="mt-1.5 w-full resize-none rounded-2xl border border-[#8aa0bc]/25 bg-[#14080a]/70 px-3.5 py-2.5 text-sm text-[#e8eef6] outline-none"
+              className="mt-1.5 w-full resize-none rounded-2xl border border-[#b0947a]/25 bg-[#14080a]/70 px-3.5 py-2.5 text-sm text-[#e8eef6] outline-none"
             />
           </label>
           <div>
@@ -11294,7 +11294,7 @@ function EventEditSheet({
           >
             {busy ? 'Guardando…' : 'Guardar cambios'}
           </button>
-          {note && <p className="text-center text-[0.78rem] text-[#a8c0e0]">{note}</p>}
+          {note && <p className="text-center text-[0.78rem] text-[#e0b08a]">{note}</p>}
         </div>
       </div>
     </div>
@@ -11364,7 +11364,7 @@ function EventCompose({ mode, onClose, onCreated }: { mode: Mode; onClose: () =>
               Formulario propio de Eventos. Distinto a publicar un post.
             </p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/28 p-2">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -11390,7 +11390,7 @@ function EventCompose({ mode, onClose, onCreated }: { mode: Mode; onClose: () =>
             />
           </section>
 
-          <section className="rounded-[1.15rem] border border-[#8aa0bc]/18 bg-black/20 p-3.5">
+          <section className="rounded-[1.15rem] border border-[#b0947a]/18 bg-black/20 p-3.5">
             <div className="flex items-center justify-between gap-3">
               <p className="text-[0.62rem] tracking-[0.18em] text-[#e8eef6]/55">3 · DESCRIPCIÓN CORTA</p>
               <span className="tabular-nums text-[0.68rem] text-[#e8eef6]/35">{description.length}/{DESC_MAX}</span>
@@ -11429,13 +11429,13 @@ function EventCompose({ mode, onClose, onCreated }: { mode: Mode; onClose: () =>
             </p>
           </div>
 
-          <div className="rounded-[1.05rem] border border-[#8aa0bc]/16 bg-[#1c1816]/35 px-3.5 py-3">
+          <div className="rounded-[1.05rem] border border-[#b0947a]/16 bg-[#1c1816]/35 px-3.5 py-3">
             <p className="text-[0.78rem] leading-relaxed text-[#e8eef6]/62">
               La dirección no se publica. Quien diga «Me interesa» te pide información; tú decides a quién responder.
             </p>
           </div>
 
-          {note && <p className="text-sm text-[#a8c0e0]">{note}</p>}
+          {note && <p className="text-sm text-[#e0b08a]">{note}</p>}
           <button type="button" className="sway-clay h-12 w-full rounded-2xl disabled:opacity-50" disabled={busy || reading} onClick={() => void create()}>
             {busy ? 'Publicando…' : reading ? 'Espera…' : 'Publicar evento'}
           </button>
@@ -11657,8 +11657,8 @@ function AdaptiveFlow({ type, onDone }: { type: ProfilePick; onDone: (profile: S
         }}
       />
       <div className="relative pt-10 text-center">
-        <p className="text-[0.8rem] tracking-[0.2em] text-[#9bb6e8]/90">PREGUNTA {Math.min(step + 1, total)} DE {total}</p>
-        <div className="mx-auto mt-3 h-px w-[88%] overflow-hidden bg-[#8aa0bc]/25">
+        <p className="text-[0.8rem] tracking-[0.2em] text-[#c4a48a]/90">PREGUNTA {Math.min(step + 1, total)} DE {total}</p>
+        <div className="mx-auto mt-3 h-px w-[88%] overflow-hidden bg-[#b0947a]/25">
           <div className="h-full bg-[#e8d5c0]/70 transition-[width] duration-500 ease-out" style={{ width: `${Math.max(8, progress * 100)}%` }} />
         </div>
       </div>
@@ -11669,7 +11669,7 @@ function AdaptiveFlow({ type, onDone }: { type: ProfilePick; onDone: (profile: S
         <h1 className="max-w-[22rem] text-center font-sway text-[clamp(1.6rem,6.5vw,1.95rem)] font-medium leading-[1.28] text-[#e8eef6]" style={{ textShadow: '0 0 18px rgba(232,238,246,0.18)' }}>
           {current?.prompt}
         </h1>
-        {current?.max === 2 && <p className="mt-3 text-[0.86rem] tracking-[0.06em] text-[#9bb6e8]/80">Hasta dos</p>}
+        {current?.max === 2 && <p className="mt-3 text-[0.86rem] tracking-[0.06em] text-[#c4a48a]/80">Hasta dos</p>}
         <div className="mt-8 flex w-full flex-col items-center gap-3.5">
           {(current?.options || []).map((label) => {
             const on = current?.max === 2 ? picks.includes(label) : (current?.key === 'follow' ? follow === label : women === label);
@@ -11686,8 +11686,8 @@ function AdaptiveFlow({ type, onDone }: { type: ProfilePick; onDone: (profile: S
             );
           })}
         </div>
-        {hint && <p className="mt-4 text-sm text-[#a8c0e0]">{hint}</p>}
-        {error && <p className="mt-4 text-sm text-[#a8c0e0]">{error}</p>}
+        {hint && <p className="mt-4 text-sm text-[#e0b08a]">{hint}</p>}
+        {error && <p className="mt-4 text-sm text-[#e0b08a]">{error}</p>}
         {current?.max === 2 && (
           <button type="button" disabled={busy || picks.length < 1} onClick={continuePicks} className="sway-select sway-select-on mt-8 flex h-12 w-[92%] max-w-[23rem] items-center justify-center font-sway text-[1.08rem] disabled:opacity-40">
             Continuar
@@ -11938,13 +11938,13 @@ function SettingsScreen({
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center justify-between gap-3 border-b border-[#8aa0bc]/12 px-1 py-2.5 text-left last:border-0"
+      className="flex w-full items-center justify-between gap-3 border-b border-[#b0947a]/12 px-1 py-2.5 text-left last:border-0"
     >
       <span className="min-w-0">
         <span className="block font-sway text-[1.05rem] text-[#e8eef6]">{label}</span>
         {value ? <span className="mt-0.5 block truncate text-[0.74rem] text-[#e8eef6]/45">{value}</span> : null}
       </span>
-      <ChevronRight className="h-4 w-4 shrink-0 text-[#8aa0bc]/55" />
+      <ChevronRight className="h-4 w-4 shrink-0 text-[#b0947a]/55" />
     </button>
   );
 
@@ -11964,7 +11964,7 @@ function SettingsScreen({
           setPanel('home');
         }}
         aria-label="Volver"
-        className="rounded-full border border-[#8aa0bc]/28 p-2"
+        className="rounded-full border border-[#b0947a]/28 p-2"
       >
         <ChevronLeft className="h-4 w-4" />
       </button>
@@ -11983,7 +11983,7 @@ function SettingsScreen({
             <p className="mt-1.5 text-sm text-[#e8eef6]/48 phl:hidden">Gestiona tu cuenta y preferencias.</p>
           )}
         </div>
-        <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2">
+        <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/28 p-2">
           <X className="h-4 w-4" />
         </button>
       </div>
@@ -12048,7 +12048,7 @@ function SettingsScreen({
                 />
               ))}
             </Section>
-            {note && panel === 'home' && <p className="text-center text-[0.82rem] text-[#a8c0e0]">{note}</p>}
+            {note && panel === 'home' && <p className="text-center text-[0.82rem] text-[#e0b08a]">{note}</p>}
           </>
         )}
 
@@ -12057,7 +12057,7 @@ function SettingsScreen({
             <Back title="Cambiar nick" />
             <input className={fieldClass} value={nick} onChange={(event) => setNick(event.target.value)} maxLength={18} aria-label="Nuevo nick" />
             <p className="text-[0.72rem] text-[#e8eef6]/45">3–18 caracteres, empieza con letra, sin espacios.</p>
-            {note && <p className="text-[0.82rem] text-[#a8c0e0]">{note}</p>}
+            {note && <p className="text-[0.82rem] text-[#e0b08a]">{note}</p>}
             <button type="button" disabled={busy} onClick={() => void saveNick()} className="sway-select sway-select-on flex h-11 w-full items-center justify-center disabled:opacity-50">
               {busy ? 'Guardando…' : 'Guardar nick'}
             </button>
@@ -12087,7 +12087,7 @@ function SettingsScreen({
             <button type="button" className="text-[0.78rem] text-[#C17A4A]" onClick={() => setShowPass((on) => !on)}>
               {showPass ? 'Ocultar contraseña' : 'Mostrar contraseña'}
             </button>
-            {note && <p className="text-[0.82rem] text-[#a8c0e0]">{note}</p>}
+            {note && <p className="text-[0.82rem] text-[#e0b08a]">{note}</p>}
             <button type="button" disabled={busy} onClick={() => void saveEmail()} className="sway-select sway-select-on flex h-11 w-full items-center justify-center disabled:opacity-50">
               {busy ? 'Guardando…' : 'Guardar correo'}
             </button>
@@ -12117,13 +12117,13 @@ function SettingsScreen({
                     setPlace(item);
                     setCityQuery(item.m);
                   }}
-                  className="block w-full border-b border-[#8aa0bc]/10 px-3.5 py-2.5 text-left last:border-0"
+                  className="block w-full border-b border-[#b0947a]/10 px-3.5 py-2.5 text-left last:border-0"
                 >
                   <span className="block font-sway text-[1rem] text-[#e8eef6]">{formatPlace(item)}</span>
                 </button>
               ))}
             </div>
-            {note && <p className="text-[0.82rem] text-[#a8c0e0]">{note}</p>}
+            {note && <p className="text-[0.82rem] text-[#e0b08a]">{note}</p>}
             <button type="button" disabled={busy} onClick={() => void saveCity()} className="sway-select sway-select-on flex h-11 w-full items-center justify-center disabled:opacity-50">
               {busy ? 'Guardando…' : 'Guardar ciudad'}
             </button>
@@ -12161,7 +12161,7 @@ function SettingsScreen({
               {showPass ? 'Ocultar' : 'Mostrar'}
             </button>
             <p className="text-[0.72rem] text-[#e8eef6]/45">Mínimo 8 caracteres, una mayúscula y un número.</p>
-            {note && <p className="text-[0.82rem] text-[#a8c0e0]">{note}</p>}
+            {note && <p className="text-[0.82rem] text-[#e0b08a]">{note}</p>}
             <button type="button" disabled={busy} onClick={() => void savePassword()} className="sway-select sway-select-on flex h-11 w-full items-center justify-center disabled:opacity-50">
               {busy ? 'Guardando…' : 'Guardar contraseña'}
             </button>
@@ -12179,7 +12179,7 @@ function SettingsScreen({
                 saveNotifyPref(next);
                 setNote(next ? 'Notificaciones activadas.' : 'Notificaciones desactivadas.');
               }}
-              className={`sway-select flex h-12 w-full items-center justify-between rounded-[0.85rem] px-4 ${notifyOn ? 'sway-select-on' : 'border-[#8aa0bc]/18'}`}
+              className={`sway-select flex h-12 w-full items-center justify-between rounded-[0.85rem] px-4 ${notifyOn ? 'sway-select-on' : 'border-[#b0947a]/18'}`}
             >
               <span className="font-sway text-[1.05rem]">{notifyOn ? 'Activadas' : 'Desactivadas'}</span>
               <span className="text-[0.78rem] text-[#e8eef6]/55">{notifyOn ? 'Toca para desactivar' : 'Toca para activar'}</span>
@@ -12187,7 +12187,7 @@ function SettingsScreen({
             <p className="text-[0.78rem] leading-relaxed text-[#e8eef6]/48">
               Controla si quieres recibir avisos de la sala en este dispositivo.
             </p>
-            {note && <p className="text-[0.82rem] text-[#a8c0e0]">{note}</p>}
+            {note && <p className="text-[0.82rem] text-[#e0b08a]">{note}</p>}
           </div>
         )}
 
@@ -12198,7 +12198,7 @@ function SettingsScreen({
               Elige qué perfiles aparecen en tu Inicio: posts de Para ti, Siguiendo y Top, y el carrusel de Destacadas y Activas.
             </p>
             <WantTypesPicker value={wantTypes} onChange={setWantTypes} />
-            {note && <p className="text-[0.82rem] text-[#a8c0e0]">{note}</p>}
+            {note && <p className="text-[0.82rem] text-[#e0b08a]">{note}</p>}
             <button
               type="button"
               disabled={busy || wantTypes.length === 0}
@@ -12218,7 +12218,7 @@ function SettingsScreen({
               <button
                 type="button"
                 onClick={() => setVisibleTo(allVisible ? ['parejas'] : VISIBILITY_OPTIONS.map((item) => item.id))}
-                className={`sway-select rounded-full px-3 py-1.5 text-[0.88rem] ${allVisible ? 'sway-select-on' : 'border-[#8aa0bc]/18'}`}
+                className={`sway-select rounded-full px-3 py-1.5 text-[0.88rem] ${allVisible ? 'sway-select-on' : 'border-[#b0947a]/18'}`}
               >
                 Todos
               </button>
@@ -12227,13 +12227,13 @@ function SettingsScreen({
                   key={item.id}
                   type="button"
                   onClick={() => toggleVisible(item.id)}
-                  className={`sway-select rounded-full px-3 py-1.5 text-[0.88rem] ${visibleTo.includes(item.id) ? 'sway-select-on' : 'border-[#8aa0bc]/18'}`}
+                  className={`sway-select rounded-full px-3 py-1.5 text-[0.88rem] ${visibleTo.includes(item.id) ? 'sway-select-on' : 'border-[#b0947a]/18'}`}
                 >
                   {item.label}
                 </button>
               ))}
             </div>
-            {note && <p className="text-[0.82rem] text-[#a8c0e0]">{note}</p>}
+            {note && <p className="text-[0.82rem] text-[#e0b08a]">{note}</p>}
             <button type="button" disabled={busy} onClick={() => void savePrivacy()} className="sway-select sway-select-on flex h-11 w-full items-center justify-center disabled:opacity-50">
               {busy ? 'Guardando…' : 'Guardar'}
             </button>
@@ -12256,7 +12256,7 @@ function SettingsScreen({
                     <p className="mt-1 text-[#e8eef6]/74">{section.body}</p>
                   </div>
                 ))}
-                <p className="border-t border-[#8aa0bc]/16 pt-2.5 text-[0.72rem] text-[#e8eef6]/45">
+                <p className="border-t border-[#b0947a]/16 pt-2.5 text-[0.72rem] text-[#e8eef6]/45">
                   {doc.updatedNote}
                 </p>
               </div>
@@ -12338,7 +12338,7 @@ function SecuritySettingsPanel({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1 rounded-full border border-[#8aa0bc]/25 bg-[#161311]/60 px-3 py-1.5 text-xs text-[#e8eef6]/75"
+          className="inline-flex items-center gap-1 rounded-[0.55rem] border border-[#b0947a]/28 bg-[#161311]/70 px-3 py-1.5 text-xs text-[#f3ebe3]/78"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
           Volver

@@ -92,7 +92,7 @@ export function RascaBadge() {
 export function RascaOfferBox({ compact = false, price }: { compact?: boolean; price?: number }) {
   return (
     <div
-      className={`flex items-center gap-2 rounded-[0.55rem] border border-[#C17A4A]/70 bg-gradient-to-r from-[#C17A4A]/25 to-[#C17A4A]/8 ${
+      className={`sway-offer flex items-center gap-2 rounded-[0.55rem] ${
         compact ? 'mt-2 px-2 py-1.5' : 'px-3 py-2.5'
       }`}
     >

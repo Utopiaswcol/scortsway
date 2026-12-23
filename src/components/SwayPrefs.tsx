@@ -58,7 +58,7 @@ const DEFAULT_AGE_LO = 28;
 const DEFAULT_AGE_HI = 42;
 
 const quizBackdrop =
-  'radial-gradient(ellipse 120% 90% at 8% -10%, rgba(193,122,74,0.34) 0%, rgba(18,40,68,0.2) 34%, transparent 60%), linear-gradient(180deg, #1a1614 0%, #1c1816 28%, #12100e 62%, #0c0c0c 100%)';
+  'radial-gradient(ellipse 120% 90% at 8% -10%, rgba(193,122,74,0.34) 0%, rgba(48,32,24,0.18) 34%, transparent 60%), linear-gradient(180deg, #1a1614 0%, #1c1816 28%, #12100e 62%, #0c0c0c 100%)';
 
 function softVibrate() {
   try {
@@ -318,7 +318,7 @@ export function SwayPrefs({
         </div>
       )}
 
-      {error && <p className="relative mt-4 text-center text-sm text-[#a8c0e0]">{error}</p>}
+      {error && <p className="relative mt-4 text-center text-sm text-[#e0b08a]">{error}</p>}
 
       <div className="relative mt-auto flex flex-col items-center pt-8">
         <button

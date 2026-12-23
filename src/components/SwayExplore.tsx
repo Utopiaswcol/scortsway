@@ -96,14 +96,14 @@ export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = 
           <button
             type="button"
             onClick={() => setOnlyCity(true)}
-            className={`sway-select shrink-0 rounded-full px-3.5 py-1.5 font-sway text-[0.95rem] tracking-[0.03em] ${onlyCity ? 'sway-select-on' : 'border-[#8aa0bc]/18'}`}
+            className={`sway-select shrink-0 rounded-full px-3.5 py-1.5 font-sway text-[0.95rem] tracking-[0.03em] ${onlyCity ? 'sway-select-on' : 'border-[#b0947a]/18'}`}
           >
             Bogotá
           </button>
           <button
             type="button"
             onClick={() => setOnlyCity(false)}
-            className={`sway-select shrink-0 rounded-full px-3.5 py-1.5 font-sway text-[0.95rem] tracking-[0.03em] ${!onlyCity ? 'sway-select-on' : 'border-[#8aa0bc]/18'}`}
+            className={`sway-select shrink-0 rounded-full px-3.5 py-1.5 font-sway text-[0.95rem] tracking-[0.03em] ${!onlyCity ? 'sway-select-on' : 'border-[#b0947a]/18'}`}
           >
             Todas
           </button>
@@ -114,7 +114,7 @@ export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = 
                 key={f.label}
                 type="button"
                 onClick={() => setRole((current) => (current === f.id ? null : f.id))}
-                className={`sway-select shrink-0 rounded-full px-3.5 py-1.5 font-sway text-[0.95rem] tracking-[0.03em] ${on ? 'sway-select-on' : 'border-[#8aa0bc]/18'}`}
+                className={`sway-select shrink-0 rounded-full px-3.5 py-1.5 font-sway text-[0.95rem] tracking-[0.03em] ${on ? 'sway-select-on' : 'border-[#b0947a]/18'}`}
               >
                 {f.label}
               </button>
