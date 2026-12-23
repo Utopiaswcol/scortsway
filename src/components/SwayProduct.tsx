@@ -2034,13 +2034,11 @@ const EXPLORE_MAIN_COPY: Record<ExploreMainKey, { title: string; summary: string
 
 function ExploreMainExplain({
   option,
-  on,
   icon,
   onConfirm,
   onClose,
 }: {
   option: ExploreMainKey;
-  on: boolean;
   icon: React.ReactNode;
   onConfirm: () => void;
   onClose: () => void;
@@ -2072,12 +2070,10 @@ function ExploreMainExplain({
           </button>
         </div>
         <p className="mt-3.5 text-[0.88rem] leading-relaxed text-[#f3ebe3]/82">{copy.summary}</p>
-        <p className="mt-2.5 text-[0.8rem] leading-relaxed text-[#f3ebe3]/62">
-          {on ? 'Esta búsqueda está activa. Puedes desactivarla para volver a ver todos los perfiles.' : copy.activate}
-        </p>
+        <p className="mt-2.5 text-[0.8rem] leading-relaxed text-[#f3ebe3]/62">{copy.activate}</p>
         <div className="mt-5 space-y-2">
           <button type="button" onClick={onConfirm} className="sway-btn sway-btn-primary h-11 w-full text-[0.95rem]">
-            {on ? 'Desactivar búsqueda' : 'Activar búsqueda'}
+            Activar búsqueda
           </button>
           <button type="button" onClick={onClose} className="sway-btn sway-btn-ghost h-10 w-full text-[0.88rem]">
             Ahora no
@@ -2357,45 +2353,36 @@ function Explore({
             <p className="text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">OPCIONES PRINCIPALES</p>
             <ExploreMainToggle
               on={soloTalkOnly}
-              onToggle={() => setMainExplain('solo')}
+              onToggle={() => (soloTalkOnly ? setSoloTalkOnly(false) : setMainExplain('solo'))}
               icon={<MessagesSquare className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />}
               title="Solo conversar"
-              hint={soloTalkOnly ? 'Activo · toca para ver el resumen' : `Conversación, sin otros servicios · ${soloTalkCount}`}
+              hint={soloTalkOnly ? 'Activo · toca para desactivar' : `Conversación, sin otros servicios · ${soloTalkCount}`}
             />
             <ExploreMainToggle
               on={sellsOnly}
-              onToggle={() => setMainExplain('sells')}
+              onToggle={() => (sellsOnly ? setSellsOnly(false) : setMainExplain('sells'))}
               icon={<Images className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />}
               title="Creadoras de contenido"
-              hint={sellsOnly ? 'Activo · toca para ver el resumen' : `Fotos y videos en su perfil · ${sellersCount}`}
+              hint={sellsOnly ? 'Activo · toca para desactivar' : `Fotos y videos en su perfil · ${sellersCount}`}
             />
             <ExploreMainToggle
               on={noviaOnly}
-              onToggle={() => setMainExplain('novia')}
+              onToggle={() => (noviaOnly ? setNoviaOnly(false) : setMainExplain('novia'))}
               icon={<Heart className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />}
               title={NOVIA_POR_UN_DIA_LABEL}
-              hint={noviaOnly ? 'Activo · toca para ver el resumen' : `Acompañamiento con precio y descripción · ${noviaCount}`}
+              hint={noviaOnly ? 'Activo · toca para desactivar' : `Acompañamiento con precio y descripción · ${noviaCount}`}
             />
             <ExploreMainToggle
               on={rascaOnly}
-              onToggle={() => setMainExplain('rasca')}
+              onToggle={() => (rascaOnly ? setRascaOnly(false) : setMainExplain('rasca'))}
               icon={<Hand className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />}
               title={RASCA_LABEL}
-              hint={rascaOnly ? 'Activo · toca para ver el resumen' : `Cuidado, higiene y consentimiento · ${rascaCount}`}
+              hint={rascaOnly ? 'Activo · toca para desactivar' : `Cuidado, higiene y consentimiento · ${rascaCount}`}
             />
           </div>
           {mainExplain && (
             <ExploreMainExplain
               option={mainExplain}
-              on={
-                mainExplain === 'solo'
-                  ? soloTalkOnly
-                  : mainExplain === 'sells'
-                    ? sellsOnly
-                    : mainExplain === 'novia'
-                      ? noviaOnly
-                      : rascaOnly
-              }
               icon={
                 mainExplain === 'solo' ? (
                   <MessagesSquare className="h-4 w-4 text-[#C17A4A]" strokeWidth={1.8} />
@@ -2408,10 +2395,10 @@ function Explore({
                 )
               }
               onConfirm={() => {
-                if (mainExplain === 'solo') setSoloTalkOnly((on) => !on);
-                else if (mainExplain === 'sells') setSellsOnly((on) => !on);
-                else if (mainExplain === 'novia') setNoviaOnly((on) => !on);
-                else setRascaOnly((on) => !on);
+                if (mainExplain === 'solo') setSoloTalkOnly(true);
+                else if (mainExplain === 'sells') setSellsOnly(true);
+                else if (mainExplain === 'novia') setNoviaOnly(true);
+                else setRascaOnly(true);
                 setMainExplain(null);
               }}
               onClose={() => setMainExplain(null)}
