@@ -77,8 +77,8 @@ export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = 
           <h1 className="mt-1.5 font-sway text-[1.45rem] font-medium tracking-[0.04em] text-[#f3ebe3]">Explorar</h1>
         </header>
 
-        <p className="mt-2 text-[0.74rem] leading-snug text-[#f3ebe3]/58">
-          Descubre por afinidad, ciudad y tipo. La búsqueda por nombre está en Conexiones.
+        <p className="mt-2 text-[0.74rem] leading-snug text-[#f3ebe3]/62">
+          Descubre por afinidad, ciudad y tipo. Todo ocurre dentro de Scortsway.
         </p>
         <label className="relative mt-4 block">
           <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C17A4A]/55" strokeWidth={1.25} />

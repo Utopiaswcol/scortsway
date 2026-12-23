@@ -20,7 +20,7 @@ import { validatePassword } from '../sway/passwordRules';
 import { LEGAL_DOCUMENTS, getLegalDocument, type LegalDocId } from '../sway/legalDocs';
 import { SexosferaHeaderBrand } from './SexosferaBrand';
 import { QuitSignupControl } from './QuitSignupControl';
-import { DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, LIVE_OTHER_LABEL_MAX, LIVE_STREAM_PLATFORMS, MAX_SERVICE_TAGS, MODEL_TYPES, MODEL_TYPE_LABELS, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, SERVICE_PLACES, SERVICE_PLACE_LABELS, NOVIA_POR_UN_DIA_LABEL, attributeChipLabel, attributeGender, attributeOptionLabel, attributeOptionsFor, isSoloConversar, normalizeFeaturedAttrs, noviaOfferReady, noviaPriceLabel, type AttributeKey, type ModelAttributes, type ServicePlace, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_PRICE_COP, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_UNLOCK_DISCOUNT, nextMemberTier, isMemberTier, memberPrice, GUEST_SIGNUP_MESSAGE, WHATSAPP_GUEST_PREFILL, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type ModelSchedule } from '../sway/services';
+import { DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, MAX_SERVICE_TAGS, MODEL_TYPES, MODEL_TYPE_LABELS, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, SERVICE_PLACES, SERVICE_PLACE_LABELS, NOVIA_POR_UN_DIA_LABEL, attributeChipLabel, attributeGender, attributeOptionLabel, attributeOptionsFor, isSoloConversar, normalizeFeaturedAttrs, noviaOfferReady, noviaPriceLabel, type AttributeKey, type ModelAttributes, type ServicePlace, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_PRICE_COP, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_UNLOCK_DISCOUNT, nextMemberTier, isMemberTier, memberPrice, GUEST_SIGNUP_MESSAGE, WHATSAPP_GUEST_PREFILL, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type ModelSchedule } from '../sway/services';
 import { RASCA_LABEL } from '../sway/rasca';
 import { ModelAttributesFields, ModelExtraServicesPicker, ModelListingFields, ModelServicesPicker, NoviaPorUnDiaFields, ScheduleFields, ServicePlacesPicker, SoloConversarToggle, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
 import { RascaBadge, RascaCreatorEditor, RascaOfferBox, RascaOfferButton, RascaReviewQueue, rascaCreatorHint } from './RascaEspalda';
@@ -1325,7 +1325,7 @@ function AccessChooser({
         <div>
           {option('usuario', 'Entrar como Usuario', 'Perfil limitado de cliente: nick y nivel. Explora y escribe a modelos.')}
           <div className="mt-1.5 flex items-center gap-2 px-1">
-            <span className="text-[0.66rem] tracking-[0.1em] text-white/45">NIVEL</span>
+            <span className="text-[0.66rem] tracking-[0.1em] text-[#f3ebe3]/55">NIVEL</span>
             {(['caballero', 'registrado', 'fantasma'] as const).map((id) => (
               <button key={id} type="button" onClick={() => setLevel(id)} className={`sway-chip px-2.5 py-1 text-[0.72rem] ${level === id ? 'sway-chip-on' : ''}`}>
                 {id === 'caballero' ? 'Caballero' : USER_LEVEL_LABELS[id]}
@@ -1336,7 +1336,7 @@ function AccessChooser({
         {option('super', 'Entrar como Super usuario', 'Admin: editar cualquier perfil, verificar y destacar modelos.')}
       </div>
       {note && <p className="relative mt-3 text-sm text-[#e0b08a]">{note}</p>}
-      <button type="button" onClick={onLogout} className="relative mt-5 text-center text-[0.78rem] text-white/45 phl:mt-3">Salir</button>
+      <button type="button" onClick={onLogout} className="relative mt-5 text-center text-[0.78rem] text-[#f3ebe3]/55 phl:mt-3">Salir</button>
     </div>
   );
 }
@@ -1737,7 +1737,7 @@ function Field({ label, value, onChange, bad, error, type = 'text', inputMode, a
 function Choice({ title, options, selected, onToggle }: { title: string; options: string[]; selected: string[]; onToggle: (value: string) => void }) {
   return (
     <div>
-      <p className="text-[0.72rem] tracking-[0.04em] text-white/55">{title}</p>
+      <p className="text-[0.72rem] tracking-[0.04em] text-[#f3ebe3]/62">{title}</p>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
         {options.map((item) => (
           <button key={item} type="button" onClick={() => onToggle(item)} className={`sway-select rounded-full px-2.5 py-1 text-[0.78rem] ${selected.includes(item) ? 'sway-select-on' : ''}`}>{item}</button>
@@ -2199,7 +2199,7 @@ function Explore({
             </div>
           </div>
           <p className="mt-1.5 text-[0.76rem] leading-snug text-[#f3ebe3]/62 md:mt-2 md:text-[0.85rem] phl:hidden">
-            Modelos por ciudad, servicio y edad.
+            Modelos por ciudad, servicio y edad. Todo ocurre dentro de Scortsway.
           </p>
           <div className="mt-2.5 flex items-center gap-2">
             <label className="relative min-w-0 flex-1">
@@ -2235,7 +2235,7 @@ function Explore({
             </button>
           </div>
           {(nearNote || near) && (
-            <p className={`mt-1.5 text-[0.68rem] leading-snug ${nearNote ? 'text-[#e0b08a]' : 'text-[#f3ebe3]/42'}`}>
+            <p className={`mt-1.5 text-[0.68rem] leading-snug ${nearNote ? 'text-[#e0b08a]' : 'text-[#f3ebe3]/55'}`}>
               {nearNote || 'Ordenadas por cercanía (hasta 40 km). Solo se muestra la distancia aproximada, nunca la ubicación.'}
             </p>
           )}
@@ -2289,7 +2289,7 @@ function Explore({
           <div className="mt-3 flex items-baseline justify-between gap-2">
             <p className="text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">TIPO DE MODELO</p>
             {prefTypes.length > 0 && wantKey && tipos.join(',') === prefTypes.join(',') && (
-              <p className="truncate text-[0.62rem] text-[#f3ebe3]/40">Según «Qué quiero ver»</p>
+              <p className="truncate text-[0.62rem] text-[#f3ebe3]/55">Según «Qué quiero ver»</p>
             )}
           </div>
           <div className="scrollbar-none mt-1.5 flex gap-2 overflow-x-auto md:flex-wrap md:overflow-visible">
@@ -2421,13 +2421,13 @@ function Explore({
                   </div>
                 );
               })}
-              <p className="text-[0.62rem] leading-snug text-[#f3ebe3]/40">Varias opciones en un atributo suman resultados; entre atributos se combinan.</p>
+              <p className="text-[0.62rem] leading-snug text-[#f3ebe3]/55">Varias opciones en un atributo suman resultados; entre atributos se combinan.</p>
             </div>
           )}
           </div>
         </aside>
         <section className="min-w-0" aria-label="Resultados">
-          <div className="mt-4 flex items-center justify-between gap-2 text-[0.7rem] text-[#f3ebe3]/45 md:text-[0.8rem] phl:mt-3 lg:mt-1 lg:min-h-[2.5rem] lg:border-b lg:border-[#b0947a]/12 lg:pb-3">
+          <div className="mt-4 flex items-center justify-between gap-2 text-[0.7rem] text-[#f3ebe3]/58 md:text-[0.8rem] phl:mt-3 lg:mt-1 lg:min-h-[2.5rem] lg:border-b lg:border-[#b0947a]/12 lg:pb-3">
             <span className="tabular-nums" aria-live="polite">
               <span className="mr-2 hidden font-sway text-[1.35rem] text-[#f3ebe3] lg:inline">{near ? 'Cerca de ti' : picked || 'Todas las ciudades'}</span>
               {loading && people.length === 0 ? 'Buscando…' : `${people.length} ${people.length === 1 ? 'modelo' : 'modelos'}`}
@@ -2447,7 +2447,7 @@ function Explore({
             {!loading && people.length === 0 && (
               <div className="sway-card rounded-[0.9rem] px-5 py-9 text-center md:col-span-full md:py-16 phl:col-span-full phl:py-8">
                 <p className="font-sway text-lg text-[#f3ebe3]/70 md:text-2xl">No hay modelos con estos filtros.</p>
-                <p className="mt-1.5 text-[0.8rem] text-[#f3ebe3]/45">Prueba ampliar la edad o quitar algún servicio.</p>
+                <p className="mt-1.5 text-[0.8rem] text-[#f3ebe3]/58">Prueba ampliar la edad o quitar algún servicio.</p>
               </div>
             )}
             {people.map((person) => (
@@ -2707,7 +2707,7 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
           {(person.verifiedApp || community) && (
             <div className="mt-2 flex flex-wrap gap-x-2.5 gap-y-1 text-[0.62rem] tracking-[0.02em]">
               {person.verifiedApp && (
-                <span className="inline-flex items-center gap-1 text-[#9cc4ff]" title="Verificación oficial de Scortsway">
+                <span className="inline-flex items-center gap-1 text-[#e0a77c]" title="Verificación oficial de Scortsway">
                   <BadgeCheck className="h-3 w-3" strokeWidth={1.6} />
                   Verificado por la app
                 </span>
@@ -3026,98 +3026,6 @@ function InfoMessageEditor({ person, onSaved }: { person: SwayPerson; onSaved: (
   );
 }
 
-/** «En vivo / Mis transmisiones»: un campo por plataforma (URL o usuario) + un enlace libre opcional. */
-function LiveLinksEditor({ person, onSaved }: { person: SwayPerson; onSaved: (profile: SwayPerson) => void }) {
-  const linkOf = (platform: string) => (person.liveLinks || []).find((link) => link.platform === platform);
-  const [fields, setFields] = useState<Record<string, string>>(() =>
-    Object.fromEntries(LIVE_STREAM_PLATFORMS.map((platform) => [platform.id, linkOf(platform.id)?.url || '']))
-  );
-  const [otherLabel, setOtherLabel] = useState(() => linkOf('otro')?.label || '');
-  const [otherUrl, setOtherUrl] = useState(() => linkOf('otro')?.url || '');
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState('');
-  const save = async () => {
-    if (busy) return;
-    setBusy(true);
-    setNote('');
-    try {
-      const links = [
-        ...LIVE_STREAM_PLATFORMS.map((platform) => ({ platform: platform.id, url: (fields[platform.id] || '').trim() })),
-        { platform: 'otro', label: otherLabel.trim(), url: otherUrl.trim() },
-      ].filter((link) => link.url);
-      const result = await swayApi.saveLiveLinks(links);
-      onSaved(result.profile);
-      const saved = result.profile.liveLinks || [];
-      setFields(Object.fromEntries(LIVE_STREAM_PLATFORMS.map((platform) => [platform.id, saved.find((link) => link.platform === platform.id)?.url || ''])));
-      setOtherUrl(saved.find((link) => link.platform === 'otro')?.url || '');
-      setNote(saved.length > 0 ? 'Enlaces guardados. Ya salen como botones en tu perfil.' : 'Sin enlaces: la sección no se muestra en tu perfil.');
-    } catch (err) {
-      setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <div className="space-y-2.5">
-      <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/85">EN VIVO · MIS TRANSMISIONES</p>
-      <p className="text-[0.7rem] leading-snug text-[#f3ebe3]/45">Pega el enlace de tu sala o solo tu usuario. Cada plataforma sale como botón en tu perfil.</p>
-      {LIVE_STREAM_PLATFORMS.map((platform) => (
-        <label key={platform.id} className="block">
-          <span className="mb-1 flex items-center gap-1.5 text-[0.74rem] text-[#f3ebe3]/70">
-            <span className="h-2 w-2 rounded-full" style={{ background: LIVE_BRAND_COLORS[platform.label] }} aria-hidden />
-            {platform.label}
-          </span>
-          <div className="flex gap-2">
-            <input
-              className="sway-field min-w-0 flex-1"
-              inputMode="url"
-              autoCapitalize="none"
-              spellCheck={false}
-              placeholder={`${platform.base}tu_usuario`}
-              value={fields[platform.id] || ''}
-              onChange={(event) => setFields((current) => ({ ...current, [platform.id]: event.target.value }))}
-            />
-            {fields[platform.id] && (
-              <button type="button" aria-label={`Quitar ${platform.label}`} onClick={() => setFields((current) => ({ ...current, [platform.id]: '' }))} className="sway-chip shrink-0 px-2.5">
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-        </label>
-      ))}
-      <div>
-        <span className="mb-1 block text-[0.74rem] text-[#f3ebe3]/70">Otra plataforma <span className="text-[#f3ebe3]/40">(opcional)</span></span>
-        <div className="flex gap-2">
-          <input
-            className="sway-field w-[7.5rem] shrink-0"
-            placeholder="Nombre"
-            maxLength={LIVE_OTHER_LABEL_MAX}
-            aria-label="Nombre de la plataforma"
-            value={otherLabel}
-            onChange={(event) => setOtherLabel(event.target.value)}
-          />
-          <input
-            className="sway-field min-w-0 flex-1"
-            inputMode="url"
-            autoCapitalize="none"
-            spellCheck={false}
-            placeholder="https://…"
-            aria-label="Enlace de otra plataforma"
-            value={otherUrl}
-            onChange={(event) => setOtherUrl(event.target.value)}
-          />
-        </div>
-      </div>
-      <div className="flex justify-end pt-1">
-        <button type="button" disabled={busy} onClick={() => void save()} className="h-10 rounded-[0.55rem] bg-[#C17A4A] px-5 text-sm font-medium text-[#16110d] disabled:opacity-40">
-          {busy ? 'Guardando…' : 'Guardar'}
-        </button>
-      </div>
-      {note && <p className="text-[0.74rem] text-[#e0b08a]">{note}</p>}
-    </div>
-  );
-}
-
 const INTRO_VIDEO_MAX_MB = 20;
 const INTRO_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
 
@@ -3308,73 +3216,6 @@ function ZoneControl({ person, onSaved }: { person: SwayPerson; onSaved: (profil
         )}
       </div>
       {note && <p className="mt-2 text-[0.72rem] text-[#e0b08a]">{note}</p>}
-    </div>
-  );
-}
-
-const LIVE_BRAND_COLORS: Record<string, string> = {
-  Chaturbate: '#F47321',
-  Stripchat: '#E5383B',
-  CamSoda: '#1E9BF0',
-  BongaCams: '#C2185B',
-  MyFreeCams: '#2EAD5B',
-  LiveJasmin: '#D4213D',
-  OnlyFans: '#00AFF0',
-};
-
-/**
- * Perfil: botones «En vivo» hacia las plataformas que agregó la creadora (Chaturbate, Stripchat…).
- * En su propio perfil (onEdit) también invita a agregarlos o editarlos.
- */
-function LiveLinksBar({ links, onEdit }: { links: { label: string; url: string }[]; onEdit?: () => void }) {
-  if (links.length === 0) {
-    if (!onEdit) return null;
-    return (
-      <button
-        type="button"
-        onClick={onEdit}
-        className="relative z-10 mt-4 flex w-full items-center justify-between gap-3 rounded-[0.8rem] border border-dashed border-[#C17A4A]/40 px-3.5 py-2.5 text-left"
-      >
-        <span className="flex min-w-0 items-center gap-2 text-[0.8rem] text-[#f3ebe3]/70">
-          <Play className="h-3.5 w-3.5 shrink-0 text-[#C17A4A]" fill="currentColor" strokeWidth={1.2} />
-          Agrega tus transmisiones: Stripchat, CamSoda, Chaturbate, OnlyFans…
-        </span>
-        <span className="shrink-0 text-[0.74rem] text-[#C17A4A]">Agregar</span>
-      </button>
-    );
-  }
-  return (
-    <div className="relative z-10 mt-4 rounded-[0.8rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-3 py-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <p className="inline-flex items-center gap-1.5 text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/85">
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#E5383B]" aria-hidden />
-          EN VIVO · TRANSMISIONES
-        </p>
-        {onEdit && (
-          <button type="button" onClick={onEdit} className="text-[0.72rem] text-[#C17A4A]">
-            Editar
-          </button>
-        )}
-      </div>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {links.map((link) => {
-          const color = LIVE_BRAND_COLORS[link.label];
-          return (
-            <a
-              key={link.url}
-              href={link.url}
-              target="_blank"
-              rel="noopener noreferrer nofollow"
-              className="inline-flex h-9 items-center gap-1.5 rounded-[0.55rem] border px-3 text-[0.82rem] font-medium text-[#f3ebe3]"
-              style={color ? { borderColor: `${color}99`, background: `${color}1f` } : { borderColor: 'rgba(193,122,74,0.45)' }}
-            >
-              <Play className="h-3 w-3" style={{ color: color || '#C17A4A' }} fill="currentColor" strokeWidth={1.2} />
-              {link.label}
-              <span className="text-[0.7rem] text-[#f3ebe3]/45" aria-hidden>↗</span>
-            </a>
-          );
-        })}
-      </div>
     </div>
   );
 }
@@ -3637,7 +3478,7 @@ function AttributesEditor({ person, onSaved }: { person: SwayPerson; onSaved: (p
       </p>
       <ModelAttributesFields value={attributes} onChange={setAttributes} gender={gender} featured={shown} onFeaturedChange={setFeatured} />
       <div className="rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/80 px-3 py-2.5">
-        <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/45">ASÍ SE VE EN TU TARJETA</p>
+        <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/58">ASÍ SE VE EN TU TARJETA</p>
         {soloTalk ? (
           <SoloTalkBox compact />
         ) : (
@@ -5133,18 +4974,18 @@ function ModelPublicPanel({ person, onEdit, onEditAttributes }: { person: SwayPe
     <div className="relative z-10 mt-4 space-y-3">
       <div className="grid grid-cols-3 gap-2">
         <div className="rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-2.5 py-2">
-          <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/45">TARIFA</p>
+          <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/58">TARIFA</p>
           <p className={`mt-1 font-sway text-[1rem] leading-tight ${person.rateOnRequest ? 'text-[#f3ebe3]/70' : 'text-[#f0c9a6]'}`}>{rateLabel(person)}</p>
         </div>
         <div className="rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-2.5 py-2">
-          <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/45">DISPONIBLE</p>
+          <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/58">DISPONIBLE</p>
           <p className={`mt-1 inline-flex items-center gap-1.5 font-sway text-[1rem] leading-tight ${availability === 'consultar' ? 'text-[#f3ebe3]/70' : 'text-[#9fe3b8]'}`}>
             {availability !== 'consultar' && <span className="h-1.5 w-1.5 rounded-full bg-[#3ddc84]" aria-hidden />}
             {AVAILABILITY_LABELS[availability]}
           </p>
         </div>
         <div className="rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-2.5 py-2">
-          <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/45">SEGUIDORES · FANS</p>
+          <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/58">SEGUIDORES · FANS</p>
           <p className="mt-1 font-sway text-[1rem] leading-tight text-[#f3ebe3] tabular-nums">
             {person.followerCount ?? 0} · {person.fanCount ?? 0}
           </p>
@@ -5152,11 +4993,11 @@ function ModelPublicPanel({ person, onEdit, onEditAttributes }: { person: SwayPe
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div className="min-w-0 rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-2.5 py-2">
-          <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/45">HORARIO</p>
+          <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/58">HORARIO</p>
           <p className={`mt-0.5 text-[0.84rem] leading-snug ${person.schedule && person.schedule.mode !== 'consultar' ? 'text-[#f3ebe3]' : 'text-[#f3ebe3]/70'}`}>{scheduleLabel(person.schedule)}</p>
         </div>
         <div className="min-w-0 rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-2.5 py-2">
-          <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/45">LUGAR DE SERVICIO</p>
+          <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/58">LUGAR DE SERVICIO</p>
           {places.length > 0 ? (
             <div className="mt-0.5 space-y-0.5">
               {places.map((place) => (
@@ -5174,7 +5015,7 @@ function ModelPublicPanel({ person, onEdit, onEditAttributes }: { person: SwayPe
       {(soloTalk || main.length > 0) && (
         <div>
           <div className="mb-1.5 flex items-center justify-between gap-2">
-            <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/45">{soloTalk ? 'SERVICIO' : 'SERVICIOS PRINCIPALES'}</p>
+            <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/58">{soloTalk ? 'SERVICIO' : 'SERVICIOS PRINCIPALES'}</p>
             {onEdit && (
               <button type="button" onClick={onEdit} className="shrink-0 text-[0.74rem] text-[#C17A4A]">
                 Editar ficha
@@ -5204,7 +5045,7 @@ function ModelPublicPanel({ person, onEdit, onEditAttributes }: { person: SwayPe
       )}
       {extra.length > 0 && (
         <div>
-          <p className="mb-1.5 text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/45">TAMBIÉN OFRECE</p>
+          <p className="mb-1.5 text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/58">TAMBIÉN OFRECE</p>
           <div className="flex flex-wrap gap-1.5" aria-label="Servicios secundarios">
             {extra.map((service) => (
               <span key={service} className="rounded-[0.35rem] border border-[#b0947a]/22 px-2 py-0.5 text-[0.72rem] text-[#f3ebe3]/62">
@@ -5217,7 +5058,7 @@ function ModelPublicPanel({ person, onEdit, onEditAttributes }: { person: SwayPe
       {attributes.length > 0 && (
         <div>
           <div className="mb-1.5 flex items-center justify-between gap-2">
-            <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/45">APARIENCIA</p>
+            <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/58">APARIENCIA</p>
             {onEditAttributes && (
               <button type="button" onClick={onEditAttributes} className="shrink-0 text-[0.74rem] text-[#C17A4A]">
                 Editar atributos
@@ -5227,7 +5068,7 @@ function ModelPublicPanel({ person, onEdit, onEditAttributes }: { person: SwayPe
           <div className="flex flex-wrap gap-1.5" aria-label="Atributos físicos">
             {attributes.map((key) => (
               <span key={key} className="inline-flex items-baseline gap-1 rounded-[0.35rem] border border-dashed border-[#f3ebe3]/20 px-2 py-0.5 text-[0.74rem] text-[#f3ebe3]/78">
-                {key !== 'tatuajes' && key !== 'piercings' && <span className="text-[0.62rem] text-[#f3ebe3]/42">{ATTRIBUTE_LABELS[key]}</span>}
+                {key !== 'tatuajes' && key !== 'piercings' && <span className="text-[0.62rem] text-[#f3ebe3]/55">{ATTRIBUTE_LABELS[key]}</span>}
                 {attributeOptionLabel(key, person.attributes?.[key] || '', gender).split(' · ')[0]}
               </span>
             ))}
@@ -5327,11 +5168,11 @@ function NoviaOfferModal({
           <p className="mt-1 font-sway text-[1.4rem] leading-none text-[#f0c9a6]">{noviaPriceLabel(person.noviaPrice)}</p>
         </div>
         <div className="mt-3.5">
-          <p className="text-[0.62rem] tracking-[0.14em] text-[#f3ebe3]/45">QUÉ INCLUYE</p>
+          <p className="text-[0.62rem] tracking-[0.14em] text-[#f3ebe3]/58">QUÉ INCLUYE</p>
           <p className="mt-1.5 whitespace-pre-line text-[0.9rem] leading-relaxed text-[#f3ebe3]/82">{person.noviaDescription || 'Sin descripción.'}</p>
         </div>
         {mine ? (
-          <p className="mt-4 text-center text-[0.74rem] text-[#f3ebe3]/45">Así lo ven quienes abren tu perfil.</p>
+          <p className="mt-4 text-center text-[0.74rem] text-[#f3ebe3]/58">Así lo ven quienes abren tu perfil.</p>
         ) : (
           <div className="mt-3">
             <ContactActions person={person} viewer={viewer} chatOpen={chatOpen} onChat={onChat} />
@@ -5510,7 +5351,7 @@ function ContactActions({
           <p className="mt-1 text-[0.86rem] leading-relaxed text-[#f3ebe3]/90">{infoReply}</p>
         </div>
       )}
-      {ghost && <p className="text-center text-[0.7rem] leading-snug text-[#f3ebe3]/42">{GUEST_SIGNUP_MESSAGE}</p>}
+      {ghost && <p className="text-center text-[0.7rem] leading-snug text-[#f3ebe3]/62">{GUEST_SIGNUP_MESSAGE}</p>}
       {note && <p className="text-center text-[0.72rem] text-[#e0b08a]">{note}</p>}
     </div>
   );
@@ -6002,7 +5843,7 @@ function ClientProfile({
         <div className="mt-6 space-y-2.5">
           <div className="rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-4 py-3.5">
             <p className="text-[0.66rem] tracking-[0.14em] text-[#C17A4A]">TU PERFIL ES PRIVADO</p>
-            <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#f3ebe3]/60">
+            <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#f3ebe3]/68">
               Las modelos solo ven tu nick, tu nivel y tu foto (si la subes). No hay bio, galería ni datos públicos.
             </p>
           </div>
@@ -6047,11 +5888,11 @@ function ClientProfile({
           {section === 'compras' && <MyPurchases purchases={purchases} onOpen={onOpen} />}
           {section === 'siguiendo' && (
             following === null ? (
-              <p className="py-4 text-center text-[0.78rem] text-[#f3ebe3]/45">Cargando…</p>
+              <p className="py-4 text-center text-[0.78rem] text-[#f3ebe3]/58">Cargando…</p>
             ) : following.length === 0 ? (
               <div className="rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-4 py-4 text-center">
                 <p className="text-[0.82rem] text-[#f3ebe3]/70">Todavía no sigues a nadie.</p>
-                <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/45">Toca «Seguir» en un post o en el perfil de una modelo.</p>
+                <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/58">Toca «Seguir» en un post o en el perfil de una modelo.</p>
               </div>
             ) : (
               <div className="overflow-hidden rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90">
@@ -6087,7 +5928,7 @@ function ClientProfile({
             saved.length === 0 ? (
               <div className="rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-4 py-4 text-center">
                 <p className="text-[0.82rem] text-[#f3ebe3]/70">No tienes posts guardados.</p>
-                <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/45">Toca «Guardar» en un post para tenerlo aquí.</p>
+                <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/58">Toca «Guardar» en un post para tenerlo aquí.</p>
               </div>
             ) : (
               <div className="space-y-4">
@@ -6201,7 +6042,7 @@ function ProfileView({
   const [fanToggleBusy, setFanToggleBusy] = useState(false);
   const [fanToggleNote, setFanToggleNote] = useState('');
   const [gearMenuOpen, setGearMenuOpen] = useState(false);
-  const [creatorSheet, setCreatorSheet] = useState<'' | 'stats' | 'listing' | 'novia' | 'rasca' | 'lugar' | 'attrs' | 'whatsapp' | 'live' | 'video'>('');
+  const [creatorSheet, setCreatorSheet] = useState<'' | 'stats' | 'listing' | 'novia' | 'rasca' | 'lugar' | 'attrs' | 'whatsapp' | 'video'>('');
   const [historyOpen, setHistoryOpen] = useState(false);
   const [payoutOpen, setPayoutOpen] = useState(false);
   const [tipOpen, setTipOpen] = useState(false);
@@ -6597,8 +6438,6 @@ function ProfileView({
       )}
 
       {isModel && <IntroVideoBlock person={person} onEdit={mine ? () => setCreatorSheet('video') : undefined} />}
-
-      {isModel && <LiveLinksBar links={person.liveLinks || []} onEdit={mine ? () => setCreatorSheet('live') : undefined} />}
 
       {isModel && (
         <ModelPublicPanel
@@ -7583,7 +7422,6 @@ function ProfileView({
                           ['lugar', 'Lugar de servicio', (person.places || []).length > 0 ? (person.places || []).map((place) => SERVICE_PLACE_LABELS[place]).join(' · ') : 'Sin elegir'],
                           ['attrs', 'Mis atributos', `${Object.keys(person.attributes || {}).length} elegido(s) · ${(person.featuredAttrs || []).length} en tu tarjeta`],
                           ['whatsapp', 'WhatsApp y Pedir información', person.whatsappVerified ? 'WhatsApp verificado' : 'WhatsApp sin verificar'],
-                          ['live', 'En vivo', `${(person.liveLinks || []).length} enlace(s)`],
                           ['video', 'Vídeo de presentación', person.introVideo ? 'Subido' : 'Sin vídeo'],
                         ] as const).map(([id, label, hint]) => (
                           <button
@@ -7593,11 +7431,11 @@ function ProfileView({
                               setGearMenuOpen(false);
                               setCreatorSheet(id);
                             }}
-                            className="flex w-full items-center justify-between rounded-xl border border-[#C17A4A]/28 bg-[#16120f]/75 px-4 py-2.5 text-left text-sm text-[#f3ebe3] hover:border-[#C17A4A]/60"
+                            className="flex w-full items-center justify-between rounded-[0.85rem] border border-[#C17A4A]/28 bg-[#16120f]/80 px-4 py-3 text-left text-sm text-[#f3ebe3] hover:border-[#C17A4A]/60"
                           >
                             <span className="min-w-0">
                               <span className="block">{label}</span>
-                              <span className="block text-[0.68rem] text-[#f3ebe3]/45">{hint}</span>
+                              <span className="block text-[0.7rem] text-[#f3ebe3]/58">{hint}</span>
                             </span>
                             <ChevronRight className="h-4 w-4 shrink-0 text-[#f3ebe3]/45" />
                           </button>
@@ -7686,9 +7524,7 @@ function ProfileView({
                     ? 'Mis atributos'
                     : creatorSheet === 'whatsapp'
                   ? 'WhatsApp y Pedir información'
-                  : creatorSheet === 'video'
-                    ? 'Vídeo de presentación'
-                    : 'En vivo'
+                  : 'Vídeo de presentación'
           }
           onClose={() => setCreatorSheet('')}
         >
@@ -7709,11 +7545,6 @@ function ProfileView({
               <WhatsappSettings person={person} onSaved={saveSelf} />
               <div className="h-px bg-[#b0947a]/15" />
               <InfoMessageEditor person={person} onSaved={saveSelf} />
-            </div>
-          )}
-          {creatorSheet === 'live' && (
-            <div className="pt-4">
-              <LiveLinksEditor person={person} onSaved={saveSelf} />
             </div>
           )}
           {creatorSheet === 'video' && (
@@ -8822,7 +8653,7 @@ function TasteEditor({ person, onSaved, onCancel }: { person: SwayPerson; onSave
     <div className="relative mt-4 space-y-3 rounded-[1.2rem] border border-[#b04a4e]/35 bg-[#2a0c10]/75 p-4">
       <p className="sway-kicker">Tus gustos</p>
       <div>
-        <p className="text-[0.72rem] tracking-[0.04em] text-white/55">Mostrarme a</p>
+        <p className="text-[0.72rem] tracking-[0.04em] text-[#f3ebe3]/62">Mostrarme a</p>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           <button
             type="button"
@@ -9284,7 +9115,7 @@ function Feed({
                     <Face person={person} size="h-11 w-11" ringClass={person.featured ? 'sway-ring ring-2 ring-[#C17A4A]' : 'sway-ring'} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-sway text-[1.08rem] leading-tight text-[#f3ebe3]">{person.alias}</span>
-                      <span className="mt-0.5 block truncate text-[0.7rem] text-[#f3ebe3]/45">{person.city || 'Sin ciudad'}</span>
+                      <span className="mt-0.5 block truncate text-[0.7rem] text-[#f3ebe3]/58">{person.city || 'Sin ciudad'}</span>
                     </span>
                     {person.featured ? (
                       <span className="shrink-0 text-[0.55rem] tracking-[0.12em] text-[#C17A4A]">DESTACADA</span>
@@ -9928,7 +9759,7 @@ function CommentLine({
 
 function DeliveryTicks({ delivery, mine }: { delivery: SwayMessage['delivery']; mine: boolean }) {
   if (!mine) return null;
-  const tone = delivery === 'seen' ? 'text-[#c48978]' : 'text-white/40';
+  const tone = delivery === 'seen' ? 'text-[#c48978]' : 'text-[#f3ebe3]/50';
   if (delivery === 'sent') return <Check className={`ml-auto h-3 w-3 ${tone}`} strokeWidth={2.2} aria-label="Enviado" />;
   return <CheckCheck className={`ml-auto h-3.5 w-3.5 ${tone}`} strokeWidth={2.2} aria-label={delivery === 'seen' ? 'Visto' : 'Entregado'} />;
 }
@@ -10005,7 +9836,7 @@ function ChatMediaBlock({
         </div>
       )}
       {mine && rejected && <p className="text-[11px] text-[#e0b08a]/75">No aceptada</p>}
-      {!mine && rejected && <p className="text-[11px] text-white/40">No vista</p>}
+      {!mine && rejected && <p className="text-[11px] text-[#f3ebe3]/50">No vista</p>}
     </div>
   );
 }
@@ -10323,10 +10154,10 @@ function Chat({
           <span className="min-w-0 flex-1">
             <span className="block truncate font-sway text-[1.45rem] leading-none text-[#f3ebe3] phl:text-[1.15rem]">{alias || ' '}</span>
             {status && (
-              <span className={`mt-1 flex items-center gap-1.5 text-[11px] phl:mt-0.5 ${online ? 'text-[#6ee7a8]' : 'text-white/45'}`}>
+              <span className={`mt-1 flex items-center gap-1.5 text-[11px] phl:mt-0.5 ${online ? 'text-[#6ee7a8]' : 'text-[#f3ebe3]/55'}`}>
                 {online && <span className="h-1.5 w-1.5 rounded-full bg-[#3ddc84]" aria-hidden />}
                 {status}
-                {online && threadMuted && <span className="text-white/40">· Silenciada</span>}
+                {online && threadMuted && <span className="text-[#f3ebe3]/50">· Silenciada</span>}
               </span>
             )}
           </span>
@@ -10522,8 +10353,8 @@ function Chat({
             </button>
           </div>
           {note && <p className="mt-2 text-[12px] text-[#e0b08a]/85">{note}</p>}
-          {muted && !note && <p className="mt-2 text-[12px] text-white/40">Envío en pausa un momento para cuidar la conversación.</p>}
-          {text.length > 220 && <p className="mt-1 text-right text-[11px] tabular-nums text-white/40">{text.length}/280</p>}
+          {muted && !note && <p className="mt-2 text-[12px] text-[#f3ebe3]/55">Envío en pausa un momento para cuidar la conversación.</p>}
+          {text.length > 220 && <p className="mt-1 text-right text-[11px] tabular-nums text-[#f3ebe3]/50">{text.length}/280</p>}
         </form>
       )}
       {menuOpen && (
@@ -10874,7 +10705,7 @@ function EventCard({
           {event.visibility === 'private' ? (
             <span className="text-[0.58rem] tracking-[0.14em] text-[#C17A4A]/75">PRIVADO</span>
           ) : (
-            <span className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/35">PÚBLICO</span>
+            <span className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/55">PÚBLICO</span>
           )}
         </div>
       </div>
@@ -12056,7 +11887,7 @@ function SettingsScreen({
           <div className="space-y-3">
             <Back title="Cambiar nick" />
             <input className={fieldClass} value={nick} onChange={(event) => setNick(event.target.value)} maxLength={18} aria-label="Nuevo nick" />
-            <p className="text-[0.72rem] text-[#f3ebe3]/45">3–18 caracteres, empieza con letra, sin espacios.</p>
+            <p className="text-[0.72rem] text-[#f3ebe3]/58">3–18 caracteres, empieza con letra, sin espacios.</p>
             {note && <p className="text-[0.82rem] text-[#e0b08a]">{note}</p>}
             <button type="button" disabled={busy} onClick={() => void saveNick()} className="sway-select sway-select-on flex h-11 w-full items-center justify-center disabled:opacity-50">
               {busy ? 'Guardando…' : 'Guardar nick'}
@@ -12160,7 +11991,7 @@ function SettingsScreen({
             <button type="button" className="text-[0.78rem] text-[#C17A4A]" onClick={() => setShowPass((on) => !on)}>
               {showPass ? 'Ocultar' : 'Mostrar'}
             </button>
-            <p className="text-[0.72rem] text-[#f3ebe3]/45">Mínimo 8 caracteres, una mayúscula y un número.</p>
+            <p className="text-[0.72rem] text-[#f3ebe3]/58">Mínimo 8 caracteres, una mayúscula y un número.</p>
             {note && <p className="text-[0.82rem] text-[#e0b08a]">{note}</p>}
             <button type="button" disabled={busy} onClick={() => void savePassword()} className="sway-select sway-select-on flex h-11 w-full items-center justify-center disabled:opacity-50">
               {busy ? 'Guardando…' : 'Guardar contraseña'}

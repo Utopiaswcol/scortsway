@@ -249,7 +249,7 @@ export function SafetyActionSheet({
       {opts.icon && <span className={`flex h-5 w-5 shrink-0 items-center justify-center ${opts.tone === 'danger' ? 'text-[#eba0a0]' : 'text-[#C17A4A]'}`}>{opts.icon}</span>}
       <span className="min-w-0 flex-1">
         <span className="block">{label}</span>
-        {opts.hint && <span className="mt-0.5 block text-[0.72rem] leading-snug text-[#f3ebe3]/42">{opts.hint}</span>}
+        {opts.hint && <span className="mt-0.5 block text-[0.72rem] leading-snug text-[#f3ebe3]/55">{opts.hint}</span>}
       </span>
     </button>
   );
@@ -269,8 +269,8 @@ export function SafetyActionSheet({
             <p className="truncate font-sway text-[1.2rem] leading-tight text-[#f3ebe3]">
               {stage === 'report' ? `Denunciar a ${title}` : stage === 'block' ? `¿Bloquear a ${title}?` : title}
             </p>
-            {stage === 'menu' && subtitle && <p className="mt-0.5 truncate text-[0.72rem] text-[#f3ebe3]/45">{subtitle}</p>}
-            {stage === 'report' && <p className="mt-0.5 text-[0.72rem] text-[#f3ebe3]/45">Elige el motivo. Es anónimo.</p>}
+            {stage === 'menu' && subtitle && <p className="mt-0.5 truncate text-[0.72rem] text-[#f3ebe3]/58">{subtitle}</p>}
+            {stage === 'report' && <p className="mt-0.5 text-[0.72rem] text-[#f3ebe3]/58">Elige el motivo. Es anónimo.</p>}
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full p-1.5 text-[#f3ebe3]/55 hover:text-[#f3ebe3]">
             <X className="h-4 w-4" />
@@ -473,7 +473,7 @@ function ThreadRow({
                 ? <Check className="h-3.5 w-3.5 shrink-0 text-[#f3ebe3]/38" strokeWidth={2.2} aria-label="Enviado" />
                 : <CheckCheck className={`h-3.5 w-3.5 shrink-0 ${thread.lastDelivery === 'seen' ? 'text-[#d9956a]' : 'text-[#f3ebe3]/38'}`} strokeWidth={2.2} aria-label={thread.lastDelivery === 'seen' ? 'Visto' : 'Entregado'} />
             )}
-            <span className={`min-w-0 flex-1 truncate text-[0.84rem] phl:text-[0.78rem] ${bold ? 'text-[#f3ebe3]/85' : 'text-[#f3ebe3]/48'}`}>
+            <span className={`min-w-0 flex-1 truncate text-[0.84rem] phl:text-[0.78rem] ${bold ? 'text-[#f3ebe3]/85' : 'text-[#f3ebe3]/58'}`}>
               {thread.lastFromMe ? `Tú: ${thread.preview}` : thread.preview}
             </span>
             <CountBadge count={unreadCount} muted={thread.muted} />
@@ -710,7 +710,7 @@ export function Inbox({
           />
         )}
         {!loading && threads.length > 0 && visible.length === 0 && (
-          <p className="px-2 py-8 text-center text-sm text-[#f3ebe3]/45">
+          <p className="px-2 py-8 text-center text-sm text-[#f3ebe3]/58">
             {query ? `Sin resultados para «${query}».` : filter === 'unread' ? 'Estás al día: no hay mensajes sin leer.' : 'No hay pedidos de información por ahora.'}
           </p>
         )}
@@ -821,7 +821,7 @@ function NoticeRow({
               )}
             </span>
             {notice.detail && (
-              <span className="mt-1 block truncate text-[0.78rem] text-[#f3ebe3]/48 phl:text-[0.72rem]">
+              <span className="mt-1 block truncate text-[0.78rem] text-[#f3ebe3]/58 phl:text-[0.72rem]">
                 {quoted ? `«${notice.detail}»` : notice.detail}
               </span>
             )}
@@ -1042,7 +1042,7 @@ export function Notices({
           <X className="h-4 w-4" />
         </button>
         <div className="col-span-2 row-start-2 mt-2 flex min-h-[2rem] items-center justify-between gap-3 phl:col-span-1 phl:col-start-2 phl:row-start-1 phl:mt-0">
-          <p className="text-[0.8rem] text-[#f3ebe3]/45 phl:hidden">
+          <p className="text-[0.8rem] text-[#f3ebe3]/58 phl:hidden">
             {allUnread > 0 ? `${allUnread} sin leer` : 'Estás al día'}
           </p>
           {allUnread > 0 && tab !== 'messages' && (
@@ -1093,7 +1093,7 @@ export function Notices({
       )}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-10 pt-2 md:px-5 phl:px-2 phl:pb-4">
-        {loading && <p className="px-2 py-8 text-center text-sm text-[#f3ebe3]/42">Cargando…</p>}
+        {loading && <p className="px-2 py-8 text-center text-sm text-[#f3ebe3]/55">Cargando…</p>}
 
         {!loading && tab === 'messages' && (
           threads.length === 0 ? (
@@ -1123,10 +1123,10 @@ export function Notices({
                           <span className="truncate font-sway text-[1.05rem] leading-tight text-[#f3ebe3]">{thread.alias}</span>
                           {thread.online && <OnlineTag compact />}
                           {thread.muted && <BellOff className="h-3 w-3 shrink-0 text-[#f3ebe3]/38" strokeWidth={2} />}
-                          <span className="ml-auto shrink-0 text-[0.66rem] text-[#f3ebe3]/40">{timeAgo(thread.at)}</span>
+                          <span className="ml-auto shrink-0 text-[0.66rem] text-[#f3ebe3]/52">{timeAgo(thread.at)}</span>
                         </span>
                         <span className="mt-0.5 flex items-center gap-1.5">
-                          <span className={`min-w-0 flex-1 truncate text-[0.8rem] ${count > 0 ? 'text-[#f3ebe3]/80' : 'text-[#f3ebe3]/45'}`}>
+                          <span className={`min-w-0 flex-1 truncate text-[0.8rem] ${count > 0 ? 'text-[#f3ebe3]/80' : 'text-[#f3ebe3]/58'}`}>
                             {thread.lastFromMe ? `Tú: ${thread.preview}` : thread.preview}
                           </span>
                           <CountBadge count={count} muted={thread.muted} />

@@ -67,8 +67,6 @@ export interface SwayPerson {
   /** Owner-only: saved number confirmed with the code / still waiting for it. */
   whatsappVerified?: boolean;
   whatsappPending?: boolean;
-  /** Modelo «En vivo / Mis transmisiones» links (https). */
-  liveLinks?: { platform: string; label: string; url: string }[];
   /** Filled only for Caballeros (membresía activa, si la modelo lo pidió) and the owner. */
   whatsapp?: string;
   hasWhatsapp?: boolean;
@@ -524,8 +522,6 @@ export const swayApi = {
     call<{ ok: boolean; profile: SwayPerson }>('/api/sway/whatsapp/confirm', { method: 'POST', body: JSON.stringify({ code }) }),
   whatsappSettings: (body: { visibility?: 'publico' | 'registrados' | 'desactivado'; remove?: boolean }) =>
     call<{ profile: SwayPerson }>('/api/sway/whatsapp/settings', { method: 'POST', body: JSON.stringify(body) }),
-  saveLiveLinks: (links: { platform: string; label?: string; url: string }[]) =>
-    call<{ profile: SwayPerson }>('/api/sway/live-links', { method: 'POST', body: JSON.stringify({ links }) }),
   /** video: data URL; '' removes it. */
   saveIntroVideo: (video: string) =>
     call<{ profile: SwayPerson }>('/api/sway/intro-video', { method: 'POST', body: JSON.stringify({ video }) }),

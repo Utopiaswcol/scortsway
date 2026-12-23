@@ -9,7 +9,7 @@ import { applyAdaptive, normalizeAdaptive, phrasesFrom, type AdaptiveAnswers } f
 import { cityName, sameCity } from '../sway/cityName';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
-import { DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MODEL_TYPES, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, NOVIA_DESC_MAX, NOVIA_DESC_MIN, attributesOf, defaultServicesFor, demoAttributesFor, demoPlacesFor, hasLegacyServiceTags, isSecondaryService, isSoloConversar, memberBadgeFor, memberPrice, normalizeFeaturedAttrs, noviaOfferReady, parseAttributeFilter, parseAttributes, parseNoviaDescription, parseNoviaEnabled, parseNoviaPrice, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseLiveLinks, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type ModelAttributes, type ModelService, type ModelType, type ProfileKind, type ServicePlace, type UserLevel } from '../sway/services';
+import { DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MODEL_TYPES, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, NOVIA_DESC_MAX, NOVIA_DESC_MIN, attributesOf, defaultServicesFor, demoAttributesFor, demoPlacesFor, hasLegacyServiceTags, isSecondaryService, isSoloConversar, memberBadgeFor, memberPrice, normalizeFeaturedAttrs, noviaOfferReady, parseAttributeFilter, parseAttributes, parseNoviaDescription, parseNoviaEnabled, parseNoviaPrice, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type ModelAttributes, type ModelService, type ModelType, type ProfileKind, type ServicePlace, type UserLevel } from '../sway/services';
 import { RASCA_DESC_MIN, RASCA_PHOTOS_MAX, RASCA_PHOTOS_MIN, RASCA_VIDEO_MAX_MB, gradeRascaKnowledge, parseRascaDescription, parseRascaPrice, parseRascaStatus, rascaApproved, rascaDescriptionReady } from '../sway/rasca';
 import { enrichTestAccount, furnishDemoProfiles } from './demoSeed';
 import { sendRecoveryEmail } from './swayMail';
@@ -395,7 +395,7 @@ function db() {
   seed();
   backfillModelTypes();
   topUpDemoTags();
-  seedDemoLiveLinks();
+  clearLiveLinks();
   seedDemoWhatsapp();
   seedDemoZones();
   seedDemoAttributes();
@@ -584,32 +584,9 @@ function seedDemoZones() {
   }
 }
 
-/**
- * Demo accounts only, once per profile: some creators get sample «En vivo» links so the block shows up.
- * Marked as seeded so a creator who clears them doesn't get them back.
- */
-function seedDemoLiveLinks() {
-  const demos = db().prepare(`SELECT p.id, p.alias, p.live_links FROM profiles p JOIN users u ON u.id = p.id
-    WHERE p.profile_kind = 'modelo' AND u.email LIKE '%@sway.demo' AND p.live_links_seeded = 0`).all() as { id: number; alias: string; live_links: string }[];
-  const stamp = db().prepare('UPDATE profiles SET live_links = ?, live_links_seeded = 1 WHERE id = ?');
-  const markOnly = db().prepare('UPDATE profiles SET live_links_seeded = 1 WHERE id = ?');
-  for (const row of demos) {
-    const current = parseLiveLinks(row.live_links || '[]');
-    if (current.ok && current.links.length > 0) {
-      markOnly.run(row.id);
-      continue;
-    }
-    const handle = `scortsway_${row.alias.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')}`;
-    const pick = row.id % 3;
-    const links =
-      pick === 0
-        ? [{ url: `https://chaturbate.com/${handle}/` }, { url: `https://stripchat.com/${handle}` }]
-        : pick === 1
-          ? [{ url: `https://stripchat.com/${handle}` }]
-          : [];
-    const parsed = parseLiveLinks(links);
-    stamp.run(JSON.stringify(parsed.ok ? parsed.links : []), row.id);
-  }
+/** Scortsway no redirige a plataformas externas: se vacían los enlaces de transmisión guardados. */
+function clearLiveLinks() {
+  db().prepare(`UPDATE profiles SET live_links = '[]', live_links_seeded = 1 WHERE live_links IS NOT NULL AND live_links != '[]'`).run();
 }
 
 /**
@@ -872,7 +849,7 @@ function migrate() {
   if (statusIsNew) {
     db().prepare(`UPDATE profiles SET available = 1 WHERE profile_kind = 'modelo' AND id % 3 = 1`).run();
   }
-  // WhatsApp de la modelo: verificación por código, visibilidad y enlaces «En vivo».
+  // WhatsApp de la modelo: verificación por código y visibilidad.
   const waIsNew = !names.has('whatsapp_verified');
   add('whatsapp_verified', 'whatsapp_verified INTEGER NOT NULL DEFAULT 0');
   add('whatsapp_visibility', "whatsapp_visibility TEXT NOT NULL DEFAULT 'registrados'");
@@ -2281,7 +2258,6 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     availability: isModel ? availabilityOf(row) : null,
     // WhatsApp: solo si está verificado y la visibilidad que eligió la modelo incluye el nivel del visitante.
     ...whatsappFieldsOf(row, mine, isModel, viewer),
-    liveLinks: isModel ? liveLinksOf(row) : [],
     introVideo: isModel && row.intro_video_at ? `/api/sway/intro-video/${row.id}?v=${encodeURIComponent(row.intro_video_at)}` : '',
     hasZone: mine ? row.geo_lat != null && row.geo_lng != null : undefined,
     autoReply: mine ? String(row.auto_reply || '') : '',
@@ -2365,11 +2341,6 @@ function approxDistanceKm(row: ProfileRow, from: { lat: number; lng: number } | 
   if (km < 1.5) return 1;
   if (km < 10) return Math.round(km);
   return Math.round(km / 5) * 5;
-}
-
-function liveLinksOf(row: ProfileRow) {
-  const parsed = parseLiveLinks(row.live_links || '[]');
-  return parsed.ok ? parsed.links : [];
 }
 
 /** Membresía Caballero vigente (solo clientes con cuenta; el vencimiento manda). */
@@ -3734,14 +3705,9 @@ export function mountSway(app: Express) {
     res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
   });
 
-  /** «En vivo / Mis transmisiones»: enlaces https a Chaturbate, Stripchat, CamSoda u otras. */
-  app.post('/api/sway/live-links', auth, (req, res) => {
-    const me = viewer(req);
-    if (parseProfileKind(me.profile_kind) !== 'modelo') return res.status(403).json({ error: 'Solo para perfiles de modelo.' });
-    const parsed = parseLiveLinks(req.body?.links);
-    if (parsed.ok === false) return res.status(400).json({ error: parsed.error, field: 'liveLinks' });
-    db().prepare('UPDATE profiles SET live_links = ? WHERE id = ?').run(JSON.stringify(parsed.links), me.id);
-    res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
+  /** Las transmisiones externas ya no forman parte de Scortsway. */
+  app.post('/api/sway/live-links', auth, (_req, res) => {
+    res.status(410).json({ error: 'Scortsway no redirige a otras plataformas.' });
   });
 
   /** Vídeo de presentación de la modelo: data URL (mp4 / webm / mov) o '' para quitarlo. */

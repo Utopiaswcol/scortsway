@@ -817,8 +817,6 @@ export const DualProfileDashboard: React.FC<DualProfileDashboardProps> = ({
                 isCommunityVouched={true}
                 isHostBadge={true}
                 isAmbassador={true}
-                creatorExternalLink={activeData.tagline?.includes('http') ? activeData.tagline : 'https://fanvue.com/carlos_sofia_official'}
-                isEditable={editStudioMode === 'direct_edit'}
               />
 
               {/* Hard Vetoes Checklist */}

@@ -1119,8 +1119,6 @@ export const AffinityCandidateFeed: React.FC<AffinityCandidateFeedProps> = ({
                 isCommunityVouched={currentCandidate.isCommunityVouched !== false}
                 isHostBadge={currentCandidate.isHostBadge || false}
                 isAmbassador={currentCandidate.isAmbassador || false}
-                creatorExternalLink={currentCandidate.creatorExternalLink || (currentCandidate.alias.includes('Camila') ? 'https://onlyfans.com/camila_v_exclusive' : undefined)}
-                isEditable={false}
               />
 
               {/* Multi-Photo Carousel & Voice Note Intro */}
@@ -1549,8 +1547,6 @@ export const AffinityCandidateFeed: React.FC<AffinityCandidateFeedProps> = ({
               isCommunityVouched={expandedCandidate.isCommunityVouched !== false}
               isHostBadge={expandedCandidate.isHostBadge || false}
               isAmbassador={expandedCandidate.isAmbassador || false}
-              creatorExternalLink={expandedCandidate.creatorExternalLink || (expandedCandidate.alias.includes('Camila') ? 'https://onlyfans.com/camila_v_exclusive' : undefined)}
-              isEditable={false}
             />
 
             {/* Multi-Photo Gallery & Audio Voice Note */}

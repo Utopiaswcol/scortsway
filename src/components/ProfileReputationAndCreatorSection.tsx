@@ -5,15 +5,13 @@ import {
   HelpCircle,
   Info,
   X,
-  Send,
-  ExternalLink
+  Send
 } from 'lucide-react';
 import {
   VouchShieldIcon,
   PartyHostIcon,
   EventBraceletIcon,
-  AmbassadorBadgeIcon,
-  CreatorLinkIcon
+  AmbassadorBadgeIcon
 } from './ui/AethelIcons';
 import { haptics } from '../services/hapticsService';
 
@@ -26,9 +24,6 @@ interface ProfileReputationAndCreatorSectionProps {
   isCommunityVouched?: boolean;
   isHostBadge?: boolean;
   isAmbassador?: boolean;
-  creatorExternalLink?: string;
-  isEditable?: boolean;
-  onUpdateCreatorLink?: (link: string) => void;
 }
 
 export const ProfileReputationAndCreatorSection: React.FC<ProfileReputationAndCreatorSectionProps> = ({
@@ -40,13 +35,9 @@ export const ProfileReputationAndCreatorSection: React.FC<ProfileReputationAndCr
   isCommunityVouched = true,
   isHostBadge = true,
   isAmbassador = true,
-  creatorExternalLink = 'https://fanvue.com/carlos_sofia_official',
-  isEditable = false,
-  onUpdateCreatorLink
 }) => {
   const [showVouchModal, setShowVouchModal] = useState<boolean>(false);
   const [showExplanation, setShowExplanation] = useState<boolean>(false);
-  const [editingLink, setEditingLink] = useState<string>(creatorExternalLink || '');
   const [vouchCodeInput, setVouchCodeInput] = useState<string>('');
   const [vouchSuccessMsg, setVouchSuccessMsg] = useState<string | null>(null);
 
@@ -135,27 +126,6 @@ export const ProfileReputationAndCreatorSection: React.FC<ProfileReputationAndCr
           <p className="text-[10px] text-slate-300 leading-relaxed">
             Es la confirmación física cruzada que otorgan otras parejas VIP tras compartir eventos contigo, garantizando máxima confianza y estatus dentro de la comunidad.
           </p>
-        </div>
-      )}
-
-      {/* Creador / Proyecto Externo Link */}
-      {creatorExternalLink && (
-        <div className="pt-1.5 border-t border-white/[0.05] flex items-center justify-between text-[10px]">
-          <div className="flex items-center space-x-1.5 min-w-0">
-            <ExternalLink className="w-3 h-3 text-purple-400 shrink-0" />
-            <span className="text-neutral-400 font-mono text-[9px] uppercase font-semibold shrink-0">Proyecto:</span>
-            <span className="text-purple-300 font-mono truncate max-w-[150px] sm:max-w-[200px]">{creatorExternalLink}</span>
-          </div>
-          <a
-            href={creatorExternalLink}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => haptics.selection()}
-            className="px-2 py-0.5 bg-purple-950/80 hover:bg-purple-900 border border-purple-500/40 text-purple-200 rounded text-[9px] font-mono font-bold transition-all flex items-center space-x-1 shrink-0"
-          >
-            <span>Ir</span>
-            <ExternalLink className="w-2.5 h-2.5" />
-          </a>
         </div>
       )}
 

@@ -22,7 +22,6 @@ export interface TestProfile {
   isCommunityVouched?: boolean;
   isHostBadge?: boolean;
   isAmbassador?: boolean;
-  creatorExternalLink?: string;
 }
 
 export interface SystemCandidate {
@@ -55,7 +54,6 @@ export interface SystemCandidate {
   isCommunityVouched?: boolean;
   isHostBadge?: boolean;
   isAmbassador?: boolean;
-  creatorExternalLink?: string;
 }
 
 export const SPECIAL_TEST_PROFILES: Record<'pareja1' | 'unicornio1' | 'bull1', TestProfile> = {
@@ -81,8 +79,7 @@ export const SPECIAL_TEST_PROFILES: Record<'pareja1' | 'unicornio1' | 'bull1', T
     eventsAttendedCount: 6,
     isCommunityVouched: true,
     isHostBadge: true,
-    isAmbassador: true,
-    creatorExternalLink: 'https://fanvue.com/carlos_sofia_official'
+    isAmbassador: true
   },
   unicornio1: {
     username: 'unicornio1',
@@ -106,8 +103,7 @@ export const SPECIAL_TEST_PROFILES: Record<'pareja1' | 'unicornio1' | 'bull1', T
     eventsAttendedCount: 8,
     isCommunityVouched: true,
     isHostBadge: false,
-    isAmbassador: true,
-    creatorExternalLink: 'https://onlyfans.com/camila_v_exclusive'
+    isAmbassador: true
   },
   bull1: {
     username: 'bull1',
