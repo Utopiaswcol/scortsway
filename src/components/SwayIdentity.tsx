@@ -5,8 +5,8 @@ import { formatPlace, searchColombiaPlaces } from '../sway/colombiaPlaces';
 import { validateNick } from '../sway/nickRules';
 import { passwordStrength, validatePassword } from '../sway/passwordRules';
 import type { ProfilePick } from '../sway/questions';
-import { MAX_SERVICE_TAGS, attributeGender, mainServicesReady, type ModelAttributes, type ServicePlace } from '../sway/services';
-import { ModelAttributesFields, ModelListingFields, ModelServicesPicker, ServicePlacesPicker, SoloConversarToggle, listingPayload, type ModelListingValue } from './ModelListingFields';
+import { MAX_SERVICE_TAGS, attributeGender, mainServicesReady, noviaOfferReady, type ModelAttributes, type ServicePlace } from '../sway/services';
+import { ModelAttributesFields, ModelListingFields, ModelServicesPicker, NoviaPorUnDiaFields, ServicePlacesPicker, SoloConversarToggle, listingPayload, type ModelListingValue } from './ModelListingFields';
 import { QuitSignupControl } from './QuitSignupControl';
 
 const AGE_BANDS = [
@@ -232,6 +232,9 @@ export function SwayIdentity({
   const [coupleComposition, setCoupleComposition] = useState<CoupleCompositionId | ''>('');
   const [services, setServices] = useState<string[]>([]);
   const [soloConversar, setSoloConversar] = useState(false);
+  const [noviaOn, setNoviaOn] = useState(false);
+  const [noviaPrice, setNoviaPrice] = useState('');
+  const [noviaDescription, setNoviaDescription] = useState('');
   const [places, setPlaces] = useState<ServicePlace[]>([]);
   const [attributes, setAttributes] = useState<ModelAttributes>({});
   const [attributesOpen, setAttributesOpen] = useState(false);
@@ -293,7 +296,8 @@ export function SwayIdentity({
   const compositionReady = !couple || Boolean(coupleComposition);
   const placeReady = client || Boolean(place);
   const servicesReady = client || mainServicesReady(services, soloConversar);
-  const ready = nickReady && emailReady && passwordReady && compositionReady && ageReady && placeReady && servicesReady && (client || answers.length >= 8);
+  const noviaReady = client || noviaOfferReady(noviaOn, noviaPrice, noviaDescription);
+  const ready = nickReady && emailReady && passwordReady && compositionReady && ageReady && placeReady && servicesReady && noviaReady && (client || answers.length >= 8);
 
   const ageLabel = (id: AgeBandId | '') => AGE_BANDS.find((item) => item.id === id)?.label || '';
   const compositionLabel = (id: CoupleCompositionId | '') =>
@@ -332,6 +336,7 @@ export function SwayIdentity({
     partnerAge: couple && !partnerAgeBand ? `Elige ${coupleAgeLabels[1]}` : '',
     place: !place ? 'Selecciona tu ciudad o municipio' : '',
     services: !client && !mainServicesReady(services, soloConversar) ? `Elige ${MAX_SERVICE_TAGS} servicios principales` : '',
+    novia: !client && !noviaOfferReady(noviaOn, noviaPrice, noviaDescription) ? 'Para activar Novia por un día indica el precio y escribe qué incluye' : '',
   };
 
   const invite = (message: string) => (attempted && message ? message : '');
@@ -374,6 +379,9 @@ export function SwayIdentity({
         profileKind: 'modelo',
         services: soloConversar ? [] : services,
         soloConversar,
+        noviaPorUnDia: noviaOn,
+        noviaPrice: Number(noviaPrice) || 0,
+        noviaDescription: noviaDescription.trim(),
         places,
         attributes,
         ...listingPayload(listing),
@@ -557,8 +565,21 @@ export function SwayIdentity({
 
         {!client && (
           <div className="w-full">
-            <div className="mb-4">
+            <p className="mb-2.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">OPCIONES PRINCIPALES</p>
+            <div className="mb-3">
               <SoloConversarToggle on={soloConversar} onChange={setSoloConversar} centered />
+            </div>
+            <div className="mb-4">
+              <NoviaPorUnDiaFields
+                on={noviaOn}
+                price={noviaPrice}
+                description={noviaDescription}
+                onToggle={setNoviaOn}
+                onPrice={setNoviaPrice}
+                onDescription={setNoviaDescription}
+                centered
+              />
+              <Guide show={Boolean(invite(soft.novia))}>{invite(soft.novia)}</Guide>
             </div>
             <p className="mb-2.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">4 SERVICIOS PRINCIPALES</p>
             <ModelServicesPicker value={services} onChange={setServices} onTap={softVibrate} centered locked={soloConversar} />

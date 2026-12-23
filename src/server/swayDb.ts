@@ -2949,6 +2949,13 @@ export function mountSway(app: Express) {
     const taste = tasteFromAnswers(type as ProfilePick, rawAnswers);
     const alias = nick;
     const placeLabel = `${city} – ${department}`;
+    const noviaPorUnDia = parseNoviaEnabled(body.noviaPorUnDia);
+    const noviaPrice = parseNoviaPrice(body.noviaPrice);
+    const noviaDescription = parseNoviaDescription(body.noviaDescription);
+    if (noviaPorUnDia && !noviaOfferReady(true, noviaPrice, noviaDescription)) {
+      if (noviaPrice <= 0) return res.status(400).json({ error: 'Para activar Novia por un día indica el precio.', field: 'noviaPrice' });
+      return res.status(400).json({ error: `Para activar Novia por un día escribe qué incluye (mín. ${NOVIA_DESC_MIN} caracteres, máx. ${NOVIA_DESC_MAX}).`, field: 'noviaDescription' });
+    }
     try {
       const id = insertUser(email.email!, hashPassword(password), 0, {
         alias,
@@ -3013,6 +3020,12 @@ export function mountSway(app: Express) {
         JSON.stringify(parseServicePlaces(body.places)),
         JSON.stringify(signupAttributes),
         JSON.stringify(normalizeFeaturedAttrs(body.featuredAttrs, signupAttributes)),
+        id
+      );
+      db().prepare('UPDATE profiles SET novia_por_un_dia = ?, novia_price = ?, novia_description = ? WHERE id = ?').run(
+        noviaPorUnDia ? 1 : 0,
+        noviaPrice,
+        noviaDescription,
         id
       );
       const save = db().prepare(`INSERT INTO affinity_answers (user_id, block, q_index, question_id, option_index, option_label)

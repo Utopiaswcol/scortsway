@@ -86,6 +86,7 @@ export function NoviaPorUnDiaFields({
   onToggle,
   onPrice,
   onDescription,
+  centered = false,
 }: {
   on: boolean;
   price: string;
@@ -93,6 +94,7 @@ export function NoviaPorUnDiaFields({
   onToggle: (next: boolean) => void;
   onPrice: (next: string) => void;
   onDescription: (next: string) => void;
+  centered?: boolean;
 }) {
   const ready = noviaOfferReady(on, price, description);
   return (
@@ -144,7 +146,7 @@ export function NoviaPorUnDiaFields({
               onChange={(event) => onDescription(event.target.value.slice(0, NOVIA_DESC_MAX))}
             />
           </div>
-          <p className={`text-[0.72rem] ${ready ? 'text-[#9fe3b8]/80' : 'text-[#e0b08a]'}`}>
+          <p className={`text-[0.72rem] ${ready ? 'text-[#9fe3b8]/80' : 'text-[#e0b08a]'} ${centered ? 'text-center' : ''}`}>
             {ready
               ? `En tu perfil: ${noviaPriceLabel(price)} · ${description.trim()}`
               : `Para guardar, indica el precio y una descripción (mín. ${NOVIA_DESC_MIN} caracteres).`}

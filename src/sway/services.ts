@@ -57,7 +57,7 @@ export function isSecondaryService(service: string): boolean {
  * Explorar · Servicios, por importancia. Los más explícitos se abren con «Otros».
  * Filtra sobre principales + secundarios de cada modelo.
  */
-export const EXPLORE_MAIN_SERVICES = ['Encuentro completo', 'Encuentro suave', 'Masajes', 'Novia por un día', 'Cenas y eventos', 'Acompañamiento', 'Show privado', 'Videollamada', 'Viajes'] as const satisfies readonly ModelService[];
+export const EXPLORE_MAIN_SERVICES = ['Encuentro completo', 'Encuentro suave', 'Masajes', 'Cenas y eventos', 'Acompañamiento', 'Show privado', 'Videollamada', 'Viajes'] as const satisfies readonly ModelService[];
 export const EXPLORE_OTHER_SERVICES = ['Tríos', 'Parejas', 'Oral', 'Anal', 'Juego de roles', 'Fetichismo', 'Dominación', 'BDSM', 'Orgías', 'Otros'] as const satisfies readonly ModelService[];
 
 /** Lugar de servicio: campo propio de la creadora (varios a la vez), nunca un tag. */

@@ -1932,6 +1932,44 @@ function sharedAffinityTags(viewer: SwayPerson | null | undefined, person: SwayP
   return { tags: pAll.slice(0, 2), line: '' };
 }
 
+/** Interruptor principal de Explorar: mismo tamaño y visibilidad en teléfono, tablet y escritorio. */
+function ExploreMainToggle({
+  on,
+  onToggle,
+  icon,
+  title,
+  hint,
+}: {
+  on: boolean;
+  onToggle: () => void;
+  icon: React.ReactNode;
+  title: string;
+  hint: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onToggle}
+      className={`flex h-11 w-full items-center gap-2.5 rounded-[0.8rem] border px-3.5 text-left transition-colors ${
+        on ? 'border-[#C17A4A] bg-[#C17A4A]/20' : 'border-[#C17A4A]/35 bg-[#C17A4A]/[0.06] hover:bg-[#C17A4A]/12'
+      }`}
+    >
+      {icon}
+      <span className="min-w-0 flex-1">
+        <span className="block text-[0.86rem] font-medium leading-tight text-[#f6dcc4]">{title}</span>
+        <span className="block truncate text-[0.66rem] leading-tight text-[#e8eef6]/45">{hint}</span>
+      </span>
+      <span
+        aria-hidden
+        className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? 'bg-[#C17A4A]' : 'bg-[#e8eef6]/15'}`}
+      >
+        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-[#f6dcc4] transition-all ${on ? 'left-[1.1rem]' : 'left-0.5'}`} />
+      </span>
+    </button>
+  );
+}
+
 function Explore({
   mode,
   viewer,
@@ -2190,50 +2228,30 @@ function Explore({
               ))}
             </div>
           )}
-          <button
-            type="button"
-            aria-pressed={sellsOnly}
-            onClick={() => setSellsOnly((on) => !on)}
-            className={`mt-2.5 flex h-11 w-full items-center gap-2.5 rounded-[0.8rem] border px-3.5 text-left transition-colors ${
-              sellsOnly ? 'border-[#C17A4A] bg-[#C17A4A]/20' : 'border-[#C17A4A]/35 bg-[#C17A4A]/[0.06] hover:bg-[#C17A4A]/12'
-            }`}
-          >
-            <Lock className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[0.86rem] font-medium leading-tight text-[#f6dcc4]">Venta de contenido</span>
-              <span className="block truncate text-[0.66rem] leading-tight text-[#e8eef6]/45">
-                {sellsOnly ? `Activo · ${sellersCount} con contenido a la venta` : `Ver solo creadoras que venden contenido · ${sellersCount}`}
-              </span>
-            </span>
-            <span
-              aria-hidden
-              className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${sellsOnly ? 'bg-[#C17A4A]' : 'bg-[#e8eef6]/15'}`}
-            >
-              <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-[#f6dcc4] transition-all ${sellsOnly ? 'left-[1.1rem]' : 'left-0.5'}`} />
-            </span>
-          </button>
-          <button
-            type="button"
-            aria-pressed={noviaOnly}
-            onClick={() => setNoviaOnly((on) => !on)}
-            className={`mt-2.5 flex h-11 w-full items-center gap-2.5 rounded-[0.8rem] border px-3.5 text-left transition-colors ${
-              noviaOnly ? 'border-[#C17A4A] bg-[#C17A4A]/20' : 'border-[#C17A4A]/35 bg-[#C17A4A]/[0.06] hover:bg-[#C17A4A]/12'
-            }`}
-          >
-            <Heart className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[0.86rem] font-medium leading-tight text-[#f6dcc4]">{NOVIA_POR_UN_DIA_LABEL}</span>
-              <span className="block truncate text-[0.66rem] leading-tight text-[#e8eef6]/45">
-                {noviaOnly ? `Activo · ${noviaCount} con esta oferta` : `Ver solo creadoras con esta oferta · ${noviaCount}`}
-              </span>
-            </span>
-            <span
-              aria-hidden
-              className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${noviaOnly ? 'bg-[#C17A4A]' : 'bg-[#e8eef6]/15'}`}
-            >
-              <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-[#f6dcc4] transition-all ${noviaOnly ? 'left-[1.1rem]' : 'left-0.5'}`} />
-            </span>
-          </button>
+          <div className="mt-3 space-y-2" role="group" aria-label="Opciones principales">
+            <p className="text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">OPCIONES PRINCIPALES</p>
+            <ExploreMainToggle
+              on={soloTalkOnly}
+              onToggle={() => setSoloTalkOnly((on) => !on)}
+              icon={<MessagesSquare className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />}
+              title="Solo conversar"
+              hint={soloTalkOnly ? 'Activo · solo perfiles en modo conversación' : 'Ver solo creadoras que ofrecen conversación'}
+            />
+            <ExploreMainToggle
+              on={sellsOnly}
+              onToggle={() => setSellsOnly((on) => !on)}
+              icon={<Lock className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />}
+              title="Creadoras de contenido"
+              hint={sellsOnly ? `Activo · ${sellersCount} con venta de contenido` : `Venta de contenido · ${sellersCount} creadoras`}
+            />
+            <ExploreMainToggle
+              on={noviaOnly}
+              onToggle={() => setNoviaOnly((on) => !on)}
+              icon={<Heart className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />}
+              title={NOVIA_POR_UN_DIA_LABEL}
+              hint={noviaOnly ? `Activo · ${noviaCount} con Novia por un día` : `Ver solo creadoras con Novia por un día · ${noviaCount}`}
+            />
+          </div>
           <div className={filtersOpen ? '' : 'phl:hidden'}>
           <div className="mt-3 flex items-baseline justify-between gap-2">
             <p className="text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">TIPO DE MODELO</p>
@@ -2257,28 +2275,6 @@ function Explore({
               Todas
             </button>
           </div>
-          <button
-            type="button"
-            aria-pressed={soloTalkOnly}
-            onClick={() => setSoloTalkOnly((on) => !on)}
-            className={`mt-2.5 flex h-11 w-full items-center gap-2.5 rounded-[0.8rem] border px-3.5 text-left transition-colors ${
-              soloTalkOnly ? 'border-[#C17A4A] bg-[#C17A4A]/20' : 'border-[#C17A4A]/35 bg-[#C17A4A]/[0.06] hover:bg-[#C17A4A]/12'
-            }`}
-          >
-            <MessagesSquare className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[0.86rem] font-medium leading-tight text-[#f6dcc4]">Solo conversar</span>
-              <span className="block truncate text-[0.66rem] leading-tight text-[#e8eef6]/45">
-                {soloTalkOnly ? 'Activo · solo perfiles en modo conversación' : 'Ver solo creadoras que ofrecen conversación'}
-              </span>
-            </span>
-            <span
-              aria-hidden
-              className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${soloTalkOnly ? 'bg-[#C17A4A]' : 'bg-[#e8eef6]/15'}`}
-            >
-              <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-[#f6dcc4] transition-all ${soloTalkOnly ? 'left-[1.1rem]' : 'left-0.5'}`} />
-            </span>
-          </button>
           <p className="mt-3 text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">SERVICIOS</p>
           <div className="scrollbar-none mt-1.5 flex gap-2 overflow-x-auto md:flex-wrap md:overflow-visible">
             {EXPLORE_MAIN_SERVICES.map((service) => (
@@ -2511,6 +2507,25 @@ function Pill({ on, onClick, children, compact = false }: { on: boolean; onClick
   );
 }
 
+/** «Novia por un día»: caja destacada en la tarjeta, igual de visible que Solo conversar. */
+function NoviaOfferBox({ compact = false, price }: { compact?: boolean; price?: number }) {
+  return (
+    <div
+      className={`flex items-center gap-2 rounded-[0.55rem] border border-[#C17A4A]/70 bg-gradient-to-r from-[#C17A4A]/25 to-[#C17A4A]/8 ${
+        compact ? 'mt-2 px-2 py-1.5' : 'px-3 py-2.5'
+      }`}
+    >
+      <Heart className={`${compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} shrink-0 text-[#f0c9a6]`} strokeWidth={1.7} />
+      <span className="min-w-0">
+        <span className={`block font-medium leading-tight text-[#f6dcc4] ${compact ? 'text-[0.72rem]' : 'text-[0.86rem]'}`}>{NOVIA_POR_UN_DIA_LABEL}</span>
+        <span className={`block leading-snug text-[#e8eef6]/55 ${compact ? 'text-[0.6rem]' : 'text-[0.7rem]'}`}>
+          {price ? `Oferta · ${noviaPriceLabel(price)}` : 'Oferta con precio y descripción'}
+        </span>
+      </span>
+    </div>
+  );
+}
+
 /** «Solo conversar»: caja destacada (tarjeta y perfil), nunca un tag más. */
 function SoloTalkBox({ compact = false }: { compact?: boolean }) {
   return (
@@ -2628,6 +2643,7 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
             </div>
           )}
           {soloTalk && <SoloTalkBox compact />}
+          {person.noviaPorUnDia && <NoviaOfferBox compact price={person.noviaPrice} />}
           {tags.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {tags.map((tag) => (
@@ -3398,9 +3414,9 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
           </p>
           <p className="mt-0.5 truncate text-[0.74rem] text-[#e6c4a8]/80">{personSoloTalk(person) ? 'Solo conversar' : ((person.services || []).join(' · ') || 'Sin servicios')}</p>
           <p className="mt-0.5 truncate text-[0.7rem] text-[#e8eef6]/45">Horario: {scheduleLabel(person.schedule)}</p>
-          {person.noviaPorUnDia && (
-            <p className="mt-0.5 truncate text-[0.7rem] text-[#f0c9a6]">{NOVIA_POR_UN_DIA_LABEL} · {noviaPriceLabel(person.noviaPrice)}</p>
-          )}
+          <p className="mt-0.5 truncate text-[0.7rem] text-[#f0c9a6]">
+            {person.noviaPorUnDia ? `${NOVIA_POR_UN_DIA_LABEL} · ${noviaPriceLabel(person.noviaPrice)}` : `${NOVIA_POR_UN_DIA_LABEL} · sin activar`}
+          </p>
         </div>
         {!defaultOpen && (
           <button type="button" onClick={() => setOpen((value) => !value)} className={`sway-chip shrink-0 ${open ? 'sway-chip-on' : ''}`}>
@@ -3410,15 +3426,20 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
       </div>
       {open && (
         <div className="mt-4 space-y-4">
-          <SoloConversarToggle on={soloConversar} onChange={setSoloConversar} />
-          <NoviaPorUnDiaFields
-            on={noviaOn}
-            price={noviaPrice}
-            description={noviaDescription}
-            onToggle={setNoviaOn}
-            onPrice={setNoviaPrice}
-            onDescription={setNoviaDescription}
-          />
+          <div>
+            <p className="mb-2 text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">OPCIONES PRINCIPALES</p>
+            <div className="space-y-2.5">
+              <SoloConversarToggle on={soloConversar} onChange={setSoloConversar} />
+              <NoviaPorUnDiaFields
+                on={noviaOn}
+                price={noviaPrice}
+                description={noviaDescription}
+                onToggle={setNoviaOn}
+                onPrice={setNoviaPrice}
+                onDescription={setNoviaDescription}
+              />
+            </div>
+          </div>
           <div>
             <p className="mb-2 text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">4 TAGS PRINCIPALES · TARJETA Y PERFIL</p>
             <ModelServicesPicker value={services} onChange={setServices} locked={soloConversar} />
@@ -3442,6 +3463,68 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
           </button>
         </div>
       )}
+      {note && <p className="mt-2 text-[0.74rem] text-[#e0b08a]">{note}</p>}
+    </div>
+  );
+}
+
+/** Ajuste propio de la oferta «Novia por un día»: interruptor, precio y descripción. */
+function NoviaOfferEditor({ person, onSaved }: { person: SwayPerson; onSaved: (profile: SwayPerson) => void }) {
+  const [noviaOn, setNoviaOn] = useState(Boolean(person.noviaPorUnDia));
+  const [noviaPrice, setNoviaPrice] = useState(person.noviaPrice ? String(person.noviaPrice) : '');
+  const [noviaDescription, setNoviaDescription] = useState(person.noviaDescription || '');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const noviaReady = noviaOfferReady(noviaOn, noviaPrice, noviaDescription);
+  const save = async () => {
+    if (busy) return;
+    if (!noviaReady) {
+      setNote('Para activar Novia por un día indica el precio y escribe qué incluye.');
+      return;
+    }
+    setBusy(true);
+    setNote('');
+    try {
+      const result = await swayApi.saveListing({
+        noviaPorUnDia: noviaOn,
+        noviaPrice: Number(noviaPrice) || 0,
+        noviaDescription: noviaDescription.trim(),
+      });
+      onSaved(result.profile);
+      setNoviaOn(Boolean(result.profile.noviaPorUnDia));
+      setNoviaPrice(result.profile.noviaPrice ? String(result.profile.noviaPrice) : '');
+      setNoviaDescription(result.profile.noviaDescription || '');
+      setNote('Guardado.');
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="sway-card mt-4 rounded-[0.95rem] px-4 py-3.5">
+      <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/80">OPCIÓN PRINCIPAL EN EXPLORAR</p>
+      <p className="mt-1.5 text-sm leading-snug text-[#e8eef6]/75">
+        Activa Novia por un día para aparecer en esa opción de Explorar. El precio y lo que incluye se ven en tu perfil.
+      </p>
+      <div className="mt-4">
+        <NoviaPorUnDiaFields
+          on={noviaOn}
+          price={noviaPrice}
+          description={noviaDescription}
+          onToggle={setNoviaOn}
+          onPrice={setNoviaPrice}
+          onDescription={setNoviaDescription}
+        />
+      </div>
+      <button
+        type="button"
+        disabled={busy || !noviaReady}
+        onClick={() => void save()}
+        className="mt-4 h-11 w-full rounded-[0.7rem] bg-[#C17A4A] text-sm font-medium text-[#16110d] disabled:opacity-50"
+      >
+        {busy ? 'Guardando…' : !noviaReady ? 'Completa precio y descripción' : 'Guardar oferta'}
+      </button>
       {note && <p className="mt-2 text-[0.74rem] text-[#e0b08a]">{note}</p>}
     </div>
   );
@@ -6053,7 +6136,7 @@ function ProfileView({
   const [fanToggleBusy, setFanToggleBusy] = useState(false);
   const [fanToggleNote, setFanToggleNote] = useState('');
   const [gearMenuOpen, setGearMenuOpen] = useState(false);
-  const [creatorSheet, setCreatorSheet] = useState<'' | 'stats' | 'listing' | 'lugar' | 'attrs' | 'whatsapp' | 'live' | 'video'>('');
+  const [creatorSheet, setCreatorSheet] = useState<'' | 'stats' | 'listing' | 'novia' | 'lugar' | 'attrs' | 'whatsapp' | 'live' | 'video'>('');
   const [historyOpen, setHistoryOpen] = useState(false);
   const [payoutOpen, setPayoutOpen] = useState(false);
   const [tipOpen, setTipOpen] = useState(false);
@@ -7419,6 +7502,7 @@ function ProfileView({
                         {([
                           ['stats', 'Estadísticas', 'Seguidores, fans y posts'],
                           ['listing', 'Tags, tarifa y estado', 'Lo que se ve en tu ficha'],
+                          ['novia', 'Novia por un día', person.noviaPorUnDia ? `Activa · ${noviaPriceLabel(person.noviaPrice)}` : 'Opción principal · precio y descripción'],
                           ['lugar', 'Lugar de servicio', (person.places || []).length > 0 ? (person.places || []).map((place) => SERVICE_PLACE_LABELS[place]).join(' · ') : 'Sin elegir'],
                           ['attrs', 'Mis atributos', `${Object.keys(person.attributes || {}).length} elegido(s) · ${(person.featuredAttrs || []).length} en tu tarjeta`],
                           ['whatsapp', 'WhatsApp y Pedir información', person.whatsappVerified ? 'WhatsApp verificado' : 'WhatsApp sin verificar'],
@@ -7515,6 +7599,8 @@ function ProfileView({
               ? 'Estadísticas'
               : creatorSheet === 'listing'
                 ? 'Tags, tarifa y estado'
+                : creatorSheet === 'novia'
+                  ? 'Novia por un día'
                 : creatorSheet === 'lugar'
                   ? 'Lugar de servicio'
                   : creatorSheet === 'attrs'
@@ -7535,6 +7621,7 @@ function ProfileView({
               <ZoneControl person={person} onSaved={saveSelf} />
             </>
           )}
+          {creatorSheet === 'novia' && <NoviaOfferEditor person={person} onSaved={saveSelf} />}
           {creatorSheet === 'lugar' && <ServicePlacesEditor person={person} onSaved={saveSelf} />}
           {creatorSheet === 'attrs' && <AttributesEditor person={person} onSaved={saveSelf} />}
           {creatorSheet === 'whatsapp' && (
