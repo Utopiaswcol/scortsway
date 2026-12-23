@@ -124,6 +124,37 @@ export const MAX_SERVICE_TAGS = 4;
 
 export const SOLO_CONVERSAR_NOTICE = 'Con el modo solo conversar activo no puedes usar tags de servicio.';
 
+/** Oferta «Novia por un día»: independiente del tag de servicio del mismo nombre. */
+export const NOVIA_POR_UN_DIA_LABEL = 'Novia por un día';
+export const NOVIA_DESC_MIN = 8;
+export const NOVIA_DESC_MAX = 280;
+export const NOVIA_PRICE_MAX = 100000;
+
+export function parseNoviaEnabled(value: unknown): boolean {
+  return value === true || value === 1 || value === '1' || value === 'true';
+}
+
+export function parseNoviaPrice(value: unknown): number {
+  const n = Math.round(Number(value) || 0);
+  if (n <= 0) return 0;
+  return Math.min(n, NOVIA_PRICE_MAX);
+}
+
+export function parseNoviaDescription(value: unknown): string {
+  return String(value || '').trim().slice(0, NOVIA_DESC_MAX);
+}
+
+/** Si la oferta está activa, precio y descripción son obligatorios. */
+export function noviaOfferReady(enabled: boolean, price: unknown, description: unknown): boolean {
+  if (!enabled) return true;
+  return parseNoviaPrice(price) > 0 && parseNoviaDescription(description).length >= NOVIA_DESC_MIN;
+}
+
+export function noviaPriceLabel(price: unknown): string {
+  const n = parseNoviaPrice(price);
+  return n > 0 ? `$${n}` : 'A consultar';
+}
+
 /** True when the stored flag is on, or old data still carries the «Solo conversar» tag. */
 export function isSoloConversar(flag: unknown, services?: unknown): boolean {
   if (flag === true || flag === 1 || flag === '1' || flag === 'true') return true;

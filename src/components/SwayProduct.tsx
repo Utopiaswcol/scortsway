@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BadgeCheck, BarChart3, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Coins, Crown, Globe, Images, LocateFixed, Lock, MapPin, Maximize2, MessagesSquare, Video, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ShieldCheck, SlidersHorizontal, Smile, ThumbsDown, ThumbsUp, Trash2, UserCheck, UserPlus, UserRound, Users, X } from 'lucide-react';
+import { BadgeCheck, BarChart3, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Coins, Crown, Globe, Heart, Images, LocateFixed, Lock, MapPin, Maximize2, MessagesSquare, Video, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ShieldCheck, SlidersHorizontal, Smile, ThumbsDown, ThumbsUp, Trash2, UserCheck, UserPlus, UserRound, Users, X } from 'lucide-react';
 import { BottomNav, type MainAppTab, type NavAudience } from './BottomNav';
 import { SwayDesktopNav } from './SwayDesktopNav';
 import { SwayGateFrame } from './SwayGateFrame';
@@ -20,8 +20,8 @@ import { validatePassword } from '../sway/passwordRules';
 import { LEGAL_DOCUMENTS, getLegalDocument, type LegalDocId } from '../sway/legalDocs';
 import { SexosferaHeaderBrand } from './SexosferaBrand';
 import { QuitSignupControl } from './QuitSignupControl';
-import { DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, LIVE_OTHER_LABEL_MAX, LIVE_STREAM_PLATFORMS, MAX_SERVICE_TAGS, MODEL_TYPES, MODEL_TYPE_LABELS, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, SERVICE_PLACES, SERVICE_PLACE_LABELS, attributeChipLabel, attributeGender, attributeOptionLabel, attributeOptionsFor, isSoloConversar, normalizeFeaturedAttrs, type AttributeKey, type ModelAttributes, type ServicePlace, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_PRICE_COP, MEMBERSHIP_GIFT_TOKENS, nextMemberTier, isMemberTier, memberPrice, GUEST_SIGNUP_MESSAGE, WHATSAPP_GUEST_PREFILL, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type ModelSchedule } from '../sway/services';
-import { ModelAttributesFields, ModelExtraServicesPicker, ModelListingFields, ModelServicesPicker, ScheduleFields, ServicePlacesPicker, SoloConversarToggle, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
+import { DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, LIVE_OTHER_LABEL_MAX, LIVE_STREAM_PLATFORMS, MAX_SERVICE_TAGS, MODEL_TYPES, MODEL_TYPE_LABELS, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, SERVICE_PLACES, SERVICE_PLACE_LABELS, NOVIA_POR_UN_DIA_LABEL, attributeChipLabel, attributeGender, attributeOptionLabel, attributeOptionsFor, isSoloConversar, normalizeFeaturedAttrs, noviaOfferReady, noviaPriceLabel, type AttributeKey, type ModelAttributes, type ServicePlace, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_PRICE_COP, MEMBERSHIP_GIFT_TOKENS, nextMemberTier, isMemberTier, memberPrice, GUEST_SIGNUP_MESSAGE, WHATSAPP_GUEST_PREFILL, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type ModelSchedule } from '../sway/services';
+import { ModelAttributesFields, ModelExtraServicesPicker, ModelListingFields, ModelServicesPicker, NoviaPorUnDiaFields, ScheduleFields, ServicePlacesPicker, SoloConversarToggle, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
 
 const GUEST_ACCOUNT_EVENT = 'sway:need-account';
 
@@ -1990,6 +1990,7 @@ function Explore({
   const [featuredOnly, setFeaturedOnly] = useState(false);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [sellsOnly, setSellsOnly] = useState(false);
+  const [noviaOnly, setNoviaOnly] = useState(false);
   const [soloTalkOnly, setSoloTalkOnly] = useState(false);
   const [fetched, setFetched] = useState<SwayPerson[]>([]);
   // Estado se filtra en el cliente sobre la lista ya cargada: respuesta inmediata, sin otra petición.
@@ -2001,9 +2002,10 @@ function Explore({
           (!availableOnly || person.available) &&
           (!featuredOnly || person.featured) &&
           (!verifiedOnly || person.verifiedApp || person.verifiedUsers || (person.communityCount || 0) > 0) &&
-          (!sellsOnly || person.sellsContent),
+          (!sellsOnly || person.sellsContent) &&
+          (!noviaOnly || person.noviaPorUnDia),
       ),
-    [fetched, onlineOnly, availableOnly, featuredOnly, verifiedOnly, sellsOnly],
+    [fetched, onlineOnly, availableOnly, featuredOnly, verifiedOnly, sellsOnly, noviaOnly],
   );
   const suggestions = useMemo(() => {
     const seen = new Set<string>();
@@ -2085,7 +2087,8 @@ function Explore({
     { key: 'verified', label: 'Verificadas', on: verifiedOnly, toggle: () => setVerifiedOnly((on) => !on), dot: '' },
   ];
   const sellersCount = fetched.filter((person) => person.sellsContent).length;
-  const statusActive = onlineOnly || availableOnly || featuredOnly || verifiedOnly || sellsOnly || soloTalkOnly;
+  const noviaCount = fetched.filter((person) => person.noviaPorUnDia).length;
+  const statusActive = onlineOnly || availableOnly || featuredOnly || verifiedOnly || sellsOnly || noviaOnly || soloTalkOnly;
   const anyFilter = tipos.length > 0 || services.length > 0 || lugar.length > 0 || attrsPicked > 0 || ageMin > EXPLORE_AGE_FLOOR || ageMax < EXPLORE_AGE_CEIL || statusActive;
   // Etiquetas de Apariencia según el tipo filtrado: solo Hombre = masculinas; si hay mezcla, se suman las de ambos.
   const attrGenders: ('f' | 'm')[] = tipos.length === 1 && tipos[0] === 'hombre' ? ['m'] : tipos.length === 0 || tipos.includes('hombre') ? ['f', 'm'] : ['f'];
@@ -2101,6 +2104,7 @@ function Explore({
     setFeaturedOnly(false);
     setVerifiedOnly(false);
     setSellsOnly(false);
+    setNoviaOnly(false);
     setSoloTalkOnly(false);
   };
   const chooseCity = (name: string) => {
@@ -2206,6 +2210,28 @@ function Explore({
               className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${sellsOnly ? 'bg-[#C17A4A]' : 'bg-[#e8eef6]/15'}`}
             >
               <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-[#f6dcc4] transition-all ${sellsOnly ? 'left-[1.1rem]' : 'left-0.5'}`} />
+            </span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={noviaOnly}
+            onClick={() => setNoviaOnly((on) => !on)}
+            className={`mt-2.5 flex h-11 w-full items-center gap-2.5 rounded-[0.8rem] border px-3.5 text-left transition-colors ${
+              noviaOnly ? 'border-[#C17A4A] bg-[#C17A4A]/20' : 'border-[#C17A4A]/35 bg-[#C17A4A]/[0.06] hover:bg-[#C17A4A]/12'
+            }`}
+          >
+            <Heart className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[0.86rem] font-medium leading-tight text-[#f6dcc4]">{NOVIA_POR_UN_DIA_LABEL}</span>
+              <span className="block truncate text-[0.66rem] leading-tight text-[#e8eef6]/45">
+                {noviaOnly ? `Activo · ${noviaCount} con esta oferta` : `Ver solo creadoras con esta oferta · ${noviaCount}`}
+              </span>
+            </span>
+            <span
+              aria-hidden
+              className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${noviaOnly ? 'bg-[#C17A4A]' : 'bg-[#e8eef6]/15'}`}
+            >
+              <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-[#f6dcc4] transition-all ${noviaOnly ? 'left-[1.1rem]' : 'left-0.5'}`} />
             </span>
           </button>
           <div className={filtersOpen ? '' : 'phl:hidden'}>
@@ -3310,11 +3336,15 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
   const [soloConversar, setSoloConversar] = useState(personSoloTalk(person));
   const [extraDraft, setExtraDraft] = useState<string[]>(person.servicesExtra || []);
   const [schedule, setSchedule] = useState<ModelSchedule>(() => person.schedule || { ...DEFAULT_SCHEDULE });
+  const [noviaOn, setNoviaOn] = useState(Boolean(person.noviaPorUnDia));
+  const [noviaPrice, setNoviaPrice] = useState(person.noviaPrice ? String(person.noviaPrice) : '');
+  const [noviaDescription, setNoviaDescription] = useState(person.noviaDescription || '');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const extra = normalizeExtraServices(extraDraft, services, soloConversar);
   const scheduleCheck = parseSchedule(schedule);
   const tagsReady = mainServicesReady(services, soloConversar);
+  const noviaReady = noviaOfferReady(noviaOn, noviaPrice, noviaDescription);
   const save = async () => {
     if (busy) return;
     if (!tagsReady) {
@@ -3323,6 +3353,10 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
     }
     if (scheduleCheck.ok === false) {
       setNote(scheduleCheck.error);
+      return;
+    }
+    if (!noviaReady) {
+      setNote('Para activar Novia por un día indica el precio y escribe qué incluye.');
       return;
     }
     setBusy(true);
@@ -3334,12 +3368,18 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
         services: soloConversar ? [] : services,
         servicesExtra: soloConversar ? [] : extra,
         schedule: scheduleCheck.schedule,
+        noviaPorUnDia: noviaOn,
+        noviaPrice: Number(noviaPrice) || 0,
+        noviaDescription: noviaDescription.trim(),
       });
       onSaved(result.profile);
       setListing(listingFromPerson(result.profile));
       setServices(result.profile.services || []);
       setSoloConversar(personSoloTalk(result.profile));
       setExtraDraft(result.profile.servicesExtra || []);
+      setNoviaOn(Boolean(result.profile.noviaPorUnDia));
+      setNoviaPrice(result.profile.noviaPrice ? String(result.profile.noviaPrice) : '');
+      setNoviaDescription(result.profile.noviaDescription || '');
       setNote('Guardado.');
       if (!defaultOpen) setOpen(false);
     } catch (err) {
@@ -3358,6 +3398,9 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
           </p>
           <p className="mt-0.5 truncate text-[0.74rem] text-[#e6c4a8]/80">{personSoloTalk(person) ? 'Solo conversar' : ((person.services || []).join(' · ') || 'Sin servicios')}</p>
           <p className="mt-0.5 truncate text-[0.7rem] text-[#e8eef6]/45">Horario: {scheduleLabel(person.schedule)}</p>
+          {person.noviaPorUnDia && (
+            <p className="mt-0.5 truncate text-[0.7rem] text-[#f0c9a6]">{NOVIA_POR_UN_DIA_LABEL} · {noviaPriceLabel(person.noviaPrice)}</p>
+          )}
         </div>
         {!defaultOpen && (
           <button type="button" onClick={() => setOpen((value) => !value)} className={`sway-chip shrink-0 ${open ? 'sway-chip-on' : ''}`}>
@@ -3368,6 +3411,14 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
       {open && (
         <div className="mt-4 space-y-4">
           <SoloConversarToggle on={soloConversar} onChange={setSoloConversar} />
+          <NoviaPorUnDiaFields
+            on={noviaOn}
+            price={noviaPrice}
+            description={noviaDescription}
+            onToggle={setNoviaOn}
+            onPrice={setNoviaPrice}
+            onDescription={setNoviaDescription}
+          />
           <div>
             <p className="mb-2 text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">4 TAGS PRINCIPALES · TARJETA Y PERFIL</p>
             <ModelServicesPicker value={services} onChange={setServices} locked={soloConversar} />
@@ -3383,11 +3434,11 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
           </div>
           <button
             type="button"
-            disabled={busy || !tagsReady || !scheduleCheck.ok}
+            disabled={busy || !tagsReady || !scheduleCheck.ok || !noviaReady}
             onClick={() => void save()}
             className="h-11 w-full rounded-[0.7rem] bg-[#C17A4A] text-sm font-medium text-[#16110d] disabled:opacity-50"
           >
-            {busy ? 'Guardando…' : !tagsReady ? `Elige ${MAX_SERVICE_TAGS} principales para guardar` : 'Guardar ficha'}
+            {busy ? 'Guardando…' : !tagsReady ? `Elige ${MAX_SERVICE_TAGS} principales para guardar` : !noviaReady ? 'Completa precio y descripción' : 'Guardar ficha'}
           </button>
         </div>
       )}
@@ -5078,6 +5129,97 @@ function WhatsAppLogo({ className = 'h-[1.1rem] w-[1.1rem]' }: { className?: str
   );
 }
 
+/** Botón destacado + modal de la oferta «Novia por un día». */
+function NoviaOfferButton({
+  person,
+  viewer,
+  mine,
+  chatOpen,
+  onChat,
+}: {
+  person: SwayPerson;
+  viewer: SwayPerson | null;
+  mine: boolean;
+  chatOpen: boolean;
+  onChat: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const modal = open ? (
+    <NoviaOfferModal
+      person={person}
+      viewer={viewer}
+      mine={mine}
+      chatOpen={chatOpen}
+      onChat={() => {
+        setOpen(false);
+        onChat();
+      }}
+      onClose={() => setOpen(false)}
+    />
+  ) : null;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="relative z-10 mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-[0.8rem] border border-[#C17A4A] bg-[#C17A4A]/25 text-[0.95rem] font-medium text-[#f6dcc4] shadow-[0_10px_24px_rgba(193,122,74,0.22)] transition-colors hover:bg-[#C17A4A]/35"
+      >
+        <Heart className="h-4 w-4" strokeWidth={1.8} />
+        {NOVIA_POR_UN_DIA_LABEL}
+      </button>
+      {typeof document !== 'undefined' && modal ? createPortal(modal, document.body) : modal}
+    </>
+  );
+}
+
+function NoviaOfferModal({
+  person,
+  viewer,
+  mine,
+  chatOpen,
+  onChat,
+  onClose,
+}: {
+  person: SwayPerson;
+  viewer: SwayPerson | null;
+  mine: boolean;
+  chatOpen: boolean;
+  onChat: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/72 px-4 backdrop-blur-[3px]" role="dialog" aria-modal="true" aria-labelledby="novia-offer-title">
+      <div className="sway-card max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-[1.35rem] border border-[#C17A4A]/35 px-5 py-5">
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/85">OFERTA</p>
+            <p id="novia-offer-title" className="mt-1 font-sway text-[1.35rem] leading-none text-[#e8eef6]">{NOVIA_POR_UN_DIA_LABEL}</p>
+            <p className="mt-1 text-[0.74rem] text-[#e8eef6]/50">{person.alias}</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="rounded-[0.8rem] border border-[#C17A4A]/30 bg-[#C17A4A]/10 px-3.5 py-3">
+          <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">PRECIO</p>
+          <p className="mt-1 font-sway text-[1.35rem] leading-none text-[#f0c9a6]">{noviaPriceLabel(person.noviaPrice)}</p>
+        </div>
+        <div className="mt-3">
+          <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">QUÉ INCLUYE</p>
+          <p className="mt-1.5 whitespace-pre-line text-[0.9rem] leading-relaxed text-[#e8eef6]/82">{person.noviaDescription || 'Sin descripción.'}</p>
+        </div>
+        {mine ? (
+          <p className="mt-4 text-center text-[0.74rem] text-[#e8eef6]/45">Así lo ven quienes abren tu perfil.</p>
+        ) : (
+          <div className="mt-2">
+            <ContactActions person={person} viewer={viewer} chatOpen={chatOpen} onChat={onChat} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Contacto: registrado/Caballero → mensaje interno + seguir; fantasma → «Pedir información».
  * WhatsApp activo solo si la creadora lo verificó y su visibilidad incluye al visitante; si no, botón gris.
@@ -6315,6 +6457,16 @@ function ProfileView({
           person={person}
           onEdit={mine ? () => setCreatorSheet('listing') : undefined}
           onEditAttributes={mine ? () => setCreatorSheet('attrs') : undefined}
+        />
+      )}
+
+      {isModel && person.noviaPorUnDia && (
+        <NoviaOfferButton
+          person={person}
+          viewer={viewer}
+          mine={Boolean(mine)}
+          chatOpen={data.chatOpen}
+          onChat={onChat}
         />
       )}
 

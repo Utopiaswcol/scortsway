@@ -9,7 +9,7 @@ import { applyAdaptive, normalizeAdaptive, phrasesFrom, type AdaptiveAnswers } f
 import { cityName, sameCity } from '../sway/cityName';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
-import { DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MODEL_TYPES, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, attributesOf, defaultServicesFor, demoAttributesFor, demoPlacesFor, hasLegacyServiceTags, isSecondaryService, isSoloConversar, memberBadgeFor, memberPrice, normalizeFeaturedAttrs, parseAttributeFilter, parseAttributes, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseLiveLinks, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type ModelAttributes, type ModelService, type ModelType, type ProfileKind, type ServicePlace, type UserLevel } from '../sway/services';
+import { DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MODEL_TYPES, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, NOVIA_DESC_MAX, NOVIA_DESC_MIN, attributesOf, defaultServicesFor, demoAttributesFor, demoPlacesFor, hasLegacyServiceTags, isSecondaryService, isSoloConversar, memberBadgeFor, memberPrice, normalizeFeaturedAttrs, noviaOfferReady, parseAttributeFilter, parseAttributes, parseNoviaDescription, parseNoviaEnabled, parseNoviaPrice, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseLiveLinks, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type ModelAttributes, type ModelService, type ModelType, type ProfileKind, type ServicePlace, type UserLevel } from '../sway/services';
 import { enrichTestAccount, furnishDemoProfiles } from './demoSeed';
 import { sendRecoveryEmail } from './swayMail';
 import {
@@ -80,6 +80,9 @@ interface ProfileRow {
   profile_kind?: string;
   services?: string;
   solo_conversar?: number;
+  novia_por_un_dia?: number;
+  novia_price?: number;
+  novia_description?: string;
   user_level?: string;
   membership_until?: string;
   model_type?: string;
@@ -386,6 +389,7 @@ function db() {
   seedDemoZones();
   seedDemoAttributes();
   seedShowcaseDemo();
+  seedNoviaDemo();
   seedEducation();
   return database;
 }
@@ -429,6 +433,38 @@ function seedShowcaseDemo() {
       insertPost.run(row.id, post.body, img, JSON.stringify([{ url: img, kind: 'image' }]), post.visibility, post.price);
     });
   }
+}
+
+const NOVIA_DEMO_OFFERS: { price: number; description: string }[] = [
+  { price: 350, description: 'Un día completo de compañía: almuerzo, paseo por la ciudad y cena, con tiempo para conversar.' },
+  { price: 420, description: 'Compañía de día: planes, conversación y tiempo juntos, sin prisa.' },
+  { price: 280, description: 'Tarde de novia: café, caminata y una cena corta. Trato cercano y discreto.' },
+  { price: 500, description: 'Día entero a tu ritmo: planes que elijas, compañía y buena conversación.' },
+  { price: 390, description: 'Plan de día en la ciudad: compañía, fotos y una comida juntos.' },
+  { price: 310, description: 'Media jornada de compañía: paseo, charla y un plan sencillo.' },
+];
+
+/**
+ * Demo only: a few creators get «Novia por un día» so Explorar is not empty on a fresh DB.
+ * Skips anyone who already configured the offer (flag, price or description).
+ */
+function seedNoviaDemo() {
+  const pending = db().prepare(`SELECT p.id FROM profiles p JOIN users u ON u.id = p.id
+    WHERE p.profile_kind = 'modelo' AND u.email LIKE '%@sway.demo' AND p.photo != ''
+      AND COALESCE(p.novia_por_un_dia, 0) = 0 AND COALESCE(p.novia_price, 0) = 0
+      AND TRIM(COALESCE(p.novia_description, '')) = ''
+      AND COALESCE(p.solo_conversar, 0) = 0 AND COALESCE(u.suspended, 0) = 0
+    ORDER BY CASE p.model_type WHEN 'chica' THEN 0 WHEN 'trans' THEN 1 ELSE 2 END, p.id
+    LIMIT 6`).all() as { id: number }[];
+  if (pending.length === 0) return;
+  const already = db().prepare(`SELECT COUNT(*) AS n FROM profiles p JOIN users u ON u.id = p.id
+    WHERE p.profile_kind = 'modelo' AND u.email LIKE '%@sway.demo' AND p.novia_por_un_dia = 1`).get() as { n: number };
+  if (Number(already.n) >= 4) return;
+  const stamp = db().prepare('UPDATE profiles SET novia_por_un_dia = 1, novia_price = ?, novia_description = ? WHERE id = ?');
+  pending.forEach((row, index) => {
+    const offer = NOVIA_DEMO_OFFERS[index % NOVIA_DEMO_OFFERS.length];
+    stamp.run(offer.price, offer.description, row.id);
+  });
 }
 
 /** Fichas base de Educación (una por área). INSERT OR IGNORE por slug: no pisa ediciones ni duplica. */
@@ -692,6 +728,9 @@ function migrate() {
   add('profile_kind', "profile_kind TEXT NOT NULL DEFAULT 'modelo'");
   add('services', "services TEXT NOT NULL DEFAULT '[]'");
   add('solo_conversar', 'solo_conversar INTEGER NOT NULL DEFAULT 0');
+  add('novia_por_un_dia', 'novia_por_un_dia INTEGER NOT NULL DEFAULT 0');
+  add('novia_price', 'novia_price INTEGER NOT NULL DEFAULT 0');
+  add('novia_description', "novia_description TEXT NOT NULL DEFAULT ''");
   add('user_level', "user_level TEXT NOT NULL DEFAULT 'registrado'");
   db().prepare(`UPDATE profiles SET profile_kind = 'modelo' WHERE profile_kind IS NULL OR profile_kind = ''`).run();
   db().prepare(`UPDATE profiles SET user_level = 'registrado' WHERE user_level IS NULL OR user_level = ''`).run();
@@ -2182,6 +2221,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     fanExpiresAt: mine ? null : activeFanMembership(viewerId, row.id).expiresAt,
     hasFanContent: hasFanPosts(row.id),
     sellsContent: isModel && sellsContent(row.id),
+    ...noviaOfferFieldsOf(row, mine, isModel),
     ...(mine ? (() => {
       const w = walletOf(row.id);
       return { tokenBalance: w.balance, earnedTokens: w.earnedTokens, earnedUsd: w.earnedUsd };
@@ -2410,6 +2450,19 @@ function parseProfileExtras(body: Record<string, unknown>, current?: ProfileRow)
 }
 
 /** Directory listing fields. Clients never carry type, rate or featured. */
+function noviaOfferFieldsOf(row: ProfileRow, mine: boolean, isModel: boolean) {
+  if (!isModel) return { noviaPorUnDia: false, noviaPrice: 0, noviaDescription: '' };
+  const enabled = parseNoviaEnabled(row.novia_por_un_dia);
+  const price = parseNoviaPrice(row.novia_price);
+  const description = parseNoviaDescription(row.novia_description);
+  const ready = enabled && noviaOfferReady(true, price, description);
+  return {
+    noviaPorUnDia: ready,
+    noviaPrice: mine || ready ? price : 0,
+    noviaDescription: mine || ready ? description : '',
+  };
+}
+
 function listingFieldsOf(row: ProfileRow) {
   if (parseProfileKind(row.profile_kind) !== 'modelo') {
     return { modelType: null, rateMin: 0, rateMax: 0, rateOnRequest: true, featured: false };
@@ -3471,11 +3524,18 @@ export function mountSway(app: Express) {
     if (autoReply.length < INFO_MESSAGE_MIN) {
       return res.status(400).json({ error: `El mensaje predefinido es obligatorio (mín. ${INFO_MESSAGE_MIN} caracteres).`, field: 'autoReply' });
     }
+    const noviaPorUnDia = body.noviaPorUnDia === undefined ? parseNoviaEnabled(me.novia_por_un_dia) : parseNoviaEnabled(body.noviaPorUnDia);
+    const noviaPrice = body.noviaPrice === undefined ? parseNoviaPrice(me.novia_price) : parseNoviaPrice(body.noviaPrice);
+    const noviaDescription = body.noviaDescription === undefined ? parseNoviaDescription(me.novia_description) : parseNoviaDescription(body.noviaDescription);
+    if (noviaPorUnDia && !noviaOfferReady(true, noviaPrice, noviaDescription)) {
+      if (noviaPrice <= 0) return res.status(400).json({ error: 'Para activar Novia por un día indica el precio.', field: 'noviaPrice' });
+      return res.status(400).json({ error: `Para activar Novia por un día escribe qué incluye (mín. ${NOVIA_DESC_MIN} caracteres, máx. ${NOVIA_DESC_MAX}).`, field: 'noviaDescription' });
+    }
     // Un número nuevo (o borrado) pierde la verificación hasta confirmar el código otra vez.
     if (whatsapp !== String(me.whatsapp || '')) {
       db().prepare(`UPDATE profiles SET whatsapp_verified = 0, whatsapp_code = '', whatsapp_code_expires = '' WHERE id = ?`).run(me.id);
     }
-    db().prepare('UPDATE profiles SET services = ?, services_extra = ?, solo_conversar = ?, service_places = ?, attributes = ?, featured_attrs = ?, schedule = ?, model_type = ?, rate_min = ?, rate_max = ?, rate_on_request = ?, whatsapp = ?, auto_reply = ? WHERE id = ?').run(
+    db().prepare('UPDATE profiles SET services = ?, services_extra = ?, solo_conversar = ?, service_places = ?, attributes = ?, featured_attrs = ?, schedule = ?, model_type = ?, rate_min = ?, rate_max = ?, rate_on_request = ?, whatsapp = ?, auto_reply = ?, novia_por_un_dia = ?, novia_price = ?, novia_description = ? WHERE id = ?').run(
       JSON.stringify(services),
       JSON.stringify(servicesExtra),
       soloConversar ? 1 : 0,
@@ -3489,6 +3549,9 @@ export function mountSway(app: Express) {
       rate.rateOnRequest ? 1 : 0,
       whatsapp,
       autoReply,
+      noviaPorUnDia ? 1 : 0,
+      noviaPrice,
+      noviaDescription,
       me.id
     );
     res.json({ profile: publicProfile(rowById(me.id)!, me.id) });

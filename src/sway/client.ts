@@ -142,6 +142,12 @@ export interface SwayPerson {
   hasFanContent?: boolean;
   /** Creator has Solo Fans or Exclusivo posts: shows «Venta de contenido» next to her name. */
   sellsContent?: boolean;
+  /** Oferta «Novia por un día»: independiente del tag de servicio. */
+  noviaPorUnDia?: boolean;
+  /** Precio de la oferta. En público solo si está activa; la dueña lo ve siempre. */
+  noviaPrice?: number;
+  /** Qué incluye la oferta. En público solo si está activa; la dueña lo ve siempre. */
+  noviaDescription?: string;
   tokenBalance?: number;
   earnedTokens?: number;
   earnedUsd?: number;
@@ -500,7 +506,7 @@ export const swayApi = {
     call<{ profile: SwayPerson }>('/api/sway/bio', { method: 'POST', body: JSON.stringify({ bio }) }),
   savePhoto: (photo: string) =>
     call<{ profile: SwayPerson }>('/api/sway/photo', { method: 'POST', body: JSON.stringify({ photo }) }),
-  saveListing: (body: { modelType?: SwayModelType; services?: string[]; servicesExtra?: string[]; soloConversar?: boolean; places?: ServicePlace[]; attributes?: ModelAttributes; featuredAttrs?: AttributeKey[]; schedule?: ModelSchedule; rateMin?: number; rateMax?: number; rateOnRequest?: boolean; whatsapp?: string; autoReply?: string }) =>
+  saveListing: (body: { modelType?: SwayModelType; services?: string[]; servicesExtra?: string[]; soloConversar?: boolean; places?: ServicePlace[]; attributes?: ModelAttributes; featuredAttrs?: AttributeKey[]; schedule?: ModelSchedule; rateMin?: number; rateMax?: number; rateOnRequest?: boolean; whatsapp?: string; autoReply?: string; noviaPorUnDia?: boolean; noviaPrice?: number; noviaDescription?: string }) =>
     call<{ profile: SwayPerson }>('/api/sway/listing', { method: 'POST', body: JSON.stringify(body) }),
   stats: () => call<SwayStats>('/api/sway/stats'),
   setStatus: (body: { online?: boolean; available?: boolean }) =>

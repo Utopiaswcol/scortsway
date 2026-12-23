@@ -20,6 +20,12 @@ import {
   SCHEDULE_DAYS,
   SOLO_CONVERSAR,
   SOLO_CONVERSAR_NOTICE,
+  NOVIA_DESC_MAX,
+  NOVIA_DESC_MIN,
+  NOVIA_POR_UN_DIA_LABEL,
+  NOVIA_PRICE_MAX,
+  noviaOfferReady,
+  noviaPriceLabel,
   parseSchedule,
   rateLabel,
   scheduleLabel,
@@ -67,6 +73,83 @@ export function SoloConversarToggle({
         <p className={`mt-2 rounded-[0.45rem] border border-[#C17A4A]/45 bg-[#C17A4A]/10 px-2.5 py-1.5 text-[0.72rem] leading-snug text-[#f0c9a6] ${centered ? 'text-center' : ''}`} role="status">
           {SOLO_CONVERSAR_NOTICE}
         </p>
+      )}
+    </div>
+  );
+}
+
+/** Toggle + precio + descripción de la oferta «Novia por un día». Independiente del tag de servicio. */
+export function NoviaPorUnDiaFields({
+  on,
+  price,
+  description,
+  onToggle,
+  onPrice,
+  onDescription,
+}: {
+  on: boolean;
+  price: string;
+  description: string;
+  onToggle: (next: boolean) => void;
+  onPrice: (next: string) => void;
+  onDescription: (next: string) => void;
+}) {
+  const ready = noviaOfferReady(on, price, description);
+  return (
+    <div className="w-full">
+      <button
+        type="button"
+        aria-pressed={on}
+        onClick={() => onToggle(!on)}
+        className={`flex h-11 w-full items-center gap-2.5 rounded-[0.8rem] border px-3.5 text-left transition-colors ${
+          on ? 'border-[#C17A4A] bg-[#C17A4A]/20' : 'border-[#C17A4A]/35 bg-[#C17A4A]/[0.06] hover:bg-[#C17A4A]/12'
+        }`}
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block text-[0.86rem] font-medium leading-tight text-[#f6dcc4]">{NOVIA_POR_UN_DIA_LABEL}</span>
+          <span className="block truncate text-[0.66rem] leading-tight text-[#e8eef6]/45">
+            {on ? 'Activa · indica precio y qué incluye' : 'Oferta aparte, con precio y descripción'}
+          </span>
+        </span>
+        <span
+          aria-hidden
+          className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? 'bg-[#C17A4A]' : 'bg-[#e8eef6]/15'}`}
+        >
+          <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-[#f6dcc4] transition-all ${on ? 'left-[1.1rem]' : 'left-0.5'}`} />
+        </span>
+      </button>
+      {on && (
+        <div className="mt-2.5 space-y-2.5">
+          <label className="sway-chip flex h-11 w-full items-center gap-1.5 px-3">
+            <span className="text-[0.68rem] text-[#e8eef6]/55">PRECIO $</span>
+            <input
+              inputMode="numeric"
+              aria-label="Precio de Novia por un día"
+              value={price}
+              onChange={(event) => onPrice(event.target.value.replace(/\D/g, '').slice(0, String(NOVIA_PRICE_MAX).length))}
+              className="min-w-0 flex-1 bg-transparent text-right text-sm text-[#f3ebe3] outline-none"
+              placeholder="350"
+            />
+          </label>
+          <div>
+            <div className="mb-1.5 flex items-center justify-between gap-3">
+              <p className="text-[0.68rem] tracking-[0.14em] text-[#e8eef6]/45">QUÉ INCLUYE</p>
+              <span className="tabular-nums text-[0.7rem] text-[#e8eef6]/40">{description.trim().length}/{NOVIA_DESC_MAX}</span>
+            </div>
+            <textarea
+              className="sway-field h-20 py-3"
+              maxLength={NOVIA_DESC_MAX}
+              placeholder="Describe en pocas líneas qué incluye este día"
+              value={description}
+              onChange={(event) => onDescription(event.target.value.slice(0, NOVIA_DESC_MAX))}
+            />
+          </div>
+          <p className={`text-[0.72rem] ${ready ? 'text-[#9fe3b8]/80' : 'text-[#e0b08a]'}`}>
+            {ready
+              ? `En tu perfil: ${noviaPriceLabel(price)} · ${description.trim()}`
+              : `Para guardar, indica el precio y una descripción (mín. ${NOVIA_DESC_MIN} caracteres).`}
+          </p>
+        </div>
       )}
     </div>
   );
