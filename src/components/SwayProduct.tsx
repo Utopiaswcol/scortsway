@@ -148,7 +148,6 @@ export const SwayProduct: React.FC = () => {
   const [adaptiveOn, setAdaptiveOn] = useState(false);
   /** Soft Explore peek ended: force Completar perfil before more navigation. */
   const [mustComplete, setMustComplete] = useState(false);
-  const [visitCount, setVisitCount] = useState(0);
   const [photoPromptDismissed, setPhotoPromptDismissed] = useState(false);
 
   type NavSnapshot = {
@@ -333,23 +332,6 @@ export const SwayProduct: React.FC = () => {
     return () => window.clearInterval(timer);
   }, [gate, me?.id, profileRev, notices]);
 
-  useEffect(() => {
-    if (gate !== 'app' || !me) return;
-    try {
-      const countKey = `sway_app_visits_${me.id}`;
-      const sessionKey = `sway_visit_counted_${me.id}`;
-      let count = Number(localStorage.getItem(countKey) || '0') || 0;
-      if (!sessionStorage.getItem(sessionKey)) {
-        count += 1;
-        localStorage.setItem(countKey, String(count));
-        sessionStorage.setItem(sessionKey, '1');
-      }
-      setVisitCount(count);
-    } catch {
-      setVisitCount(1);
-    }
-  }, [gate, me?.id]);
-
   const clearPreview = () => {
     try { sessionStorage.removeItem('sway_preview_open'); } catch { /* ignore */ }
   };
@@ -468,7 +450,20 @@ export const SwayProduct: React.FC = () => {
         />
       );
     }
-    if (gate === 'login') return <Login onBack={() => goBackOr(() => setGate('cover'))} onDone={enter} />;
+    if (gate === 'login') {
+      return (
+        <Login
+          onBack={() => goBackOr(() => setGate('cover'))}
+          onDone={enter}
+          onGuest={() => {
+            void swayApi
+              .guest()
+              .then((session) => enter(session, { tab: 'explore' }))
+              .catch(() => setGate('login'));
+          }}
+        />
+      );
+    }
     if (gate === 'kind') {
       return (
         <KindPick
@@ -637,18 +632,17 @@ export const SwayProduct: React.FC = () => {
   const needsAdaptive = Boolean(me && me.profileKind !== 'cliente' && !me.adaptiveDone);
   const hardLocked = Boolean(needsAdaptive && mustComplete && openId === null && chatId === null);
   const softNudge = Boolean(needsAdaptive && !mustComplete && previewCount > 0 && openId === null && chatId === null && viewTab === freeTab);
+  const registeredAccount = Boolean(me && me.userLevel !== 'fantasma');
+  const onOwnProfile = viewTab === 'dual_profile' && openId === null && chatId === null;
   const showPhotoPrompt = Boolean(
     gate === 'app' &&
+      registeredAccount &&
       me &&
       !me.photo &&
-      visitCount >= 2 &&
       !photoPromptDismissed &&
-      viewTab === freeTab &&
-      openId === null &&
-      chatId === null &&
+      (onOwnProfile || settings) &&
       !hardLocked &&
       !notices &&
-      !settings &&
       !sheet &&
       !adaptiveOn
   );
@@ -1051,7 +1045,15 @@ function GuestSignupSheet({ onClose, onCreate }: { onClose: () => void; onCreate
   );
 }
 
-function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { token: string; profile: SwayPerson; canSuper: boolean }) => void }) {
+function Login({
+  onBack,
+  onDone,
+  onGuest,
+}: {
+  onBack: () => void;
+  onDone: (session: { token: string; profile: SwayPerson; canSuper: boolean }) => void;
+  onGuest?: () => void;
+}) {
   const [mode, setMode] = useState<'login' | 'recover' | 'recover-code'>('login');
   const [email, setEmail] = useState('');
   const [nick, setNick] = useState('');
@@ -1274,6 +1276,16 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
       >
         {busy ? '…' : 'Entrar'}
       </button>
+      {onGuest && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onGuest}
+          className="sway-btn relative mt-3 flex h-14 w-full border border-[#C17A4A] bg-[#C17A4A]/16 font-sway text-[1.12rem] tracking-[0.02em] text-[#f0c9a6] shadow-[0_10px_24px_rgba(193,122,74,0.18)] disabled:opacity-50 phl:mt-2 phl:h-12"
+        >
+          Explorar sin cuenta
+        </button>
+      )}
     </div>
   );
 }

@@ -63,7 +63,7 @@ export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate, onGuest
           <button
             type="button"
             onClick={onGuest}
-            className="mt-[2.6%] font-sway text-[0.86rem] tracking-[0.02em] text-[#C17A4A] underline-offset-4 hover:underline"
+            className="sway-btn mt-[2.4%] flex h-[5.6%] min-h-[3.15rem] w-[56.5%] max-w-[20.3rem] border border-[#C17A4A] bg-[#C17A4A]/18 font-sway text-[clamp(1.02rem,4.4vw,1.15rem)] font-medium tracking-[0.01em] text-[#f0c9a6] shadow-[0_10px_24px_rgba(193,122,74,0.2)]"
           >
             Explorar sin cuenta
           </button>
