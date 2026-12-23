@@ -20,15 +20,15 @@ import { validatePassword } from '../sway/passwordRules';
 import { LEGAL_DOCUMENTS, getLegalDocument, type LegalDocId } from '../sway/legalDocs';
 import { SexosferaHeaderBrand } from './SexosferaBrand';
 import { QuitSignupControl } from './QuitSignupControl';
-import { DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, MAX_SERVICE_TAGS, MODEL_TYPES, MODEL_TYPE_LABELS, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, SERVICE_PLACES, SERVICE_PLACE_LABELS, NOVIA_POR_UN_DIA_LABEL, attributeChipLabel, attributeGender, attributeOptionLabel, attributeOptionsFor, isSoloConversar, normalizeFeaturedAttrs, noviaOfferReady, noviaPriceLabel, type AttributeKey, type ModelAttributes, type ServicePlace, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_PRICE_COP, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_UNLOCK_DISCOUNT, nextMemberTier, isMemberTier, memberPrice, GUEST_SIGNUP_MESSAGE, WHATSAPP_GUEST_PREFILL, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type ModelSchedule } from '../sway/services';
+import { DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, MAX_SERVICE_TAGS, MODEL_TYPES, MODEL_TYPE_LABELS, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, SERVICE_PLACES, SERVICE_PLACE_LABELS, NOVIA_POR_UN_DIA_LABEL, attributeChipLabel, attributeGender, attributeOptionLabel, attributeOptionsFor, isSoloConversar, normalizeFeaturedAttrs, noviaOfferReady, noviaPriceLabel, type AttributeKey, type ModelAttributes, type ServicePlace, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_UNLOCK_DISCOUNT, membershipPlanMeta, nextMemberTier, isMemberTier, memberPrice, GUEST_SIGNUP_MESSAGE, GUEST_PAID_SIGNUP_MESSAGE, WHATSAPP_GUEST_PREFILL, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type MembershipPlan, type ModelSchedule } from '../sway/services';
 import { RASCA_LABEL } from '../sway/rasca';
 import { ModelAttributesFields, ModelExtraServicesPicker, ModelListingFields, ModelServicesPicker, NoviaPorUnDiaFields, ScheduleFields, ServicePlacesPicker, SoloConversarToggle, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
 import { RascaBadge, RascaCreatorEditor, RascaOfferBox, RascaOfferButton, RascaReviewQueue, rascaCreatorHint } from './RascaEspalda';
 
 const GUEST_ACCOUNT_EVENT = 'sway:need-account';
 
-function askGuestAccount() {
-  window.dispatchEvent(new Event(GUEST_ACCOUNT_EVENT));
+function askGuestAccount(kind: 'account' | 'paid' = 'account') {
+  window.dispatchEvent(new CustomEvent(GUEST_ACCOUNT_EVENT, { detail: { kind } }));
 }
 
 function nickToneClass(tone?: string) {
@@ -122,8 +122,13 @@ export const SwayProduct: React.FC = () => {
   const phoneLandscape = useMedia(PHONE_LANDSCAPE_QUERY);
   const [gate, setGate] = useState<Gate>('cover');
   const [guestAsk, setGuestAsk] = useState(false);
+  const [guestAskPaid, setGuestAskPaid] = useState(false);
   useEffect(() => {
-    const open = () => setGuestAsk(true);
+    const open = (event: Event) => {
+      const kind = (event as CustomEvent<{ kind?: string }>).detail?.kind;
+      setGuestAskPaid(kind === 'paid');
+      setGuestAsk(true);
+    };
     window.addEventListener(GUEST_ACCOUNT_EVENT, open);
     return () => window.removeEventListener(GUEST_ACCOUNT_EVENT, open);
   }, []);
@@ -993,6 +998,7 @@ export const SwayProduct: React.FC = () => {
       {error && <p className="sr-only">{error}</p>}
       {guestAsk && (
         <GuestSignupSheet
+          paid={guestAskPaid}
           onClose={() => setGuestAsk(false)}
           onCreate={() => {
             setGuestAsk(false);
@@ -1010,24 +1016,13 @@ export const SwayProduct: React.FC = () => {
 
 const MEMBERSHIP_DISCOUNT_PCT = Math.round(MEMBERSHIP_UNLOCK_DISCOUNT * 100);
 
-function GuestOfferChips({ compact = false }: { compact?: boolean }) {
-  const chip = compact ? 'sway-chip px-2.5 py-1 text-[0.7rem]' : 'sway-chip sway-chip-on px-2.5 py-1 text-[0.72rem]';
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      <span className={chip}>6 meses</span>
-      <span className={chip}>{MEMBERSHIP_DISCOUNT_PCT}% de descuento</span>
-      <span className={chip}>{MEMBERSHIP_GIFT_TOKENS} tokens</span>
-    </div>
-  );
-}
-
-function GuestSignupSheet({ onClose, onCreate }: { onClose: () => void; onCreate: () => void }) {
+function GuestSignupSheet({ paid = false, onClose, onCreate }: { paid?: boolean; onClose: () => void; onCreate: () => void }) {
   return (
     <div className="sway-dialog-overlay fixed inset-0 z-[140] flex items-end justify-center px-4 pb-8 md:items-center md:pb-0" role="dialog" aria-modal="true" aria-labelledby="guest-signup-title">
       <div className="sway-dialog w-full max-w-md rounded-[1.1rem] px-5 py-6">
         <p className="text-[0.64rem] tracking-[0.18em] text-[#C17A4A]">CUENTA</p>
         <h2 id="guest-signup-title" className="mt-1.5 font-sway text-[1.7rem] leading-tight text-[#f3ebe3]">Crea tu cuenta</h2>
-        <p className="mt-2 text-[0.88rem] leading-relaxed text-[#f3ebe3]/72">{GUEST_SIGNUP_MESSAGE}</p>
+        <p className="mt-2 text-[0.88rem] leading-relaxed text-[#f3ebe3]/72">{paid ? GUEST_PAID_SIGNUP_MESSAGE : GUEST_SIGNUP_MESSAGE}</p>
         <p className="mt-2.5 text-[0.78rem] leading-relaxed text-[#f3ebe3]/55">
           El registro es rápido. Si prefieres, sigue explorando y crea la cuenta cuando quieras.
         </p>
@@ -3926,7 +3921,11 @@ function TokenWalletModal({
       const next = await swayApi.wallet();
       setWallet(next);
       onUpdated?.(res.wallet);
-      setNote(`+${res.pack.tokens} tokens acreditados.`);
+      setNote(
+        res.membershipNote
+          ? `+${res.pack.tokens} tokens acreditados. ${res.membershipNote}`
+          : `+${res.pack.tokens} tokens acreditados.`
+      );
     } catch (err) {
       setNote(err instanceof Error ? err.message : 'No se pudo completar la compra.');
     } finally {
@@ -3988,12 +3987,15 @@ function TokenWalletModal({
             {wallet ? `${wallet.balance} tokens` : '…'}
           </p>
           <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/55">1 token ≈ $0.10 USD</p>
-          <p className="mt-1.5 inline-flex items-center gap-1.5 text-[0.78rem] font-medium text-[#e0b08a]">
-            <Crown className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
-            {wallet?.fanClubEnabled === false
-              ? 'Club de fans desactivado'
-              : `Club de fans: ${wallet?.fanClubPrice ?? 150} tokens · ${wallet?.fanClubDays ?? 30} días`}
-          </p>
+          {wallet?.membershipActive && wallet.membershipUntil ? (
+            <p className="mt-1.5 text-[0.76rem] leading-snug text-[#e0b08a]">
+              Tu membresía sigue activa hasta el {membershipDate(wallet.membershipUntil)}. Comprar tokens no la renueva ni la vuelve a cobrar.
+            </p>
+          ) : (
+            <p className="mt-1.5 text-[0.76rem] leading-snug text-[#f3ebe3]/62">
+              Úsalos para el Club de fans, enviar propinas o desbloquear contenido.
+            </p>
+          )}
         </div>
 
         <div className="mt-4">
@@ -5771,93 +5773,113 @@ function membershipDate(iso: string) {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-/** Estado de la membresía Caballero: comprar / renovar, vencimiento y nivel por tokens. */
-function MembershipCard({ person, ghost, onSelf }: { person: SwayPerson; ghost: boolean; onSelf: (profile: SwayPerson) => void }) {
-  const [busy, setBusy] = useState(false);
+function membershipPlanLabel(plan?: string) {
+  return plan === 'monthly' ? '1 mes' : '6 meses';
+}
+
+function GhostRegisterCard() {
+  const benefits = ['Comentar', 'Seguir y guardar', 'Contactar modelos', 'Acceder a más funciones'];
+  return (
+    <div className="sway-offer overflow-hidden rounded-[1.05rem] shadow-[0_16px_36px_rgba(193,122,74,0.16)]">
+      <div className="border-b border-[#C17A4A]/22 px-4 py-4">
+        <p className="text-[0.64rem] tracking-[0.16em] text-[#C17A4A]">TU CUENTA</p>
+        <p className="mt-1 font-sway text-[1.55rem] leading-tight text-[#f3ebe3]">Crea tu cuenta</p>
+        <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#f3ebe3]/72">
+          El registro es rápido. Con una cuenta puedes participar en Scortsway y guardar lo que te gusta.
+        </p>
+      </div>
+      <div className="px-4 py-4">
+        <ul className="space-y-1.5">
+          {benefits.map((item) => (
+            <li key={item} className="flex items-center gap-2 text-[0.82rem] text-[#f3ebe3]/82">
+              <Check className="h-3.5 w-3.5 shrink-0 text-[#C17A4A]" strokeWidth={2} />
+              {item}
+            </li>
+          ))}
+        </ul>
+        <button
+          type="button"
+          onClick={() => askGuestAccount()}
+          className="sway-btn sway-btn-primary mt-3.5 h-11 w-full text-sm"
+        >
+          Crear cuenta
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Estado de la membresía Caballero: mensual o 6 meses, vencimiento y nivel por tokens. */
+function MembershipCard({ person, onSelf }: { person: SwayPerson; onSelf: (profile: SwayPerson) => void }) {
+  const [busyPlan, setBusyPlan] = useState<MembershipPlan | ''>('');
   const [note, setNote] = useState('');
   const active = Boolean(person.membershipActive);
   const next = active ? nextMemberTier(person.tokenBalance ?? 0) : null;
-  const buy = async () => {
-    if (busy) return;
-    setBusy(true);
+  const monthly = membershipPlanMeta('monthly');
+  const semester = membershipPlanMeta('semester');
+  const buy = async (plan: MembershipPlan) => {
+    if (busyPlan) return;
+    setBusyPlan(plan);
     setNote('');
     try {
-      await swayApi.buyMembership();
+      const result = await swayApi.buyMembership(plan);
       const me = await swayApi.me();
       onSelf(me.profile);
-      setNote('Membresía activada.');
+      setNote(result.message || `Membresía activa hasta el ${membershipDate(result.until || me.profile.membershipUntil || '')}.`);
     } catch (err) {
       setNote(err instanceof Error ? err.message : 'No se pudo activar.');
     } finally {
-      setBusy(false);
+      setBusyPlan('');
     }
   };
-  if (ghost) {
-    return (
-      <div className="sway-offer overflow-hidden rounded-[1.05rem] shadow-[0_16px_36px_rgba(193,122,74,0.16)]">
-        <div className="border-b border-[#C17A4A]/22 px-4 py-4">
-          <p className="text-[0.64rem] tracking-[0.16em] text-[#C17A4A]">MEMBRESÍA CABALLERO</p>
-          <p className="mt-1 font-sway text-[1.55rem] leading-tight text-[#f3ebe3]">Membresía de 6 meses</p>
-          <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#f3ebe3]/72">
-            Nick de color, comentarios destacados, {MEMBERSHIP_DISCOUNT_PCT}% menos en desbloqueos y {MEMBERSHIP_GIFT_TOKENS} tokens de regalo.
-          </p>
-        </div>
-        <div className="px-4 py-4">
-          <GuestOfferChips />
-          <p className="mt-3.5 font-sway text-[1.55rem] leading-none text-[#f0c9a6]">
-            ${MEMBERSHIP_PRICE_COP.toLocaleString('es-CO')} COP
-          </p>
-          <p className="mt-1.5 text-[0.72rem] leading-snug text-[#f3ebe3]/58">
-            Es opcional. Primero crea tu cuenta. Después, si quieres, activas la membresía.
-          </p>
-          <button
-            type="button"
-            onClick={() => askGuestAccount()}
-            className="sway-btn sway-btn-primary mt-3.5 h-11 w-full text-sm"
-          >
-            Crear cuenta
-          </button>
-        </div>
-      </div>
-    );
-  }
   return (
     <div className={`overflow-hidden rounded-[1.05rem] border ${active ? 'border-[#C17A4A]/55 bg-[#1c1510]/95' : 'sway-offer border-[#C17A4A]/28'}`}>
       <div className="px-4 py-4">
         <p className="text-[0.66rem] tracking-[0.14em] text-[#C17A4A]">{active ? 'MEMBRESÍA CABALLERO ACTIVA' : 'MEMBRESÍA CABALLERO'}</p>
         <p className="mt-1 font-sway text-[1.4rem] leading-tight text-[#f3ebe3]">
-          {active ? 'Tu membresía está activa' : 'Membresía de 6 meses'}
+          {active ? `Plan de ${membershipPlanLabel(person.membershipPlan)}` : 'Elige tu membresía'}
         </p>
         <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#f3ebe3]/68">
           {active
-            ? `Vence el ${membershipDate(person.membershipUntil || '')}. Nick de color, comentarios destacados y ${MEMBERSHIP_DISCOUNT_PCT}% menos en desbloqueos.`
-            : `Nick de color, comentarios destacados, ${MEMBERSHIP_DISCOUNT_PCT}% menos en desbloqueos y ${MEMBERSHIP_GIFT_TOKENS} tokens de regalo.`}
+            ? `Activa hasta el ${membershipDate(person.membershipUntil || '')}. Nick de color, comentarios destacados y ${MEMBERSHIP_DISCOUNT_PCT}% menos en desbloqueos.`
+            : `Nick de color, comentarios destacados y ${MEMBERSHIP_DISCOUNT_PCT}% menos en desbloqueos. El plan de 6 meses incluye ${MEMBERSHIP_GIFT_TOKENS} tokens de regalo.`}
         </p>
-        {!active && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            <span className="sway-chip px-2.5 py-1 text-[0.7rem]">6 meses</span>
-            <span className="sway-chip px-2.5 py-1 text-[0.7rem]">{MEMBERSHIP_DISCOUNT_PCT}% descuento</span>
-            <span className="sway-chip px-2.5 py-1 text-[0.7rem]">{MEMBERSHIP_GIFT_TOKENS} tokens</span>
-          </div>
-        )}
-        {!active && (
-          <p className="mt-3 font-sway text-[1.45rem] leading-none text-[#f0c9a6]">
-            ${MEMBERSHIP_PRICE_COP.toLocaleString('es-CO')} COP
-          </p>
-        )}
         {next && (
           <p className="mt-1.5 text-[0.72rem] text-[#e6c4a8]/80">
             Te faltan {next.missing} tokens en tu cuenta para {MEMBER_BADGE_LABELS[next.tier]}.
           </p>
         )}
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void buy()}
-          className={`mt-3.5 h-11 w-full rounded-[0.7rem] text-sm font-medium disabled:opacity-50 ${active ? 'border border-[#C17A4A]/50 text-[#f0c9a6]' : 'bg-[#C17A4A] text-[#16110d]'}`}
-        >
-          {busy ? 'Procesando…' : active ? 'Renovar 6 meses' : `Activar membresía · $${MEMBERSHIP_PRICE_COP.toLocaleString('es-CO')}`}
-        </button>
+        <div className="mt-3.5 grid gap-2">
+          {([monthly, semester] as const).map((plan) => (
+            <button
+              key={plan.plan}
+              type="button"
+              disabled={Boolean(busyPlan)}
+              onClick={() => void buy(plan.plan)}
+              className={`flex w-full items-center justify-between rounded-[0.75rem] border px-3.5 py-3 text-left disabled:opacity-50 ${
+                plan.plan === 'semester'
+                  ? 'border-[#C17A4A]/55 bg-[#C17A4A]/14'
+                  : 'border-[#C17A4A]/28 bg-[#16120f]/80'
+              }`}
+            >
+              <span>
+                <span className="block font-sway text-[1.12rem] leading-none text-[#f3ebe3]">{plan.label}</span>
+                <span className="mt-1 block text-[0.7rem] text-[#f3ebe3]/55">
+                  {plan.days} días
+                  {plan.giftTokens > 0 ? ` · ${plan.giftTokens} tokens de regalo` : ' · sin tokens de regalo'}
+                </span>
+              </span>
+              <span className="rounded-[0.5rem] bg-[#C17A4A] px-2.5 py-1.5 text-[0.78rem] font-medium text-[#16110d]">
+                {busyPlan === plan.plan ? '…' : `$${plan.priceCop.toLocaleString('es-CO')}`}
+              </span>
+            </button>
+          ))}
+        </div>
+        {active && (
+          <p className="mt-2 text-[0.7rem] leading-snug text-[#f3ebe3]/50">
+            Si renuevas, el tiempo se suma a tu vencimiento actual.
+          </p>
+        )}
         {note && <p className="mt-2 text-center text-[0.72rem] text-[#e0b08a]">{note}</p>}
       </div>
     </div>
@@ -5943,17 +5965,25 @@ function ClientProfile({
           )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {mine && (
+          {mine && (level === 'fantasma' ? (
+            <span
+              aria-label="0 tokens"
+              className="inline-flex h-9 items-center gap-1 rounded-[0.6rem] border border-[#C17A4A]/40 bg-[#1c1816]/80 px-2.5 text-xs font-medium tabular-nums text-[#f3ebe3]"
+            >
+              <Coins className="h-3.5 w-3.5 text-[#C17A4A]" strokeWidth={1.8} />
+              0t
+            </span>
+          ) : (
             <button
               type="button"
-              onClick={() => { if (level === 'fantasma') askGuestAccount(); else setWalletOpen(true); }}
+              onClick={() => setWalletOpen(true)}
               aria-label="Tokens"
               className="inline-flex h-9 items-center gap-1 rounded-[0.6rem] border border-[#C17A4A]/40 bg-[#1c1816]/80 px-2.5 text-xs font-medium tabular-nums text-[#f3ebe3]"
             >
               <Coins className="h-3.5 w-3.5 text-[#C17A4A]" strokeWidth={1.8} />
               {person.tokenBalance ?? 0}t
             </button>
-          )}
+          ))}
           {mine && onSettings && (
             <button type="button" onClick={onSettings} aria-label="Configuración" className="flex h-10 w-10 items-center justify-center rounded-[0.6rem] border border-[#b0947a]/25 text-[#f3ebe3]/80">
               <Settings className="h-[1.05rem] w-[1.05rem]" strokeWidth={1.6} />
@@ -5975,11 +6005,25 @@ function ClientProfile({
               Las modelos solo ven tu nick, tu nivel y tu foto (si la subes). No hay bio, galería ni datos públicos.
             </p>
           </div>
-          <MembershipCard person={person} ghost={level === 'fantasma'} onSelf={onSelf} />
-
-          <button type="button" onClick={() => { if (level === 'fantasma') askGuestAccount(); else setWalletOpen(true); }} className="sway-btn sway-btn-secondary h-11 w-full text-sm text-[#f0c9a6]">
-            {level === 'fantasma' ? 'Crear cuenta para comprar tokens' : `Tokens: ${person.tokenBalance ?? 0} · Comprar`}
-          </button>
+          {level === 'fantasma' ? (
+            <GhostRegisterCard />
+          ) : (
+            <>
+              <div className="rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-4 py-3.5">
+                <p className="text-[0.66rem] tracking-[0.14em] text-[#C17A4A]">TUS TOKENS</p>
+                <p className="mt-1 font-sway text-[1.45rem] leading-none text-[#f3ebe3]">{person.tokenBalance ?? 0}</p>
+                <p className="mt-1.5 text-[0.78rem] leading-relaxed text-[#f3ebe3]/68">
+                  {person.membershipActive
+                    ? `Tu membresía sigue activa hasta el ${membershipDate(person.membershipUntil || '')}. Compra tokens cuando quieras: Club de fans, propinas y desbloqueos.`
+                    : 'Compra tokens para unirte al Club de fans, enviar propinas o desbloquear contenido.'}
+                </p>
+              </div>
+              <MembershipCard person={person} onSelf={onSelf} />
+              <button type="button" onClick={() => setWalletOpen(true)} className="sway-btn sway-btn-secondary h-11 w-full text-sm text-[#f0c9a6]">
+                {`Tokens: ${person.tokenBalance ?? 0} · Comprar`}
+              </button>
+            </>
+          )}
           <div className="grid grid-cols-2 gap-2">
             {onWantPrefs && (
               <button
@@ -6840,7 +6884,7 @@ function ProfileView({
                 {person.fanClubEnabled !== false && (
                   <button
                     type="button"
-                    onClick={() => { if (viewer?.userLevel === 'fantasma') askGuestAccount(); else setFanModalOpen(true); }}
+                    onClick={() => { if (viewer?.userLevel === 'fantasma') askGuestAccount('paid'); else setFanModalOpen(true); }}
                     className="rounded-lg border border-[#C17A4A]/45 px-2.5 py-1 text-[0.74rem] text-[#f3ebe3]/85"
                   >
                     Renovar
@@ -6850,7 +6894,7 @@ function ProfileView({
                   type="button"
                   onClick={() => {
                     if (viewer?.userLevel === 'fantasma') {
-                      askGuestAccount();
+                      askGuestAccount('paid');
                       return;
                     }
                     setTipNotice('');
@@ -6868,7 +6912,7 @@ function ProfileView({
               {person.fanClubEnabled !== false && (
                 <button
                   type="button"
-                  onClick={() => { if (viewer?.userLevel === 'fantasma') askGuestAccount(); else setFanModalOpen(true); }}
+                  onClick={() => { if (viewer?.userLevel === 'fantasma') askGuestAccount('paid'); else setFanModalOpen(true); }}
                   className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#C17A4A] px-4 text-[0.82rem] font-medium tracking-[0.01em] text-white shadow-[0_6px_16px_rgba(193,122,74,0.28)]"
                 >
                   <Crown className="h-3.5 w-3.5" strokeWidth={1.8} />
@@ -6879,7 +6923,7 @@ function ProfileView({
                 type="button"
                 onClick={() => {
                   if (viewer?.userLevel === 'fantasma') {
-                    askGuestAccount();
+                    askGuestAccount('paid');
                     return;
                   }
                   setTipNotice('');
@@ -7162,7 +7206,7 @@ function ProfileView({
             <div key={post.id} id={`sway-post-${post.id}`} className={focusPostId === post.id ? 'rounded-[1.25rem] ring-1 ring-[#C17A4A]/45' : undefined}>
               <PostCard
                 post={post}
-                onUnlockFan={!mine ? () => { if (viewer?.userLevel === 'fantasma') askGuestAccount(); else setFanModalOpen(true); } : undefined}
+                onUnlockFan={!mine ? () => { if (viewer?.userLevel === 'fantasma') askGuestAccount('paid'); else setFanModalOpen(true); } : undefined}
                 onChange={applyPostChange}
                 onRemove={(postId) => setData({ ...data, posts: data.posts.filter((item) => item.id !== postId) })}
                 onOverlayChange={setMediaViewerOpen}
@@ -7219,13 +7263,11 @@ function ProfileView({
                 {panel === 'fans' ? 'Club de fans' : 'Contenido exclusivo'}
               </p>
               <p className="mt-2 text-sm leading-relaxed text-[#f3ebe3]/64">
-                {panel === 'fans'
-                  ? 'Para entrar al Club de fans necesitas una cuenta.'
-                  : 'Para ver este contenido necesitas una cuenta.'}
+                {GUEST_PAID_SIGNUP_MESSAGE}
               </p>
               <button
                 type="button"
-                onClick={() => askGuestAccount()}
+                onClick={() => askGuestAccount('paid')}
                 className="sway-btn sway-btn-primary mx-auto mt-5 h-11 px-6 text-sm"
               >
                 Crear cuenta
@@ -7241,7 +7283,7 @@ function ProfileView({
                       onClick={() => {
                         if (tile.locked) {
                           if (ghostViewer) {
-                            askGuestAccount();
+                            askGuestAccount('paid');
                             return;
                           }
                           if (tile.exclusive && tile.postId) {
@@ -9377,12 +9419,12 @@ function PostCard({
     return () => onOverlayChange?.(false);
   }, [viewerAt, onOverlayChange]);
   const react = (kind: 'like' | 'dislike') => swayApi.react(post.id, kind).then((data) => onChange(data.post)).catch((err) => {
-    if (err instanceof Error && (err.message.includes('Regístrate') || err.message.includes('Crea tu cuenta'))) askGuestAccount();
+    if (err instanceof Error && (err.message.includes('Regístrate') || err.message.includes('Crea tu cuenta') || err.message.includes('crea tu cuenta'))) askGuestAccount();
   });
   const toggleSave = () => {
     const call = post.saved ? swayApi.unsavePost(post.id) : swayApi.savePost(post.id);
     return call.then((data) => onChange(data.post)).catch((err) => {
-      if (err instanceof Error && (err.message.includes('Regístrate') || err.message.includes('Crea tu cuenta'))) askGuestAccount();
+      if (err instanceof Error && (err.message.includes('Regístrate') || err.message.includes('Crea tu cuenta') || err.message.includes('crea tu cuenta'))) askGuestAccount();
     });
   };
   const [replyTo, setReplyTo] = useState<{ id: number; alias: string } | null>(null);
@@ -9613,7 +9655,7 @@ function PostCard({
               type="button"
               onClick={() => {
                 if (post.commentLock === 'ghost') {
-                  askGuestAccount();
+                  askGuestAccount(post.visibility === 'exclusive' || post.visibility === 'fans' ? 'paid' : 'account');
                   return;
                 }
                 if (post.visibility === 'exclusive') {

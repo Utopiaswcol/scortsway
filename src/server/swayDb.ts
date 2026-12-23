@@ -9,7 +9,7 @@ import { applyAdaptive, normalizeAdaptive, phrasesFrom, type AdaptiveAnswers } f
 import { cityName, sameCity } from '../sway/cityName';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
-import { DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MODEL_TYPES, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, NOVIA_DESC_MAX, NOVIA_DESC_MIN, attributesOf, defaultServicesFor, demoAttributesFor, demoPlacesFor, hasLegacyServiceTags, isSecondaryService, isSoloConversar, memberBadgeFor, memberPrice, normalizeFeaturedAttrs, noviaOfferReady, parseAttributeFilter, parseAttributes, parseNoviaDescription, parseNoviaEnabled, parseNoviaPrice, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type ModelAttributes, type ModelService, type ModelType, type ProfileKind, type ServicePlace, type UserLevel } from '../sway/services';
+import { DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MODEL_TYPES, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, NOVIA_DESC_MAX, NOVIA_DESC_MIN, attributesOf, defaultServicesFor, demoAttributesFor, demoPlacesFor, hasLegacyServiceTags, isSecondaryService, isSoloConversar, memberBadgeFor, memberPrice, membershipPlanMeta, normalizeFeaturedAttrs, noviaOfferReady, parseAttributeFilter, parseAttributes, parseMembershipPlan, parseNoviaDescription, parseNoviaEnabled, parseNoviaPrice, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type MembershipPlan, type ModelAttributes, type ModelService, type ModelType, type ProfileKind, type ServicePlace, type UserLevel } from '../sway/services';
 import { RASCA_DESC_MIN, RASCA_PHOTOS_MAX, RASCA_PHOTOS_MIN, RASCA_VIDEO_MAX_MB, gradeRascaKnowledge, parseRascaDescription, parseRascaPrice, parseRascaStatus, rascaApproved, rascaDescriptionReady } from '../sway/rasca';
 import { enrichTestAccount, furnishDemoProfiles } from './demoSeed';
 import { sendRecoveryEmail } from './swayMail';
@@ -96,6 +96,7 @@ interface ProfileRow {
   rasca_seeded?: number;
   user_level?: string;
   membership_until?: string;
+  membership_plan?: string;
   model_type?: string;
   rate_min?: number;
   rate_max?: number;
@@ -783,6 +784,7 @@ function migrate() {
   db().prepare(`UPDATE profiles SET user_level = 'registrado' WHERE user_level IS NULL OR user_level = ''`).run();
   // Membresía Caballero: vencimiento en el perfil + historial de compras. El antiguo nivel «vip» pasa a membresía.
   add('membership_until', "membership_until TEXT NOT NULL DEFAULT ''");
+  add('membership_plan', "membership_plan TEXT NOT NULL DEFAULT ''");
   db().exec(`
     CREATE TABLE IF NOT EXISTS membership_purchases (
       id INTEGER PRIMARY KEY,
@@ -796,6 +798,12 @@ function migrate() {
     );
     CREATE INDEX IF NOT EXISTS idx_membership_purchases_user ON membership_purchases(user_id, id DESC);
   `);
+  const membershipPurchaseCols = new Set(
+    (db().prepare('PRAGMA table_info(membership_purchases)').all() as { name: string }[]).map((column) => column.name)
+  );
+  if (!membershipPurchaseCols.has('plan')) {
+    db().exec("ALTER TABLE membership_purchases ADD COLUMN plan TEXT NOT NULL DEFAULT ''");
+  }
   const legacyVip = db().prepare(`SELECT id FROM profiles WHERE user_level = 'vip'`).all() as { id: number }[];
   for (const row of legacyVip) grantMembership(row.id, MEMBERSHIP_DAYS, 0, 'migracion');
   db().prepare(`UPDATE profiles SET user_level = 'registrado' WHERE user_level = 'vip'`).run();
@@ -2190,6 +2198,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     memberBadge: memberBadgeOf(row),
     membershipActive: membershipActive(row),
     membershipUntil: mine && membershipActive(row) ? String(row.membership_until) : '',
+    membershipPlan: mine && membershipActive(row) ? membershipPlanOf(row) : '',
     nickTone: nickToneOf(row),
     ...listingFieldsOf(row),
     profileType: (row.profile_type || '') as ProfileType,
@@ -2271,6 +2280,8 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     ...rascaOfferFieldsOf(row, mine, isModel),
     ...(mine ? (() => {
       const w = walletOf(row.id);
+      // El fantasma no compra ni gasta: siempre ve 0 tokens.
+      if (isGhost(row)) return { tokenBalance: 0, earnedTokens: 0, earnedUsd: 0 };
       return { tokenBalance: w.balance, earnedTokens: w.earnedTokens, earnedUsd: w.earnedUsd };
     })() : {}),
   };
@@ -2350,28 +2361,41 @@ function membershipActive(row: Pick<ProfileRow, 'membership_until' | 'user_level
   return Number.isFinite(until) && until > Date.now();
 }
 
+/** Plan persistido. Filas antiguas con vencimiento y plan vacío se tratan como 6 meses. */
+function membershipPlanOf(row: Pick<ProfileRow, 'membership_until' | 'membership_plan' | 'user_level' | 'profile_kind'> | undefined | null): MembershipPlan | '' {
+  if (!membershipActive(row)) return '';
+  return parseMembershipPlan(row?.membership_plan) || 'semester';
+}
+
 /** Suma días desde el vencimiento vigente (o desde ahora) y deja constancia en el historial. */
-function grantMembership(userId: number, days: number, priceCop: number, source: 'compra' | 'admin' | 'migracion') {
+function grantMembership(
+  userId: number,
+  days: number,
+  priceCop: number,
+  source: 'compra' | 'admin' | 'migracion',
+  plan: MembershipPlan = 'semester',
+  giftTokens = 0
+) {
   const row = db().prepare('SELECT membership_until FROM profiles WHERE id = ?').get(userId) as { membership_until: string } | undefined;
   const current = Date.parse(String(row?.membership_until || ''));
   const start = Number.isFinite(current) && current > Date.now() ? new Date(current) : new Date();
   const expires = new Date(start.getTime() + days * 86_400_000);
-  db().prepare('UPDATE profiles SET membership_until = ? WHERE id = ?').run(expires.toISOString(), userId);
+  db().prepare('UPDATE profiles SET membership_until = ?, membership_plan = ? WHERE id = ?').run(expires.toISOString(), plan, userId);
   db().prepare(
-    'INSERT INTO membership_purchases (user_id, price_cop, days, starts_at, expires_at, source) VALUES (?, ?, ?, ?, ?, ?)'
-  ).run(userId, priceCop, days, start.toISOString(), expires.toISOString(), source);
-  if (source === 'compra' && MEMBERSHIP_GIFT_TOKENS > 0) {
+    'INSERT INTO membership_purchases (user_id, price_cop, days, starts_at, expires_at, source, plan) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ).run(userId, priceCop, days, start.toISOString(), expires.toISOString(), source, plan);
+  if (source === 'compra' && giftTokens > 0) {
     ensureWallet(userId);
-    db().prepare("UPDATE token_wallets SET balance = balance + ?, updated_at = datetime('now') WHERE user_id = ?").run(MEMBERSHIP_GIFT_TOKENS, userId);
+    db().prepare("UPDATE token_wallets SET balance = balance + ?, updated_at = datetime('now') WHERE user_id = ?").run(giftTokens, userId);
     db().prepare(
       "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, note) VALUES (?, 'buy', ?, 0, ?)"
-    ).run(userId, MEMBERSHIP_GIFT_TOKENS, `Regalo de membresía: ${MEMBERSHIP_GIFT_TOKENS} tokens`);
+    ).run(userId, giftTokens, `Regalo de membresía: ${giftTokens} tokens`);
   }
   return expires.toISOString();
 }
 
 function clearMembership(userId: number) {
-  db().prepare("UPDATE profiles SET membership_until = '' WHERE id = ?").run(userId);
+  db().prepare("UPDATE profiles SET membership_until = '', membership_plan = '' WHERE id = ?").run(userId);
 }
 
 function tokenBalanceOf(userId: number): number {
@@ -2391,6 +2415,7 @@ function isGhost(row: Pick<ProfileRow, 'user_level' | 'profile_kind'> | undefine
 }
 
 const GHOST_BLOCKED = 'Crea tu cuenta para continuar. El registro es rápido y puedes seguir explorando cuando quieras.';
+const GHOST_PAID_BLOCKED = 'Para enviar propinas, unirte al club de fans o desbloquear contenido, primero crea tu cuenta.';
 
 function nickToneOf(row: ProfileRow): 'plain' | 'tokens' | 'member' {
   if (parseProfileKind(row.profile_kind) === 'modelo' || isGhost(row)) return 'plain';
@@ -2399,8 +2424,8 @@ function nickToneOf(row: ProfileRow): 'plain' | 'tokens' | 'member' {
   return 'plain';
 }
 
-function ghostBlock(res: Response) {
-  return res.status(403).json({ error: GHOST_BLOCKED, field: 'ghost' });
+function ghostBlock(res: Response, paid = false) {
+  return res.status(403).json({ error: paid ? GHOST_PAID_BLOCKED : GHOST_BLOCKED, field: 'ghost' });
 }
 
 function followerCountOf(id: number): number {
@@ -3863,7 +3888,7 @@ export function mountSway(app: Express) {
     if (as === 'usuario') {
       db().prepare(`UPDATE profiles SET profile_kind = 'cliente', user_level = ? WHERE id = ?`).run(level === 'fantasma' ? 'fantasma' : 'registrado', me.id);
       if (level === 'caballero') {
-        if (!membershipActive(rowById(me.id))) grantMembership(me.id, MEMBERSHIP_DAYS, 0, 'admin');
+        if (!membershipActive(rowById(me.id))) grantMembership(me.id, MEMBERSHIP_DAYS, 0, 'admin', 'semester', 0);
       } else {
         clearMembership(me.id);
       }
@@ -4301,7 +4326,7 @@ export function mountSway(app: Express) {
       db().prepare('UPDATE profiles SET user_level = ? WHERE id = ?').run(body.userLevel, row.id);
     }
     // Admin: dar o quitar la membresía Caballero (queda en el historial como «admin»).
-    if (body.membership === 'grant') grantMembership(row.id, MEMBERSHIP_DAYS, 0, 'admin');
+    if (body.membership === 'grant') grantMembership(row.id, MEMBERSHIP_DAYS, 0, 'admin', 'semester', 0);
     else if (body.membership === 'revoke') clearMembership(row.id);
     if (verifiedApp) db().prepare(`INSERT INTO verifications (subject_id, author_id, kind) SELECT ?, NULL, 'app' WHERE NOT EXISTS (SELECT 1 FROM verifications WHERE subject_id = ? AND kind = 'app')`).run(row.id, row.id);
     else db().prepare(`DELETE FROM verifications WHERE subject_id = ? AND kind = 'app'`).run(row.id);
@@ -4671,7 +4696,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/posts/:id/unlock', auth, (req, res) => {
     const me = viewer(req);
-    if (isGhost(me)) return ghostBlock(res);
+    if (isGhost(me)) return ghostBlock(res, true);
     const id = Number(req.params.id);
     const post = db().prepare('SELECT * FROM posts WHERE id = ?').get(id) as PostRow | undefined;
     if (!post) return res.status(404).json({ error: 'Ese post no está.' });
@@ -4780,8 +4805,12 @@ export function mountSway(app: Express) {
     const payouts = db().prepare(
       'SELECT id, tokens, usd_amount AS usdAmount, status, created_at AS createdAt FROM payout_requests WHERE creator_id = ? ORDER BY id DESC LIMIT 10'
     ).all(me.id);
+    const ghost = isGhost(me);
     res.json({
       ...w,
+      balance: ghost ? 0 : w.balance,
+      earnedTokens: ghost ? 0 : w.earnedTokens,
+      earnedUsd: ghost ? 0 : w.earnedUsd,
       fanClubPrice: fanClubPriceOf(me),
       fanClubEnabled: fanClubEnabledOf(me),
       fanClubDays: FAN_CLUB_DAYS,
@@ -4789,8 +4818,11 @@ export function mountSway(app: Express) {
       payoutMethod: String(me.payout_method || ''),
       payoutAccount: String(me.payout_account || ''),
       packs: TOKEN_PACKS,
-      transactions,
-      payouts,
+      transactions: ghost ? [] : transactions,
+      payouts: ghost ? [] : payouts,
+      membershipActive: membershipActive(me),
+      membershipUntil: membershipActive(me) ? String(me.membership_until || '') : '',
+      membershipPlan: membershipPlanOf(me),
     });
   });
 
@@ -4809,7 +4841,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/tokens/buy', auth, (req, res) => {
     const me = viewer(req);
-    if (isGhost(me)) return ghostBlock(res);
+    if (isGhost(me)) return ghostBlock(res, true);
     const packId = String(req.body?.packId || '');
     const pack = TOKEN_PACKS.find((item) => item.id === packId);
     if (!pack) return res.status(400).json({ error: 'Paquete de tokens inválido.' });
@@ -4818,26 +4850,40 @@ export function mountSway(app: Express) {
     db().prepare(
       "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, note) VALUES (?, 'buy', ?, ?, ?)"
     ).run(me.id, pack.tokens, pack.priceUsd, `Compra paquete ${pack.label} (${pack.tokens} tokens)`);
+    const fresh = rowById(me.id);
+    const member = membershipActive(fresh);
+    const until = member ? String(fresh?.membership_until || '') : '';
     res.json({
       ok: true,
       pack,
       wallet: walletOf(me.id),
-      memberBadge: memberBadgeOf(rowById(me.id)),
+      memberBadge: memberBadgeOf(fresh),
+      membershipActive: member,
+      membershipUntil: until,
+      membershipPlan: membershipPlanOf(fresh),
+      membershipNote: member
+        ? `Tu membresía sigue activa hasta el ${new Date(until).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })}. Esta compra es solo de tokens.`
+        : '',
     });
   });
+
+  const membershipPlans = () => [membershipPlanMeta('monthly'), membershipPlanMeta('semester')];
 
   const membershipState = (userId: number) => {
     const row = rowById(userId);
     const history = db().prepare(
-      `SELECT id, price_cop AS priceCop, days, starts_at AS startsAt, expires_at AS expiresAt, source, created_at AS at
+      `SELECT id, price_cop AS priceCop, days, starts_at AS startsAt, expires_at AS expiresAt, source, created_at AS at, plan
        FROM membership_purchases WHERE user_id = ? ORDER BY id DESC LIMIT 24`
-    ).all(userId) as { id: number; priceCop: number; days: number; startsAt: string; expiresAt: string; source: string; at: string }[];
+    ).all(userId) as { id: number; priceCop: number; days: number; startsAt: string; expiresAt: string; source: string; at: string; plan: string }[];
     const active = membershipActive(row);
     return {
       active,
       until: active ? String(row?.membership_until || '') : '',
+      plan: membershipPlanOf(row),
       priceCop: MEMBERSHIP_PRICE_COP,
       days: MEMBERSHIP_DAYS,
+      giftTokens: MEMBERSHIP_GIFT_TOKENS,
+      plans: membershipPlans(),
       badge: memberBadgeOf(row),
       tokenBalance: tokenBalanceOf(userId),
       history,
@@ -4848,15 +4894,24 @@ export function mountSway(app: Express) {
     res.json(membershipState(viewer(req).id));
   });
 
-  /** Compra simulada de la membresía de 6 meses: suma el periodo y regala 150 tokens. */
+  /** Compra simulada: mensual (30 días, sin tokens de regalo) o 6 meses (150 tokens). Si ya está activa, se extiende desde el vencimiento. */
   app.post('/api/sway/membership/buy', auth, (req, res) => {
     const me = viewer(req);
-    if (isGhost(me)) return ghostBlock(res);
+    if (isGhost(me)) return ghostBlock(res, true);
     if (parseProfileKind(me.profile_kind) === 'modelo') {
       return res.status(400).json({ error: 'La membresía Caballero es para usuarios.' });
     }
-    grantMembership(me.id, MEMBERSHIP_DAYS, MEMBERSHIP_PRICE_COP, 'compra');
-    res.json({ ok: true, ...membershipState(me.id) });
+    const requested = parseMembershipPlan(req.body?.plan);
+    const plan: MembershipPlan = requested || 'semester';
+    const meta = membershipPlanMeta(plan);
+    const until = grantMembership(me.id, meta.days, meta.priceCop, 'compra', plan, meta.giftTokens);
+    const untilLabel = new Date(until).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
+    const giftNote = meta.giftTokens > 0 ? ` Recibiste ${meta.giftTokens} tokens de regalo.` : '';
+    res.json({
+      ok: true,
+      ...membershipState(me.id),
+      message: `Membresía de ${meta.label} activa hasta el ${untilLabel}.${giftNote}`,
+    });
   });
 
   type EducationRow = { id: number; area: string; title: string; summary: string; url: string; body: string; sort: number; created_at: string };
@@ -4923,7 +4978,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/tokens/tip/:id', auth, (req, res) => {
     const me = viewer(req);
-    if (isGhost(me)) return ghostBlock(res);
+    if (isGhost(me)) return ghostBlock(res, true);
     const creator = rowById(Number(req.params.id));
     if (!creator || creator.suspended) return res.status(404).json({ error: 'Perfil no encontrado.' });
     if (creator.id === me.id) return res.status(400).json({ error: 'No puedes enviarte tokens a ti mismo.' });
@@ -4969,7 +5024,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/fan/:id/subscribe', auth, (req, res) => {
     const me = viewer(req);
-    if (isGhost(me)) return ghostBlock(res);
+    if (isGhost(me)) return ghostBlock(res, true);
     const creator = rowById(Number(req.params.id));
     if (!creator || creator.suspended) return res.status(404).json({ error: 'Perfil no encontrado.' });
     if (creator.id === me.id) return res.status(400).json({ error: 'No puedes suscribirte a tu propio perfil.' });

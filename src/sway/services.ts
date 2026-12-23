@@ -438,12 +438,51 @@ export function parseEducationArea(value: unknown): EducationArea | null {
   return (EDUCATION_AREAS as string[]).includes(raw) ? (raw as EducationArea) : null;
 }
 
-/** Membresía Caballero: una sola oferta de 6 meses. Opcional; no bloquea contenido. */
+/** Membresía Caballero: mensual o 6 meses. Opcional; no bloquea contenido. */
+export type MembershipPlan = 'monthly' | 'semester';
+
+/** Plan de 6 meses (oferta original). */
 export const MEMBERSHIP_PRICE_COP = 54900;
 export const MEMBERSHIP_DAYS = 182;
 export const MEMBERSHIP_GIFT_TOKENS = 150;
+
+/**
+ * Plan mensual: 30 días (no mes calendario), $7.800 COP, 0 tokens de regalo.
+ * El 6 meses (~$9.150/mes) sigue siendo más conveniente y es el único con regalo de 150 tokens.
+ * Mensual sí da nick de color, comentarios destacados y 15% en desbloqueos mientras esté activa.
+ */
+export const MEMBERSHIP_MONTHLY_PRICE_COP = 7800;
+export const MEMBERSHIP_MONTHLY_DAYS = 30;
+export const MEMBERSHIP_MONTHLY_GIFT_TOKENS = 0;
+
 /** El descuento sale de la comisión de la app: la modelo recibe el precio completo. */
 export const MEMBERSHIP_UNLOCK_DISCOUNT = 0.15;
+
+export function parseMembershipPlan(value: unknown): MembershipPlan | '' {
+  const raw = String(value || '').trim().toLowerCase();
+  if (raw === 'monthly' || raw === 'mensual' || raw === 'mes') return 'monthly';
+  if (raw === 'semester' || raw === 'semestral' || raw === '6meses' || raw === 'six') return 'semester';
+  return '';
+}
+
+export function membershipPlanMeta(plan: MembershipPlan) {
+  if (plan === 'monthly') {
+    return {
+      plan,
+      label: '1 mes',
+      priceCop: MEMBERSHIP_MONTHLY_PRICE_COP,
+      days: MEMBERSHIP_MONTHLY_DAYS,
+      giftTokens: MEMBERSHIP_MONTHLY_GIFT_TOKENS,
+    };
+  }
+  return {
+    plan: 'semester' as const,
+    label: '6 meses',
+    priceCop: MEMBERSHIP_PRICE_COP,
+    days: MEMBERSHIP_DAYS,
+    giftTokens: MEMBERSHIP_GIFT_TOKENS,
+  };
+}
 
 export function memberPrice(listPrice: number, member: boolean) {
   const price = Math.max(0, Math.round(Number(listPrice) || 0));
@@ -454,6 +493,10 @@ export function memberPrice(listPrice: number, member: boolean) {
 /** Mensaje al fantasma cuando intenta una acción de cuenta. */
 export const GUEST_SIGNUP_MESSAGE =
   'Con una cuenta puedes chatear, comentar y guardar lo que te gusta.';
+
+/** Fantasma: propina, club de fans, desbloqueo u otra acción con tokens. */
+export const GUEST_PAID_SIGNUP_MESSAGE =
+  'Para enviar propinas, unirte al club de fans o desbloquear contenido, primero crea tu cuenta.';
 
 /** Texto que abre WhatsApp cuando un fantasma toca un número público. */
 export const WHATSAPP_GUEST_PREFILL =

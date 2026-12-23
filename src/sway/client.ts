@@ -34,6 +34,8 @@ export interface SwayPerson {
   membershipActive?: boolean;
   /** Owner-only: fin de la membresía vigente (ISO). */
   membershipUntil?: string;
+  /** Owner-only: plan vigente («monthly» o «semester»). Vacío si no hay membresía. */
+  membershipPlan?: '' | 'monthly' | 'semester';
   /** Directory type (modelo only; null for clientes). */
   modelType?: SwayModelType | null;
   /** Hourly rate range; rateOnRequest = "A consultar". */
@@ -181,6 +183,9 @@ export interface SwayWallet {
   packs?: SwayTokenPack[];
   transactions?: { id: number; kind: string; tokens: number; usdAmount: number; peerId?: number | null; note: string; createdAt: string }[];
   payouts?: { id: number; tokens: number; usdAmount: number; status: string; createdAt: string }[];
+  membershipActive?: boolean;
+  membershipUntil?: string;
+  membershipPlan?: '' | 'monthly' | 'semester';
 }
 
 export interface SwayFollowedPerson {
@@ -262,14 +267,26 @@ export interface SwayEducationPost {
   at: string;
 }
 
+export interface SwayMembershipPlan {
+  plan: 'monthly' | 'semester';
+  label: string;
+  priceCop: number;
+  days: number;
+  giftTokens: number;
+}
+
 export interface SwayMembership {
   active: boolean;
   until: string;
+  plan?: '' | 'monthly' | 'semester';
   priceCop: number;
   days: number;
+  giftTokens?: number;
+  plans?: SwayMembershipPlan[];
   badge: SwayMemberBadge | null;
   tokenBalance: number;
-  history: { id: number; priceCop: number; days: number; startsAt: string; expiresAt: string; source: string; at: string }[];
+  message?: string;
+  history: { id: number; priceCop: number; days: number; startsAt: string; expiresAt: string; source: string; at: string; plan?: string }[];
 }
 
 export interface SwayPost {
@@ -698,9 +715,18 @@ export const swayApi = {
     call<{ post: SwayEducationPost }>('/api/sway/education', { method: 'POST', body: JSON.stringify(body) }, 'super'),
   removeEducation: (id: number) =>
     call<{ ok: boolean }>(`/api/sway/education/${id}`, { method: 'DELETE' }, 'super'),
-  buyMembership: () => call<SwayMembership & { ok: boolean }>('/api/sway/membership/buy', { method: 'POST' }),
+  buyMembership: (plan: 'monthly' | 'semester' = 'semester') =>
+    call<SwayMembership & { ok: boolean }>('/api/sway/membership/buy', { method: 'POST', body: JSON.stringify({ plan }) }),
   buyTokens: (packId: 'small' | 'medium' | 'large') =>
-    call<{ ok: boolean; pack: SwayTokenPack; wallet: SwayWallet }>('/api/sway/tokens/buy', {
+    call<{
+      ok: boolean;
+      pack: SwayTokenPack;
+      wallet: SwayWallet;
+      membershipActive?: boolean;
+      membershipUntil?: string;
+      membershipPlan?: '' | 'monthly' | 'semester';
+      membershipNote?: string;
+    }>('/api/sway/tokens/buy', {
       method: 'POST',
       body: JSON.stringify({ packId }),
     }),
