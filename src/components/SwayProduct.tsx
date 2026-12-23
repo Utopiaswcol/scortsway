@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BadgeCheck, BarChart3, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Coins, Crown, Globe, Heart, Images, LocateFixed, Lock, MapPin, Maximize2, MessagesSquare, Video, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ShieldCheck, SlidersHorizontal, Smile, ThumbsDown, ThumbsUp, Trash2, UserCheck, UserPlus, UserRound, Users, X } from 'lucide-react';
+import { BadgeCheck, BarChart3, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Coins, Crown, Globe, Hand, Heart, Images, LocateFixed, Lock, MapPin, Maximize2, MessagesSquare, Video, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ShieldCheck, SlidersHorizontal, Smile, ThumbsDown, ThumbsUp, Trash2, UserCheck, UserPlus, UserRound, Users, X } from 'lucide-react';
 import { BottomNav, type MainAppTab, type NavAudience } from './BottomNav';
 import { SwayDesktopNav } from './SwayDesktopNav';
 import { SwayGateFrame } from './SwayGateFrame';
@@ -21,7 +21,9 @@ import { LEGAL_DOCUMENTS, getLegalDocument, type LegalDocId } from '../sway/lega
 import { SexosferaHeaderBrand } from './SexosferaBrand';
 import { QuitSignupControl } from './QuitSignupControl';
 import { DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, LIVE_OTHER_LABEL_MAX, LIVE_STREAM_PLATFORMS, MAX_SERVICE_TAGS, MODEL_TYPES, MODEL_TYPE_LABELS, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, SERVICE_PLACES, SERVICE_PLACE_LABELS, NOVIA_POR_UN_DIA_LABEL, attributeChipLabel, attributeGender, attributeOptionLabel, attributeOptionsFor, isSoloConversar, normalizeFeaturedAttrs, noviaOfferReady, noviaPriceLabel, type AttributeKey, type ModelAttributes, type ServicePlace, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_PRICE_COP, MEMBERSHIP_GIFT_TOKENS, nextMemberTier, isMemberTier, memberPrice, GUEST_SIGNUP_MESSAGE, WHATSAPP_GUEST_PREFILL, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type ModelSchedule } from '../sway/services';
+import { RASCA_LABEL } from '../sway/rasca';
 import { ModelAttributesFields, ModelExtraServicesPicker, ModelListingFields, ModelServicesPicker, NoviaPorUnDiaFields, ScheduleFields, ServicePlacesPicker, SoloConversarToggle, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
+import { RascaBadge, RascaCreatorEditor, RascaOfferBox, RascaOfferButton, RascaReviewQueue, rascaCreatorHint } from './RascaEspalda';
 
 const GUEST_ACCOUNT_EVENT = 'sway:need-account';
 
@@ -2029,6 +2031,7 @@ function Explore({
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [sellsOnly, setSellsOnly] = useState(false);
   const [noviaOnly, setNoviaOnly] = useState(false);
+  const [rascaOnly, setRascaOnly] = useState(false);
   const [soloTalkOnly, setSoloTalkOnly] = useState(false);
   const [fetched, setFetched] = useState<SwayPerson[]>([]);
   // Estado se filtra en el cliente sobre la lista ya cargada: respuesta inmediata, sin otra petición.
@@ -2041,9 +2044,10 @@ function Explore({
           (!featuredOnly || person.featured) &&
           (!verifiedOnly || person.verifiedApp || person.verifiedUsers || (person.communityCount || 0) > 0) &&
           (!sellsOnly || person.sellsContent) &&
-          (!noviaOnly || person.noviaPorUnDia),
+          (!noviaOnly || person.noviaPorUnDia) &&
+          (!rascaOnly || person.rascaApproved),
       ),
-    [fetched, onlineOnly, availableOnly, featuredOnly, verifiedOnly, sellsOnly, noviaOnly],
+    [fetched, onlineOnly, availableOnly, featuredOnly, verifiedOnly, sellsOnly, noviaOnly, rascaOnly],
   );
   const suggestions = useMemo(() => {
     const seen = new Set<string>();
@@ -2126,7 +2130,8 @@ function Explore({
   ];
   const sellersCount = fetched.filter((person) => person.sellsContent).length;
   const noviaCount = fetched.filter((person) => person.noviaPorUnDia).length;
-  const statusActive = onlineOnly || availableOnly || featuredOnly || verifiedOnly || sellsOnly || noviaOnly || soloTalkOnly;
+  const rascaCount = fetched.filter((person) => person.rascaApproved).length;
+  const statusActive = onlineOnly || availableOnly || featuredOnly || verifiedOnly || sellsOnly || noviaOnly || rascaOnly || soloTalkOnly;
   const anyFilter = tipos.length > 0 || services.length > 0 || lugar.length > 0 || attrsPicked > 0 || ageMin > EXPLORE_AGE_FLOOR || ageMax < EXPLORE_AGE_CEIL || statusActive;
   // Etiquetas de Apariencia según el tipo filtrado: solo Hombre = masculinas; si hay mezcla, se suman las de ambos.
   const attrGenders: ('f' | 'm')[] = tipos.length === 1 && tipos[0] === 'hombre' ? ['m'] : tipos.length === 0 || tipos.includes('hombre') ? ['f', 'm'] : ['f'];
@@ -2143,6 +2148,7 @@ function Explore({
     setVerifiedOnly(false);
     setSellsOnly(false);
     setNoviaOnly(false);
+    setRascaOnly(false);
     setSoloTalkOnly(false);
   };
   const chooseCity = (name: string) => {
@@ -2251,7 +2257,15 @@ function Explore({
               title={NOVIA_POR_UN_DIA_LABEL}
               hint={noviaOnly ? `Activo · ${noviaCount} con Novia por un día` : `Ver solo creadoras con Novia por un día · ${noviaCount}`}
             />
+            <ExploreMainToggle
+              on={rascaOnly}
+              onToggle={() => setRascaOnly((on) => !on)}
+              icon={<Hand className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />}
+              title={RASCA_LABEL}
+              hint={rascaOnly ? `Activo · ${rascaCount} aceptadas` : `Ver solo creadoras aceptadas · ${rascaCount}`}
+            />
           </div>
+          {mode === 'super' && <RascaReviewQueue />}
           <div className={filtersOpen ? '' : 'phl:hidden'}>
           <div className="mt-3 flex items-baseline justify-between gap-2">
             <p className="text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">TIPO DE MODELO</p>
@@ -2612,6 +2626,7 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
                 Venta de contenido
               </span>
             )}
+            {person.rascaApproved && <RascaBadge />}
           </div>
           <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[0.76rem] text-[#e8eef6]/60">
             <span className="shrink-0 text-[#C17A4A]">{type}</span>
@@ -2644,6 +2659,7 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
           )}
           {soloTalk && <SoloTalkBox compact />}
           {person.noviaPorUnDia && <NoviaOfferBox compact price={person.noviaPrice} />}
+          {person.rascaApproved && <RascaOfferBox compact price={person.rascaPrice} />}
           {tags.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {tags.map((tag) => (
@@ -6136,7 +6152,7 @@ function ProfileView({
   const [fanToggleBusy, setFanToggleBusy] = useState(false);
   const [fanToggleNote, setFanToggleNote] = useState('');
   const [gearMenuOpen, setGearMenuOpen] = useState(false);
-  const [creatorSheet, setCreatorSheet] = useState<'' | 'stats' | 'listing' | 'novia' | 'lugar' | 'attrs' | 'whatsapp' | 'live' | 'video'>('');
+  const [creatorSheet, setCreatorSheet] = useState<'' | 'stats' | 'listing' | 'novia' | 'rasca' | 'lugar' | 'attrs' | 'whatsapp' | 'live' | 'video'>('');
   const [historyOpen, setHistoryOpen] = useState(false);
   const [payoutOpen, setPayoutOpen] = useState(false);
   const [tipOpen, setTipOpen] = useState(false);
@@ -6550,6 +6566,17 @@ function ProfileView({
           mine={Boolean(mine)}
           chatOpen={data.chatOpen}
           onChat={onChat}
+        />
+      )}
+
+      {isModel && person.rascaApproved && (
+        <RascaOfferButton
+          person={person}
+          viewer={viewer}
+          mine={Boolean(mine)}
+          chatOpen={data.chatOpen}
+          onChat={onChat}
+          ContactActions={ContactActions}
         />
       )}
 
@@ -7503,6 +7530,7 @@ function ProfileView({
                           ['stats', 'Estadísticas', 'Seguidores, fans y posts'],
                           ['listing', 'Tags, tarifa y estado', 'Lo que se ve en tu ficha'],
                           ['novia', 'Novia por un día', person.noviaPorUnDia ? `Activa · ${noviaPriceLabel(person.noviaPrice)}` : 'Opción principal · precio y descripción'],
+                          ['rasca', 'Ráscame la espalda', rascaCreatorHint(person)],
                           ['lugar', 'Lugar de servicio', (person.places || []).length > 0 ? (person.places || []).map((place) => SERVICE_PLACE_LABELS[place]).join(' · ') : 'Sin elegir'],
                           ['attrs', 'Mis atributos', `${Object.keys(person.attributes || {}).length} elegido(s) · ${(person.featuredAttrs || []).length} en tu tarjeta`],
                           ['whatsapp', 'WhatsApp y Pedir información', person.whatsappVerified ? 'WhatsApp verificado' : 'WhatsApp sin verificar'],
@@ -7601,6 +7629,8 @@ function ProfileView({
                 ? 'Tags, tarifa y estado'
                 : creatorSheet === 'novia'
                   ? 'Novia por un día'
+                : creatorSheet === 'rasca'
+                  ? 'Ráscame la espalda'
                 : creatorSheet === 'lugar'
                   ? 'Lugar de servicio'
                   : creatorSheet === 'attrs'
@@ -7622,6 +7652,7 @@ function ProfileView({
             </>
           )}
           {creatorSheet === 'novia' && <NoviaOfferEditor person={person} onSaved={saveSelf} />}
+          {creatorSheet === 'rasca' && <RascaCreatorEditor person={person} onSaved={saveSelf} />}
           {creatorSheet === 'lugar' && <ServicePlacesEditor person={person} onSaved={saveSelf} />}
           {creatorSheet === 'attrs' && <AttributesEditor person={person} onSaved={saveSelf} />}
           {creatorSheet === 'whatsapp' && (

@@ -148,6 +148,13 @@ export interface SwayPerson {
   noviaPrice?: number;
   /** Qué incluye la oferta. En público solo si está activa; la dueña lo ve siempre. */
   noviaDescription?: string;
+  /** Servicio exclusivo «Ráscame la espalda»: true solo si fue aceptada. */
+  rascaApproved?: boolean;
+  rascaPrice?: number;
+  rascaDescription?: string;
+  /** Solo la dueña: none | pending | approved | rejected. */
+  rascaStatus?: 'none' | 'pending' | 'approved' | 'rejected';
+  rascaReviewNote?: string;
   tokenBalance?: number;
   earnedTokens?: number;
   earnedUsd?: number;
@@ -572,6 +579,28 @@ export const swayApi = {
         profilePhoto: string;
       }[];
     }>('/api/sway/verify/queue', {}, 'super'),
+  rascaApply: (body: { photos: string[]; video: string; safetyAccepted: boolean; answers: number[]; description: string; price?: number }) =>
+    call<{ ok: boolean; status: string; profile: SwayPerson }>('/api/sway/rasca/apply', { method: 'POST', body: JSON.stringify(body) }),
+  rascaOffer: (body: { description: string; price?: number }) =>
+    call<{ ok: boolean; profile: SwayPerson }>('/api/sway/rasca/offer', { method: 'POST', body: JSON.stringify(body) }),
+  rascaQueue: () =>
+    call<{
+      requests: {
+        id: number;
+        alias: string;
+        profilePhoto: string;
+        description: string;
+        price: number;
+        photos: string[];
+        video: string;
+        appliedAt: string;
+      }[];
+    }>('/api/sway/rasca/queue', {}, 'super'),
+  rascaReview: (id: number, decision: 'approved' | 'rejected', note?: string) =>
+    call<{ ok: boolean; status: string; profile: SwayPerson }>(`/api/sway/rasca/review/${id}`, {
+      method: 'POST',
+      body: JSON.stringify({ decision, note }),
+    }, 'super'),
   savePrefs: (body: {
     seekGenders: SwaySeekGender[];
     visibleTo?: SwaySeekGender[];

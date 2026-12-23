@@ -10,6 +10,7 @@ import { cityName, sameCity } from '../sway/cityName';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
 import { DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MODEL_TYPES, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, NOVIA_DESC_MAX, NOVIA_DESC_MIN, attributesOf, defaultServicesFor, demoAttributesFor, demoPlacesFor, hasLegacyServiceTags, isSecondaryService, isSoloConversar, memberBadgeFor, memberPrice, normalizeFeaturedAttrs, noviaOfferReady, parseAttributeFilter, parseAttributes, parseNoviaDescription, parseNoviaEnabled, parseNoviaPrice, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseLiveLinks, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type ModelAttributes, type ModelService, type ModelType, type ProfileKind, type ServicePlace, type UserLevel } from '../sway/services';
+import { RASCA_DESC_MIN, RASCA_PHOTOS_MAX, RASCA_PHOTOS_MIN, RASCA_VIDEO_MAX_MB, gradeRascaKnowledge, parseRascaDescription, parseRascaPrice, parseRascaStatus, rascaApproved, rascaDescriptionReady } from '../sway/rasca';
 import { enrichTestAccount, furnishDemoProfiles } from './demoSeed';
 import { sendRecoveryEmail } from './swayMail';
 import {
@@ -83,6 +84,16 @@ interface ProfileRow {
   novia_por_un_dia?: number;
   novia_price?: number;
   novia_description?: string;
+  rasca_status?: string;
+  rasca_description?: string;
+  rasca_price?: number;
+  rasca_safety_accepted?: number;
+  rasca_knowledge_ok?: number;
+  rasca_knowledge_score?: number;
+  rasca_applied_at?: string;
+  rasca_reviewed_at?: string;
+  rasca_review_note?: string;
+  rasca_seeded?: number;
   user_level?: string;
   membership_until?: string;
   model_type?: string;
@@ -390,6 +401,7 @@ function db() {
   seedDemoAttributes();
   seedShowcaseDemo();
   seedNoviaDemo();
+  seedRascaDemo();
   seedEducation();
   return database;
 }
@@ -464,6 +476,45 @@ function seedNoviaDemo() {
   pending.forEach((row, index) => {
     const offer = NOVIA_DEMO_OFFERS[index % NOVIA_DEMO_OFFERS.length];
     stamp.run(offer.price, offer.description, row.id);
+  });
+}
+
+const RASCA_DEMO_OFFERS: { price: number; description: string }[] = [
+  { price: 80, description: 'Sesión calmada de cuidado de espalda: manos limpias, uñas cuidadas y ritmo suave. Paramos cuando lo pidas.' },
+  { price: 95, description: 'Cuidado de espalda con higiene previa y presión a tu medida. El consentimiento y la señal de parar van primero.' },
+  { price: 70, description: 'Rascado suave de espalda, sin prisa. Manos y herramientas limpias; no trabajo sobre piel irritada.' },
+  { price: 110, description: 'Tiempo de cuidado: espalda, higiene visible y acuerdo claro. Puedes detener el servicio en cualquier momento.' },
+];
+
+/**
+ * Demo only: a few creators appear as accepted for «Ráscame la espalda» so Explorar is not empty on a fresh DB.
+ * Skips anyone who already has a status (pending, approved or rejected).
+ */
+function seedRascaDemo() {
+  const already = db().prepare(`SELECT COUNT(*) AS n FROM profiles p JOIN users u ON u.id = p.id
+    WHERE p.profile_kind = 'modelo' AND u.email LIKE '%@sway.demo' AND p.rasca_status = 'approved'`).get() as { n: number };
+  if (Number(already.n) >= 3) return;
+  const pending = db().prepare(`SELECT p.id, p.photo FROM profiles p JOIN users u ON u.id = p.id
+    WHERE p.profile_kind = 'modelo' AND u.email LIKE '%@sway.demo' AND p.photo != ''
+      AND TRIM(COALESCE(p.rasca_status, '')) = ''
+      AND COALESCE(p.rasca_seeded, 0) = 0
+      AND COALESCE(u.suspended, 0) = 0
+    ORDER BY CASE WHEN p.city LIKE '%Bogot%' THEN 0 ELSE 1 END,
+      CASE p.model_type WHEN 'chica' THEN 0 WHEN 'trans' THEN 1 ELSE 2 END, p.id
+    LIMIT 4`).all() as { id: number; photo: string }[];
+  if (pending.length === 0) return;
+  const stamp = db().prepare(`UPDATE profiles SET rasca_status = 'approved', rasca_description = ?, rasca_price = ?,
+    rasca_safety_accepted = 1, rasca_knowledge_ok = 1, rasca_knowledge_score = 4,
+    rasca_applied_at = datetime('now'), rasca_reviewed_at = datetime('now'),
+    rasca_review_note = ?, rasca_seeded = 1 WHERE id = ? AND TRIM(COALESCE(rasca_status, '')) = ''`);
+  const media = db().prepare(`INSERT INTO rasca_media (profile_id, photos, video_mime, video, updated_at)
+    VALUES (?, ?, '', NULL, datetime('now'))
+    ON CONFLICT(profile_id) DO UPDATE SET photos = excluded.photos, updated_at = excluded.updated_at`);
+  pending.forEach((row, index) => {
+    const offer = RASCA_DEMO_OFFERS[index % RASCA_DEMO_OFFERS.length];
+    stamp.run(offer.description, offer.price, 'Aceptada de muestra para ver el servicio terminado.', row.id);
+    const photos = [row.photo, `https://picsum.photos/seed/scortsway-rasca-${row.id}/900/900`].filter(Boolean);
+    media.run(row.id, JSON.stringify(photos));
   });
 }
 
@@ -731,6 +782,25 @@ function migrate() {
   add('novia_por_un_dia', 'novia_por_un_dia INTEGER NOT NULL DEFAULT 0');
   add('novia_price', 'novia_price INTEGER NOT NULL DEFAULT 0');
   add('novia_description', "novia_description TEXT NOT NULL DEFAULT ''");
+  add('rasca_status', "rasca_status TEXT NOT NULL DEFAULT ''");
+  add('rasca_description', "rasca_description TEXT NOT NULL DEFAULT ''");
+  add('rasca_price', 'rasca_price INTEGER NOT NULL DEFAULT 0');
+  add('rasca_safety_accepted', 'rasca_safety_accepted INTEGER NOT NULL DEFAULT 0');
+  add('rasca_knowledge_ok', 'rasca_knowledge_ok INTEGER NOT NULL DEFAULT 0');
+  add('rasca_knowledge_score', 'rasca_knowledge_score INTEGER NOT NULL DEFAULT 0');
+  add('rasca_applied_at', "rasca_applied_at TEXT NOT NULL DEFAULT ''");
+  add('rasca_reviewed_at', "rasca_reviewed_at TEXT NOT NULL DEFAULT ''");
+  add('rasca_review_note', "rasca_review_note TEXT NOT NULL DEFAULT ''");
+  add('rasca_seeded', 'rasca_seeded INTEGER NOT NULL DEFAULT 0');
+  db().exec(`
+    CREATE TABLE IF NOT EXISTS rasca_media (
+      profile_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+      photos TEXT NOT NULL DEFAULT '[]',
+      video_mime TEXT NOT NULL DEFAULT '',
+      video BLOB,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
   add('user_level', "user_level TEXT NOT NULL DEFAULT 'registrado'");
   db().prepare(`UPDATE profiles SET profile_kind = 'modelo' WHERE profile_kind IS NULL OR profile_kind = ''`).run();
   db().prepare(`UPDATE profiles SET user_level = 'registrado' WHERE user_level IS NULL OR user_level = ''`).run();
@@ -2222,6 +2292,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     hasFanContent: hasFanPosts(row.id),
     sellsContent: isModel && sellsContent(row.id),
     ...noviaOfferFieldsOf(row, mine, isModel),
+    ...rascaOfferFieldsOf(row, mine, isModel),
     ...(mine ? (() => {
       const w = walletOf(row.id);
       return { tokenBalance: w.balance, earnedTokens: w.earnedTokens, earnedUsd: w.earnedUsd };
@@ -2460,6 +2531,33 @@ function noviaOfferFieldsOf(row: ProfileRow, mine: boolean, isModel: boolean) {
     noviaPorUnDia: ready,
     noviaPrice: mine || ready ? price : 0,
     noviaDescription: mine || ready ? description : '',
+  };
+}
+
+/** Servicio exclusivo: el público solo ve oferta aceptada. Pendiente o rechazada queda oculta. */
+function rascaOfferFieldsOf(row: ProfileRow, mine: boolean, isModel: boolean) {
+  if (!isModel) {
+    return mine
+      ? { rascaApproved: false, rascaPrice: 0, rascaDescription: '', rascaStatus: 'none' as const, rascaReviewNote: '' }
+      : { rascaApproved: false, rascaPrice: 0, rascaDescription: '' };
+  }
+  const status = parseRascaStatus(row.rasca_status);
+  const approved = rascaApproved(status);
+  const price = parseRascaPrice(row.rasca_price);
+  const description = parseRascaDescription(row.rasca_description);
+  if (mine) {
+    return {
+      rascaApproved: approved,
+      rascaPrice: price,
+      rascaDescription: description,
+      rascaStatus: status,
+      rascaReviewNote: String(row.rasca_review_note || ''),
+    };
+  }
+  return {
+    rascaApproved: approved,
+    rascaPrice: approved ? price : 0,
+    rascaDescription: approved ? description : '',
   };
 }
 
@@ -4061,6 +4159,150 @@ export function mountSway(app: Express) {
       ok: true,
       profile: limitedProfileView(publicProfile(rowById(id)!, me.id), false),
     });
+  });
+
+  const RASCA_PHOTO_MAX_CHARS = 2_800_000;
+  const RASCA_VIDEO_MAX_CHARS = Math.ceil((RASCA_VIDEO_MAX_MB * 1024 * 1024 * 4) / 3) + 64;
+
+  function parseRascaPhotos(value: unknown): string[] | null {
+    if (!Array.isArray(value)) return null;
+    const photos: string[] = [];
+    for (const item of value) {
+      const photo = String(item || '').trim();
+      if (!/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(photo)) return null;
+      if (photo.length < 8_000 || photo.length > RASCA_PHOTO_MAX_CHARS) return null;
+      photos.push(photo);
+    }
+    if (photos.length < RASCA_PHOTOS_MIN || photos.length > RASCA_PHOTOS_MAX) return null;
+    return photos;
+  }
+
+  function parseRascaVideo(value: unknown): { mime: string; data: Buffer } | null {
+    const video = String(value || '');
+    const match = /^data:(video\/(?:mp4|webm|quicktime));base64,/i.exec(video);
+    if (!match) return null;
+    if (video.length > RASCA_VIDEO_MAX_CHARS) return null;
+    const data = Buffer.from(video.slice(match[0].length), 'base64');
+    if (data.length < 1024) return null;
+    return { mime: match[1].toLowerCase(), data };
+  }
+
+  /** Solicitud de la creadora: fotos, vídeo, guía, prueba y descripción. Queda pendiente; no se autoaprueba. */
+  app.post('/api/sway/rasca/apply', auth, (req, res) => {
+    const me = viewer(req);
+    if (parseProfileKind(me.profile_kind) !== 'modelo') {
+      return res.status(403).json({ error: 'Solo los perfiles de modelo pueden solicitar este servicio.' });
+    }
+    const status = parseRascaStatus(me.rasca_status);
+    if (status === 'pending') return res.status(400).json({ error: 'Ya tienes una solicitud en revisión.' });
+    if (status === 'approved') return res.status(400).json({ error: 'Ya estás aceptada. Puedes editar la descripción y el precio.' });
+    const photos = parseRascaPhotos(req.body?.photos);
+    if (!photos) {
+      return res.status(400).json({ error: `Sube entre ${RASCA_PHOTOS_MIN} y ${RASCA_PHOTOS_MAX} fotos claras de manos y uñas.`, field: 'photos' });
+    }
+    const video = parseRascaVideo(req.body?.video);
+    if (!video) {
+      return res.status(400).json({ error: `Sube un vídeo corto de manos y uñas (MP4, WebM o MOV, máx. ${RASCA_VIDEO_MAX_MB} MB).`, field: 'video' });
+    }
+    if (req.body?.safetyAccepted !== true) {
+      return res.status(400).json({ error: 'Debes leer y aceptar la guía de seguridad.', field: 'safety' });
+    }
+    const graded = gradeRascaKnowledge(req.body?.answers);
+    if (!graded.ok) {
+      return res.status(400).json({ error: 'Responde correctamente todas las preguntas de la prueba.', field: 'answers' });
+    }
+    const description = parseRascaDescription(req.body?.description);
+    if (!rascaDescriptionReady(description)) {
+      return res.status(400).json({ error: `Escribe una descripción del servicio (mín. ${RASCA_DESC_MIN} caracteres).`, field: 'description' });
+    }
+    const price = parseRascaPrice(req.body?.price);
+    const stamp = new Date().toISOString();
+    withTx(db(), () => {
+      db().prepare(`UPDATE profiles SET rasca_status = 'pending', rasca_description = ?, rasca_price = ?,
+        rasca_safety_accepted = 1, rasca_knowledge_ok = 1, rasca_knowledge_score = ?,
+        rasca_applied_at = ?, rasca_reviewed_at = '', rasca_review_note = ? WHERE id = ?`).run(
+        description, price, graded.score, stamp, 'Solicitud en revisión. El servicio permanece oculto hasta ser aceptado.', me.id
+      );
+      db().prepare(`INSERT INTO rasca_media (profile_id, photos, video_mime, video, updated_at) VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(profile_id) DO UPDATE SET photos = excluded.photos, video_mime = excluded.video_mime, video = excluded.video, updated_at = excluded.updated_at`
+      ).run(me.id, JSON.stringify(photos), video.mime, video.data, stamp);
+    });
+    res.json({ ok: true, status: 'pending', profile: publicProfile(rowById(me.id)!, me.id) });
+  });
+
+  /** Tras la aceptación: la creadora edita descripción y precio. */
+  app.post('/api/sway/rasca/offer', auth, (req, res) => {
+    const me = viewer(req);
+    if (parseProfileKind(me.profile_kind) !== 'modelo') {
+      return res.status(403).json({ error: 'Solo para perfiles de modelo.' });
+    }
+    if (!rascaApproved(me.rasca_status)) {
+      return res.status(400).json({ error: 'Solo puedes editar la oferta cuando el servicio está aceptado.' });
+    }
+    const description = parseRascaDescription(req.body?.description);
+    if (!rascaDescriptionReady(description)) {
+      return res.status(400).json({ error: `Escribe una descripción del servicio (mín. ${RASCA_DESC_MIN} caracteres).`, field: 'description' });
+    }
+    const price = parseRascaPrice(req.body?.price);
+    db().prepare('UPDATE profiles SET rasca_description = ?, rasca_price = ? WHERE id = ?').run(description, price, me.id);
+    res.json({ ok: true, profile: publicProfile(rowById(me.id)!, me.id) });
+  });
+
+  app.get('/api/sway/rasca/queue', auth, superMode, (_req, res) => {
+    const rows = db().prepare(
+      `SELECT p.id, p.alias, p.photo AS profilePhoto, p.rasca_description AS description, p.rasca_price AS price,
+              p.rasca_applied_at AS appliedAt, m.photos, m.video_mime AS videoMime, m.video
+       FROM profiles p LEFT JOIN rasca_media m ON m.profile_id = p.id
+       WHERE p.rasca_status = 'pending' ORDER BY p.rasca_applied_at ASC LIMIT 40`
+    ).all() as {
+      id: number; alias: string; profilePhoto: string; description: string; price: number; appliedAt: string;
+      photos: string | null; videoMime: string | null; video: Uint8Array | null;
+    }[];
+    res.json({
+      requests: rows.map((row) => {
+        let photos: string[] = [];
+        try {
+          const parsed = JSON.parse(row.photos || '[]');
+          photos = Array.isArray(parsed) ? parsed.map((item) => String(item)) : [];
+        } catch {
+          photos = [];
+        }
+        const video = row.video && row.videoMime
+          ? `data:${row.videoMime};base64,${Buffer.from(row.video).toString('base64')}`
+          : '';
+        return {
+          id: row.id,
+          alias: row.alias,
+          profilePhoto: row.profilePhoto,
+          description: parseRascaDescription(row.description),
+          price: parseRascaPrice(row.price),
+          photos,
+          video,
+          appliedAt: row.appliedAt,
+        };
+      }),
+    });
+  });
+
+  app.post('/api/sway/rasca/review/:id', auth, superMode, (req, res) => {
+    const id = Number(req.params.id);
+    const row = rowById(id);
+    if (!row || parseProfileKind(row.profile_kind) !== 'modelo') return res.status(404).json({ error: 'Solicitud no encontrada.' });
+    if (parseRascaStatus(row.rasca_status) !== 'pending') {
+      return res.status(400).json({ error: 'Esta solicitud ya no está pendiente.' });
+    }
+    const decision = String(req.body?.decision || '').trim();
+    if (decision !== 'approved' && decision !== 'rejected') {
+      return res.status(400).json({ error: 'Decide approved o rejected.' });
+    }
+    const note = String(req.body?.note || '').trim()
+      || (decision === 'approved'
+        ? 'Aceptada: fotos, vídeo, guía y prueba revisados.'
+        : 'No aceptada. Revisa higiene, claridad de fotos y vídeo, y vuelve a enviar.');
+    db().prepare(
+      `UPDATE profiles SET rasca_status = ?, rasca_review_note = ?, rasca_reviewed_at = datetime('now') WHERE id = ?`
+    ).run(decision, note, id);
+    res.json({ ok: true, status: decision, profile: publicProfile(rowById(id)!, viewer(req).id) });
   });
 
   app.patch('/api/sway/profiles/:id', auth, superMode, (req, res) => {
