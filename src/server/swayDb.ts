@@ -120,6 +120,11 @@ interface ProfileRow {
   intro_video_at?: string;
   geo_lat?: number | null;
   geo_lng?: number | null;
+  official_account?: number;
+  content_offer?: string;
+  company_pref?: string;
+  onboarding_test?: string;
+  rasca_interest?: number;
 }
 
 /** Soft onboarding: one quick profile peek on Explore, then complete-profile gate. */
@@ -404,6 +409,7 @@ function db() {
   seedNoviaDemo();
   seedRascaDemo();
   seedEducation();
+  seedOfficialAccount();
   return database;
 }
 
@@ -878,6 +884,11 @@ function migrate() {
   add('intro_video_at', "intro_video_at TEXT NOT NULL DEFAULT ''");
   add('geo_lat', 'geo_lat REAL');
   add('geo_lng', 'geo_lng REAL');
+  add('official_account', 'official_account INTEGER NOT NULL DEFAULT 0');
+  add('content_offer', "content_offer TEXT NOT NULL DEFAULT ''");
+  add('company_pref', "company_pref TEXT NOT NULL DEFAULT ''");
+  add('onboarding_test', "onboarding_test TEXT NOT NULL DEFAULT ''");
+  add('rasca_interest', 'rasca_interest INTEGER NOT NULL DEFAULT 0');
   // «Busca plan» se retiró: se limpian los avisos que quedaran guardados.
   db().prepare(`UPDATE profiles SET plan_seeking = '', plan_until = '' WHERE plan_seeking != ''`).run();
   topUpDemoTags();
@@ -1694,6 +1705,59 @@ function furnish() {
   seedDistriSexAccounts();
 }
 
+/** Cuenta oficial: existe tras cada wipe de Render y deja al menos un post en Importante. */
+function seedOfficialAccount() {
+  let id = (db().prepare('SELECT id FROM users WHERE email = ?').get(OFFICIAL_EMAIL) as { id: number } | undefined)?.id;
+  if (!id) {
+    id = insertUser(OFFICIAL_EMAIL, hashPassword(randomBytes(18).toString('hex')), 0, {
+      alias: 'Scortsway',
+      role: 'solo_female',
+      profile_type: 'mujer',
+      city: 'Bogotá',
+      age_min: 18,
+      age_max: 70,
+      seeks: '[]',
+      seek_genders: '[]',
+      visible_to: '[]',
+      seek_age_min: 18,
+      seek_age_max: 70,
+      prefs_done: 1,
+      styles: '[]',
+      bio: 'Cuenta oficial de Scortsway. Avisos, novedades y guías para la comunidad.',
+      photo: '/brand/sexosfera-mark.png',
+      affinity: 0,
+      axes: '[]',
+      bond: 'social',
+      limits: '[]',
+      interests: '[]',
+      taste_version: 2,
+      verified_app: 1,
+      verified_users: 0,
+      active: 1,
+      adaptive_answers: '',
+      style_phrases: '[]',
+      preview_profile_seen: 1,
+      preview_used: 1,
+      preview_profile_id: 0,
+      preview_ids: '[]',
+      adaptive_done: 1,
+      plan_seeking: '',
+      plan_until: '',
+    });
+  }
+  db().prepare(`UPDATE profiles SET official_account = 1, profile_kind = 'modelo', user_level = 'registrado', alias = 'Scortsway',
+    bio = CASE WHEN TRIM(bio) = '' THEN 'Cuenta oficial de Scortsway. Avisos, novedades y guías para la comunidad.' ELSE bio END,
+    photo = CASE WHEN TRIM(photo) = '' THEN '/brand/sexosfera-mark.png' ELSE photo END,
+    verified_app = 1, active = 1, prefs_done = 1, adaptive_done = 1 WHERE id = ?`).run(id);
+  const posts = db().prepare('SELECT COUNT(*) AS n FROM posts WHERE author_id = ?').get(id) as { n: number };
+  if (posts.n === 0) {
+    db().prepare(
+      `INSERT INTO posts (author_id, body, media_url, media_kind, media, visibility, pinned, album, price_tokens, created_at)
+       VALUES (?, ?, '', '', '[]', 'public', 1, 0, 0, datetime('now'))`
+    ).run(id, OFFICIAL_POST_BODY);
+  }
+}
+
 function seedDistriSexAccounts() {
   const idOf = (email: string) =>
     (db().prepare('SELECT id FROM users WHERE email = ?').get(email) as { id: number } | undefined)?.id ?? null;
@@ -2272,6 +2336,10 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     autoReply: mine ? String(row.auto_reply || '') : '',
     hasAutoReply: isModel && Boolean(String(row.auto_reply || '').trim()),
     wantTypes: mine ? parseWantTypes(row.want_types) : [],
+    companyPref: mine ? String(row.company_pref || '') : '',
+    contentOffer: mine ? String(row.content_offer || '') : '',
+    officialAccount: Boolean(row.official_account),
+    rascaInterest: mine ? Boolean(row.rasca_interest) : false,
     isFan: mine ? false : activeFanMembership(viewerId, row.id).active,
     fanExpiresAt: mine ? null : activeFanMembership(viewerId, row.id).expiresAt,
     hasFanContent: hasFanPosts(row.id),
@@ -2412,6 +2480,41 @@ function memberBadgeOf(row: ProfileRow | undefined | null): MemberBadge | null {
 /** Usuario fantasma: ve lo público y usa «Pedir información». El resto pide cuenta. */
 function isGhost(row: Pick<ProfileRow, 'user_level' | 'profile_kind'> | undefined | null) {
   return userLevelOf(row) === 'fantasma';
+}
+
+function isOfficial(row: Pick<ProfileRow, 'official_account'> | undefined | null) {
+  return Boolean(row?.official_account);
+}
+
+const OFFICIAL_EMAIL = 'oficial@scortsway.local';
+const OFFICIAL_POST_BODY = 'Bienvenida a Scortsway. Completa tu perfil para aparecer mejor y recibir más contactos.';
+
+function parseContentOffer(value: unknown): '' | 'si' | 'no' | 'luego' {
+  const raw = String(value || '').trim().toLowerCase();
+  return raw === 'si' || raw === 'no' || raw === 'luego' ? raw : '';
+}
+
+function parseCompanyPref(value: unknown): string {
+  const raw = String(value || '').trim().toLowerCase();
+  return ['encuentro', 'cenas', 'conversacion', 'contenido', 'flexible'].includes(raw) ? raw : '';
+}
+
+function companyPrefScore(viewer: ProfileRow, author: ProfileRow): number {
+  const pref = parseCompanyPref(viewer.company_pref);
+  if (!pref || pref === 'flexible') return 0;
+  const services = [...parseServices(author.services), ...parseServices(author.services_extra)];
+  if (pref === 'encuentro') return services.some((item) => item === 'Encuentro completo' || item === 'Encuentro suave') ? 2 : 0;
+  if (pref === 'cenas') return services.includes('Cenas y eventos') ? 2 : 0;
+  if (pref === 'conversacion') return isSoloConversar(author.solo_conversar, author.services) || services.includes('Acompañamiento') ? 2 : 0;
+  if (pref === 'contenido') return String(author.content_offer || '') === 'si' || sellsContent(author.id) ? 2 : 0;
+  return 0;
+}
+
+function agePrefScore(viewer: ProfileRow, author: ProfileRow): number {
+  const min = viewer.seek_age_min || 0;
+  const max = viewer.seek_age_max || 0;
+  if (min <= 0 || max <= 0) return 0;
+  return author.age_max >= min && author.age_min <= max ? 1 : 0;
 }
 
 const GHOST_BLOCKED = 'Crea tu cuenta para continuar. El registro es rápido y puedes seguir explorando cuando quieras.';
@@ -2906,6 +3009,10 @@ export function mountSway(app: Express) {
         plan_until: ''
       });
       db().prepare(`UPDATE profiles SET profile_kind = 'cliente', services = '[]', user_level = 'fantasma' WHERE id = ?`).run(id);
+      const wantTypes = parseWantTypes(req.body?.wantTypes);
+      if (wantTypes.length > 0) {
+        db().prepare('UPDATE profiles SET want_types = ? WHERE id = ?').run(JSON.stringify(wantTypes), id);
+      }
       const row = rowById(id)!;
       res.json({ token: sign(id, row.token_version), profile: publicProfile(row, id), canSuper: false });
     } catch {
@@ -2971,6 +3078,18 @@ export function mountSway(app: Express) {
           plan_until: ''
         });
         db().prepare(`UPDATE profiles SET profile_kind = 'cliente', services = '[]', user_level = 'registrado' WHERE id = ?`).run(id);
+        const wantTypes = parseWantTypes(body.wantTypes);
+        const seekAgeMin = Math.max(18, Math.min(70, Number(body.seekAgeMin) || 18));
+        const seekAgeMax = Math.max(seekAgeMin, Math.min(70, Number(body.seekAgeMax) || 70));
+        const companyPref = parseCompanyPref(body.companyPref);
+        db().prepare('UPDATE profiles SET want_types = ?, seek_age_min = ?, seek_age_max = ?, company_pref = ?, prefs_done = 1, onboarding_test = ? WHERE id = ?').run(
+          JSON.stringify(wantTypes),
+          seekAgeMin,
+          seekAgeMax,
+          companyPref,
+          JSON.stringify({ wantTypes, seekAgeMin, seekAgeMax, companyPref }),
+          id
+        );
         const row = rowById(id)!;
         logSecurityEvent(id, 'signup', req);
         return res.json({ token: sign(id, row.token_version), profile: publicProfile(row, id), canSuper: false });
@@ -2983,11 +3102,12 @@ export function mountSway(app: Express) {
     if (!PROFILE_TYPES.includes(type as (typeof PROFILE_TYPES)[number])) {
       return res.status(400).json({ error: 'Elige qué eres antes de crear la cuenta.' });
     }
+    const onboarding = Boolean(body.onboarding);
     const COUPLE_COMPOSITIONS = ['hombre_mujer', 'dos_mujeres', 'dos_hombres'] as const;
     const coupleCompositionRaw = String(body.coupleComposition || '').trim().toLowerCase();
     const coupleComposition = COUPLE_COMPOSITIONS.includes(coupleCompositionRaw as (typeof COUPLE_COMPOSITIONS)[number])
       ? coupleCompositionRaw
-      : '';
+      : (onboarding && type === 'pareja' ? 'hombre_mujer' : '');
     if (type === 'pareja' && !coupleComposition) {
       return res.status(400).json({ error: 'Elige la composición de la pareja.', field: 'coupleComposition' });
     }
@@ -3014,6 +3134,11 @@ export function mountSway(app: Express) {
       '40-44': { min: 40, max: 44 },
       '45-49': { min: 45, max: 49 },
       '50+': { min: 50, max: 70 },
+      '18-21': { min: 18, max: 21 },
+      '22-25': { min: 22, max: 25 },
+      '26-30': { min: 26, max: 30 },
+      '31-35': { min: 31, max: 35 },
+      '36+': { min: 36, max: 70 },
       // Legacy ranges kept for compatibility.
       '25-34': { min: 25, max: 34 },
       '35-44': { min: 35, max: 44 },
@@ -3037,10 +3162,12 @@ export function mountSway(app: Express) {
     if (!city || !department) return res.status(400).json({ error: 'Elige dónde estás.', field: 'place' });
     const questions = questionsFor(type as ProfilePick);
     const rawAnswers = Array.isArray(body.answers) ? body.answers.map((item: unknown) => Number(item)) : [];
-    if (rawAnswers.length !== questions.length || rawAnswers.some((item: number) => !Number.isInteger(item) || item < 0 || item > 3)) {
+    if (!onboarding && (rawAnswers.length !== questions.length || rawAnswers.some((item: number) => !Number.isInteger(item) || item < 0 || item > 3))) {
       return res.status(400).json({ error: 'Completa las preguntas de afinidad antes de crear la cuenta.' });
     }
-    const taste = tasteFromAnswers(type as ProfilePick, rawAnswers);
+    const taste = onboarding
+      ? tasteFromAnswers(type as ProfilePick, questions.map(() => 0))
+      : tasteFromAnswers(type as ProfilePick, rawAnswers);
     const alias = nick;
     const placeLabel = `${city} – ${department}`;
     const noviaPorUnDia = parseNoviaEnabled(body.noviaPorUnDia);
@@ -3049,6 +3176,10 @@ export function mountSway(app: Express) {
     if (noviaPorUnDia && !noviaOfferReady(true, noviaPrice, noviaDescription)) {
       if (noviaPrice <= 0) return res.status(400).json({ error: 'Para activar Novia por un día indica el precio.', field: 'noviaPrice' });
       return res.status(400).json({ error: `Para activar Novia por un día escribe qué incluye (mín. ${NOVIA_DESC_MIN} caracteres, máx. ${NOVIA_DESC_MAX}).`, field: 'noviaDescription' });
+    }
+    const soloConversarWanted = isSoloConversar(body.soloConversar, body.services);
+    if (onboarding && !soloConversarWanted && normalizeModelServices(body.services).length === 0) {
+      return res.status(400).json({ error: 'Elige al menos un servicio principal.', field: 'services' });
     }
     try {
       const id = insertUser(email.email!, hashPassword(password), 0, {
@@ -3063,7 +3194,7 @@ export function mountSway(app: Express) {
         visible_to: '[]',
         seek_age_min: 0,
         seek_age_max: 0,
-        prefs_done: 0,
+        prefs_done: onboarding ? 1 : 0,
         styles: JSON.stringify(taste.styles),
         bio: `En ${placeLabel}.`,
         photo: '',
@@ -3122,11 +3253,30 @@ export function mountSway(app: Express) {
         noviaDescription,
         id
       );
-      const save = db().prepare(`INSERT INTO affinity_answers (user_id, block, q_index, question_id, option_index, option_label)
-        VALUES (?, ?, ?, ?, ?, ?)`);
-      questions.forEach((question, index) => {
-        save.run(id, QUIZ_BLOCK, index, question.id, rawAnswers[index], question.options[rawAnswers[index]]);
-      });
+      const contentOffer = parseContentOffer(body.contentOffer);
+      const rascaInterest = Boolean(body.rascaInterest) && !soloConversar;
+      db().prepare('UPDATE profiles SET content_offer = ?, rasca_interest = ?, onboarding_test = ?, model_type = ? WHERE id = ?').run(
+        contentOffer,
+        rascaInterest ? 1 : 0,
+        JSON.stringify({
+          ageBand: ageBandLabel,
+          services,
+          soloConversar,
+          places: parseServicePlaces(body.places),
+          noviaPorUnDia,
+          rascaInterest,
+          contentOffer,
+        }),
+        parseModelType(body.modelType, type),
+        id
+      );
+      if (!onboarding) {
+        const save = db().prepare(`INSERT INTO affinity_answers (user_id, block, q_index, question_id, option_index, option_label)
+          VALUES (?, ?, ?, ?, ?, ?)`);
+        questions.forEach((question, index) => {
+          save.run(id, QUIZ_BLOCK, index, question.id, rawAnswers[index], question.options[rawAnswers[index]]);
+        });
+      }
       const row = rowById(id)!;
       logSecurityEvent(id, 'signup', req);
       res.json({ token: sign(id, row.token_version), profile: publicProfile(row, id), canSuper: false });
@@ -3249,6 +3399,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/prefs', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     const body = req.body || {};
     const raw = Array.isArray(body.seekGenders) ? body.seekGenders.map(String) : [];
     const seekGenders = SEEK_GENDERS.filter((item) => raw.includes(item));
@@ -3286,6 +3437,7 @@ export function mountSway(app: Express) {
   /** «Qué quiero ver»: tipos de modelo que el visitante quiere en Inicio (feed y carrusel). */
   app.post('/api/sway/preferences', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     const wantTypes = parseWantTypes(req.body?.wantTypes);
     if (wantTypes.length === 0) {
       return res.status(400).json({ error: 'Elige al menos una opción.', field: 'wantTypes' });
@@ -3473,6 +3625,7 @@ export function mountSway(app: Express) {
     const people = rows
       .filter((row) => {
         if (blockedSet.has(row.id)) return false;
+        if (isOfficial(row)) return false;
         const rowKind = parseProfileKind(row.profile_kind);
         if (forceModelo && kindFilter !== 'all' && rowKind !== kindFilter) return false;
         if (near) {
@@ -3521,6 +3674,12 @@ export function mountSway(app: Express) {
           if (featured) return featured;
           const statusDiff = exploreStatusRank(b) - exploreStatusRank(a);
           if (statusDiff) return statusDiff;
+          const aRow = rowById(a.id);
+          const bRow = rowById(b.id);
+          if (aRow && bRow) {
+            const pref = (companyPrefScore(me, bRow) + agePrefScore(me, bRow)) - (companyPrefScore(me, aRow) + agePrefScore(me, aRow));
+            if (pref) return pref;
+          }
           const aCity = sameCity(a.city, me.city) ? 1 : 0;
           const bCity = sameCity(b.city, me.city) ? 1 : 0;
           if (aCity !== bCity) return bCity - aCity;
@@ -3545,16 +3704,19 @@ export function mountSway(app: Express) {
     if (row.id !== me.id && isBlockedEitherWay(me.id, row.id)) {
       return res.status(404).json({ error: 'Este perfil no está disponible.' });
     }
-    const mine = row.id === me.id;
-    const profile = limitedProfileView(publicProfile(row, me.id), mine);
+    const asUser = String(req.query.asUser || '') === '1' && row.id === me.id;
+    const mine = row.id === me.id && !asUser;
+    // asUser=1: la creadora ve su ficha como un usuario registrado, sin privilegios de dueña.
+    const viewAsId = asUser ? 0 : me.id;
+    const profile = limitedProfileView(publicProfile(row, asUser ? 0 : me.id), mine);
     // Modelo: posts según la visibilidad de cada uno. Cliente: sin posts públicos.
-    const posts = mine || parseProfileKind(row.profile_kind) === 'modelo' ? postsOf(row.id, me.id) : [];
+    const posts = mine || parseProfileKind(row.profile_kind) === 'modelo' || isOfficial(row) ? postsOf(row.id, viewAsId) : [];
     res.json({
       profile,
       posts,
-      liked: likedBy(row.id, me.id),
-      saved: savedBy(row.id, me.id),
-      chatOpen: mine || (!isGhost(me) && canWrite(me, row)),
+      liked: asUser ? [] : likedBy(row.id, me.id),
+      saved: asUser ? [] : savedBy(row.id, me.id),
+      chatOpen: mine || asUser || (!isGhost(me) && canWrite(me, row)),
       viewer: publicProfile(me, me.id),
     });
   });
@@ -3917,6 +4079,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/account/nick', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     const nick = String(req.body?.nick || req.body?.alias || '').trim();
     const shape = validateNick(nick);
     if (!shape.ok) return res.status(400).json({ error: shape.message || 'Revisa el nick.', field: 'nick' });
@@ -3932,6 +4095,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/account/email', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     const password = String(req.body?.password || '');
     const user = db().prepare('SELECT password_hash FROM users WHERE id = ?').get(me.id) as { password_hash: string } | undefined;
     if (!user || !checkPassword(password, user.password_hash)) {
@@ -3951,6 +4115,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/account/city', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     const city = String(req.body?.city || '').trim();
     const department = String(req.body?.department || '').trim();
     if (!city || !department) {
@@ -3963,6 +4128,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/account/password', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     const currentPassword = String(req.body?.currentPassword || req.body?.password || '');
     const nextPassword = String(req.body?.newPassword || '');
     const user = db().prepare('SELECT password_hash FROM users WHERE id = ?').get(me.id) as { password_hash: string } | undefined;
@@ -4439,6 +4605,7 @@ export function mountSway(app: Express) {
     const blockedIds = blockedIdsBothWays(me.id);
     const wanted = wantedTypesOf(me);
     const featuredAuthor = new Map<number, boolean>();
+    const officialTab = tab === 'importante';
     // Feed is public model posts only: no Solo Fans / exclusive / private here.
     const visible = rows.filter((post) => {
       if (hiddenIds.has(post.id)) return false;
@@ -4446,10 +4613,13 @@ export function mountSway(app: Express) {
       if ((post.visibility || 'public') !== 'public') return false;
       const author = rowById(post.author_id);
       if (!author || author.suspended) return false;
+      if (officialTab) return isOfficial(author);
+      const official = isOfficial(author);
       const authorIsModel = parseProfileKind(author.profile_kind) === 'modelo';
-      // Clientes solo aparecen con posts pagados en "Para ti".
-      if (!authorIsModel && (followingTab || tab === 'top')) return false;
-      featuredAuthor.set(author.id, Boolean(author.featured));
+      // Clientes solo aparecen con posts pagados en "Para ti". La cuenta oficial siempre entra al Inicio.
+      if (!official && !authorIsModel && (followingTab || tab === 'top')) return false;
+      featuredAuthor.set(author.id, Boolean(author.featured) || official);
+      if (official) return true;
       if (post.author_id === me.id) return !followingTab;
       // «Qué quiero ver»: solo modelos de los tipos elegidos. Los posts de usuarios no tienen tipo y siguen en Para ti.
       if (authorIsModel && !matchesWantedType(author, wanted)) return false;
@@ -4464,6 +4634,19 @@ export function mountSway(app: Express) {
         || (score.get(b.id) || 0) - (score.get(a.id) || 0)
         || String(b.created_at).localeCompare(String(a.created_at))
       );
+    } else if (!officialTab) {
+      visible.sort((a, b) => {
+        const aAuthor = rowById(a.author_id);
+        const bAuthor = rowById(b.author_id);
+        const officialDiff = Number(isOfficial(bAuthor)) - Number(isOfficial(aAuthor));
+        if (officialDiff) return officialDiff;
+        if (aAuthor && bAuthor) {
+          const pref = (companyPrefScore(me, bAuthor) + agePrefScore(me, bAuthor) + Number(matchesWantedType(bAuthor, wanted)))
+            - (companyPrefScore(me, aAuthor) + agePrefScore(me, aAuthor) + Number(matchesWantedType(aAuthor, wanted)));
+          if (pref) return pref;
+        }
+        return String(b.created_at).localeCompare(String(a.created_at));
+      });
     }
     res.json({ posts: visible.slice(0, 200).map((post) => postCard(post, me.id)), canHost });
   });
@@ -4640,7 +4823,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/posts', auth, (req, res) => {
     const me = viewer(req);
-    if (parseProfileKind(me.profile_kind) !== 'modelo') {
+    if (parseProfileKind(me.profile_kind) !== 'modelo' && !isOfficial(me)) {
       return res.status(403).json({ error: 'Solo las modelos y creadoras pueden publicar.', field: 'kind' });
     }
     const rl = checkRateLimit('post', String(me.id), 12, 10 * 60 * 1000);
@@ -5167,6 +5350,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/posts/:id/hide', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     const id = Number(req.params.id);
     const post = db().prepare('SELECT id, author_id FROM posts WHERE id = ?').get(id) as { id: number; author_id: number } | undefined;
     if (!post) return res.status(404).json({ error: 'Ese post no está.' });
@@ -5179,6 +5363,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/posts/:id/report', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     const id = Number(req.params.id);
     const post = db().prepare('SELECT id, author_id FROM posts WHERE id = ?').get(id) as { id: number; author_id: number } | undefined;
     if (!post) return res.status(404).json({ error: 'Ese post no está.' });
@@ -5214,6 +5399,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/block/:id', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     const id = Number(req.params.id);
     if (!Number.isFinite(id) || id === me.id) return res.status(400).json({ error: 'No válido.' });
     if (!rowById(id)) return res.status(404).json({ error: 'No está en la sala.' });
@@ -5232,6 +5418,7 @@ export function mountSway(app: Express) {
 
   app.get('/api/sway/security/blocked', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     const rows = db().prepare(`
       SELECT p.id, p.alias, p.photo, b.created_at AS createdAt
       FROM blocks b JOIN profiles p ON p.id = b.blocked_id
@@ -5243,6 +5430,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/security/unblock/:id', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     const id = Number(req.params.id);
     if (!Number.isFinite(id) || id === me.id) return res.status(400).json({ error: 'No válido.' });
     db().prepare('DELETE FROM blocks WHERE blocker_id = ? AND blocked_id = ?').run(me.id, id);
@@ -5252,6 +5440,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/security/logout-all', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     db().prepare('UPDATE users SET token_version = token_version + 1 WHERE id = ?').run(me.id);
     const nextTv = (db().prepare('SELECT token_version FROM users WHERE id = ?').get(me.id) as { token_version: number }).token_version;
     logSecurityEvent(me.id, 'session_revoke', req);
@@ -5260,6 +5449,7 @@ export function mountSway(app: Express) {
 
   app.get('/api/sway/security/activity', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     const rows = db().prepare(
       'SELECT id, event, detail, created_at AS createdAt FROM security_audit_logs WHERE user_id = ? ORDER BY id DESC LIMIT 15'
     ).all(me.id) as { id: number; event: string; detail: string; createdAt: string }[];
@@ -5274,6 +5464,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/users/:id/report', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     const rl = checkRateLimit('report', String(me.id), 10, 60 * 60_000);
     if (!rl.allowed) return res.status(429).json({ error: 'Has enviado varios reportes recientemente. Espera un momento.' });
     const id = Number(req.params.id);
@@ -5291,6 +5482,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/chat/:id/mute', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     const id = Number(req.params.id);
     if (!Number.isFinite(id) || id === me.id) return res.status(400).json({ error: 'No válido.' });
     if (!rowById(id)) return res.status(404).json({ error: 'No está en la sala.' });
@@ -5307,6 +5499,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/chat/:id/report', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     const id = Number(req.params.id);
     if (!Number.isFinite(id) || id === me.id) return res.status(400).json({ error: 'No válido.' });
     if (!rowById(id)) return res.status(404).json({ error: 'No está en la sala.' });
@@ -5319,6 +5512,7 @@ export function mountSway(app: Express) {
 
   app.delete('/api/sway/chat/:id', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     const id = Number(req.params.id);
     if (!Number.isFinite(id) || id === me.id) return res.status(400).json({ error: 'No válido.' });
     db().prepare(
@@ -5330,6 +5524,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/chat/:id/pin', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     const id = Number(req.params.id);
     if (!Number.isFinite(id) || id === me.id) return res.status(400).json({ error: 'No válido.' });
     if (!rowById(id)) return res.status(404).json({ error: 'No está en la sala.' });
@@ -5850,6 +6045,33 @@ export function mountSway(app: Express) {
       });
     }
 
+    // Avisos oficiales: un aviso estable por post, solo para creadoras y usuarios registrados.
+    if (!isGhost(me) && !isOfficial(me)) {
+      const officialPosts = db().prepare(`SELECT posts.id, posts.body, posts.created_at AS at, profiles.id AS fromId, profiles.alias, profiles.photo
+        FROM posts JOIN profiles ON profiles.id = posts.author_id
+        WHERE COALESCE(profiles.official_account, 0) = 1 AND COALESCE(posts.visibility, 'public') = 'public'
+        ORDER BY posts.id DESC LIMIT 12`).all() as { id: number; body: string; at: string; fromId: number; alias: string; photo: string }[];
+      for (const post of officialPosts) {
+        push({
+          id: `official-${post.id}`,
+          kind: 'official',
+          category: 'system',
+          fromId: post.fromId,
+          alias: post.alias || 'Scortsway',
+          photo: post.photo,
+          lead: 'Scortsway',
+          text: 'publicó un aviso importante',
+          detail: short(post.body, 90),
+          at: post.at,
+          affinity: null,
+          actors: [],
+          count: 1,
+          target: { type: 'post', id: post.id },
+          action: '',
+        });
+      }
+    }
+
     // Sistema: bienvenida y sugerencias por afinidad.
     const account = db().prepare('SELECT created_at AS at FROM users WHERE id = ?').get(me.id) as { at: string } | undefined;
     const joinedMs = Date.parse(noticeIso(account?.at));
@@ -5936,6 +6158,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/notices/mute/:id', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     const id = Number(req.params.id);
     if (!Number.isFinite(id) || id === me.id) return res.status(400).json({ error: 'No válido.' });
     if (!rowById(id)) return res.status(404).json({ error: 'No está en la sala.' });
@@ -6036,7 +6259,7 @@ export function mountSway(app: Express) {
     const wanted = wantedTypesOf(me);
     // Carrusel: Destacadas (visibilidad pagada) y modelos activas, solo de los tipos de «Qué quiero ver». Sin afinidad.
     const listed = rows
-      .filter((row) => !blockedSet.has(row.id) && parseProfileKind(row.profile_kind) === 'modelo' && matchesWantedType(row, wanted))
+      .filter((row) => !blockedSet.has(row.id) && !isOfficial(row) && parseProfileKind(row.profile_kind) === 'modelo' && matchesWantedType(row, wanted))
       .map((row) => publicProfile(row, me.id));
     const featured = listed.filter((person) => person.featured).sort((a, b) => b.id - a.id).slice(0, 8);
     const active = listed
@@ -6423,7 +6646,7 @@ function postCard(post: PostRow, viewerId: number) {
       alias: author.alias,
       photo: author.photo,
       city: author.city || '',
-      affinity: author.id === viewerId ? null : readAffinity(tasteOf(viewerRow!), tasteOf(author)).score,
+      affinity: author.id === viewerId || !viewerRow ? null : readAffinity(tasteOf(viewerRow), tasteOf(author)).score,
       verifiedApp: Boolean(author.verified_app),
       verifiedUsers: Boolean(author.verified_users) || voices.n > 0,
       communityCount: voices.n,

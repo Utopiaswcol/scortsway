@@ -76,6 +76,12 @@ export interface SwayPerson {
   autoReply?: string;
   /** Owner-only «Qué quiero ver». Empty = not chosen yet (shows everything). */
   wantTypes?: SwayModelType[];
+  /** Owner-only: tipo de compañía elegido en el registro. */
+  companyPref?: string;
+  /** Owner-only: si ofrece fotos/videos (si / no / luego). */
+  contentOffer?: string;
+  officialAccount?: boolean;
+  rascaInterest?: boolean;
   profileType: SwayProfileType;
   coupleComposition?: SwayCoupleComposition;
   quizDone: boolean;
@@ -464,6 +470,10 @@ async function call<T>(path: string, options: RequestInit = {}, mode?: 'user' | 
     window.location.reload();
   }
   if (!response.ok) {
+    if (data.field === 'ghost' && typeof window !== 'undefined') {
+      const paid = String(data.error || '').includes('propinas');
+      window.dispatchEvent(new CustomEvent('sway:need-account', { detail: { kind: paid ? 'paid' : 'account' } }));
+    }
     const error = new Error(data.error || 'No se pudo completar.') as Error & { field?: string };
     error.field = data.field;
     throw error;
@@ -548,8 +558,8 @@ export const swayApi = {
   purchases: () => call<{ purchases: SwayPurchase[] }>('/api/sway/purchases'),
   infoRequest: (id: number) =>
     call<{ ok: boolean; already: boolean; reply: string }>(`/api/sway/info-request/${id}`, { method: 'POST', body: '{}' }),
-  guest: () =>
-    call<{ token: string; profile: SwayPerson; canSuper: boolean }>('/api/sway/guest', { method: 'POST', body: '{}' }),
+  guest: (body?: { wantTypes?: string[] }) =>
+    call<{ token: string; profile: SwayPerson; canSuper: boolean }>('/api/sway/guest', { method: 'POST', body: JSON.stringify(body || {}) }),
   chooseAccess: (as: 'creador' | 'usuario' | 'super', level?: 'fantasma' | 'registrado' | 'caballero') =>
     call<{ profile: SwayPerson; mode: 'user' | 'super'; access: string }>('/api/sway/access', { method: 'POST', body: JSON.stringify({ as, level }) }),
   setPlan: (mode: '' | 'hoy' | 'semana') =>
@@ -648,7 +658,7 @@ export const swayApi = {
     }
     return call<{ people: SwayPerson[] }>(`/api/sway/people?${params}`, {}, mode);
   },
-  profile: (id: number) => call<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; saved: SwayPost[]; chatOpen: boolean; viewer?: SwayPerson }>(`/api/sway/profiles/${id}`),
+  profile: (id: number, asUser = false) => call<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; saved: SwayPost[]; chatOpen: boolean; viewer?: SwayPerson }>(`/api/sway/profiles/${id}${asUser ? '?asUser=1' : ''}`),
   profileEvents: (id: number) =>
     call<{ events: SwayEvent[]; mine: boolean }>(`/api/sway/profiles/${id}/events`),
   updateEvent: (

@@ -587,6 +587,10 @@ export function Inbox({
       icon: thread.pinned ? <PinOff className="h-4 w-4" strokeWidth={1.8} /> : <Pin className="h-4 w-4" strokeWidth={1.8} />,
       close: true,
       run: async () => {
+        if (ghost) {
+          window.dispatchEvent(new CustomEvent('sway:need-account', { detail: { kind: 'account' } }));
+          return;
+        }
         const next = !thread.pinned;
         await swayApi.pinChat(thread.id, next);
         patch(thread.id, { pinned: next });
@@ -609,6 +613,10 @@ export function Inbox({
       label: thread.muted ? 'Quitar silencio' : 'Silenciar',
       icon: <BellOff className="h-4 w-4" strokeWidth={1.8} />,
       run: async () => {
+        if (ghost) {
+          window.dispatchEvent(new CustomEvent('sway:need-account', { detail: { kind: 'account' } }));
+          return;
+        }
         const next = !thread.muted;
         await swayApi.muteChat(thread.id, next);
         patch(thread.id, { muted: next, unread: next ? false : (thread.unreadCount ?? 0) > 0 });
@@ -622,6 +630,10 @@ export function Inbox({
       icon: <EyeOff className="h-4 w-4" strokeWidth={1.8} />,
       close: true,
       run: async () => {
+        if (ghost) {
+          window.dispatchEvent(new CustomEvent('sway:need-account', { detail: { kind: 'account' } }));
+          return;
+        }
         await swayApi.deleteChat(thread.id);
         drop(thread.id);
       },
@@ -735,8 +747,18 @@ export function Inbox({
           subtitle={menuThread.online ? 'En línea' : menuThread.muted ? 'Silenciada' : 'Conversación'}
           photo={menuThread.photo}
           items={menuItems(menuThread)}
-          onReport={(reason) => swayApi.reportChat(menuThread.id, reason).then(() => undefined)}
+          onReport={async (reason) => {
+            if (ghost) {
+              window.dispatchEvent(new CustomEvent('sway:need-account', { detail: { kind: 'account' } }));
+              return;
+            }
+            await swayApi.reportChat(menuThread.id, reason);
+          }}
           onBlock={async () => {
+            if (ghost) {
+              window.dispatchEvent(new CustomEvent('sway:need-account', { detail: { kind: 'account' } }));
+              return;
+            }
             await swayApi.blockUser(menuThread.id);
             drop(menuThread.id);
           }}
@@ -964,8 +986,8 @@ export function Notices({
     if (target.type === 'chat' && target.id != null) onChat?.(target.id);
     else if (target.type === 'profile' && target.id != null) onOpen?.(target.id);
     else if (target.type === 'post') {
-      // Las respuestas vienen de la autora del post; el resto son publicaciones propias.
-      if (notice.kind === 'reply' && notice.fromId != null) onOpen?.(notice.fromId);
+      // Avisos oficiales y respuestas abren el perfil de quien publicó.
+      if ((notice.kind === 'reply' || notice.kind === 'official') && notice.fromId != null) onOpen?.(notice.fromId);
       else onMyProfile?.();
     } else if (target.type === 'verify') onMyProfile?.();
   };

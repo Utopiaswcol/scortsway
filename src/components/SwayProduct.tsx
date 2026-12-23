@@ -24,6 +24,7 @@ import { DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_M
 import { RASCA_LABEL } from '../sway/rasca';
 import { ModelAttributesFields, ModelExtraServicesPicker, ModelListingFields, ModelServicesPicker, NoviaPorUnDiaFields, ScheduleFields, ServicePlacesPicker, SoloConversarToggle, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
 import { RascaBadge, RascaCreatorEditor, RascaOfferBox, RascaOfferButton, RascaReviewQueue, rascaCreatorHint } from './RascaEspalda';
+import { CreatorOnboarding, GhostSeekScreen, RegisteredOnboarding } from './SwayOnboarding';
 
 const GUEST_ACCOUNT_EVENT = 'sway:need-account';
 
@@ -45,7 +46,7 @@ const POST_BODY_MAX = 140;
 const POST_LIMIT_HINT = 'Máx. 2 fotos o 1 vídeo · 140 caracteres';
 const AFFINITY_HIGH = 70;
 
-type Gate = 'cover' | 'consent' | 'login' | 'identity' | 'who' | 'taste' | 'prefs' | 'choose' | 'kind' | 'app';
+type Gate = 'cover' | 'consent' | 'login' | 'identity' | 'who' | 'taste' | 'prefs' | 'choose' | 'kind' | 'app' | 'ghost-seek' | 'creator-onboard' | 'user-onboard';
 type Mode = 'user' | 'super';
 type ProfilePick = Exclude<SwayProfileType, ''>;
 
@@ -123,6 +124,7 @@ export const SwayProduct: React.FC = () => {
   const [gate, setGate] = useState<Gate>('cover');
   const [guestAsk, setGuestAsk] = useState(false);
   const [guestAskPaid, setGuestAskPaid] = useState(false);
+  const [guestFlow, setGuestFlow] = useState(false);
   useEffect(() => {
     const open = (event: Event) => {
       const kind = (event as CustomEvent<{ kind?: string }>).detail?.kind;
@@ -420,14 +422,13 @@ export const SwayProduct: React.FC = () => {
             setDraftType('');
             setDraftAnswers([]);
             try { sessionStorage.removeItem(HONESTY_KEY); } catch { /* ignore */ }
+            setGuestFlow(false);
             setGate('consent');
           }}
           onEnter={() => setGate('login')}
           onGuest={() => {
-            void swayApi
-              .guest()
-              .then((session) => enter(session, { tab: 'explore' }))
-              .catch(() => setGate('login'));
+            setGuestFlow(true);
+            setGate(hasLegalConsent() ? 'ghost-seek' : 'consent');
           }}
         />
       );
@@ -448,6 +449,8 @@ export const SwayProduct: React.FC = () => {
             if (me) {
               navReplaceNextRef.current = true;
               setGate(routeAfterAuth(me, canSuper));
+            } else if (guestFlow) {
+              setGate('ghost-seek');
             } else {
               setGate('kind');
             }
@@ -461,10 +464,55 @@ export const SwayProduct: React.FC = () => {
           onBack={() => goBackOr(() => setGate('cover'))}
           onDone={enter}
           onGuest={() => {
-            void swayApi
-              .guest()
-              .then((session) => enter(session, { tab: 'explore' }))
-              .catch(() => setGate('login'));
+            setGuestFlow(true);
+            setGate(hasLegalConsent() ? 'ghost-seek' : 'consent');
+          }}
+        />
+      );
+    }
+    if (gate === 'ghost-seek') {
+      return (
+        <GhostSeekScreen
+          onBack={() => setGate('cover')}
+          onDone={(session) => {
+            setGuestFlow(false);
+            enter(session, { tab: 'explore' });
+          }}
+        />
+      );
+    }
+    if (gate === 'creator-onboard') {
+      return (
+        <CreatorOnboarding
+          onExit={abandonSignup}
+          onDone={(session) => {
+            saveToken(session.token);
+            setMe(session.profile);
+            setCanSuper(session.canSuper);
+            setError('');
+            setDraftType('');
+            setDraftAnswers([]);
+            setDraftKind('');
+            setTab('dual_profile');
+            setGate(session.canSuper ? 'choose' : 'app');
+          }}
+        />
+      );
+    }
+    if (gate === 'user-onboard') {
+      return (
+        <RegisteredOnboarding
+          onExit={abandonSignup}
+          onDone={(session) => {
+            saveToken(session.token);
+            setMe(session.profile);
+            setCanSuper(session.canSuper);
+            setError('');
+            setDraftType('');
+            setDraftAnswers([]);
+            setDraftKind('');
+            setTab('explore');
+            setGate(session.canSuper ? 'choose' : 'app');
           }}
         />
       );
@@ -475,13 +523,14 @@ export const SwayProduct: React.FC = () => {
           onExit={abandonSignup}
           onPick={(kind) => {
             setDraftKind(kind);
+            setGuestFlow(false);
             if (kind === 'cliente') {
               setDraftType('');
               setDraftAnswers([]);
-              setGate('identity');
+              setGate('user-onboard');
               return;
             }
-            setGate('who');
+            setGate('creator-onboard');
           }}
         />
       );
@@ -859,6 +908,10 @@ export const SwayProduct: React.FC = () => {
                 setSettings(true);
               }}
               onWantPrefs={() => {
+                if (me.userLevel === 'fantasma') {
+                  askGuestAccount();
+                  return;
+                }
                 setSettingsStart('want');
                 setSettings(true);
               }}
@@ -987,7 +1040,7 @@ export const SwayProduct: React.FC = () => {
           }}
         />
       )}
-      {gate === 'app' && me && !hardLocked && !(me.wantTypes?.length) && (
+      {gate === 'app' && me && me.userLevel !== 'fantasma' && !hardLocked && !(me.wantTypes?.length) && (
         <WantTypesGate
           onSaved={(next) => {
             setMe(next);
@@ -2128,8 +2181,8 @@ function Explore({
     });
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [ageMin, setAgeMin] = useState(EXPLORE_AGE_FLOOR);
-  const [ageMax, setAgeMax] = useState(EXPLORE_AGE_CEIL);
+  const [ageMin, setAgeMin] = useState(() => (viewer?.seekAgeMin && viewer.seekAgeMin >= EXPLORE_AGE_FLOOR ? viewer.seekAgeMin : EXPLORE_AGE_FLOOR));
+  const [ageMax, setAgeMax] = useState(() => (viewer?.seekAgeMax && viewer.seekAgeMax > 0 ? Math.min(EXPLORE_AGE_CEIL, viewer.seekAgeMax) : EXPLORE_AGE_CEIL));
   const [onlineOnly, setOnlineOnly] = useState(false);
   const [availableOnly, setAvailableOnly] = useState(false);
   const [featuredOnly, setFeaturedOnly] = useState(false);
@@ -5778,7 +5831,7 @@ function membershipPlanLabel(plan?: string) {
 }
 
 function GhostRegisterCard() {
-  const benefits = ['Comentar', 'Seguir y guardar', 'Contactar modelos', 'Acceder a más funciones'];
+  const benefits = ['Comentar', 'Seguir y guardar', 'Contactar modelos', 'Ver y desbloquear contenido exclusivo', 'Acceder a más funciones'];
   return (
     <div className="sway-offer overflow-hidden rounded-[1.05rem] shadow-[0_16px_36px_rgba(193,122,74,0.16)]">
       <div className="border-b border-[#C17A4A]/22 px-4 py-4">
@@ -5935,6 +5988,10 @@ function ClientProfile({
   const level = parseUserLevel(person.userLevel);
   const run = async (action: 'block' | 'report' | 'level') => {
     if (busy) return;
+    if (viewer?.userLevel === 'fantasma' && action !== 'level') {
+      askGuestAccount();
+      return;
+    }
     setBusy(true);
     setNote('');
     try {
@@ -6028,7 +6085,7 @@ function ClientProfile({
             {onWantPrefs && (
               <button
                 type="button"
-                onClick={onWantPrefs}
+                onClick={() => { if (person.userLevel === 'fantasma') askGuestAccount(); else onWantPrefs(); }}
                 className="flex h-auto min-h-11 flex-col items-start justify-center rounded-[0.8rem] border border-[#b0947a]/25 bg-[#16120f]/90 px-3 py-2 text-left"
               >
                 <span className="text-[0.82rem] text-[#f3ebe3]/85">Qué quiero ver</span>
@@ -6159,10 +6216,12 @@ function ProfileView({
   onSettings,
   onWantPrefs,
   onLogout,
+  previewAsUser = false,
 }: {
   id: number;
   mode: Mode;
   mine?: boolean;
+  previewAsUser?: boolean;
   viewer: SwayPerson | null;
   onBack?: () => void;
   onChat: () => void;
@@ -6222,10 +6281,11 @@ function ProfileView({
   const [fanPriceNote, setFanPriceNote] = useState('');
   const conexionesRef = useRef<HTMLDivElement>(null);
   const invitacionesRef = useRef<HTMLDivElement>(null);
-  const load = () => swayApi.profile(id).then((next) => {
+  const [userPreviewOpen, setUserPreviewOpen] = useState(false);
+  const load = () => swayApi.profile(id, previewAsUser).then((next) => {
     setData(next);
     if (next.profile?.fanClubPrice) setFanPriceDraft(String(next.profile.fanClubPrice));
-    if (next.viewer) onViewer?.(next.viewer);
+    if (next.viewer && !previewAsUser) onViewer?.(next.viewer);
   });
   useEffect(() => {
     setBlocked('');
@@ -6261,13 +6321,24 @@ function ProfileView({
       setData(null);
       setBlocked(err instanceof Error ? err.message : 'Completa tu perfil para seguir explorando.');
     });
-  }, [id]);
+  }, [id, previewAsUser]);
+  useEffect(() => {
+    if (!mine || previewAsUser) return;
+    try {
+      if (sessionStorage.getItem('sway_rasca_onboard') === '1') {
+        sessionStorage.removeItem('sway_rasca_onboard');
+        setCreatorSheet('rasca');
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [mine, previewAsUser, id]);
   useEffect(() => {
     onOverlayChange?.(
-      galleryAdd || lightbox != null || mediaViewerOpen || faceOpen || verifyInfoOpen || verifyOpen || knowOpen || editEvent != null || createEventOpen || safetyOpen || walletOpen || fanModalOpen || myFansOpen || exclusivePost != null
+      galleryAdd || lightbox != null || mediaViewerOpen || faceOpen || verifyInfoOpen || verifyOpen || knowOpen || editEvent != null || createEventOpen || safetyOpen || walletOpen || fanModalOpen || myFansOpen || exclusivePost != null || userPreviewOpen
     );
     return () => onOverlayChange?.(false);
-  }, [galleryAdd, lightbox, mediaViewerOpen, faceOpen, verifyInfoOpen, verifyOpen, knowOpen, editEvent, createEventOpen, safetyOpen, walletOpen, fanModalOpen, myFansOpen, exclusivePost, onOverlayChange]);
+  }, [galleryAdd, lightbox, mediaViewerOpen, faceOpen, verifyInfoOpen, verifyOpen, knowOpen, editEvent, createEventOpen, safetyOpen, walletOpen, fanModalOpen, myFansOpen, exclusivePost, userPreviewOpen, onOverlayChange]);
   useEffect(() => {
     if (panel !== 'posts' || focusPostId == null) return;
     const node = document.getElementById(`sway-post-${focusPostId}`);
@@ -6412,6 +6483,11 @@ function ProfileView({
   };
   const runSafety = async (action: 'mute' | 'block' | 'report') => {
     if (safetyBusy || mine) return;
+    if (viewer?.userLevel === 'fantasma') {
+      setSafetyOpen(false);
+      askGuestAccount();
+      return;
+    }
     setSafetyBusy(true);
     setSafetyNote('');
     try {
@@ -6600,6 +6676,15 @@ function ProfileView({
         />
       )}
 
+      {isModel && mine && !previewAsUser && (
+        <button
+          type="button"
+          onClick={() => setUserPreviewOpen(true)}
+          className="relative z-10 mt-3 flex h-10 w-full items-center justify-center rounded-[0.7rem] border border-[#C17A4A]/40 bg-[#C17A4A]/10 text-[0.82rem] text-[#f0c9a6]"
+        >
+          Ver cómo me ven los usuarios
+        </button>
+      )}
       {isModel && mine && (
         <div className="relative z-10 mt-4">
           <BioLine bio={person.bio} onSaved={(next) => { setData({ ...data, profile: next }); onSelf?.(next); }} />
@@ -7857,6 +7942,23 @@ function ProfileView({
           ]}
         />
       )}
+      {userPreviewOpen && mine && (
+        <div className="fixed inset-0 z-[120] overflow-y-auto bg-[#0c0c0c]">
+          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#b0947a]/18 bg-[#0c0c0c]/95 px-4 py-3">
+            <p className="text-[0.78rem] text-[#f3ebe3]/70">Así te ven los usuarios</p>
+            <button type="button" onClick={() => setUserPreviewOpen(false)} className="text-sm text-[#C17A4A]">Cerrar</button>
+          </div>
+          <ProfileView
+            id={person.id}
+            mode={mode}
+            mine={false}
+            previewAsUser
+            viewer={{ ...person, id: 0, profileKind: 'cliente', userLevel: 'registrado', self: false }}
+            onChat={() => undefined}
+            onBack={() => setUserPreviewOpen(false)}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -9054,7 +9156,7 @@ function Feed({
   onMorePlanHoy?: () => void;
 }) {
   const hidePaid = viewer?.profileKind === 'cliente';
-  const [tab, setTab] = useState<'para-ti' | 'siguiendo' | 'top' | 'eventos'>('para-ti');
+  const [tab, setTab] = useState<'para-ti' | 'siguiendo' | 'top' | 'importante' | 'eventos'>('para-ti');
   const [posts, setPosts] = useState<SwayPost[]>([]);
   const [events, setEvents] = useState<SwayEvent[]>([]);
   const [strip, setStrip] = useState<SwayPerson[]>([]);
@@ -9161,8 +9263,8 @@ function Feed({
             )}
           </div>
           <div className="mt-5 flex gap-2 phl:mt-3">
-            {([['para-ti', 'Para ti'], ['siguiendo', 'Siguiendo'], ['top', 'Top']] as const).map(([id, label]) => (
-              <button key={id} type="button" onClick={() => setTab(id)} className={`sway-chip flex-1 ${tab === id ? 'sway-chip-on' : ''}`}>
+            {([['para-ti', 'Para ti'], ['siguiendo', 'Siguiendo'], ['top', 'Top'], ['importante', 'Importante']] as const).map(([id, label]) => (
+              <button key={id} type="button" onClick={() => setTab(id)} className={`sway-chip flex-1 px-1 text-[0.72rem] ${tab === id ? 'sway-chip-on' : ''}`}>
                 {label}
               </button>
             ))}
@@ -9254,7 +9356,9 @@ function Feed({
               <EmptyPublish
                 title="Todavía no hay posts"
                 hint={
-                  tab === 'siguiendo'
+                  tab === 'importante'
+                    ? 'Aquí ves solo los avisos de la cuenta oficial de Scortsway.'
+                    : tab === 'siguiendo'
                     ? 'Sigue a modelos desde su post o su perfil y sus publicaciones llegan aquí.'
                     : (viewer?.wantTypes?.length || MODEL_TYPES.length) < MODEL_TYPES.length
                       ? `Estás viendo: ${wantTypesSummary(viewer?.wantTypes)}. Puedes ampliarlo en Ajustes › Qué quiero ver.`
@@ -9469,6 +9573,18 @@ function PostCard({
   };
   const runMenu = async (action: 'hide' | 'follow' | 'block' | 'report') => {
     if (busy || own) return;
+    if (action !== 'follow') {
+      try {
+        const me = await swayApi.me();
+        if (me.profile.userLevel === 'fantasma') {
+          setMenuOpen(false);
+          askGuestAccount();
+          return;
+        }
+      } catch {
+        /* ignore */
+      }
+    }
     setBusy(true);
     setMenuNote('');
     try {
@@ -10269,6 +10385,10 @@ function Chat({
       label: pinned ? 'Desfijar conversación' : 'Fijar conversación',
       icon: <Pin className="h-4 w-4" strokeWidth={1.8} />,
       run: async () => {
+        if (replyBlocked === 'ghost') {
+          askGuestAccount();
+          return;
+        }
         const next = !pinned;
         await swayApi.pinChat(personId, next);
         setPinned(next);
@@ -10280,6 +10400,10 @@ function Chat({
       label: threadMuted ? 'Quitar silencio' : 'Silenciar',
       icon: <Bell className="h-4 w-4" strokeWidth={1.8} />,
       run: async () => {
+        if (replyBlocked === 'ghost') {
+          askGuestAccount();
+          return;
+        }
         const next = !threadMuted;
         await swayApi.muteChat(personId, next);
         setThreadMuted(next);
@@ -10291,6 +10415,10 @@ function Chat({
       label: 'Archivar conversación',
       icon: <Trash2 className="h-4 w-4" strokeWidth={1.8} />,
       run: async () => {
+        if (replyBlocked === 'ghost') {
+          askGuestAccount();
+          return;
+        }
         await swayApi.deleteChat(personId);
         leave();
       },
@@ -10533,8 +10661,18 @@ function Chat({
           subtitle={status || 'Conversación'}
           photo={photo}
           items={chatMenuItems}
-          onReport={(reason) => swayApi.reportChat(personId, reason).then(() => undefined)}
+          onReport={async (reason) => {
+            if (replyBlocked === 'ghost') {
+              askGuestAccount();
+              return;
+            }
+            await swayApi.reportChat(personId, reason);
+          }}
           onBlock={async () => {
+            if (replyBlocked === 'ghost') {
+              askGuestAccount();
+              return;
+            }
             await swayApi.blockUser(personId);
             leave();
           }}
@@ -11787,6 +11925,10 @@ function SettingsScreen({
   const citySuggestions = useMemo(() => searchColombiaPlaces(cityQuery, 8), [cityQuery]);
 
   const openPanel = (next: SettingsPanel) => {
+    if (person.userLevel === 'fantasma') {
+      askGuestAccount();
+      return;
+    }
     setNote('');
     setPassword('');
     setNewPassword('');
@@ -12017,6 +12159,10 @@ function SettingsScreen({
               <Row
                 label="Cerrar sesión en otros dispositivos"
                 onClick={async () => {
+                  if (person.userLevel === 'fantasma') {
+                    askGuestAccount();
+                    return;
+                  }
                   setBusy(true);
                   setNote('');
                   try {
