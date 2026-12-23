@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BadgeCheck, BarChart3, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Coins, Crown, Globe, Images, LocateFixed, Lock, MapPin, Maximize2, MessagesSquare, Video, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ShieldCheck, SlidersHorizontal, Smile, ThumbsDown, ThumbsUp, Trash2, UserRound, Users, X } from 'lucide-react';
+import { BadgeCheck, BarChart3, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Coins, Crown, Globe, Images, LocateFixed, Lock, MapPin, Maximize2, MessagesSquare, Video, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ShieldCheck, SlidersHorizontal, Smile, ThumbsDown, ThumbsUp, Trash2, UserCheck, UserPlus, UserRound, Users, X } from 'lucide-react';
 import { BottomNav, type MainAppTab, type NavAudience } from './BottomNav';
 import { SwayDesktopNav } from './SwayDesktopNav';
 import { SwayGateFrame } from './SwayGateFrame';
@@ -2028,8 +2028,8 @@ function Explore({
     { key: 'available', label: 'Disponible', on: availableOnly, toggle: () => setAvailableOnly((on) => !on), dot: 'bg-[#f0c9a6]' },
     { key: 'featured', label: 'Destacadas', on: featuredOnly, toggle: () => setFeaturedOnly((on) => !on), dot: '' },
     { key: 'verified', label: 'Verificadas', on: verifiedOnly, toggle: () => setVerifiedOnly((on) => !on), dot: '' },
-    { key: 'sells', label: 'Venta de contenido', on: sellsOnly, toggle: () => setSellsOnly((on) => !on), dot: '' },
   ];
+  const sellersCount = fetched.filter((person) => person.sellsContent).length;
   const statusActive = onlineOnly || availableOnly || featuredOnly || verifiedOnly || sellsOnly;
   const anyFilter = tipos.length > 0 || services.length > 0 || lugar.length > 0 || attrsPicked > 0 || ageMin > EXPLORE_AGE_FLOOR || ageMax < EXPLORE_AGE_CEIL || statusActive;
   // Etiquetas de Apariencia según el tipo filtrado: solo Hombre = masculinas; si hay mezcla, se suman las de ambos.
@@ -2130,6 +2130,28 @@ function Explore({
               ))}
             </div>
           )}
+          <button
+            type="button"
+            aria-pressed={sellsOnly}
+            onClick={() => setSellsOnly((on) => !on)}
+            className={`mt-2.5 flex h-11 w-full items-center gap-2.5 rounded-[0.8rem] border px-3.5 text-left transition-colors ${
+              sellsOnly ? 'border-[#C17A4A] bg-[#C17A4A]/20' : 'border-[#C17A4A]/35 bg-[#C17A4A]/[0.06] hover:bg-[#C17A4A]/12'
+            }`}
+          >
+            <Lock className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[0.86rem] font-medium leading-tight text-[#f6dcc4]">Venta de contenido</span>
+              <span className="block truncate text-[0.66rem] leading-tight text-[#e8eef6]/45">
+                {sellsOnly ? `Activo · ${sellersCount} con contenido a la venta` : `Ver solo creadoras que venden contenido · ${sellersCount}`}
+              </span>
+            </span>
+            <span
+              aria-hidden
+              className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${sellsOnly ? 'bg-[#C17A4A]' : 'bg-[#e8eef6]/15'}`}
+            >
+              <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-[#f6dcc4] transition-all ${sellsOnly ? 'left-[1.1rem]' : 'left-0.5'}`} />
+            </span>
+          </button>
           <div className={filtersOpen ? '' : 'phl:hidden'}>
           <div className="mt-3 flex items-baseline justify-between gap-2">
             <p className="text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">TIPO DE MODELO</p>
@@ -2215,7 +2237,6 @@ function Explore({
                 className={`sway-chip inline-flex shrink-0 items-center gap-1.5 ${item.on ? 'sway-chip-on' : ''}`}
               >
                 {item.dot && <span className={`h-1.5 w-1.5 rounded-full ${item.dot}`} aria-hidden />}
-                {item.key === 'sells' && <Lock className="h-3 w-3 text-[#C17A4A]" strokeWidth={1.8} aria-hidden />}
                 {item.label}
               </button>
             ))}
@@ -4968,37 +4989,68 @@ function WhatsAppLogo({ className = 'h-[1.1rem] w-[1.1rem]' }: { className?: str
  * Contacto: registrado/Caballero → mensaje interno + seguir; fantasma → «Pedir información».
  * WhatsApp activo solo si la creadora lo verificó y su visibilidad incluye al visitante; si no, botón gris.
  */
-function ContactActions({
+/** Seguir / Siguiendo en la cabecera del perfil de una creadora: visible apenas se abre el perfil. */
+function FollowButton({
   person,
-  viewer,
-  chatOpen,
-  onChat,
   onFollowChange,
 }: {
   person: SwayPerson;
-  viewer: SwayPerson | null;
-  chatOpen: boolean;
-  onChat: () => void;
   onFollowChange: (following: boolean, followerCount: number) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
-  const whatsapp = (person.whatsapp || '').replace(/[^\d]/g, '');
   const following = Boolean(person.followedByMe);
-  const toggleFollow = async () => {
+  const count = person.followerCount ?? 0;
+  const toggle = async () => {
     if (busy) return;
     setBusy(true);
     setNote('');
     try {
       if (following) await swayApi.unfollow(person.id);
       else await swayApi.follow(person.id);
-      onFollowChange(!following, Math.max(0, (person.followerCount ?? 0) + (following ? -1 : 1)));
+      onFollowChange(!following, Math.max(0, count + (following ? -1 : 1)));
     } catch (err) {
       setNote(err instanceof Error ? err.message : 'No se pudo completar.');
     } finally {
       setBusy(false);
     }
   };
+  return (
+    <div className="relative z-10 mt-4">
+      <button
+        type="button"
+        disabled={busy}
+        aria-pressed={following}
+        onClick={() => void toggle()}
+        className={`flex h-11 w-full items-center justify-center gap-2 rounded-[0.8rem] border text-[0.92rem] font-medium transition-colors disabled:opacity-60 ${
+          following
+            ? 'border-[#C17A4A]/60 bg-[#C17A4A]/12 text-[#f0c9a6]'
+            : 'border-[#C17A4A] bg-[#C17A4A]/20 text-[#f6dcc4] hover:bg-[#C17A4A]/30'
+        }`}
+      >
+        {following ? <UserCheck className="h-4 w-4" strokeWidth={1.8} /> : <UserPlus className="h-4 w-4" strokeWidth={1.8} />}
+        {following ? 'Siguiendo' : `Seguir a ${person.alias}`}
+        <span className="text-[0.74rem] font-normal tabular-nums text-[#e8eef6]/45">· {count} {count === 1 ? 'seguidor' : 'seguidores'}</span>
+      </button>
+      {note && <p className="mt-1.5 text-center text-[0.72rem] text-[#e0b08a]">{note}</p>}
+    </div>
+  );
+}
+
+function ContactActions({
+  person,
+  viewer,
+  chatOpen,
+  onChat,
+}: {
+  person: SwayPerson;
+  viewer: SwayPerson | null;
+  chatOpen: boolean;
+  onChat: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const whatsapp = (person.whatsapp || '').replace(/[^\d]/g, '');
   const message = () => {
     if (chatOpen) onChat();
     else setNote('El chat no está disponible con este perfil.');
@@ -5046,16 +5098,6 @@ function ContactActions({
       WhatsApp
     </button>
   );
-  const followButton = (
-    <button
-      type="button"
-      disabled={busy}
-      onClick={() => void toggleFollow()}
-      className={`h-12 rounded-[0.8rem] border px-4 text-[0.88rem] disabled:opacity-50 ${following ? 'border-[#C17A4A]/60 bg-[#C17A4A]/12 text-[#f0c9a6]' : 'border-[#b0947a]/30 text-[#e8eef6]/85'}`}
-    >
-      {following ? 'Siguiendo' : 'Seguir'}
-    </button>
-  );
   const infoButton = (primary: boolean) => (
     <button
       type="button"
@@ -5075,25 +5117,19 @@ function ContactActions({
     <div className="relative z-10 mt-4 space-y-2">
       {ghost ? (
         <>
-          <div className="grid grid-cols-[1fr_auto] gap-2">
-            {infoButton(true)}
-            {followButton}
-          </div>
+          {infoButton(true)}
           {whatsappButton}
         </>
       ) : (
         <>
-          <div className="grid grid-cols-[1fr_auto] gap-2">
-            <button
-              type="button"
-              onClick={message}
-              className="flex h-12 items-center justify-center gap-2 rounded-[0.8rem] bg-[#C17A4A] text-[0.95rem] font-medium text-[#16110d] shadow-[0_10px_24px_rgba(193,122,74,0.3)]"
-            >
-              <MessageCircle className="h-4 w-4" strokeWidth={1.8} />
-              Enviar mensaje
-            </button>
-            {followButton}
-          </div>
+          <button
+            type="button"
+            onClick={message}
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-[0.8rem] bg-[#C17A4A] text-[0.95rem] font-medium text-[#16110d] shadow-[0_10px_24px_rgba(193,122,74,0.3)]"
+          >
+            <MessageCircle className="h-4 w-4" strokeWidth={1.8} />
+            Enviar mensaje
+          </button>
           <div className="grid grid-cols-2 gap-2">
             {whatsappButton}
             {infoButton(false)}
@@ -6142,6 +6178,13 @@ function ProfileView({
         </div>
       </div>
 
+      {isModel && !mine && (
+        <FollowButton
+          person={person}
+          onFollowChange={(followedByMe, followerCount) => setData({ ...data, profile: { ...person, followedByMe, followerCount } })}
+        />
+      )}
+
       {isModel && mine && (
         <div className="relative z-10 mt-4">
           <BioLine bio={person.bio} onSaved={(next) => { setData({ ...data, profile: next }); onSelf?.(next); }} />
@@ -6169,7 +6212,6 @@ function ProfileView({
           viewer={viewer}
           chatOpen={data.chatOpen}
           onChat={onChat}
-          onFollowChange={(followedByMe, followerCount) => setData({ ...data, profile: { ...person, followedByMe, followerCount } })}
         />
       )}
 
