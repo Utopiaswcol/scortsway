@@ -300,6 +300,7 @@ export interface SwayPost {
   media?: SwayPostMedia[];
   mediaUrl?: string;
   mediaKind?: '' | 'image' | 'video';
+  /** Fondo borroso de la tarjeta bloqueada. El fantasma solo recibe la foto pública del perfil. */
   previewUrl?: string;
   visibility?: 'public' | 'private' | 'fans' | 'exclusive';
   locked?: boolean;

@@ -5716,13 +5716,26 @@ function canSeePost(post: PostRow, viewerId: number) {
   const visibility = post.visibility || 'public';
   if (visibility === 'public') return true;
   if (post.author_id === viewerId) return true;
-  // Privado, Club de fans y Exclusivo: solo usuarios registrados.
+  // Privado, Club de fans y Exclusivo: el contenido real solo para usuarios registrados.
   if (isGhost(rowById(viewerId))) return false;
   if (visibility !== 'private') return true;
   // Privado = solo en el perfil de la modelo (nunca en el feed general).
   const author = rowById(post.author_id);
   if (author && parseProfileKind(author.profile_kind) === 'modelo') return true;
   return isConnected(viewerId, post.author_id);
+}
+
+/**
+ * Listado del perfil: el fantasma puede saber que existen piezas de fans, exclusivas o privadas
+ * (tarjeta bloqueada), sin recibir el medio real. Abrir, comentar o desbloquear sigue pidiendo cuenta.
+ */
+function canListPostOnProfile(post: PostRow, viewerId: number) {
+  if (canSeePost(post, viewerId)) return true;
+  if (!isGhost(rowById(viewerId))) return false;
+  const visibility = post.visibility || 'public';
+  if (visibility !== 'fans' && visibility !== 'exclusive' && visibility !== 'private') return false;
+  const author = rowById(post.author_id);
+  return Boolean(author && parseProfileKind(author.profile_kind) === 'modelo');
 }
 
 /**
@@ -5963,7 +5976,7 @@ function postsOf(authorId: number, viewerId: number) {
   const rows = db().prepare(
     'SELECT * FROM posts WHERE author_id = ? ORDER BY pinned DESC, created_at DESC'
   ).all(authorId) as PostRow[];
-  return rows.filter((post) => canSeePost(post, viewerId)).map((post) => postCard(post, viewerId));
+  return rows.filter((post) => canListPostOnProfile(post, viewerId)).map((post) => postCard(post, viewerId));
 }
 
 function likedBy(authorId: number, viewerId: number) {
@@ -6049,15 +6062,18 @@ function postCard(post: PostRow, viewerId: number) {
         : post.visibility === 'exclusive'
           ? 'exclusive'
           : 'public';
+  const viewerRow = rowById(viewerId);
+  const ghostViewer = isGhost(viewerRow);
   const fanAccess = visibility !== 'fans' || isAuthor || activeFanMembership(viewerId, author.id).active;
   const exclusiveAccess = visibility !== 'exclusive' || isAuthor || hasPostUnlock(viewerId, post.id);
-  const locked = (visibility === 'fans' && !fanAccess) || (visibility === 'exclusive' && !exclusiveAccess);
+  const privateLocked = visibility === 'private' && ghostViewer && !isAuthor;
+  const locked = (visibility === 'fans' && !fanAccess) || (visibility === 'exclusive' && !exclusiveAccess) || privateLocked;
   const rawMedia = parsePostMedia(post);
   const rawPrimary = rawMedia[0];
   const media = locked ? [] : rawMedia;
   const primary = media[0];
   const listPriceTokens = visibility === 'exclusive' ? Math.max(EXCLUSIVE_MIN_TOKENS, Number(post.price_tokens) || 50) : 0;
-  const priceTokens = memberPrice(listPriceTokens, membershipActive(rowById(viewerId)));
+  const priceTokens = memberPrice(listPriceTokens, membershipActive(viewerRow));
   return {
     id: post.id,
     body: locked ? '' : post.body,
@@ -6068,12 +6084,12 @@ function postCard(post: PostRow, viewerId: number) {
       alias: author.alias,
       photo: author.photo,
       city: author.city || '',
-      affinity: author.id === viewerId ? null : readAffinity(tasteOf(rowById(viewerId)!), tasteOf(author)).score,
+      affinity: author.id === viewerId ? null : readAffinity(tasteOf(viewerRow!), tasteOf(author)).score,
       verifiedApp: Boolean(author.verified_app),
       verifiedUsers: Boolean(author.verified_users) || voices.n > 0,
       communityCount: voices.n,
       following,
-      fanClubPrice: memberPrice(fanClubPriceOf(author), membershipActive(rowById(viewerId))),
+      fanClubPrice: memberPrice(fanClubPriceOf(author), membershipActive(viewerRow)),
       nickTone: nickToneOf(author),
     },
     own: isAuthor,
@@ -6090,7 +6106,8 @@ function postCard(post: PostRow, viewerId: number) {
     media,
     mediaUrl: primary?.url || '',
     mediaKind: primary?.kind || '',
-    previewUrl: locked ? (rawPrimary?.url || '') : '',
+    // Fantasma: nunca el medio privado. La foto pública del perfil sirve de fondo borroso.
+    previewUrl: locked ? (ghostViewer ? (author.photo || '') : (rawPrimary?.url || '')) : '',
     visibility,
     locked,
     priceTokens,

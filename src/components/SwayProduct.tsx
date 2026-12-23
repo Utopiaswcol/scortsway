@@ -6993,10 +6993,10 @@ function ProfileView({
                               <Lock className="h-3.5 w-3.5" strokeWidth={1.9} />
                             </span>
                             <span className="mt-1.5 rounded-[0.3rem] border border-[#C17A4A]/40 bg-[#0c0c0c]/70 px-1.5 py-0.5 text-[0.54rem] font-medium tracking-[0.1em] text-[#f6dcc4]">
-                              {tile.exclusive ? 'EXCLUSIVO' : 'SOLO FANS'}
+                              {tile.exclusive ? 'EXCLUSIVO' : tile.private ? 'PRIVADO' : 'SOLO FANS'}
                             </span>
                             <span className="mt-0.5 text-[0.58rem] font-medium text-[#f6dcc4] drop-shadow">
-                              {tile.exclusive ? `${tile.priceTokens || 50}t` : `${person.fanClubPrice || 150}t`}
+                              {tile.exclusive ? `${tile.priceTokens || 50}t` : tile.private ? 'Cuenta' : `${person.fanClubPrice || 150}t`}
                             </span>
                           </span>
                         </div>
@@ -7587,6 +7587,7 @@ type GalleryTile = {
   body?: string;
   fans?: boolean;
   exclusive?: boolean;
+  private?: boolean;
   priceTokens?: number;
   previewUrl?: string;
   locked?: boolean;
@@ -7610,7 +7611,8 @@ function galleryTilesFrom(person: SwayPerson, posts: SwayPost[]): GalleryTile[] 
   for (const post of [...posts].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)))) {
     const isFans = post.visibility === 'fans';
     const isExclusive = post.visibility === 'exclusive';
-    if (post.locked && (isFans || isExclusive)) {
+    const isPrivate = post.visibility === 'private';
+    if (post.locked && (isFans || isExclusive || isPrivate)) {
       push({
         key: `locked-${post.id}`,
         url: '',
@@ -7620,6 +7622,7 @@ function galleryTilesFrom(person: SwayPerson, posts: SwayPost[]): GalleryTile[] 
         postId: post.id,
         fans: isFans,
         exclusive: isExclusive,
+        private: isPrivate,
         priceTokens: post.priceTokens || 50,
         locked: true,
       });
@@ -9319,12 +9322,14 @@ function PostCard({
               <Lock className="h-4 w-4" strokeWidth={1.8} />
             </div>
             <p className="mt-2.5 font-sway text-[1.25rem] leading-tight text-white">
-              {post.visibility === 'exclusive' ? 'Contenido exclusivo' : 'Contenido Solo Fans'}
+              {post.visibility === 'exclusive' ? 'Contenido exclusivo' : post.visibility === 'private' ? 'Contenido privado' : 'Contenido Solo Fans'}
             </p>
             <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#e8eef6]/88">
               {post.visibility === 'exclusive'
                 ? `Desbloquea esta publicación de ${post.author.alias} de forma permanente por ${post.priceTokens || 50} tokens${post.listPriceTokens && post.listPriceTokens > (post.priceTokens || 0) ? ` (precio normal ${post.listPriceTokens})` : ''}.`
-                : `Hazte fan de ${post.author.alias} por ${post.author.fanClubPrice || 150} tokens (30 días) para desbloquear su contenido del club.`}
+                : post.visibility === 'private'
+                  ? 'Crea tu cuenta para ver este contenido privado.'
+                  : `Hazte fan de ${post.author.alias} por ${post.author.fanClubPrice || 150} tokens (30 días) para desbloquear su contenido del club.`}
             </p>
             <button
               type="button"
@@ -9345,6 +9350,11 @@ function PostCard({
                 <>
                   <Lock className="h-3.5 w-3.5" strokeWidth={1.8} />
                   Desbloquear · {post.priceTokens || 50} tokens
+                </>
+              ) : post.visibility === 'private' ? (
+                <>
+                  <Lock className="h-3.5 w-3.5" strokeWidth={1.8} />
+                  Crear cuenta
                 </>
               ) : (
                 <>
