@@ -380,6 +380,7 @@ function db() {
   backfillModelTypes();
   topUpDemoTags();
   seedDemoLiveLinks();
+  seedDemoWhatsapp();
   seedDemoZones();
   seedDemoAttributes();
   seedShowcaseDemo();
@@ -519,6 +520,25 @@ function seedDemoLiveLinks() {
           : [];
     const parsed = parseLiveLinks(links);
     stamp.run(JSON.stringify(parsed.ok ? parsed.links : []), row.id);
+  }
+}
+
+/**
+ * Demo accounts only: if a creator has no WhatsApp yet, give a verified sample number
+ * and one of the three visibilities so a fresh Render database can show the contact flow.
+ * A creator who already saved a number is left alone.
+ */
+function seedDemoWhatsapp() {
+  const demos = db().prepare(`SELECT p.id, p.whatsapp FROM profiles p JOIN users u ON u.id = p.id
+    WHERE p.profile_kind = 'modelo' AND u.email LIKE '%@sway.demo'`).all() as { id: number; whatsapp: string }[];
+  const stamp = db().prepare(`UPDATE profiles SET whatsapp = ?, whatsapp_verified = 1, whatsapp_visibility = ? WHERE id = ?`);
+  for (const row of demos) {
+    if (String(row.whatsapp || '').trim()) continue;
+    const number = `57300${String(row.id).padStart(7, '0')}`;
+    const parsed = normalizeModelWhatsapp(number);
+    if (!parsed.ok) continue;
+    const visibility = row.id % 7 === 0 ? 'publico' : row.id % 7 === 1 ? 'desactivado' : 'registrados';
+    stamp.run(parsed.number, visibility, row.id);
   }
 }
 
