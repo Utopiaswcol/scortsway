@@ -2003,6 +2003,92 @@ function ExploreMainToggle({
   );
 }
 
+type ExploreMainKey = 'solo' | 'sells' | 'novia' | 'rasca';
+
+const EXPLORE_MAIN_COPY: Record<ExploreMainKey, { title: string; summary: string; activate: string }> = {
+  solo: {
+    title: 'Solo conversar',
+    summary:
+      'Perfiles que ofrecen únicamente conversación. En la ficha no hay otros servicios: el encuentro es hablar, conocerse y decidir con calma, sin presión.',
+    activate: 'Al activar esta búsqueda, Explorar muestra solo estos perfiles.',
+  },
+  sells: {
+    title: 'Creadoras de contenido',
+    summary:
+      'Aquí ves perfiles de creadoras que tienen fotos y videos en su perfil. Puedes conocer su estilo, su galería y lo que publican, todo dentro de Scortsway.',
+    activate: 'Al activar esta búsqueda, Explorar muestra solo estos perfiles.',
+  },
+  novia: {
+    title: NOVIA_POR_UN_DIA_LABEL,
+    summary:
+      'Un acompañamiento con precio y descripción propios. Cada perfil cuenta qué incluye ese día, para que sepas de antemano cómo es el plan y lo acuerden con claridad.',
+    activate: 'Al activar esta búsqueda, Explorar muestra solo estos perfiles.',
+  },
+  rasca: {
+    title: RASCA_LABEL,
+    summary:
+      'Un servicio de cuidado: rascar la espalda con calma, higiene y consentimiento. No es un encuentro sexual. Solo aparecen perfiles aceptados por Scortsway.',
+    activate: 'Al activar esta búsqueda, Explorar muestra solo estos perfiles.',
+  },
+};
+
+function ExploreMainExplain({
+  option,
+  on,
+  icon,
+  onConfirm,
+  onClose,
+}: {
+  option: ExploreMainKey;
+  on: boolean;
+  icon: React.ReactNode;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  const copy = EXPLORE_MAIN_COPY[option];
+  const modal = (
+    <div
+      className="sway-dialog-overlay fixed inset-0 z-[120] flex items-center justify-center px-5"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="explore-main-title"
+      onClick={onClose}
+    >
+      <div className="sway-dialog w-full max-w-sm rounded-[1.2rem] px-5 py-5 text-[#f3ebe3]" onClick={(event) => event.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-2.5">
+            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.55rem] border border-[#C17A4A]/45 bg-[#241c18]">
+              {icon}
+            </span>
+            <div className="min-w-0">
+              <p className="text-[0.62rem] tracking-[0.16em] text-[#C17A4A]">OPCIÓN PRINCIPAL</p>
+              <h2 id="explore-main-title" className="mt-1 font-sway text-[1.45rem] leading-tight text-[#f3ebe3]">
+                {copy.title}
+              </h2>
+            </div>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/25 p-1.5 text-[#f3ebe3]/70">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <p className="mt-3.5 text-[0.88rem] leading-relaxed text-[#f3ebe3]/82">{copy.summary}</p>
+        <p className="mt-2.5 text-[0.8rem] leading-relaxed text-[#f3ebe3]/62">
+          {on ? 'Esta búsqueda está activa. Puedes desactivarla para volver a ver todos los perfiles.' : copy.activate}
+        </p>
+        <div className="mt-5 space-y-2">
+          <button type="button" onClick={onConfirm} className="sway-btn sway-btn-primary h-11 w-full text-[0.95rem]">
+            {on ? 'Desactivar búsqueda' : 'Activar búsqueda'}
+          </button>
+          <button type="button" onClick={onClose} className="sway-btn sway-btn-ghost h-10 w-full text-[0.88rem]">
+            Ahora no
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
+}
+
 function Explore({
   mode,
   viewer,
@@ -2064,6 +2150,7 @@ function Explore({
   const [noviaOnly, setNoviaOnly] = useState(false);
   const [rascaOnly, setRascaOnly] = useState(false);
   const [soloTalkOnly, setSoloTalkOnly] = useState(false);
+  const [mainExplain, setMainExplain] = useState<ExploreMainKey | null>(null);
   const [fetched, setFetched] = useState<SwayPerson[]>([]);
   // Estado se filtra en el cliente sobre la lista ya cargada: respuesta inmediata, sin otra petición.
   const people = useMemo(
@@ -2159,6 +2246,7 @@ function Explore({
     { key: 'featured', label: 'Destacadas', on: featuredOnly, toggle: () => setFeaturedOnly((on) => !on), dot: '' },
     { key: 'verified', label: 'Verificadas', on: verifiedOnly, toggle: () => setVerifiedOnly((on) => !on), dot: '' },
   ];
+  const soloTalkCount = fetched.filter((person) => personSoloTalk(person)).length;
   const sellersCount = fetched.filter((person) => person.sellsContent).length;
   const noviaCount = fetched.filter((person) => person.noviaPorUnDia).length;
   const rascaCount = fetched.filter((person) => person.rascaApproved).length;
@@ -2269,33 +2357,66 @@ function Explore({
             <p className="text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">OPCIONES PRINCIPALES</p>
             <ExploreMainToggle
               on={soloTalkOnly}
-              onToggle={() => setSoloTalkOnly((on) => !on)}
+              onToggle={() => setMainExplain('solo')}
               icon={<MessagesSquare className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />}
               title="Solo conversar"
-              hint={soloTalkOnly ? 'Activo · solo perfiles en modo conversación' : 'Ver solo creadoras que ofrecen conversación'}
+              hint={soloTalkOnly ? 'Activo · toca para ver el resumen' : `Conversación, sin otros servicios · ${soloTalkCount}`}
             />
             <ExploreMainToggle
               on={sellsOnly}
-              onToggle={() => setSellsOnly((on) => !on)}
-              icon={<Lock className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />}
+              onToggle={() => setMainExplain('sells')}
+              icon={<Images className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />}
               title="Creadoras de contenido"
-              hint={sellsOnly ? `Activo · ${sellersCount} con venta de contenido` : `Venta de contenido · ${sellersCount} creadoras`}
+              hint={sellsOnly ? 'Activo · toca para ver el resumen' : `Fotos y videos en su perfil · ${sellersCount}`}
             />
             <ExploreMainToggle
               on={noviaOnly}
-              onToggle={() => setNoviaOnly((on) => !on)}
+              onToggle={() => setMainExplain('novia')}
               icon={<Heart className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />}
               title={NOVIA_POR_UN_DIA_LABEL}
-              hint={noviaOnly ? `Activo · ${noviaCount} con Novia por un día` : `Ver solo creadoras con Novia por un día · ${noviaCount}`}
+              hint={noviaOnly ? 'Activo · toca para ver el resumen' : `Acompañamiento con precio y descripción · ${noviaCount}`}
             />
             <ExploreMainToggle
               on={rascaOnly}
-              onToggle={() => setRascaOnly((on) => !on)}
+              onToggle={() => setMainExplain('rasca')}
               icon={<Hand className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />}
               title={RASCA_LABEL}
-              hint={rascaOnly ? `Activo · ${rascaCount} aceptadas` : `Ver solo creadoras aceptadas · ${rascaCount}`}
+              hint={rascaOnly ? 'Activo · toca para ver el resumen' : `Cuidado, higiene y consentimiento · ${rascaCount}`}
             />
           </div>
+          {mainExplain && (
+            <ExploreMainExplain
+              option={mainExplain}
+              on={
+                mainExplain === 'solo'
+                  ? soloTalkOnly
+                  : mainExplain === 'sells'
+                    ? sellsOnly
+                    : mainExplain === 'novia'
+                      ? noviaOnly
+                      : rascaOnly
+              }
+              icon={
+                mainExplain === 'solo' ? (
+                  <MessagesSquare className="h-4 w-4 text-[#C17A4A]" strokeWidth={1.8} />
+                ) : mainExplain === 'sells' ? (
+                  <Images className="h-4 w-4 text-[#C17A4A]" strokeWidth={1.8} />
+                ) : mainExplain === 'novia' ? (
+                  <Heart className="h-4 w-4 text-[#C17A4A]" strokeWidth={1.8} />
+                ) : (
+                  <Hand className="h-4 w-4 text-[#C17A4A]" strokeWidth={1.8} />
+                )
+              }
+              onConfirm={() => {
+                if (mainExplain === 'solo') setSoloTalkOnly((on) => !on);
+                else if (mainExplain === 'sells') setSellsOnly((on) => !on);
+                else if (mainExplain === 'novia') setNoviaOnly((on) => !on);
+                else setRascaOnly((on) => !on);
+                setMainExplain(null);
+              }}
+              onClose={() => setMainExplain(null)}
+            />
+          )}
           {mode === 'super' && <RascaReviewQueue />}
           <div className={filtersOpen ? '' : 'phl:hidden'}>
           <div className="mt-3 flex items-baseline justify-between gap-2">
