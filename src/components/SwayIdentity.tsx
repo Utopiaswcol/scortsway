@@ -416,7 +416,9 @@ export function SwayIdentity({
           {client ? 'Crea tu acceso' : '¿Cómo quieres que te conozcan?'}
         </h1>
         <p className="mt-2.5 text-[0.95rem] text-[#e8eef6]/72">
-          {client ? 'Solo nick y nivel de usuario registrado.' : 'Esto es lo que verán los demás.'}
+          {client
+            ? 'Regístrate y desbloquea más. Comenta, guarda, ve contenido exclusivo y contacta modelos. 100% anónimo · Rápido · Seguro.'
+            : 'Esto es lo que verán los demás.'}
         </p>
       </div>
 

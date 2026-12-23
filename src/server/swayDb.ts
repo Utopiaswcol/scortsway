@@ -9,7 +9,7 @@ import { applyAdaptive, normalizeAdaptive, phrasesFrom, type AdaptiveAnswers } f
 import { cityName, sameCity } from '../sway/cityName';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
-import { DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_PRICE_COP, MODEL_TYPES, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, attributesOf, defaultServicesFor, demoAttributesFor, demoPlacesFor, hasLegacyServiceTags, isSecondaryService, memberBadgeFor, normalizeFeaturedAttrs, parseAttributeFilter, parseAttributes, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseLiveLinks, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, whatsappVisibleTo, type AttributeKey, type EducationArea, type MemberBadge, type ModelAttributes, type ModelService, type ModelType, type ProfileKind, type ServicePlace, type UserLevel } from '../sway/services';
+import { DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MODEL_TYPES, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, attributesOf, defaultServicesFor, demoAttributesFor, demoPlacesFor, hasLegacyServiceTags, isSecondaryService, memberBadgeFor, memberPrice, normalizeFeaturedAttrs, parseAttributeFilter, parseAttributes, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseLiveLinks, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type ModelAttributes, type ModelService, type ModelType, type ProfileKind, type ServicePlace, type UserLevel } from '../sway/services';
 import { enrichTestAccount, furnishDemoProfiles } from './demoSeed';
 import { sendRecoveryEmail } from './swayMail';
 import {
@@ -719,7 +719,8 @@ function migrate() {
   // WhatsApp de la modelo: verificación por código, visibilidad y enlaces «En vivo».
   const waIsNew = !names.has('whatsapp_verified');
   add('whatsapp_verified', 'whatsapp_verified INTEGER NOT NULL DEFAULT 0');
-  add('whatsapp_visibility', "whatsapp_visibility TEXT NOT NULL DEFAULT 'miembros'");
+  add('whatsapp_visibility', "whatsapp_visibility TEXT NOT NULL DEFAULT 'registrados'");
+  db().prepare(`UPDATE profiles SET whatsapp_visibility = 'registrados' WHERE whatsapp_visibility = 'miembros' OR whatsapp_visibility IS NULL OR whatsapp_visibility = ''`).run();
   add('whatsapp_code', "whatsapp_code TEXT NOT NULL DEFAULT ''");
   add('whatsapp_code_expires', "whatsapp_code_expires TEXT NOT NULL DEFAULT ''");
   add('live_links', "live_links TEXT NOT NULL DEFAULT '[]'");
@@ -2059,6 +2060,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     memberBadge: memberBadgeOf(row),
     membershipActive: membershipActive(row),
     membershipUntil: mine && membershipActive(row) ? String(row.membership_until) : '',
+    nickTone: nickToneOf(row),
     ...listingFieldsOf(row),
     profileType: (row.profile_type || '') as ProfileType,
     coupleComposition: (row.couple_composition || '') as '' | 'hombre_mujer' | 'dos_mujeres' | 'dos_hombres',
@@ -2154,7 +2156,7 @@ function whatsappFieldsOf(row: ProfileRow, mine: boolean, isModel: boolean, view
   const number = String(row.whatsapp || '').trim();
   const verified = isModel && Boolean(number) && Boolean(row.whatsapp_verified);
   const visibility = parseWhatsappVisibility(row.whatsapp_visibility);
-  const visible = verified && (mine || whatsappVisibleTo(visibility, membershipActive(viewer)));
+  const visible = verified && visibility !== 'desactivado' && (mine || whatsappVisibleTo(visibility, isGhost(viewer)));
   return {
     whatsapp: mine ? number : visible ? number : '',
     /** Verified number exists (visitor may still be outside the chosen audience). */
@@ -2232,6 +2234,13 @@ function grantMembership(userId: number, days: number, priceCop: number, source:
   db().prepare(
     'INSERT INTO membership_purchases (user_id, price_cop, days, starts_at, expires_at, source) VALUES (?, ?, ?, ?, ?, ?)'
   ).run(userId, priceCop, days, start.toISOString(), expires.toISOString(), source);
+  if (source === 'compra' && MEMBERSHIP_GIFT_TOKENS > 0) {
+    ensureWallet(userId);
+    db().prepare("UPDATE token_wallets SET balance = balance + ?, updated_at = datetime('now') WHERE user_id = ?").run(MEMBERSHIP_GIFT_TOKENS, userId);
+    db().prepare(
+      "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, note) VALUES (?, 'buy', ?, 0, ?)"
+    ).run(userId, MEMBERSHIP_GIFT_TOKENS, `Regalo de membresía: ${MEMBERSHIP_GIFT_TOKENS} tokens`);
+  }
   return expires.toISOString();
 }
 
@@ -2250,14 +2259,23 @@ function memberBadgeOf(row: ProfileRow | undefined | null): MemberBadge | null {
   return memberBadgeFor({ ghost: isGhost(row), membershipActive: membershipActive(row), tokens: tokenBalanceOf(row.id) });
 }
 
-const MEMBERSHIP_REQUIRED = 'Necesitas la membresía Caballero para comentar.';
-
-/** Usuario fantasma: mira y filtra, pero no sigue, comenta, guarda ni chatea (solo «Pedir información»). */
+/** Usuario fantasma: ve lo público y usa «Pedir información». El resto pide cuenta. */
 function isGhost(row: Pick<ProfileRow, 'user_level' | 'profile_kind'> | undefined | null) {
   return userLevelOf(row) === 'fantasma';
 }
 
-const GHOST_BLOCKED = 'Crea tu cuenta gratis para seguir, comentar, guardar y escribir.';
+const GHOST_BLOCKED = 'Regístrate y desbloquea más. Comenta, guarda, ve contenido exclusivo y contacta modelos. 100% anónimo · Rápido · Seguro.';
+
+function nickToneOf(row: ProfileRow): 'plain' | 'tokens' | 'member' {
+  if (parseProfileKind(row.profile_kind) === 'modelo' || isGhost(row)) return 'plain';
+  if (membershipActive(row)) return 'member';
+  if (tokenBalanceOf(row.id) > 0) return 'tokens';
+  return 'plain';
+}
+
+function ghostBlock(res: Response) {
+  return res.status(403).json({ error: GHOST_BLOCKED, field: 'ghost' });
+}
 
 function followerCountOf(id: number): number {
   return (db().prepare('SELECT COUNT(*) AS n FROM feed_follows WHERE followed_id = ?').get(id) as { n: number }).n;
@@ -3477,7 +3495,7 @@ export function mountSway(app: Express) {
     res.json({ ok: true, profile: publicProfile(rowById(me.id)!, me.id) });
   });
 
-  /** WhatsApp: quién lo ve (publico | miembros) o quitar el número (remove: true). */
+  /** WhatsApp: quién lo ve (publico | registrados | desactivado) o quitar el número (remove: true). */
   app.post('/api/sway/whatsapp/settings', auth, (req, res) => {
     const me = viewer(req);
     if (parseProfileKind(me.profile_kind) !== 'modelo') return res.status(403).json({ error: 'Solo para perfiles de modelo.' });
@@ -4317,6 +4335,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/posts/:id/unlock', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     const id = Number(req.params.id);
     const post = db().prepare('SELECT * FROM posts WHERE id = ?').get(id) as PostRow | undefined;
     if (!post) return res.status(404).json({ error: 'Ese post no está.' });
@@ -4327,7 +4346,8 @@ export function mountSway(app: Express) {
     if (post.author_id === me.id || hasPostUnlock(me.id, post.id)) {
       return res.json({ ok: true, post: postCard(post, me.id), wallet: walletOf(me.id) });
     }
-    const price = Math.max(EXCLUSIVE_MIN_TOKENS, Number(post.price_tokens) || 50);
+    const listPrice = Math.max(EXCLUSIVE_MIN_TOKENS, Number(post.price_tokens) || 50);
+    const price = memberPrice(listPrice, membershipActive(me));
     const author = rowById(post.author_id);
     const outcome = withTx(db(), () => {
       if (hasPostUnlock(me.id, post.id)) return { ok: true as const, wallet: walletOf(me.id) };
@@ -4335,7 +4355,8 @@ export function mountSway(app: Express) {
       if (w.balance < price) return { ok: false as const, balance: w.balance };
       ensureWallet(post.author_id);
       db().prepare("UPDATE token_wallets SET balance = balance - ?, updated_at = datetime('now') WHERE user_id = ?").run(price, me.id);
-      db().prepare("UPDATE token_wallets SET earned_tokens = earned_tokens + ?, updated_at = datetime('now') WHERE user_id = ?").run(price, post.author_id);
+      // La modelo recibe el precio de lista; el 15% de membresía lo absorbe la app.
+      db().prepare("UPDATE token_wallets SET earned_tokens = earned_tokens + ?, updated_at = datetime('now') WHERE user_id = ?").run(listPrice, post.author_id);
       db().prepare('INSERT OR IGNORE INTO post_unlocks (user_id, post_id, tokens) VALUES (?, ?, ?)').run(me.id, post.id, price);
       db().prepare(
         `INSERT OR IGNORE INTO content_purchases (buyer_id, creator_id, post_id, creator_alias, body, media, tokens)
@@ -4346,7 +4367,7 @@ export function mountSway(app: Express) {
       ).run(me.id, -price, Number((price * 0.1).toFixed(2)), post.author_id, `Contenido exclusivo de ${author?.alias || 'creador'}`);
       db().prepare(
         "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'post_earn', ?, ?, ?, ?)"
-      ).run(post.author_id, price, Number((price * CREATOR_USD_PER_TOKEN).toFixed(2)), me.id, `Desbloqueo exclusivo por ${me.alias}`);
+      ).run(post.author_id, listPrice, Number((listPrice * CREATOR_USD_PER_TOKEN).toFixed(2)), me.id, `Desbloqueo exclusivo por ${me.alias}`);
       return { ok: true as const, wallet: walletOf(me.id) };
     });
     if (!outcome.ok) {
@@ -4452,6 +4473,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/tokens/buy', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     const packId = String(req.body?.packId || '');
     const pack = TOKEN_PACKS.find((item) => item.id === packId);
     if (!pack) return res.status(400).json({ error: 'Paquete de tokens inválido.' });
@@ -4490,10 +4512,10 @@ export function mountSway(app: Express) {
     res.json(membershipState(viewer(req).id));
   });
 
-  /** Compra simulada de la membresía Caballero (como los tokens): suma 30 días al vencimiento vigente. */
+  /** Compra simulada de la membresía de 6 meses: suma el periodo y regala 150 tokens. */
   app.post('/api/sway/membership/buy', auth, (req, res) => {
     const me = viewer(req);
-    if (isGhost(me)) return res.status(403).json({ error: 'Crea tu cuenta para comprar la membresía.', field: 'ghost' });
+    if (isGhost(me)) return ghostBlock(res);
     if (parseProfileKind(me.profile_kind) === 'modelo') {
       return res.status(400).json({ error: 'La membresía Caballero es para usuarios.' });
     }
@@ -4565,6 +4587,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/tokens/tip/:id', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     const creator = rowById(Number(req.params.id));
     if (!creator || creator.suspended) return res.status(404).json({ error: 'Perfil no encontrado.' });
     if (creator.id === me.id) return res.status(400).json({ error: 'No puedes enviarte tokens a ti mismo.' });
@@ -4610,12 +4633,14 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/fan/:id/subscribe', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     const creator = rowById(Number(req.params.id));
     if (!creator || creator.suspended) return res.status(404).json({ error: 'Perfil no encontrado.' });
     if (creator.id === me.id) return res.status(400).json({ error: 'No puedes suscribirte a tu propio perfil.' });
     if (isBlockedEitherWay(me.id, creator.id)) return res.status(403).json({ error: 'Este perfil no está disponible.' });
     if (!fanClubEnabledOf(creator)) return res.status(400).json({ error: 'Este perfil no tiene Club de fans activo.' });
-    const price = fanClubPriceOf(creator);
+    const listPrice = fanClubPriceOf(creator);
+    const price = memberPrice(listPrice, membershipActive(me));
     const outcome = withTx(db(), () => {
       const w = walletOf(me.id);
       if (w.balance < price) return { ok: false as const, balance: w.balance };
@@ -4624,7 +4649,7 @@ export function mountSway(app: Express) {
       const baseMs = current.active && current.expiresAt ? Math.max(Date.now(), Date.parse(current.expiresAt)) : Date.now();
       const expiresAt = new Date(baseMs + FAN_CLUB_DAYS * 24 * 60 * 60 * 1000).toISOString();
       db().prepare("UPDATE token_wallets SET balance = balance - ?, updated_at = datetime('now') WHERE user_id = ?").run(price, me.id);
-      db().prepare("UPDATE token_wallets SET earned_tokens = earned_tokens + ?, updated_at = datetime('now') WHERE user_id = ?").run(price, creator.id);
+      db().prepare("UPDATE token_wallets SET earned_tokens = earned_tokens + ?, updated_at = datetime('now') WHERE user_id = ?").run(listPrice, creator.id);
       db().prepare(
         `INSERT INTO fan_memberships (fan_id, creator_id, expires_at, updated_at)
          VALUES (?, ?, ?, datetime('now'))
@@ -4635,7 +4660,7 @@ export function mountSway(app: Express) {
       ).run(me.id, -price, Number((price * 0.1).toFixed(2)), creator.id, `Club de fans de ${creator.alias} (30 días)`);
       db().prepare(
         "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'fan_earn', ?, ?, ?, ?)"
-      ).run(creator.id, price, Number((price * CREATOR_USD_PER_TOKEN).toFixed(2)), me.id, `Nuevo fan: ${me.alias} (30 días)`);
+      ).run(creator.id, listPrice, Number((listPrice * CREATOR_USD_PER_TOKEN).toFixed(2)), me.id, `Nuevo fan: ${me.alias} (30 días)`);
       return { ok: true as const, expiresAt, wallet: walletOf(me.id) };
     });
     if (!outcome.ok) {
@@ -4709,6 +4734,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/posts/:id/react', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     const id = Number(req.params.id);
     const kind = req.body?.kind === 'dislike' ? 'dislike' : 'like';
     const post = db().prepare('SELECT * FROM posts WHERE id = ?').get(id) as PostRow | undefined;
@@ -4778,6 +4804,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/follow/:id', auth, (req, res) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res);
     const id = Number(req.params.id);
     if (!Number.isFinite(id) || id === me.id) return res.status(400).json({ error: 'No válido.' });
     if (!rowById(id)) return res.status(404).json({ error: 'No está en la sala.' });
@@ -4937,8 +4964,7 @@ export function mountSway(app: Express) {
     if (!existing || !canSeePost(existing, me.id)) return res.status(404).json({ error: 'Ese post no está.' });
     if (isBlockedEitherWay(me.id, existing.author_id)) return res.status(403).json({ error: 'No puedes comentar este post.' });
     const lock = commentLockOf(existing, me.id);
-    if (lock === 'membership') return res.status(403).json({ error: MEMBERSHIP_REQUIRED, field: 'membership' });
-    if (lock === 'fans') return res.status(403).json({ error: 'Solo los fans activos pueden comentar este post.', field: 'fans' });
+    if (lock === 'fans') return res.status(403).json({ error: 'Desbloquea este contenido para comentar.', field: 'fans' });
     // Semi-private threads: each commenter only talks with the author.
     // reply_to = the commenter whose thread this belongs to (0 for the commenter's own lines).
     let replyTo = 0;
@@ -5033,7 +5059,7 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/messages/:id', auth, (req, res) => {
     const me = viewer(req);
-    if (isGhost(me)) return res.status(403).json({ error: 'Como usuario fantasma puedes usar «Pedir información». Crea tu cuenta para escribir.', field: 'ghost' });
+    if (isGhost(me)) return ghostBlock(res);
     const rl = checkRateLimit('message', String(me.id), 30, 60_000);
     if (!rl.allowed) return res.status(429).json({ error: 'Estás enviando mensajes muy rápido. Espera unos segundos.' });
     const other = rowById(Number(req.params.id));
@@ -5635,8 +5661,12 @@ export function mountSway(app: Express) {
 }
 
 function canSeePost(post: PostRow, viewerId: number) {
-  if ((post.visibility || 'public') !== 'private') return true;
+  const visibility = post.visibility || 'public';
+  if (visibility === 'public') return true;
   if (post.author_id === viewerId) return true;
+  // Privado, Club de fans y Exclusivo: solo usuarios registrados.
+  if (isGhost(rowById(viewerId))) return false;
+  if (visibility !== 'private') return true;
   // Privado = solo en el perfil de la modelo (nunca en el feed general).
   const author = rowById(post.author_id);
   if (author && parseProfileKind(author.profile_kind) === 'modelo') return true;
@@ -5644,15 +5674,16 @@ function canSeePost(post: PostRow, viewerId: number) {
 }
 
 /**
- * Por qué alguien no puede comentar ('' = sí puede). La autora siempre; las modelos comentan libremente;
- * los usuarios necesitan membresía Caballero activa (fantasma y registrado no), y en posts no públicos además ser fans.
+ * Por qué alguien no puede comentar ('' = sí puede). La autora siempre; el fantasma no;
+ * el registrado comenta lo público y lo privado, y el contenido de club o tokens solo si lo desbloqueó.
  */
 function commentLockOf(post: PostRow, viewerId: number): '' | 'ghost' | 'membership' | 'fans' {
   if (post.author_id === viewerId) return '';
   const viewer = rowById(viewerId);
   if (isGhost(viewer)) return 'ghost';
-  if (parseProfileKind(viewer?.profile_kind) !== 'modelo' && !membershipActive(viewer)) return 'membership';
-  if ((post.visibility || 'public') !== 'public' && !activeFanMembership(viewerId, post.author_id).active) return 'fans';
+  const visibility = post.visibility || 'public';
+  if (visibility === 'fans' && !activeFanMembership(viewerId, post.author_id).active) return 'fans';
+  if (visibility === 'exclusive' && !hasPostUnlock(viewerId, post.id) && !activeFanMembership(viewerId, post.author_id).active) return 'fans';
   return '';
 }
 
@@ -5926,7 +5957,12 @@ function postCard(post: PostRow, viewerId: number) {
       || (comment.authorId === viewerId && comment.authorId !== post.author_id)
       || (comment.authorId === post.author_id && comment.replyTo === viewerId)
     )
-    .sort((a, b) => (threadStart.get(threadOf(a))! - threadStart.get(threadOf(b))!) || a.id - b.id);
+    .sort((a, b) => {
+      const featured = (id: number) => (isMemberTier(memberBadgeOf(rowById(id))) ? 0 : 1);
+      return featured(a.authorId) - featured(b.authorId)
+        || (threadStart.get(threadOf(a))! - threadStart.get(threadOf(b))!)
+        || a.id - b.id;
+    });
   const badgeCache = new Map<number, MemberBadge | null>();
   const badgeOf = (authorId: number) => {
     if (!badgeCache.has(authorId)) badgeCache.set(authorId, memberBadgeOf(rowById(authorId)));
@@ -5943,6 +5979,7 @@ function postCard(post: PostRow, viewerId: number) {
       mine: comment.authorId === viewerId,
       fromAuthor: comment.authorId === post.author_id,
       badge: badgeOf(comment.authorId),
+      featured: isMemberTier(badgeOf(comment.authorId)),
     }));
   const voices = db().prepare(
     `SELECT COUNT(*) AS n FROM verifications WHERE subject_id = ? AND kind = 'user'`
@@ -5967,7 +6004,8 @@ function postCard(post: PostRow, viewerId: number) {
   const rawPrimary = rawMedia[0];
   const media = locked ? [] : rawMedia;
   const primary = media[0];
-  const priceTokens = visibility === 'exclusive' ? Math.max(EXCLUSIVE_MIN_TOKENS, Number(post.price_tokens) || 50) : 0;
+  const listPriceTokens = visibility === 'exclusive' ? Math.max(EXCLUSIVE_MIN_TOKENS, Number(post.price_tokens) || 50) : 0;
+  const priceTokens = memberPrice(listPriceTokens, membershipActive(rowById(viewerId)));
   return {
     id: post.id,
     body: locked ? '' : post.body,
@@ -5982,7 +6020,8 @@ function postCard(post: PostRow, viewerId: number) {
       verifiedUsers: Boolean(author.verified_users) || voices.n > 0,
       communityCount: voices.n,
       following,
-      fanClubPrice: fanClubPriceOf(author),
+      fanClubPrice: memberPrice(fanClubPriceOf(author), membershipActive(rowById(viewerId))),
+      nickTone: nickToneOf(author),
     },
     own: isAuthor,
     pinned: Boolean(post.pinned),
@@ -6002,6 +6041,7 @@ function postCard(post: PostRow, viewerId: number) {
     visibility,
     locked,
     priceTokens,
+    listPriceTokens,
     album: !locked && Boolean(post.album) && media.filter((item) => item.kind === 'image').length >= 2,
   };
 }

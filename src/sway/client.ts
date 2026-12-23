@@ -59,7 +59,9 @@ export interface SwayPerson {
   /** Modelo has a predefined automatic reply (used by «Pedir información»). */
   hasAutoReply?: boolean;
   /** Modelo: who may see her verified WhatsApp. */
-  whatsappVisibility?: 'publico' | 'miembros' | null;
+  whatsappVisibility?: 'publico' | 'registrados' | 'desactivado' | null;
+  /** Color del nick: membresía, tokens en cuenta, o normal. */
+  nickTone?: 'plain' | 'tokens' | 'member';
   /** Owner-only: saved number confirmed with the code / still waiting for it. */
   whatsappVerified?: boolean;
   whatsappPending?: boolean;
@@ -230,6 +232,8 @@ export interface SwayComment {
   fromAuthor?: boolean;
   /** Badge del autor del comentario (null si es modelo). */
   badge?: SwayMemberBadge | null;
+  /** Comentario de un Caballero: se muestra destacado. */
+  featured?: boolean;
 }
 
 export type SwayMemberBadge = 'fantasma' | 'registrado' | 'caballero' | 'oro' | 'platino' | 'diamante';
@@ -270,6 +274,7 @@ export interface SwayPost {
     communityCount?: number;
     following?: boolean;
     fanClubPrice?: number;
+    nickTone?: 'plain' | 'tokens' | 'member';
   };
   /** True when the viewer is the post author. */
   own?: boolean;
@@ -295,6 +300,8 @@ export interface SwayPost {
   visibility?: 'public' | 'private' | 'fans' | 'exclusive';
   locked?: boolean;
   priceTokens?: number;
+  /** Precio de lista antes del descuento de membresía. */
+  listPriceTokens?: number;
   /** True when two photos are grouped as one gallery album. */
   album?: boolean;
 }
@@ -497,7 +504,7 @@ export const swayApi = {
     call<{ ok: boolean; number: string; expiresAt: string; devCode?: string; profile: SwayPerson }>('/api/sway/whatsapp/start', { method: 'POST', body: JSON.stringify({ number }) }),
   whatsappConfirm: (code: string) =>
     call<{ ok: boolean; profile: SwayPerson }>('/api/sway/whatsapp/confirm', { method: 'POST', body: JSON.stringify({ code }) }),
-  whatsappSettings: (body: { visibility?: 'publico' | 'miembros'; remove?: boolean }) =>
+  whatsappSettings: (body: { visibility?: 'publico' | 'registrados' | 'desactivado'; remove?: boolean }) =>
     call<{ profile: SwayPerson }>('/api/sway/whatsapp/settings', { method: 'POST', body: JSON.stringify(body) }),
   saveLiveLinks: (links: { platform: string; label?: string; url: string }[]) =>
     call<{ profile: SwayPerson }>('/api/sway/live-links', { method: 'POST', body: JSON.stringify({ links }) }),

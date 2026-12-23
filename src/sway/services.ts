@@ -402,9 +402,26 @@ export function parseEducationArea(value: unknown): EducationArea | null {
   return (EDUCATION_AREAS as string[]).includes(raw) ? (raw as EducationArea) : null;
 }
 
-/** Membresía Caballero: comentar y ver el WhatsApp directo. No incluye Club de fans ni desbloqueos (tokens). */
-export const MEMBERSHIP_PRICE_COP = 20000;
-export const MEMBERSHIP_DAYS = 30;
+/** Membresía Caballero: una sola oferta de 6 meses. Opcional; no bloquea contenido. */
+export const MEMBERSHIP_PRICE_COP = 54900;
+export const MEMBERSHIP_DAYS = 182;
+export const MEMBERSHIP_GIFT_TOKENS = 150;
+/** El descuento sale de la comisión de la app: la modelo recibe el precio completo. */
+export const MEMBERSHIP_UNLOCK_DISCOUNT = 0.15;
+
+export function memberPrice(listPrice: number, member: boolean) {
+  const price = Math.max(0, Math.round(Number(listPrice) || 0));
+  if (!member || price <= 0) return price;
+  return Math.max(1, Math.round(price * (1 - MEMBERSHIP_UNLOCK_DISCOUNT)));
+}
+
+/** Mensaje al fantasma cuando intenta una acción de cuenta. */
+export const GUEST_SIGNUP_MESSAGE =
+  'Regístrate y desbloquea más. Comenta, guarda, ve contenido exclusivo y contacta modelos. 100% anónimo · Rápido · Seguro.';
+
+/** Texto que abre WhatsApp cuando un fantasma toca un número público. */
+export const WHATSAPP_GUEST_PREFILL =
+  'Hola. Te escribo desde Scortsway. La app solo comparte este dato de contacto y no tiene relación con la modelo ni con ningún acuerdo.';
 
 /** Nivel visual con membresía activa, según los tokens que el usuario mantiene en su cuenta. */
 export type MemberTier = 'caballero' | 'oro' | 'platino' | 'diamante';
@@ -464,22 +481,27 @@ export const DEFAULT_INFO_MESSAGE = 'Hola, gracias por tu interés 💋 Escríbe
 export const INFO_MESSAGE_MIN = 10;
 export const INFO_MESSAGE_MAX = 280;
 
-/** Quién ve el WhatsApp verificado de la modelo. publico = todos (incluye fantasma); miembros = usuarios con membresía Caballero activa. */
-export type WhatsappVisibility = 'publico' | 'miembros';
+/** Quién ve el WhatsApp verificado. «miembros» es el valor antiguo y equivale a «registrados». */
+export type WhatsappVisibility = 'publico' | 'registrados' | 'desactivado';
 
 export const WHATSAPP_VISIBILITY_LABELS: Record<WhatsappVisibility, string> = {
-  publico: 'Público general',
-  miembros: 'Solo Caballeros (membresía)',
+  publico: 'Público',
+  registrados: 'Solo registrados',
+  desactivado: 'Desactivado',
 };
 
 export function parseWhatsappVisibility(value: unknown): WhatsappVisibility {
-  return String(value || '').trim().toLowerCase() === 'publico' ? 'publico' : 'miembros';
+  const raw = String(value || '').trim().toLowerCase();
+  if (raw === 'publico') return 'publico';
+  if (raw === 'desactivado') return 'desactivado';
+  return 'registrados';
 }
 
-/** Can a visitor of this level see a verified WhatsApp with this visibility? */
-/** «publico»: cualquiera. «miembros»: solo usuarios con membresía Caballero activa. */
-export function whatsappVisibleTo(visibility: WhatsappVisibility, membershipActive: boolean): boolean {
-  return visibility === 'publico' || membershipActive;
+/** «publico»: cualquiera. «registrados»: cuenta registrada. «desactivado»: nadie, salvo la dueña. */
+export function whatsappVisibleTo(visibility: WhatsappVisibility, viewerIsGhost: boolean): boolean {
+  if (visibility === 'desactivado') return false;
+  if (visibility === 'publico') return true;
+  return !viewerIsGhost;
 }
 
 /**
