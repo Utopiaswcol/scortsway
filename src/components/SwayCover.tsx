@@ -69,7 +69,7 @@ export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate, onGuest
           </button>
         )}
         <p className="mt-3 max-w-[18rem] text-center text-[0.68rem] leading-snug text-[#e8eef6]/45">
-          Regístrate y desbloquea más. Comenta, guarda, ve contenido exclusivo y contacta modelos. 100% anónimo · Rápido · Seguro.
+          Crea tu cuenta para comprar tokens y activar 6 meses de Usuario Platino con descuento.
         </p>
 
         <div className="mt-auto flex flex-col items-center pt-5 phl:pt-3">

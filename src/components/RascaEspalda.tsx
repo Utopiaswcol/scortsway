@@ -180,33 +180,33 @@ function RascaOfferModal({
   }>;
 }) {
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/72 px-4 backdrop-blur-[3px]" role="dialog" aria-modal="true" aria-labelledby="rasca-offer-title">
-      <div className="sway-card max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-[1.35rem] border border-[#C17A4A]/35 px-5 py-5">
-        <div className="mb-3 flex items-start justify-between gap-3">
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c0c0c]/78 px-4 backdrop-blur-[3px]" role="dialog" aria-modal="true" aria-labelledby="rasca-offer-title">
+      <div className="max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-[1.15rem] border border-[#C17A4A]/40 bg-[#16120f] px-5 py-5 shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
+        <div className="mb-3.5 flex items-start justify-between gap-3">
           <div>
-            <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/85">SERVICIO EXCLUSIVO</p>
-            <p id="rasca-offer-title" className="mt-1 font-sway text-[1.35rem] leading-none text-[#e8eef6]">{RASCA_LABEL}</p>
-            <p className="mt-1 text-[0.74rem] text-[#e8eef6]/50">{person.alias}</p>
+            <p className="text-[0.64rem] tracking-[0.16em] text-[#C17A4A]">SERVICIO EXCLUSIVO</p>
+            <p id="rasca-offer-title" className="mt-1 font-sway text-[1.45rem] leading-tight text-[#f3ebe3]">{RASCA_LABEL}</p>
+            <p className="mt-1 text-[0.76rem] text-[#e8eef6]/52">{person.alias}</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-[0.5rem] border border-[#b0947a]/25 p-2 text-[#e8eef6]/70">
             <X className="h-4 w-4" />
           </button>
         </div>
-        <p className="text-[0.82rem] leading-relaxed text-[#e8eef6]/72">{RASCA_POSITIONING}</p>
+        <p className="text-[0.84rem] leading-relaxed text-[#e8eef6]/74">{RASCA_POSITIONING}</p>
         <div className="mt-3 inline-flex items-center gap-1.5 rounded-[0.4rem] border border-[#C17A4A]/55 bg-[#C17A4A]/15 px-2 py-1 text-[0.68rem] text-[#f0c9a6]">
           <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.8} />
           Aceptada para este servicio
         </div>
-        <div className="mt-3 rounded-[0.8rem] border border-[#C17A4A]/30 bg-[#C17A4A]/10 px-3.5 py-3">
-          <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">PRECIO</p>
-          <p className="mt-1 font-sway text-[1.35rem] leading-none text-[#f0c9a6]">{rascaPriceLabel(person.rascaPrice)}</p>
+        <div className="mt-3.5 rounded-[0.8rem] border border-[#C17A4A]/30 bg-[#C17A4A]/10 px-3.5 py-3">
+          <p className="text-[0.62rem] tracking-[0.14em] text-[#C17A4A]/80">PRECIO</p>
+          <p className="mt-1 font-sway text-[1.4rem] leading-none text-[#f0c9a6]">{rascaPriceLabel(person.rascaPrice)}</p>
         </div>
-        <div className="mt-3">
-          <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">CÓMO LO OFRECE</p>
+        <div className="mt-3.5">
+          <p className="text-[0.62rem] tracking-[0.14em] text-[#e8eef6]/45">CÓMO LO OFRECE</p>
           <p className="mt-1.5 whitespace-pre-line text-[0.9rem] leading-relaxed text-[#e8eef6]/82">{person.rascaDescription || RASCA_SERVICE_BLURB}</p>
         </div>
-        <div className="mt-3 rounded-[0.8rem] border border-[#b0947a]/18 bg-[#16120f]/80 px-3.5 py-3">
-          <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">PARA TU TRANQUILIDAD</p>
+        <div className="mt-3.5 rounded-[0.8rem] border border-[#b0947a]/18 bg-[#1c1816] px-3.5 py-3">
+          <p className="text-[0.62rem] tracking-[0.14em] text-[#e8eef6]/45">PARA TU TRANQUILIDAD</p>
           <ul className="mt-2 space-y-1.5">
             {RASCA_VISITOR_SAFETY.map((line) => (
               <li key={line} className="text-[0.78rem] leading-snug text-[#e8eef6]/72">· {line}</li>
@@ -216,7 +216,7 @@ function RascaOfferModal({
         {mine ? (
           <p className="mt-4 text-center text-[0.74rem] text-[#e8eef6]/45">Así lo ven quienes abren tu perfil.</p>
         ) : (
-          <div className="mt-2">
+          <div className="mt-3">
             <ContactActions person={person} viewer={viewer} chatOpen={chatOpen} onChat={onChat} />
           </div>
         )}

@@ -644,7 +644,7 @@ export function Inbox({
 
       {ghost && (
         <div className="mt-4 rounded-[0.9rem] border border-[#C17A4A]/30 bg-[#C17A4A]/8 px-4 py-3 text-[0.8rem] leading-relaxed text-[#f0d6c2]/85 phl:mt-2 phl:py-2 phl:text-[0.72rem]">
-          Como fantasma ves solo las respuestas a «Pedir información». Crea tu cuenta gratis para chatear.
+          Como fantasma ves solo las respuestas a «Pedir información». Crea tu cuenta para chatear y comprar tokens.
         </div>
       )}
 

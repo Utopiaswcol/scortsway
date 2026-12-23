@@ -20,7 +20,7 @@ import { validatePassword } from '../sway/passwordRules';
 import { LEGAL_DOCUMENTS, getLegalDocument, type LegalDocId } from '../sway/legalDocs';
 import { SexosferaHeaderBrand } from './SexosferaBrand';
 import { QuitSignupControl } from './QuitSignupControl';
-import { DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, LIVE_OTHER_LABEL_MAX, LIVE_STREAM_PLATFORMS, MAX_SERVICE_TAGS, MODEL_TYPES, MODEL_TYPE_LABELS, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, SERVICE_PLACES, SERVICE_PLACE_LABELS, NOVIA_POR_UN_DIA_LABEL, attributeChipLabel, attributeGender, attributeOptionLabel, attributeOptionsFor, isSoloConversar, normalizeFeaturedAttrs, noviaOfferReady, noviaPriceLabel, type AttributeKey, type ModelAttributes, type ServicePlace, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_PRICE_COP, MEMBERSHIP_GIFT_TOKENS, nextMemberTier, isMemberTier, memberPrice, GUEST_SIGNUP_MESSAGE, WHATSAPP_GUEST_PREFILL, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type ModelSchedule } from '../sway/services';
+import { DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, LIVE_OTHER_LABEL_MAX, LIVE_STREAM_PLATFORMS, MAX_SERVICE_TAGS, MODEL_TYPES, MODEL_TYPE_LABELS, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, SERVICE_PLACES, SERVICE_PLACE_LABELS, NOVIA_POR_UN_DIA_LABEL, attributeChipLabel, attributeGender, attributeOptionLabel, attributeOptionsFor, isSoloConversar, normalizeFeaturedAttrs, noviaOfferReady, noviaPriceLabel, type AttributeKey, type ModelAttributes, type ServicePlace, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_PRICE_COP, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_UNLOCK_DISCOUNT, nextMemberTier, isMemberTier, memberPrice, GUEST_SIGNUP_MESSAGE, WHATSAPP_GUEST_PREFILL, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type ModelSchedule } from '../sway/services';
 import { RASCA_LABEL } from '../sway/rasca';
 import { ModelAttributesFields, ModelExtraServicesPicker, ModelListingFields, ModelServicesPicker, NoviaPorUnDiaFields, ScheduleFields, ServicePlacesPicker, SoloConversarToggle, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
 import { RascaBadge, RascaCreatorEditor, RascaOfferBox, RascaOfferButton, RascaReviewQueue, rascaCreatorHint } from './RascaEspalda';
@@ -1014,17 +1014,36 @@ export const SwayProduct: React.FC = () => {
   );
 };
 
+const MEMBERSHIP_DISCOUNT_PCT = Math.round(MEMBERSHIP_UNLOCK_DISCOUNT * 100);
+
+function GuestOfferChips({ compact = false }: { compact?: boolean }) {
+  const chip = compact ? 'sway-chip px-2.5 py-1 text-[0.7rem]' : 'sway-chip sway-chip-on px-2.5 py-1 text-[0.72rem]';
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      <span className={chip}>6 meses</span>
+      <span className={chip}>Usuario Platino</span>
+      <span className={chip}>{MEMBERSHIP_DISCOUNT_PCT}% de descuento</span>
+    </div>
+  );
+}
+
 function GuestSignupSheet({ onClose, onCreate }: { onClose: () => void; onCreate: () => void }) {
   return (
     <div className="fixed inset-0 z-[140] flex items-end justify-center bg-[#0c0c0c]/72 px-4 pb-8 backdrop-blur-[3px] md:items-center md:pb-0" role="dialog" aria-modal="true" aria-labelledby="guest-signup-title">
-      <div className="w-full max-w-md rounded-[1.1rem] border border-[#C17A4A]/35 bg-[#16120f] px-5 py-6 shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
-        <p className="text-[0.64rem] tracking-[0.18em] text-[#C17A4A]">CUENTA GRATIS</p>
-        <h2 id="guest-signup-title" className="mt-1.5 font-sway text-[1.7rem] leading-tight text-[#f3ebe3]">Regístrate y desbloquea más</h2>
-        <p className="mt-2 text-[0.9rem] leading-relaxed text-[#e8eef6]/72">{GUEST_SIGNUP_MESSAGE}</p>
+      <div className="w-full max-w-md rounded-[1.1rem] border border-[#C17A4A]/40 bg-[#16120f] px-5 py-6 shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
+        <p className="text-[0.64rem] tracking-[0.18em] text-[#C17A4A]">OFERTA PLATINO</p>
+        <h2 id="guest-signup-title" className="mt-1.5 font-sway text-[1.7rem] leading-tight text-[#f3ebe3]">Crea tu cuenta</h2>
+        <p className="mt-2 text-[0.88rem] leading-relaxed text-[#e8eef6]/72">{GUEST_SIGNUP_MESSAGE}</p>
+        <div className="mt-3.5">
+          <GuestOfferChips />
+        </div>
+        <p className="mt-3 text-[0.78rem] text-[#f0c9a6]">
+          ${MEMBERSHIP_PRICE_COP.toLocaleString('es-CO')} COP · 6 meses
+        </p>
         <button type="button" onClick={onCreate} className="mt-5 h-12 w-full rounded-[0.8rem] bg-[#C17A4A] text-[0.95rem] font-medium text-[#16110d]">
           Crear cuenta
         </button>
-        <button type="button" onClick={onClose} className="mt-2 h-10 w-full text-[0.8rem] text-[#e8eef6]/50">
+        <button type="button" onClick={onClose} className="mt-2 h-11 w-full rounded-[0.8rem] border border-[#b0947a]/22 text-[0.82rem] text-[#e8eef6]/62">
           Seguir mirando
         </button>
       </div>
@@ -3985,27 +4004,28 @@ function TokenWalletModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050d1a]/78 px-4 backdrop-blur-[4px]"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c0c0c]/78 px-4 backdrop-blur-[4px]"
       role="dialog"
       aria-modal="true"
+      aria-labelledby="token-wallet-title"
       onClick={onClose}
     >
       <div
-        className="max-h-[86dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="max-h-[86dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.15rem] border border-[#C17A4A]/35 bg-[#16120f] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Coins className="h-5 w-5 text-[#C17A4A]" strokeWidth={1.8} />
-            <h2 className="font-sway text-[1.45rem] leading-none">Tokens y saldo</h2>
+            <h2 id="token-wallet-title" className="font-sway text-[1.45rem] leading-none">Tokens y saldo</h2>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/25 p-1.5 text-[#e8eef6]/70">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-[0.5rem] border border-[#b0947a]/25 p-1.5 text-[#e8eef6]/70">
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="mt-4 rounded-[1rem] border border-[#C17A4A]/28 bg-[#0a182e]/80 px-4 py-3">
-          <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]/80">Tu saldo disponible</p>
+        <div className="mt-4 rounded-[0.85rem] border border-[#C17A4A]/28 bg-[#1c1816] px-4 py-3">
+          <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]/80">Tu saldo</p>
           <p className="mt-1 font-sway text-[1.85rem] leading-none text-[#e8eef6]">
             {wallet ? `${wallet.balance} tokens` : '…'}
           </p>
@@ -4014,12 +4034,12 @@ function TokenWalletModal({
             <Crown className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
             {wallet?.fanClubEnabled === false
               ? 'Club de fans desactivado'
-              : `Tu Club de fans: ${wallet?.fanClubPrice ?? 150} tokens / ${wallet?.fanClubDays ?? 30} días`}
+              : `Club de fans: ${wallet?.fanClubPrice ?? 150} tokens · ${wallet?.fanClubDays ?? 30} días`}
           </p>
         </div>
 
         <div className="mt-4">
-          <p className="text-[0.7rem] uppercase tracking-[0.14em] text-[#e8eef6]/55">Comprar paquetes</p>
+          <p className="text-[0.7rem] uppercase tracking-[0.14em] text-[#e8eef6]/55">Comprar tokens</p>
           <div className="mt-2 space-y-2">
             {packs.map((pack) => (
               <button
@@ -4027,13 +4047,13 @@ function TokenWalletModal({
                 type="button"
                 disabled={Boolean(busyPack)}
                 onClick={() => void buy(pack.id)}
-                className="flex w-full items-center justify-between rounded-[0.95rem] border border-[#8aa0bc]/25 bg-[#0f2442]/80 px-3.5 py-3 text-left transition-colors hover:border-[#C17A4A]/60 disabled:opacity-50"
+                className="flex w-full items-center justify-between rounded-[0.7rem] border border-[#b0947a]/22 bg-[#1c1816] px-3.5 py-3 text-left transition-colors hover:border-[#C17A4A]/60 disabled:opacity-50"
               >
                 <div>
                   <p className="text-[0.95rem] font-medium text-[#e8eef6]">{pack.label} · {pack.tokens} tokens</p>
                   <p className="text-[0.72rem] text-[#e8eef6]/52">{pack.unitPrice} por token</p>
                 </div>
-                <span className="rounded-lg bg-[#C17A4A] px-3 py-1.5 text-[0.84rem] font-medium text-white">
+                <span className="rounded-[0.45rem] bg-[#C17A4A] px-3 py-1.5 text-[0.84rem] font-medium text-[#16110d]">
                   {busyPack === pack.id ? '…' : `$${pack.priceUsd.toFixed(2)}`}
                 </span>
               </button>
@@ -4041,7 +4061,7 @@ function TokenWalletModal({
           </div>
         </div>
 
-        <div className="mt-4 rounded-[1rem] border border-[#8aa0bc]/22 bg-[#0a182e]/70 px-4 py-3">
+        <div className="mt-4 rounded-[0.85rem] border border-[#b0947a]/18 bg-[#1c1816] px-4 py-3">
           <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]/80">Saldo de creador</p>
           <div className="mt-1.5 flex items-baseline justify-between gap-2">
             <p className="font-sway text-[1.45rem] leading-none text-[#e8eef6]">
@@ -4050,8 +4070,8 @@ function TokenWalletModal({
             <p className="text-[0.74rem] text-[#e8eef6]/58">{wallet?.earnedTokens ?? 0} tokens recibidos</p>
           </div>
           <p className="mt-1 text-[0.7rem] text-[#e8eef6]/48">Recibes $0.05 por cada token gastado en tu Club de fans.</p>
-          <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-            <div className="h-full rounded-full bg-[#C17A4A]" style={{ width: `${progress}%` }} />
+          <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-[0.3rem] bg-white/10">
+            <div className="h-full rounded-[0.3rem] bg-[#C17A4A]" style={{ width: `${progress}%` }} />
           </div>
           <div className="mt-1.5 flex items-center justify-between text-[0.68rem] text-[#e8eef6]/52">
             <span>Progreso para retiro</span>
@@ -4061,7 +4081,7 @@ function TokenWalletModal({
             type="button"
             disabled={!wallet?.canRequestPayout || payoutBusy}
             onClick={() => void requestPayout()}
-            className="mt-3 flex h-10 w-full items-center justify-center rounded-xl border border-[#C17A4A]/40 bg-[#241c18] text-[0.84rem] text-[#e8eef6] disabled:opacity-40"
+            className="mt-3 flex h-10 w-full items-center justify-center rounded-[0.7rem] border border-[#C17A4A]/40 bg-[#241c18] text-[0.84rem] text-[#e8eef6] disabled:opacity-40"
           >
             {payoutBusy ? 'Procesando…' : wallet?.canRequestPayout ? 'Solicitar retiro' : `Faltan $${Math.max(0, minPayout - earnedUsd).toFixed(2)} USD para retirar`}
           </button>
@@ -4111,25 +4131,26 @@ function ExclusiveUnlockModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050d1a]/78 px-5 backdrop-blur-[4px]"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c0c0c]/78 px-5 backdrop-blur-[4px]"
       role="dialog"
       aria-modal="true"
+      aria-labelledby="exclusive-unlock-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] px-5 py-6 text-center text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="w-full max-w-sm rounded-[1.15rem] border border-[#C17A4A]/35 bg-[#16120f] px-5 py-6 text-center text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-[#C17A4A]/45 bg-[#1b3a66] text-[#C17A4A]">
+        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[0.7rem] border border-[#C17A4A]/45 bg-[#C17A4A]/12 text-[#C17A4A]">
           <Lock className="h-5 w-5" strokeWidth={1.8} />
         </div>
-        <h2 className="mt-3 font-sway text-[1.5rem] leading-tight">Contenido exclusivo</h2>
+        <h2 id="exclusive-unlock-title" className="mt-3 font-sway text-[1.5rem] leading-tight">Contenido exclusivo</h2>
         <p className="mt-2.5 text-[0.86rem] leading-relaxed text-[#e8eef6]/74">
-          Desbloquea esta publicación de <span className="text-[#e8eef6]">{post.author.alias}</span> de forma permanente por <span className="font-medium text-[#C17A4A]">{price} tokens</span>.
+          Desbloqueo permanente de <span className="text-[#e8eef6]">{post.author.alias}</span> por <span className="font-medium text-[#C17A4A]">{price} tokens</span>.
         </p>
 
-        <div className="mt-4 rounded-[0.95rem] border border-[#8aa0bc]/22 bg-[#0a182e]/75 px-4 py-2.5 text-[0.82rem] text-[#e8eef6]/80">
-          Tu saldo actual:{' '}
+        <div className="mt-4 rounded-[0.75rem] border border-[#b0947a]/20 bg-[#1c1816] px-4 py-2.5 text-[0.82rem] text-[#e8eef6]/80">
+          Tu saldo:{' '}
           <span className="font-medium text-[#e8eef6]">{balance === null ? '…' : `${balance} tokens`}</span>
         </div>
 
@@ -4141,7 +4162,7 @@ function ExclusiveUnlockModal({
               type="button"
               disabled={busy}
               onClick={() => void confirm()}
-              className="flex h-11 w-full items-center justify-center rounded-xl bg-[#C17A4A] text-[0.95rem] font-medium text-white shadow-[0_8px_22px_rgba(193,122,74,0.38)] disabled:opacity-50"
+              className="flex h-11 w-full items-center justify-center rounded-[0.75rem] bg-[#C17A4A] text-[0.95rem] font-medium text-[#16110d] disabled:opacity-50"
             >
               {busy ? 'Desbloqueando…' : `Desbloquear · ${price} tokens`}
             </button>
@@ -4149,7 +4170,7 @@ function ExclusiveUnlockModal({
             <button
               type="button"
               onClick={onBuyTokens}
-              className="flex h-11 w-full items-center justify-center rounded-xl bg-[#C17A4A] text-[0.95rem] font-medium text-white shadow-[0_8px_22px_rgba(193,122,74,0.38)]"
+              className="flex h-11 w-full items-center justify-center rounded-[0.75rem] bg-[#C17A4A] text-[0.95rem] font-medium text-[#16110d]"
             >
               Comprar tokens
             </button>
@@ -4158,7 +4179,7 @@ function ExclusiveUnlockModal({
             type="button"
             disabled={busy}
             onClick={onClose}
-            className="flex h-10 w-full items-center justify-center rounded-xl border border-[#8aa0bc]/28 text-[0.86rem] text-[#e8eef6]/75"
+            className="flex h-11 w-full items-center justify-center rounded-[0.75rem] border border-[#b0947a]/25 text-[0.86rem] text-[#e8eef6]/75"
           >
             Cancelar
           </button>
@@ -4688,27 +4709,29 @@ function FanSubscribeModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#050d1a]/78 px-5 backdrop-blur-[4px]"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c0c0c]/78 px-5 backdrop-blur-[4px]"
       role="dialog"
       aria-modal="true"
+      aria-labelledby="fan-subscribe-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#132b4d] to-[#12100e] px-5 py-6 text-center text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="w-full max-w-sm rounded-[1.15rem] border border-[#C17A4A]/35 bg-[#16120f] px-5 py-6 text-center text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-[#C17A4A]/45 bg-[#1b3a66] text-[#C17A4A]">
+        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[0.7rem] border border-[#C17A4A]/45 bg-[#C17A4A]/12 text-[#C17A4A]">
           <Crown className="h-5 w-5" strokeWidth={1.8} />
         </div>
-        <h2 className="mt-3 font-sway text-[1.5rem] leading-tight">
-          {creator.isFan ? `Renovar Club de fans de ${creator.alias}` : `Club de fans de ${creator.alias}`}
+        <h2 id="fan-subscribe-title" className="mt-3 font-sway text-[1.5rem] leading-tight">
+          {creator.isFan ? `Renovar Club de fans` : `Club de fans`}
         </h2>
+        <p className="mt-1 text-[0.78rem] text-[#e8eef6]/50">{creator.alias}</p>
         <p className="mt-2.5 text-[0.86rem] leading-relaxed text-[#e8eef6]/74">
-          Desbloquea todo el contenido marcado como <span className="text-[#e8eef6]">Solo Fans</span> durante 30 días por <span className="font-medium text-[#C17A4A]">{price} tokens</span>.
+          Acceso a su contenido <span className="text-[#e8eef6]">Solo Fans</span> durante 30 días por <span className="font-medium text-[#C17A4A]">{price} tokens</span>.
         </p>
 
-        <div className="mt-4 rounded-[0.95rem] border border-[#8aa0bc]/22 bg-[#0a182e]/75 px-4 py-2.5 text-[0.82rem] text-[#e8eef6]/80">
-          Tu saldo actual:{' '}
+        <div className="mt-4 rounded-[0.75rem] border border-[#b0947a]/20 bg-[#1c1816] px-4 py-2.5 text-[0.82rem] text-[#e8eef6]/80">
+          Tu saldo:{' '}
           <span className="font-medium text-[#e8eef6]">{balance === null ? '…' : `${balance} tokens`}</span>
         </div>
 
@@ -4720,15 +4743,15 @@ function FanSubscribeModal({
               type="button"
               disabled={busy}
               onClick={() => void confirm()}
-              className="flex h-11 w-full items-center justify-center rounded-xl bg-[#C17A4A] text-[0.95rem] font-medium text-white shadow-[0_8px_22px_rgba(193,122,74,0.38)] disabled:opacity-50"
+              className="flex h-11 w-full items-center justify-center rounded-[0.75rem] bg-[#C17A4A] text-[0.95rem] font-medium text-[#16110d] disabled:opacity-50"
             >
-              {busy ? 'Desbloqueando…' : `Confirmar · ${price} tokens`}
+              {busy ? 'Confirmando…' : `Confirmar · ${price} tokens`}
             </button>
           ) : (
             <button
               type="button"
               onClick={onBuyTokens}
-              className="flex h-11 w-full items-center justify-center rounded-xl bg-[#C17A4A] text-[0.95rem] font-medium text-white shadow-[0_8px_22px_rgba(193,122,74,0.38)]"
+              className="flex h-11 w-full items-center justify-center rounded-[0.75rem] bg-[#C17A4A] text-[0.95rem] font-medium text-[#16110d]"
             >
               Comprar tokens
             </button>
@@ -4737,7 +4760,7 @@ function FanSubscribeModal({
             type="button"
             disabled={busy}
             onClick={onClose}
-            className="flex h-10 w-full items-center justify-center rounded-xl border border-[#8aa0bc]/28 text-[0.86rem] text-[#e8eef6]/75"
+            className="flex h-11 w-full items-center justify-center rounded-[0.75rem] border border-[#b0947a]/25 text-[0.86rem] text-[#e8eef6]/75"
           >
             Cancelar
           </button>
@@ -5287,30 +5310,30 @@ function NoviaOfferModal({
   onClose: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/72 px-4 backdrop-blur-[3px]" role="dialog" aria-modal="true" aria-labelledby="novia-offer-title">
-      <div className="sway-card max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-[1.35rem] border border-[#C17A4A]/35 px-5 py-5">
-        <div className="mb-3 flex items-start justify-between gap-3">
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c0c0c]/78 px-4 backdrop-blur-[3px]" role="dialog" aria-modal="true" aria-labelledby="novia-offer-title">
+      <div className="max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-[1.15rem] border border-[#C17A4A]/40 bg-[#16120f] px-5 py-5 shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
+        <div className="mb-4 flex items-start justify-between gap-3">
           <div>
-            <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/85">OFERTA</p>
-            <p id="novia-offer-title" className="mt-1 font-sway text-[1.35rem] leading-none text-[#e8eef6]">{NOVIA_POR_UN_DIA_LABEL}</p>
-            <p className="mt-1 text-[0.74rem] text-[#e8eef6]/50">{person.alias}</p>
+            <p className="text-[0.64rem] tracking-[0.16em] text-[#C17A4A]">OFERTA</p>
+            <p id="novia-offer-title" className="mt-1 font-sway text-[1.45rem] leading-tight text-[#f3ebe3]">{NOVIA_POR_UN_DIA_LABEL}</p>
+            <p className="mt-1 text-[0.76rem] text-[#e8eef6]/52">{person.alias}</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#8aa0bc]/28 p-2">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-[0.5rem] border border-[#b0947a]/25 p-2 text-[#e8eef6]/70">
             <X className="h-4 w-4" />
           </button>
         </div>
         <div className="rounded-[0.8rem] border border-[#C17A4A]/30 bg-[#C17A4A]/10 px-3.5 py-3">
-          <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">PRECIO</p>
-          <p className="mt-1 font-sway text-[1.35rem] leading-none text-[#f0c9a6]">{noviaPriceLabel(person.noviaPrice)}</p>
+          <p className="text-[0.62rem] tracking-[0.14em] text-[#C17A4A]/80">PRECIO</p>
+          <p className="mt-1 font-sway text-[1.4rem] leading-none text-[#f0c9a6]">{noviaPriceLabel(person.noviaPrice)}</p>
         </div>
-        <div className="mt-3">
-          <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">QUÉ INCLUYE</p>
+        <div className="mt-3.5">
+          <p className="text-[0.62rem] tracking-[0.14em] text-[#e8eef6]/45">QUÉ INCLUYE</p>
           <p className="mt-1.5 whitespace-pre-line text-[0.9rem] leading-relaxed text-[#e8eef6]/82">{person.noviaDescription || 'Sin descripción.'}</p>
         </div>
         {mine ? (
           <p className="mt-4 text-center text-[0.74rem] text-[#e8eef6]/45">Así lo ven quienes abren tu perfil.</p>
         ) : (
-          <div className="mt-2">
+          <div className="mt-3">
             <ContactActions person={person} viewer={viewer} chatOpen={chatOpen} onChat={onChat} />
           </div>
         )}
@@ -5812,11 +5835,30 @@ function MembershipCard({ person, ghost, onSelf }: { person: SwayPerson; ghost: 
   };
   if (ghost) {
     return (
-      <div className="rounded-[0.85rem] border border-[#C17A4A]/45 bg-[#16120f]/90 px-4 py-3.5">
-        <p className="text-[0.66rem] tracking-[0.14em] text-[#C17A4A]">ERES USUARIO FANTASMA</p>
-        <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#e8eef6]/60">
-          {GUEST_SIGNUP_MESSAGE}
-        </p>
+      <div className="overflow-hidden rounded-[0.95rem] border border-[#C17A4A]/55 bg-[#16120f]/95 shadow-[0_12px_28px_rgba(193,122,74,0.12)]">
+        <div className="border-b border-[#C17A4A]/20 bg-[#C17A4A]/10 px-4 py-3.5">
+          <p className="text-[0.64rem] tracking-[0.16em] text-[#C17A4A]">OFERTA PARA TI</p>
+          <p className="mt-1 font-sway text-[1.5rem] leading-tight text-[#f3ebe3]">6 meses de Usuario Platino</p>
+          <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#e8eef6]/64">
+            Crea tu cuenta para comprar tokens, desbloquear contenido y activar el descuento.
+          </p>
+        </div>
+        <div className="px-4 py-3.5">
+          <GuestOfferChips />
+          <p className="mt-3 font-sway text-[1.4rem] leading-none text-[#f0c9a6]">
+            ${MEMBERSHIP_PRICE_COP.toLocaleString('es-CO')} COP
+          </p>
+          <p className="mt-1.5 text-[0.7rem] leading-snug text-[#e8eef6]/45">
+            Opcional. Puedes seguir mirando sin pagar.
+          </p>
+          <button
+            type="button"
+            onClick={() => askGuestAccount()}
+            className="mt-3.5 h-11 w-full rounded-[0.75rem] bg-[#C17A4A] text-sm font-medium text-[#16110d]"
+          >
+            Crear cuenta y comprar
+          </button>
+        </div>
       </div>
     );
   }
@@ -5825,9 +5867,16 @@ function MembershipCard({ person, ghost, onSelf }: { person: SwayPerson; ghost: 
       <p className="text-[0.66rem] tracking-[0.14em] text-[#C17A4A]">{active ? 'MEMBRESÍA CABALLERO ACTIVA' : 'MEMBRESÍA CABALLERO'}</p>
       <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#e8eef6]/60">
         {active
-          ? `Vence el ${membershipDate(person.membershipUntil || '')}. Badge Caballero, nick de color, comentarios destacados y 15% menos en desbloqueos.`
-          : `$${MEMBERSHIP_PRICE_COP.toLocaleString('es-CO')} COP por 6 meses: ${MEMBERSHIP_GIFT_TOKENS} tokens de regalo, 15% de descuento en desbloqueos, badge Caballero, nick de color y comentarios destacados. Es opcional y no bloquea contenido.`}
+          ? `Vence el ${membershipDate(person.membershipUntil || '')}. Nick de color, comentarios destacados y ${MEMBERSHIP_DISCOUNT_PCT}% menos en desbloqueos.`
+          : `6 meses por $${MEMBERSHIP_PRICE_COP.toLocaleString('es-CO')} COP. ${MEMBERSHIP_DISCOUNT_PCT}% de descuento en desbloqueos, nick de color y comentarios destacados. Incluye ${MEMBERSHIP_GIFT_TOKENS} tokens de regalo.`}
       </p>
+      {!active && (
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          <span className="sway-chip px-2.5 py-1 text-[0.7rem]">6 meses</span>
+          <span className="sway-chip px-2.5 py-1 text-[0.7rem]">{MEMBERSHIP_DISCOUNT_PCT}% descuento</span>
+          <span className="sway-chip px-2.5 py-1 text-[0.7rem]">{MEMBERSHIP_GIFT_TOKENS} tokens</span>
+        </div>
+      )}
       {next && (
         <p className="mt-1.5 text-[0.72rem] text-[#e6c4a8]/80">
           Te faltan {next.missing} tokens en tu cuenta para {MEMBER_BADGE_LABELS[next.tier]}.
@@ -5837,7 +5886,7 @@ function MembershipCard({ person, ghost, onSelf }: { person: SwayPerson; ghost: 
         type="button"
         disabled={busy}
         onClick={() => void buy()}
-        className={`mt-3 h-10 w-full rounded-[0.7rem] text-sm font-medium disabled:opacity-50 ${active ? 'border border-[#C17A4A]/50 text-[#f0c9a6]' : 'bg-[#C17A4A] text-[#16110d]'}`}
+        className={`mt-3 h-11 w-full rounded-[0.7rem] text-sm font-medium disabled:opacity-50 ${active ? 'border border-[#C17A4A]/50 text-[#f0c9a6]' : 'bg-[#C17A4A] text-[#16110d]'}`}
       >
         {busy ? 'Procesando…' : active ? 'Renovar 6 meses' : `Activar 6 meses · $${MEMBERSHIP_PRICE_COP.toLocaleString('es-CO')}`}
       </button>
@@ -5928,7 +5977,7 @@ function ClientProfile({
           {mine && (
             <button
               type="button"
-              onClick={() => setWalletOpen(true)}
+              onClick={() => { if (level === 'fantasma') askGuestAccount(); else setWalletOpen(true); }}
               aria-label="Tokens"
               className="inline-flex h-9 items-center gap-1 rounded-[0.6rem] border border-[#C17A4A]/40 bg-[#1c1816]/80 px-2.5 text-xs font-medium tabular-nums text-[#e8eef6]"
             >
@@ -5960,7 +6009,7 @@ function ClientProfile({
           <MembershipCard person={person} ghost={level === 'fantasma'} onSelf={onSelf} />
 
           <button type="button" onClick={() => { if (level === 'fantasma') askGuestAccount(); else setWalletOpen(true); }} className="h-11 w-full rounded-[0.8rem] border border-[#C17A4A]/50 text-sm text-[#f0c9a6]">
-            Tokens: {person.tokenBalance ?? 0} · Comprar
+            {level === 'fantasma' ? 'Comprar tokens' : `Tokens: ${person.tokenBalance ?? 0} · Comprar`}
           </button>
           <div className="grid grid-cols-2 gap-2">
             {onWantPrefs && (
@@ -7204,8 +7253,8 @@ function ProfileView({
               </p>
               <p className="mt-2 text-sm leading-relaxed text-[#e8eef6]/50">
                 {panel === 'fans'
-                  ? 'Regístrate para ver el contenido del Club de fans.'
-                  : 'Regístrate para ver y desbloquear el contenido exclusivo.'}
+                  ? 'Crea tu cuenta para comprar tokens y entrar al Club de fans.'
+                  : 'Crea tu cuenta para comprar tokens y desbloquear este contenido.'}
               </p>
               <button
                 type="button"
@@ -9588,7 +9637,7 @@ function PostCard({
           )}
           <div className="pointer-events-none absolute inset-0 bg-[#0c0c0c]/25" />
           <div className="relative max-w-[17rem] rounded-[1rem] bg-[#12100e]/55 px-4 py-4 backdrop-blur-md">
-            <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-[#1b3a66]/80 text-[#e8eef6]">
+            <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-[0.65rem] border border-[#C17A4A]/40 bg-[#C17A4A]/15 text-[#f0c9a6]">
               <Lock className="h-4 w-4" strokeWidth={1.8} />
             </div>
             <p className="mt-2.5 font-sway text-[1.25rem] leading-tight text-white">
@@ -9596,10 +9645,10 @@ function PostCard({
             </p>
             <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#e8eef6]/88">
               {post.visibility === 'exclusive'
-                ? `Desbloquea esta publicación de ${post.author.alias} de forma permanente por ${post.priceTokens || 50} tokens${post.listPriceTokens && post.listPriceTokens > (post.priceTokens || 0) ? ` (precio normal ${post.listPriceTokens})` : ''}.`
+                ? `Desbloqueo permanente por ${post.priceTokens || 50} tokens${post.listPriceTokens && post.listPriceTokens > (post.priceTokens || 0) ? ` (antes ${post.listPriceTokens})` : ''}.`
                 : post.visibility === 'private'
                   ? 'Crea tu cuenta para ver este contenido privado.'
-                  : `Hazte fan de ${post.author.alias} por ${post.author.fanClubPrice || 150} tokens (30 días) para desbloquear su contenido del club.`}
+                  : `Club de fans de ${post.author.alias}: ${post.author.fanClubPrice || 150} tokens por 30 días.`}
             </p>
             <button
               type="button"
@@ -10358,7 +10407,7 @@ function Chat({
       {!error && loaded && !canReply && (
         <div className="border-t border-white/10 px-4 py-3.5 text-center text-[0.8rem] leading-relaxed text-[#e8eef6]/55 md:px-6 phl:py-2 phl:pb-[max(0.5rem,var(--sab))]">
           {replyBlocked === 'ghost'
-            ? 'Como fantasma solo recibes la respuesta a «Pedir información». Crea tu cuenta gratis para chatear.'
+            ? 'Como fantasma solo recibes la respuesta a «Pedir información». Crea tu cuenta para chatear y comprar tokens.'
             : replyBlocked === 'peer_ghost'
               ? 'Este perfil es fantasma: no usa el chat interno. Ya recibió tu mensaje predefinido.'
               : 'No puedes responder en esta conversación.'}
