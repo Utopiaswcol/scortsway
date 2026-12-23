@@ -58,13 +58,13 @@ export function SoloConversarToggle({
       >
         <span className="min-w-0 flex-1">
           <span className="block text-[0.86rem] font-medium leading-tight text-[#f6dcc4]">Modo solo conversar</span>
-          <span className="block truncate text-[0.66rem] leading-tight text-[#e8eef6]/45">
+          <span className="block truncate text-[0.66rem] leading-tight text-[#f3ebe3]/45">
             {on ? 'Activo · los tags de servicio quedan bloqueados' : 'Solo ofrece conversación, sin otros servicios'}
           </span>
         </span>
         <span
           aria-hidden
-          className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? 'bg-[#C17A4A]' : 'bg-[#e8eef6]/15'}`}
+          className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? 'bg-[#C17A4A]' : 'bg-[#f3ebe3]/15'}`}
         >
           <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-[#f6dcc4] transition-all ${on ? 'left-[1.1rem]' : 'left-0.5'}`} />
         </span>
@@ -109,13 +109,13 @@ export function NoviaPorUnDiaFields({
       >
         <span className="min-w-0 flex-1">
           <span className="block text-[0.86rem] font-medium leading-tight text-[#f6dcc4]">{NOVIA_POR_UN_DIA_LABEL}</span>
-          <span className="block truncate text-[0.66rem] leading-tight text-[#e8eef6]/45">
+          <span className="block truncate text-[0.66rem] leading-tight text-[#f3ebe3]/45">
             {on ? 'Activa · indica precio y qué incluye' : 'Oferta aparte, con precio y descripción'}
           </span>
         </span>
         <span
           aria-hidden
-          className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? 'bg-[#C17A4A]' : 'bg-[#e8eef6]/15'}`}
+          className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? 'bg-[#C17A4A]' : 'bg-[#f3ebe3]/15'}`}
         >
           <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-[#f6dcc4] transition-all ${on ? 'left-[1.1rem]' : 'left-0.5'}`} />
         </span>
@@ -123,7 +123,7 @@ export function NoviaPorUnDiaFields({
       {on && (
         <div className="mt-2.5 space-y-2.5">
           <label className="sway-chip flex h-11 w-full items-center gap-1.5 px-3">
-            <span className="text-[0.68rem] text-[#e8eef6]/55">PRECIO $</span>
+            <span className="text-[0.68rem] text-[#f3ebe3]/55">PRECIO $</span>
             <input
               inputMode="numeric"
               aria-label="Precio de Novia por un día"
@@ -135,8 +135,8 @@ export function NoviaPorUnDiaFields({
           </label>
           <div>
             <div className="mb-1.5 flex items-center justify-between gap-3">
-              <p className="text-[0.68rem] tracking-[0.14em] text-[#e8eef6]/45">QUÉ INCLUYE</p>
-              <span className="tabular-nums text-[0.7rem] text-[#e8eef6]/40">{description.trim().length}/{NOVIA_DESC_MAX}</span>
+              <p className="text-[0.68rem] tracking-[0.14em] text-[#f3ebe3]/45">QUÉ INCLUYE</p>
+              <span className="tabular-nums text-[0.7rem] text-[#f3ebe3]/40">{description.trim().length}/{NOVIA_DESC_MAX}</span>
             </div>
             <textarea
               className="sway-field h-20 py-3"
@@ -203,11 +203,11 @@ export function ModelServicesPicker({
         })}
       </div>
       {locked ? (
-        <p className={`mt-1.5 text-[0.68rem] text-[#e8eef6]/40 ${centered ? 'text-center' : ''}`}>
+        <p className={`mt-1.5 text-[0.68rem] text-[#f3ebe3]/40 ${centered ? 'text-center' : ''}`}>
           Tags bloqueados mientras el modo solo conversar esté activo.
         </p>
       ) : (
-        <p className={`mt-1.5 text-[0.68rem] ${clean.length === MAX_SERVICE_TAGS ? 'text-[#9fe3b8]/80' : 'text-[#e8eef6]/45'} ${centered ? 'text-center' : ''}`}>
+        <p className={`mt-1.5 text-[0.68rem] ${clean.length === MAX_SERVICE_TAGS ? 'text-[#9fe3b8]/80' : 'text-[#f3ebe3]/45'} ${centered ? 'text-center' : ''}`}>
           {clean.length === MAX_SERVICE_TAGS
             ? `Listo · ${MAX_SERVICE_TAGS}/${MAX_SERVICE_TAGS} principales · toca uno marcado para cambiarlo`
             : `Elige ${MAX_SERVICE_TAGS} principales · ${clean.length}/${MAX_SERVICE_TAGS}`}
@@ -233,7 +233,7 @@ export function ModelExtraServicesPicker({
 }) {
   const options = [...SECONDARY_SERVICES, ...PRIMARY_SERVICES].filter((service) => service !== SOLO_CONVERSAR && !main.includes(service));
   if (locked) {
-    return <p className={`text-[0.7rem] text-[#e8eef6]/40 ${centered ? 'text-center' : ''}`}>Con el modo solo conversar no hay tags secundarios.</p>;
+    return <p className={`text-[0.7rem] text-[#f3ebe3]/40 ${centered ? 'text-center' : ''}`}>Con el modo solo conversar no hay tags secundarios.</p>;
   }
   return (
     <div className="w-full">
@@ -254,7 +254,7 @@ export function ModelExtraServicesPicker({
           );
         })}
       </div>
-      <p className={`mt-1.5 text-[0.68rem] text-[#e8eef6]/40 ${centered ? 'text-center' : ''}`}>
+      <p className={`mt-1.5 text-[0.68rem] text-[#f3ebe3]/40 ${centered ? 'text-center' : ''}`}>
         Opcional · {value.length} {value.length === 1 ? 'secundario' : 'secundarios'} · solo se ven en tu perfil
       </p>
     </div>
@@ -277,7 +277,7 @@ export function ServicePlacesPicker({ value, onChange, centered = false }: { val
           </button>
         ))}
       </div>
-      <p className={`mt-1.5 text-[0.68rem] text-[#e8eef6]/40 ${centered ? 'text-center' : ''}`}>
+      <p className={`mt-1.5 text-[0.68rem] text-[#f3ebe3]/40 ${centered ? 'text-center' : ''}`}>
         {value.length === 0 ? 'Sin elegir: tu perfil dirá «A consultar».' : 'Puedes marcar varios · se ve en tu tarjeta y en tu perfil'}
       </p>
     </div>
@@ -319,7 +319,7 @@ export function ModelAttributesFields({
   return (
     <div className="w-full space-y-3">
       {onFeaturedChange && (
-        <p className={`flex items-center gap-1.5 rounded-[0.45rem] border border-[#b0947a]/20 bg-[#16120f]/70 px-2.5 py-1.5 text-[0.7rem] leading-snug text-[#e8eef6]/60 ${centered ? 'justify-center text-center' : ''}`}>
+        <p className={`flex items-center gap-1.5 rounded-[0.45rem] border border-[#b0947a]/20 bg-[#16120f]/70 px-2.5 py-1.5 text-[0.7rem] leading-snug text-[#f3ebe3]/60 ${centered ? 'justify-center text-center' : ''}`}>
           <Star className="h-3.5 w-3.5 shrink-0 text-[#C17A4A]" strokeWidth={1.8} aria-hidden />
           <span>
             Mostrar en tu tarjeta (máx. {MAX_FEATURED_ATTRS}): toca la estrella de un atributo elegido ·{' '}
@@ -342,7 +342,7 @@ export function ModelAttributesFields({
                   onClick={() => toggleFeatured(key)}
                   title={canFeature ? undefined : `Ya destacas ${MAX_FEATURED_ATTRS}: quita uno para cambiarlo`}
                   className={`inline-flex items-center gap-1 rounded-[0.35rem] border px-1.5 py-0.5 text-[0.64rem] transition-colors disabled:opacity-35 ${
-                    on ? 'border-[#C17A4A]/70 bg-[#C17A4A]/18 text-[#f0c9a6]' : 'border-[#b0947a]/25 text-[#e8eef6]/55'
+                    on ? 'border-[#C17A4A]/70 bg-[#C17A4A]/18 text-[#f0c9a6]' : 'border-[#b0947a]/25 text-[#f3ebe3]/55'
                   }`}
                 >
                   <Star className="h-3 w-3" strokeWidth={1.8} fill={on ? 'currentColor' : 'none'} aria-hidden />
@@ -369,7 +369,7 @@ export function ModelAttributesFields({
           </div>
         );
       })}
-      <p className={`text-[0.68rem] text-[#e8eef6]/40 ${centered ? 'text-center' : ''}`}>
+      <p className={`text-[0.68rem] text-[#f3ebe3]/40 ${centered ? 'text-center' : ''}`}>
         Todo es opcional · toca una opción marcada para quitarla · se usan en los filtros de Explorar
       </p>
     </div>
@@ -390,7 +390,7 @@ export function ScheduleFields({ value, onChange, centered = false }: { value: M
   ];
   const timeSelect = (label: string, current: string, key: 'from' | 'to') => (
     <label className="sway-chip flex items-center gap-1.5 px-2.5 py-1.5">
-      <span className="text-[0.68rem] text-[#e8eef6]/55">{label}</span>
+      <span className="text-[0.68rem] text-[#f3ebe3]/55">{label}</span>
       <select
         aria-label={label === 'DE' ? 'Hora de inicio' : 'Hora de fin'}
         value={current}
@@ -438,7 +438,7 @@ export function ScheduleFields({ value, onChange, centered = false }: { value: M
           )}
         </>
       )}
-      <p className={`text-[0.72rem] ${valid.ok ? 'text-[#e8eef6]/45' : 'text-[#e0b08a]'} ${centered ? 'text-center' : ''}`}>
+      <p className={`text-[0.72rem] ${valid.ok ? 'text-[#f3ebe3]/45' : 'text-[#e0b08a]'} ${centered ? 'text-center' : ''}`}>
         {valid.ok === false ? (
           valid.error
         ) : (
@@ -503,7 +503,7 @@ export function ModelListingFields({
         />
         <div className={`mt-2 flex flex-wrap items-center gap-2 ${centered ? 'justify-center' : ''}`}>
           <label className={`sway-chip flex items-center gap-1.5 px-2.5 py-1.5 ${value.rateOnRequest ? 'opacity-40' : ''}`}>
-            <span className="text-[0.68rem] text-[#e8eef6]/55">DESDE $</span>
+            <span className="text-[0.68rem] text-[#f3ebe3]/55">DESDE $</span>
             <input
               inputMode="numeric"
               aria-label="Tarifa mínima por hora"
@@ -514,7 +514,7 @@ export function ModelListingFields({
             />
           </label>
           <label className={`sway-chip flex items-center gap-1.5 px-2.5 py-1.5 ${value.rateOnRequest ? 'opacity-40' : ''}`}>
-            <span className="text-[0.68rem] text-[#e8eef6]/55">HASTA $</span>
+            <span className="text-[0.68rem] text-[#f3ebe3]/55">HASTA $</span>
             <input
               inputMode="numeric"
               aria-label="Tarifa máxima por hora"
@@ -532,7 +532,7 @@ export function ModelListingFields({
             A consultar
           </button>
         </div>
-        <p className={`mt-1.5 text-[0.72rem] text-[#e8eef6]/45 ${centered ? 'text-center' : ''}`}>
+        <p className={`mt-1.5 text-[0.72rem] text-[#f3ebe3]/45 ${centered ? 'text-center' : ''}`}>
           En tu perfil: <span className="text-[#f0c9a6]">{preview}</span>
         </p>
       </div>
@@ -583,7 +583,7 @@ function RateRangeSlider({ min, max, disabled, onChange }: { min: number; max: n
           onChange={(event) => onChange(lo, Math.max(Number(event.target.value), lo))}
         />
       </div>
-      <div className="flex justify-between text-[0.6rem] text-[#e8eef6]/32">
+      <div className="flex justify-between text-[0.6rem] text-[#f3ebe3]/32">
         <span>${RATE_SLIDER_FLOOR}</span>
         <span>${RATE_SLIDER_CEIL}+</span>
       </div>

@@ -45,7 +45,7 @@ export const SwayDesktopNav: React.FC<SwayDesktopNavProps> = ({
       aria-label={label}
       title={label}
       className={`group relative flex w-full flex-col items-center gap-1 rounded-[0.8rem] px-1 py-2.5 text-center transition-colors duration-150 lg:flex-row lg:gap-3.5 lg:px-3.5 lg:py-2.5 lg:text-left phl:gap-0 phl:rounded-[0.65rem] phl:py-[0.45rem] ${
-        on ? 'bg-[#C17A4A]/[0.13] text-[#f6e6d8]' : 'text-[#e8eef6]/58 hover:bg-white/[0.04] hover:text-[#f3ebe3]'
+        on ? 'bg-[#C17A4A]/[0.13] text-[#f6e6d8]' : 'text-[#f3ebe3]/68 hover:bg-[#C17A4A]/[0.06] hover:text-[#f3ebe3]'
       }`}
     >
       <span
@@ -121,7 +121,7 @@ export const SwayDesktopNav: React.FC<SwayDesktopNavProps> = ({
           </span>
           <span className="hidden min-w-0 lg:block">
             <span className="block truncate font-sway text-[1.1rem] leading-tight text-[#f3ebe3]">{alias || 'Mi perfil'}</span>
-            <span className="block text-[0.66rem] tracking-[0.06em] text-[#e8eef6]/42">{audience === 'creadora' ? 'Creadora' : 'Usuario'} · +18</span>
+            <span className="block text-[0.66rem] tracking-[0.06em] text-[#f3ebe3]/42">{audience === 'creadora' ? 'Creadora' : 'Usuario'} · +18</span>
           </span>
         </button>
       </div>

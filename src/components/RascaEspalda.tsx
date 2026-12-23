@@ -99,7 +99,7 @@ export function RascaOfferBox({ compact = false, price }: { compact?: boolean; p
       <Hand className={`${compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} shrink-0 text-[#f0c9a6]`} strokeWidth={1.7} />
       <span className="min-w-0">
         <span className={`block font-medium leading-tight text-[#f6dcc4] ${compact ? 'text-[0.72rem]' : 'text-[0.86rem]'}`}>{RASCA_LABEL}</span>
-        <span className={`block leading-snug text-[#e8eef6]/55 ${compact ? 'text-[0.6rem]' : 'text-[0.7rem]'}`}>
+        <span className={`block leading-snug text-[#f3ebe3]/55 ${compact ? 'text-[0.6rem]' : 'text-[0.7rem]'}`}>
           {price ? `Servicio aceptado · ${rascaPriceLabel(price)}` : 'Servicio aceptado · cuidado e higiene'}
         </span>
       </span>
@@ -186,13 +186,13 @@ function RascaOfferModal({
           <div>
             <p className="text-[0.64rem] tracking-[0.16em] text-[#C17A4A]">SERVICIO EXCLUSIVO</p>
             <p id="rasca-offer-title" className="mt-1 font-sway text-[1.45rem] leading-tight text-[#f3ebe3]">{RASCA_LABEL}</p>
-            <p className="mt-1 text-[0.76rem] text-[#e8eef6]/52">{person.alias}</p>
+            <p className="mt-1 text-[0.76rem] text-[#f3ebe3]/52">{person.alias}</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-[0.5rem] border border-[#b0947a]/25 p-2 text-[#e8eef6]/70">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-[0.5rem] border border-[#b0947a]/25 p-2 text-[#f3ebe3]/70">
             <X className="h-4 w-4" />
           </button>
         </div>
-        <p className="text-[0.84rem] leading-relaxed text-[#e8eef6]/74">{RASCA_POSITIONING}</p>
+        <p className="text-[0.84rem] leading-relaxed text-[#f3ebe3]/74">{RASCA_POSITIONING}</p>
         <div className="mt-3 inline-flex items-center gap-1.5 rounded-[0.4rem] border border-[#C17A4A]/55 bg-[#C17A4A]/15 px-2 py-1 text-[0.68rem] text-[#f0c9a6]">
           <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.8} />
           Aceptada para este servicio
@@ -202,19 +202,19 @@ function RascaOfferModal({
           <p className="mt-1 font-sway text-[1.4rem] leading-none text-[#f0c9a6]">{rascaPriceLabel(person.rascaPrice)}</p>
         </div>
         <div className="mt-3.5">
-          <p className="text-[0.62rem] tracking-[0.14em] text-[#e8eef6]/45">CÓMO LO OFRECE</p>
-          <p className="mt-1.5 whitespace-pre-line text-[0.9rem] leading-relaxed text-[#e8eef6]/82">{person.rascaDescription || RASCA_SERVICE_BLURB}</p>
+          <p className="text-[0.62rem] tracking-[0.14em] text-[#f3ebe3]/45">CÓMO LO OFRECE</p>
+          <p className="mt-1.5 whitespace-pre-line text-[0.9rem] leading-relaxed text-[#f3ebe3]/82">{person.rascaDescription || RASCA_SERVICE_BLURB}</p>
         </div>
         <div className="mt-3.5 rounded-[0.8rem] border border-[#b0947a]/18 bg-[#1c1816] px-3.5 py-3">
-          <p className="text-[0.62rem] tracking-[0.14em] text-[#e8eef6]/45">PARA TU TRANQUILIDAD</p>
+          <p className="text-[0.62rem] tracking-[0.14em] text-[#f3ebe3]/45">PARA TU TRANQUILIDAD</p>
           <ul className="mt-2 space-y-1.5">
             {RASCA_VISITOR_SAFETY.map((line) => (
-              <li key={line} className="text-[0.78rem] leading-snug text-[#e8eef6]/72">· {line}</li>
+              <li key={line} className="text-[0.78rem] leading-snug text-[#f3ebe3]/72">· {line}</li>
             ))}
           </ul>
         </div>
         {mine ? (
-          <p className="mt-4 text-center text-[0.74rem] text-[#e8eef6]/45">Así lo ven quienes abren tu perfil.</p>
+          <p className="mt-4 text-center text-[0.74rem] text-[#f3ebe3]/45">Así lo ven quienes abren tu perfil.</p>
         ) : (
           <div className="mt-3">
             <ContactActions person={person} viewer={viewer} chatOpen={chatOpen} onChat={onChat} />
@@ -355,10 +355,10 @@ export function RascaCreatorEditor({ person, onSaved }: { person: SwayPerson; on
   return (
     <div className="sway-card mt-4 rounded-[0.95rem] px-4 py-3.5">
       <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/80">SERVICIO EXCLUSIVO</p>
-      <p className="mt-1.5 text-sm leading-snug text-[#e8eef6]/75">{RASCA_SERVICE_BLURB}</p>
+      <p className="mt-1.5 text-sm leading-snug text-[#f3ebe3]/75">{RASCA_SERVICE_BLURB}</p>
       <p className="mt-2 text-[0.78rem] text-[#f0c9a6]">Estado: {RASCA_STATUS_LABELS[status]}</p>
       {person.rascaReviewNote && status !== 'none' && (
-        <p className="mt-1 text-[0.74rem] leading-snug text-[#e8eef6]/55">{person.rascaReviewNote}</p>
+        <p className="mt-1 text-[0.74rem] leading-snug text-[#f3ebe3]/55">{person.rascaReviewNote}</p>
       )}
 
       {status === 'pending' && (
@@ -369,7 +369,7 @@ export function RascaCreatorEditor({ person, onSaved }: { person: SwayPerson; on
 
       {status === 'approved' && (
         <div className="mt-4 space-y-2.5">
-          <p className="text-[0.78rem] leading-snug text-[#e8eef6]/65">Puedes actualizar la descripción y el precio. El servicio sigue visible para quienes te visitan.</p>
+          <p className="text-[0.78rem] leading-snug text-[#f3ebe3]/65">Puedes actualizar la descripción y el precio. El servicio sigue visible para quienes te visitan.</p>
           <OfferFields description={description} price={price} onDescription={setDescription} onPrice={setPrice} />
           <button
             type="button"
@@ -392,7 +392,7 @@ export function RascaCreatorEditor({ person, onSaved }: { person: SwayPerson; on
 
           <div>
             <p className="text-[0.68rem] tracking-[0.14em] text-[#d8c4a8]/75">1 · FOTOS DE MANOS Y UÑAS</p>
-            <p className="mt-1 text-[0.74rem] leading-snug text-[#e8eef6]/55">
+            <p className="mt-1 text-[0.74rem] leading-snug text-[#f3ebe3]/55">
               Mínimo {RASCA_PHOTOS_MIN} fotos, máximo {RASCA_PHOTOS_MAX}. Claras, con buena luz, donde se vean manos y uñas.
             </p>
             <input
@@ -428,7 +428,7 @@ export function RascaCreatorEditor({ person, onSaved }: { person: SwayPerson; on
 
           <div>
             <p className="text-[0.68rem] tracking-[0.14em] text-[#d8c4a8]/75">2 · VÍDEO CORTO</p>
-            <p className="mt-1 text-[0.74rem] leading-snug text-[#e8eef6]/55">
+            <p className="mt-1 text-[0.74rem] leading-snug text-[#f3ebe3]/55">
               Un vídeo breve de manos y uñas, MP4, WebM o MOV, hasta {RASCA_VIDEO_MAX_MB} MB.
             </p>
             <input
@@ -452,11 +452,11 @@ export function RascaCreatorEditor({ person, onSaved }: { person: SwayPerson; on
               {RASCA_SAFETY_GUIDE.map((item) => (
                 <div key={item.title} className="rounded-[0.65rem] border border-[#b0947a]/18 bg-[#16120f]/80 px-3 py-2.5">
                   <p className="text-[0.78rem] font-medium text-[#f6dcc4]">{item.title}</p>
-                  <p className="mt-1 text-[0.74rem] leading-snug text-[#e8eef6]/65">{item.body}</p>
+                  <p className="mt-1 text-[0.74rem] leading-snug text-[#f3ebe3]/65">{item.body}</p>
                 </div>
               ))}
             </div>
-            <label className="mt-2.5 flex items-start gap-2 text-[0.78rem] leading-snug text-[#e8eef6]/78">
+            <label className="mt-2.5 flex items-start gap-2 text-[0.78rem] leading-snug text-[#f3ebe3]/78">
               <input type="checkbox" checked={safety} onChange={(event) => setSafety(event.target.checked)} className="mt-0.5" />
               Leí y acepto la guía: higiene, consentimiento, señales de parar, sin lesiones, y manos o herramientas limpias.
             </label>
@@ -477,7 +477,7 @@ export function RascaCreatorEditor({ person, onSaved }: { person: SwayPerson; on
                         className={`block w-full rounded-[0.55rem] border px-3 py-2 text-left text-[0.76rem] ${
                           answers[qIndex] === optionIndex
                             ? 'border-[#C17A4A] bg-[#C17A4A]/20 text-[#f6dcc4]'
-                            : 'border-[#b0947a]/20 text-[#e8eef6]/75'
+                            : 'border-[#b0947a]/20 text-[#f3ebe3]/75'
                         }`}
                       >
                         {option}
@@ -525,7 +525,7 @@ function OfferFields({
   return (
     <div className="space-y-2.5">
       <label className="sway-chip flex h-11 w-full items-center gap-1.5 px-3">
-        <span className="text-[0.68rem] text-[#e8eef6]/55">PRECIO $ · OPCIONAL</span>
+        <span className="text-[0.68rem] text-[#f3ebe3]/55">PRECIO $ · OPCIONAL</span>
         <input
           inputMode="numeric"
           aria-label="Precio de Ráscame la espalda"
@@ -537,8 +537,8 @@ function OfferFields({
       </label>
       <div>
         <div className="mb-1.5 flex items-center justify-between gap-3">
-          <p className="text-[0.68rem] tracking-[0.14em] text-[#e8eef6]/45">DESCRIPCIÓN DEL SERVICIO</p>
-          <span className="tabular-nums text-[0.7rem] text-[#e8eef6]/40">{description.trim().length}/{RASCA_DESC_MAX}</span>
+          <p className="text-[0.68rem] tracking-[0.14em] text-[#f3ebe3]/45">DESCRIPCIÓN DEL SERVICIO</p>
+          <span className="tabular-nums text-[0.7rem] text-[#f3ebe3]/40">{description.trim().length}/{RASCA_DESC_MAX}</span>
         </div>
         <textarea
           className="sway-field h-24 py-3"
@@ -610,17 +610,17 @@ export function RascaReviewQueue() {
       >
         <span>
           <span className="block text-[0.86rem] font-medium text-[#f6dcc4]">Revisión · {RASCA_LABEL}</span>
-          <span className="block text-[0.66rem] text-[#e8eef6]/45">Solicitudes pendientes de creadoras</span>
+          <span className="block text-[0.66rem] text-[#f3ebe3]/45">Solicitudes pendientes de creadoras</span>
         </span>
         <span aria-hidden>{open ? '▴' : '▾'}</span>
       </button>
       {open && (
         <div className="mt-2 space-y-3">
-          {items.length === 0 && <p className="text-[0.74rem] text-[#e8eef6]/50">No hay solicitudes pendientes.</p>}
+          {items.length === 0 && <p className="text-[0.74rem] text-[#f3ebe3]/50">No hay solicitudes pendientes.</p>}
           {items.map((item) => (
             <div key={item.id} className="rounded-[0.8rem] border border-[#C17A4A]/28 bg-[#16120f]/90 px-3 py-3">
               <p className="font-sway text-[1.05rem] text-[#f3ebe3]">{item.alias}</p>
-              <p className="mt-1 text-[0.74rem] leading-snug text-[#e8eef6]/65">{item.description}</p>
+              <p className="mt-1 text-[0.74rem] leading-snug text-[#f3ebe3]/65">{item.description}</p>
               <p className="mt-1 text-[0.7rem] text-[#f0c9a6]">{rascaPriceLabel(item.price)}</p>
               {item.photos.length > 0 && (
                 <div className="mt-2 grid grid-cols-4 gap-1.5">

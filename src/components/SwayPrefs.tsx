@@ -140,7 +140,7 @@ function DualAgeSlider({
           onPointerDown={start('hi')}
         />
       </div>
-      <div className="relative mt-1 h-5 text-[0.85rem] text-[#e8eef6]/85">
+      <div className="relative mt-1 h-5 text-[0.85rem] text-[#f3ebe3]/85">
         <span className="absolute -translate-x-1/2 font-sway" style={{ left: `${pct(lo)}%` }}>{lo}</span>
         <span className="absolute -translate-x-1/2 font-sway" style={{ left: `${pct(hi)}%` }}>{hi >= AGE_MAX ? '70+' : hi}</span>
       </div>
@@ -230,7 +230,7 @@ export function SwayPrefs({
 
   return (
     <div
-      className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-y-auto px-8 pb-10 text-[#e8eef6]"
+      className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-y-auto px-8 pb-10 text-[#f3ebe3]"
       style={{ background: quizBackdrop }}
     >
       {onExit && <QuitSignupControl onConfirm={onExit} />}
@@ -277,7 +277,7 @@ export function SwayPrefs({
       </div>
 
       <div className="relative mx-auto mt-8 w-full max-w-[18.5rem]">
-        <p className="text-left text-[0.95rem] text-[#e8eef6]/78">Rango de edad</p>
+        <p className="text-left text-[0.95rem] text-[#f3ebe3]/78">Rango de edad</p>
         <DualAgeSlider
           lo={ageLo}
           hi={ageHi}
@@ -287,7 +287,7 @@ export function SwayPrefs({
           }}
         />
         {(profile.profileType === 'hombre' || profile.profileType === 'mujer') && (
-          <p className="mt-2 text-left text-[0.76rem] leading-relaxed text-[#e8eef6]/58">
+          <p className="mt-2 text-left text-[0.76rem] leading-relaxed text-[#f3ebe3]/58">
             Solo verás y serás visible para personas dentro de este rango de edad.
           </p>
         )}
@@ -295,7 +295,7 @@ export function SwayPrefs({
 
       {confirmOpen && (
         <div className="relative mx-auto mt-6 w-full max-w-[18.5rem] rounded-[0.45rem] border border-[#d4af37]/45 bg-[#120608]/92 px-4 py-4 text-center shadow-[0_0_24px_rgba(212,175,55,0.18)]">
-          <p className="font-sway text-[1.05rem] leading-snug text-[#e8eef6]/92">{confirmCopy}</p>
+          <p className="font-sway text-[1.05rem] leading-snug text-[#f3ebe3]/92">{confirmCopy}</p>
           <div className="mt-4 flex gap-2">
             <button
               type="button"

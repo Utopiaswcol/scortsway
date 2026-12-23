@@ -35,7 +35,7 @@ const quizBackdrop =
 const softHintClass = 'mt-1.5 text-center text-[0.82rem] leading-snug tracking-[0.02em] text-[#e2c4b0]/78';
 
 const inputClass =
-  'sway-field h-12 w-full rounded-[0.45rem] px-4 text-center font-sway text-[1.05rem] outline-none placeholder:text-[#e8eef6]/35';
+  'sway-field h-12 w-full rounded-[0.45rem] px-4 text-center font-sway text-[1.05rem] outline-none placeholder:text-[#f3ebe3]/35';
 
 function softVibrate() {
   try {
@@ -406,7 +406,7 @@ export function SwayIdentity({
 
   return (
     <div
-      className="relative mx-auto h-dvh min-h-[100svh] w-full max-w-md overflow-y-auto px-7 pb-14 text-[#e8eef6]"
+      className="relative mx-auto h-dvh min-h-[100svh] w-full max-w-md overflow-y-auto px-7 pb-14 text-[#f3ebe3]"
       style={{ background: quizBackdrop }}
     >
       {onExit && <QuitSignupControl onConfirm={onExit} />}
@@ -425,7 +425,7 @@ export function SwayIdentity({
         >
           {client ? 'Crea tu acceso' : '¿Cómo quieres que te conozcan?'}
         </h1>
-        <p className="mt-2.5 text-[0.95rem] text-[#e8eef6]/72">
+        <p className="mt-2.5 text-[0.95rem] text-[#f3ebe3]/72">
           {client
             ? 'Regístrate y desbloquea más. Comenta, guarda, ve contenido exclusivo y contacta modelos. 100% anónimo · Rápido · Seguro.'
             : 'Esto es lo que verán los demás.'}
@@ -500,7 +500,7 @@ export function SwayIdentity({
                     softVibrate();
                     setShowPartnerEmail(true);
                   }}
-                  className="mx-auto block text-center text-[0.82rem] tracking-[0.06em] text-[#d8c4a8]/70 underline-offset-4 transition-colors hover:text-[#e8eef6] hover:underline"
+                  className="mx-auto block text-center text-[0.82rem] tracking-[0.06em] text-[#d8c4a8]/70 underline-offset-4 transition-colors hover:text-[#f3ebe3] hover:underline"
                 >
                   Añadir correo de pareja (opcional)
                 </button>
@@ -583,7 +583,7 @@ export function SwayIdentity({
             </div>
             <p className="mb-2.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">4 SERVICIOS PRINCIPALES</p>
             <ModelServicesPicker value={services} onChange={setServices} onTap={softVibrate} centered locked={soloConversar} />
-            <p className="mt-1 text-center text-[0.68rem] text-[#e8eef6]/38">Los secundarios los agregas luego desde tu perfil.</p>
+            <p className="mt-1 text-center text-[0.68rem] text-[#f3ebe3]/38">Los secundarios los agregas luego desde tu perfil.</p>
             <Guide show={Boolean(invite(soft.services))}>{invite(soft.services)}</Guide>
             <div className="mt-5">
               <p className="mb-2 text-center text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">LUGAR DE SERVICIO</p>
@@ -663,7 +663,7 @@ export function SwayIdentity({
                       }}
                       className="block w-full border-b border-[#b0947a]/15 px-4 py-3 text-left last:border-b-0"
                     >
-                      <span className="block font-sway text-[0.98rem] text-[#e8eef6]">{formatPlace(item)}</span>
+                      <span className="block font-sway text-[0.98rem] text-[#f3ebe3]">{formatPlace(item)}</span>
                       {item.hint && (
                         <span className="mt-0.5 block text-xs text-[#d8c4a8]/65">Incluye {item.hint}</span>
                       )}
@@ -680,28 +680,28 @@ export function SwayIdentity({
 
         <div className="space-y-3.5 border-t border-[#b0947a]/20 pt-5">
           <p className="text-center text-[0.78rem] tracking-[0.16em] text-[#d8c4a8]/75">CONFIRMACIÓN</p>
-          <div className="space-y-1.5 text-center font-sway text-[1.02rem] leading-relaxed text-[#e8eef6]/92">
+          <div className="space-y-1.5 text-center font-sway text-[1.02rem] leading-relaxed text-[#f3ebe3]/92">
             <p>{nickReady ? confirmedNick : '—'}</p>
             {client ? (
-              <p className="text-[0.94rem] text-[#e8eef6]/75">Usuario registrado</p>
+              <p className="text-[0.94rem] text-[#f3ebe3]/75">Usuario registrado</p>
             ) : couple ? (
               <>
-                <p className="text-[0.94rem] text-[#e8eef6]/78">
+                <p className="text-[0.94rem] text-[#f3ebe3]/78">
                   {coupleComposition ? `Pareja · ${compositionLabel(coupleComposition)}` : 'Composición: —'}
                 </p>
-                <p className="text-[0.9rem] text-[#e8eef6]/72">
+                <p className="text-[0.9rem] text-[#f3ebe3]/72">
                   {coupleAgeLabels[0]}: {ageBand ? ageLabel(ageBand) : '—'}
                 </p>
-                <p className="text-[0.9rem] text-[#e8eef6]/72">
+                <p className="text-[0.9rem] text-[#f3ebe3]/72">
                   {coupleAgeLabels[1]}: {partnerAgeBand ? ageLabel(partnerAgeBand) : '—'}
                 </p>
               </>
             ) : (
-              <p className="text-[0.94rem] text-[#e8eef6]/75">
+              <p className="text-[0.94rem] text-[#f3ebe3]/75">
                 {ageBand ? ageLabel(ageBand) : '—'}
               </p>
             )}
-            {!client && <p className="text-[0.94rem] text-[#e8eef6]/75">{place ? cityName(place.m) : '—'}</p>}
+            {!client && <p className="text-[0.94rem] text-[#f3ebe3]/75">{place ? cityName(place.m) : '—'}</p>}
           </div>
 
           {submitHint && <p className={softHintClass}>{submitHint}</p>}

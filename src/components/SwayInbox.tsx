@@ -163,7 +163,7 @@ function CountBadge({ count, muted = false }: { count: number; muted?: boolean }
   return (
     <span
       className={`inline-flex h-[1.15rem] min-w-[1.15rem] shrink-0 items-center justify-center rounded-full px-1.5 text-[0.62rem] font-semibold tabular-nums leading-none ${
-        muted ? 'bg-[#e8eef6]/16 text-[#e8eef6]/70' : 'bg-[#C17A4A] text-[#1a0d06]'
+        muted ? 'bg-[#f3ebe3]/16 text-[#f3ebe3]/70' : 'bg-[#C17A4A] text-[#1a0d06]'
       }`}
     >
       {count > 99 ? '99+' : count}
@@ -243,36 +243,36 @@ export function SafetyActionSheet({
       disabled={busy}
       onClick={onClick}
       className={`flex w-full items-center gap-3 border-b border-[#b0947a]/10 px-5 py-3.5 text-left text-[0.95rem] transition-colors last:border-b-0 hover:bg-white/[0.03] disabled:opacity-50 phl:py-2.5 ${
-        opts.tone === 'danger' ? 'text-[#eba0a0]' : 'text-[#e8eef6]'
+        opts.tone === 'danger' ? 'text-[#eba0a0]' : 'text-[#f3ebe3]'
       }`}
     >
       {opts.icon && <span className={`flex h-5 w-5 shrink-0 items-center justify-center ${opts.tone === 'danger' ? 'text-[#eba0a0]' : 'text-[#C17A4A]'}`}>{opts.icon}</span>}
       <span className="min-w-0 flex-1">
         <span className="block">{label}</span>
-        {opts.hint && <span className="mt-0.5 block text-[0.72rem] leading-snug text-[#e8eef6]/42">{opts.hint}</span>}
+        {opts.hint && <span className="mt-0.5 block text-[0.72rem] leading-snug text-[#f3ebe3]/42">{opts.hint}</span>}
       </span>
     </button>
   );
 
   return createPortal(
-    <div className="fixed inset-0 z-[130] flex items-end justify-center bg-[#0c0c0c]/62 backdrop-blur-[3px] md:items-center md:px-5 phl:items-center phl:px-5">
+    <div className="sway-dialog-overlay fixed inset-0 z-[130] flex items-end justify-center md:items-center md:px-5 phl:items-center phl:px-5">
       <button type="button" aria-label="Cerrar" className="absolute inset-0 cursor-default" onClick={onClose} />
       <div
         role="dialog"
         aria-label={title}
-        className="relative z-[131] flex max-h-[88dvh] w-full max-w-[26rem] flex-col overflow-hidden rounded-t-[1.35rem] border border-[#b0947a]/22 bg-[#12100e] pb-[max(0.25rem,var(--sab))] shadow-[0_-12px_40px_rgba(0,0,0,0.5)] md:rounded-[1.25rem] md:pb-0 phl:max-h-[92dvh] phl:rounded-[1.1rem] phl:pb-0"
+        className="sway-dialog relative z-[131] flex max-h-[88dvh] w-full max-w-[26rem] flex-col overflow-hidden rounded-t-[1.35rem] pb-[max(0.25rem,var(--sab))] md:rounded-[1.25rem] md:pb-0 phl:max-h-[92dvh] phl:rounded-[1.1rem] phl:pb-0"
       >
-        <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-[#e8eef6]/15 md:hidden phl:hidden" />
+        <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-[#f3ebe3]/15 md:hidden phl:hidden" />
         <div className="flex items-center gap-3 border-b border-[#b0947a]/12 px-5 pb-3 pt-3 phl:py-2">
           {photo !== undefined && <Avatar alias={title} photo={photo} size="h-9 w-9" textSize="text-base" />}
           <div className="min-w-0 flex-1">
             <p className="truncate font-sway text-[1.2rem] leading-tight text-[#f3ebe3]">
               {stage === 'report' ? `Denunciar a ${title}` : stage === 'block' ? `¿Bloquear a ${title}?` : title}
             </p>
-            {stage === 'menu' && subtitle && <p className="mt-0.5 truncate text-[0.72rem] text-[#e8eef6]/45">{subtitle}</p>}
-            {stage === 'report' && <p className="mt-0.5 text-[0.72rem] text-[#e8eef6]/45">Elige el motivo. Es anónimo.</p>}
+            {stage === 'menu' && subtitle && <p className="mt-0.5 truncate text-[0.72rem] text-[#f3ebe3]/45">{subtitle}</p>}
+            {stage === 'report' && <p className="mt-0.5 text-[0.72rem] text-[#f3ebe3]/45">Elige el motivo. Es anónimo.</p>}
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full p-1.5 text-[#e8eef6]/55 hover:text-[#e8eef6]">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full p-1.5 text-[#f3ebe3]/55 hover:text-[#f3ebe3]">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -311,7 +311,7 @@ export function SafetyActionSheet({
           )}
           {stage === 'block' && onBlock && (
             <>
-              <p className="px-5 pb-1 pt-3 text-[0.82rem] leading-relaxed text-[#e8eef6]/62">
+              <p className="px-5 pb-1 pt-3 text-[0.82rem] leading-relaxed text-[#f3ebe3]/62">
                 No podrá escribirte ni ver tu actividad, y la conversación desaparece de tu bandeja. Puedes desbloquear desde Ajustes › Bloqueados.
               </p>
               {row('confirm', `Sí, bloquear a ${title}`, () => void run(onBlock, true), {
@@ -340,7 +340,7 @@ function FilterChip({ on, onClick, children, count }: { on: boolean; onClick: ()
       className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[0.5rem] border px-3 text-[0.76rem] tracking-[0.02em] transition-colors phl:h-7 phl:px-2.5 phl:text-[0.7rem] ${
         on
           ? 'border-[#C17A4A]/70 bg-[#C17A4A]/16 text-[#f3d2b6]'
-          : 'border-[#b0947a]/20 bg-[#1c1816]/40 text-[#e8eef6]/62 hover:border-[#C17A4A]/40 hover:text-[#e8eef6]/85'
+          : 'border-[#b0947a]/20 bg-[#1c1816]/40 text-[#f3ebe3]/62 hover:border-[#C17A4A]/40 hover:text-[#f3ebe3]/85'
       }`}
     >
       {children}
@@ -356,7 +356,7 @@ function BellButton({ unread, onClick }: { unread: number; onClick: () => void }
       type="button"
       onClick={onClick}
       aria-label={count > 0 ? `Notificaciones, ${count} sin leer` : 'Notificaciones'}
-      className="relative mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#b0947a]/28 bg-[#1c1816]/55 text-[#e8eef6]/75 phl:mt-0 phl:h-9 phl:w-9"
+      className="relative mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#b0947a]/28 bg-[#1c1816]/55 text-[#f3ebe3]/75 phl:mt-0 phl:h-9 phl:w-9"
     >
       <Bell className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.3} />
       {count > 0 && (
@@ -375,7 +375,7 @@ function EmptyState({ icon, title, hint }: { icon: React.ReactNode; title: strin
         {icon}
       </span>
       <p className="mt-4 font-sway text-[1.55rem] leading-snug text-[#f3ebe3] phl:mt-2 phl:text-[1.3rem]">{title}</p>
-      <p className="mt-2 max-w-[20rem] text-sm leading-relaxed text-[#e8eef6]/50">{hint}</p>
+      <p className="mt-2 max-w-[20rem] text-sm leading-relaxed text-[#f3ebe3]/50">{hint}</p>
     </div>
   );
 }
@@ -457,23 +457,23 @@ function ThreadRow({
         <Avatar alias={thread.alias} photo={thread.photo} online={Boolean(thread.online)} size="h-12 w-12 phl:h-10 phl:w-10" />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
-            <span className={`truncate font-sway text-[1.14rem] leading-tight phl:text-[1rem] ${bold ? 'text-[#fbf3ec]' : 'text-[#e8eef6]/90'}`}>
+            <span className={`truncate font-sway text-[1.14rem] leading-tight phl:text-[1rem] ${bold ? 'text-[#fbf3ec]' : 'text-[#f3ebe3]/90'}`}>
               {thread.alias}
             </span>
             {thread.online && <OnlineTag compact />}
             <span className="ml-auto flex shrink-0 items-center gap-1 pl-1">
               {thread.pinned && <Pin className="h-3 w-3 rotate-45 text-[#C17A4A]/80" strokeWidth={2} aria-label="Fijada" />}
-              {thread.muted && <BellOff className="h-3 w-3 text-[#e8eef6]/38" strokeWidth={2} aria-label="Silenciada" />}
-              <span className={`text-[0.68rem] tabular-nums ${bold ? 'text-[#e9a877]' : 'text-[#e8eef6]/38'}`}>{threadTime(thread.at)}</span>
+              {thread.muted && <BellOff className="h-3 w-3 text-[#f3ebe3]/38" strokeWidth={2} aria-label="Silenciada" />}
+              <span className={`text-[0.68rem] tabular-nums ${bold ? 'text-[#e9a877]' : 'text-[#f3ebe3]/38'}`}>{threadTime(thread.at)}</span>
             </span>
           </span>
           <span className="mt-1 flex items-center gap-1.5">
             {thread.lastFromMe && (
               thread.lastDelivery === 'sent'
-                ? <Check className="h-3.5 w-3.5 shrink-0 text-[#e8eef6]/38" strokeWidth={2.2} aria-label="Enviado" />
-                : <CheckCheck className={`h-3.5 w-3.5 shrink-0 ${thread.lastDelivery === 'seen' ? 'text-[#d9956a]' : 'text-[#e8eef6]/38'}`} strokeWidth={2.2} aria-label={thread.lastDelivery === 'seen' ? 'Visto' : 'Entregado'} />
+                ? <Check className="h-3.5 w-3.5 shrink-0 text-[#f3ebe3]/38" strokeWidth={2.2} aria-label="Enviado" />
+                : <CheckCheck className={`h-3.5 w-3.5 shrink-0 ${thread.lastDelivery === 'seen' ? 'text-[#d9956a]' : 'text-[#f3ebe3]/38'}`} strokeWidth={2.2} aria-label={thread.lastDelivery === 'seen' ? 'Visto' : 'Entregado'} />
             )}
-            <span className={`min-w-0 flex-1 truncate text-[0.84rem] phl:text-[0.78rem] ${bold ? 'text-[#e8eef6]/85' : 'text-[#e8eef6]/48'}`}>
+            <span className={`min-w-0 flex-1 truncate text-[0.84rem] phl:text-[0.78rem] ${bold ? 'text-[#f3ebe3]/85' : 'text-[#f3ebe3]/48'}`}>
               {thread.lastFromMe ? `Tú: ${thread.preview}` : thread.preview}
             </span>
             <CountBadge count={unreadCount} muted={thread.muted} />
@@ -490,7 +490,7 @@ function ThreadRow({
         type="button"
         onClick={onMenu}
         aria-label={`Opciones de ${thread.alias}`}
-        className="mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#e8eef6]/40 transition hover:bg-white/5 hover:text-[#e8eef6]/85 lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100 phl:h-8 phl:w-8"
+        className="mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#f3ebe3]/40 transition hover:bg-white/5 hover:text-[#f3ebe3]/85 lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100 phl:h-8 phl:w-8"
       >
         <MoreHorizontal className="h-4 w-4" />
       </button>
@@ -637,7 +637,7 @@ export function Inbox({
       <div className="flex items-start justify-between gap-3 lg:px-1">
         <div>
           <p className="text-[0.68rem] tracking-[0.14em] text-[#C17A4A]/70 phl:hidden">CONVERSACIONES</p>
-          <h1 className="mt-2 font-sway text-[2.55rem] leading-none tracking-[0.02em] text-[#e8eef6] phl:mt-0 phl:text-[1.6rem]">Mensajes</h1>
+          <h1 className="mt-2 font-sway text-[2.55rem] leading-none tracking-[0.02em] text-[#f3ebe3] phl:mt-0 phl:text-[1.6rem]">Mensajes</h1>
         </div>
         {onNotify && <BellButton unread={noticeUnread} onClick={onNotify} />}
       </div>
@@ -651,16 +651,16 @@ export function Inbox({
       {threads.length > 0 && (
         <>
           <label className="relative mt-5 block phl:mt-2.5">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#e8eef6]/38" strokeWidth={1.8} />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#f3ebe3]/38" strokeWidth={1.8} />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Buscar por nombre o mensaje"
-              className="h-11 w-full rounded-[0.8rem] border border-[#b0947a]/20 bg-[#141110]/70 pl-10 pr-9 text-[0.88rem] text-[#e8eef6] placeholder:text-[#e8eef6]/32 focus:border-[#C17A4A]/55 focus:outline-none phl:h-9 phl:text-[0.8rem]"
+              className="h-11 w-full rounded-[0.8rem] border border-[#b0947a]/20 bg-[#141110]/70 pl-10 pr-9 text-[0.88rem] text-[#f3ebe3] placeholder:text-[#f3ebe3]/32 focus:border-[#C17A4A]/55 focus:outline-none phl:h-9 phl:text-[0.8rem]"
               aria-label="Buscar conversaciones"
             />
             {query && (
-              <button type="button" onClick={() => setQuery('')} aria-label="Limpiar búsqueda" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[#e8eef6]/45">
+              <button type="button" onClick={() => setQuery('')} aria-label="Limpiar búsqueda" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[#f3ebe3]/45">
                 <X className="h-3.5 w-3.5" />
               </button>
             )}
@@ -680,10 +680,10 @@ export function Inbox({
           <div className="space-y-2" aria-label="Cargando">
             {[0, 1, 2].map((key) => (
               <div key={key} className="flex animate-pulse items-center gap-3 px-3 py-3">
-                <span className="h-12 w-12 rounded-full bg-[#e8eef6]/8" />
+                <span className="h-12 w-12 rounded-full bg-[#f3ebe3]/8" />
                 <span className="flex-1 space-y-2">
-                  <span className="block h-3 w-1/3 rounded bg-[#e8eef6]/10" />
-                  <span className="block h-3 w-2/3 rounded bg-[#e8eef6]/6" />
+                  <span className="block h-3 w-1/3 rounded bg-[#f3ebe3]/10" />
+                  <span className="block h-3 w-2/3 rounded bg-[#f3ebe3]/6" />
                 </span>
               </div>
             ))}
@@ -710,7 +710,7 @@ export function Inbox({
           />
         )}
         {!loading && threads.length > 0 && visible.length === 0 && (
-          <p className="px-2 py-8 text-center text-sm text-[#e8eef6]/45">
+          <p className="px-2 py-8 text-center text-sm text-[#f3ebe3]/45">
             {query ? `Sin resultados para «${query}».` : filter === 'unread' ? 'Estás al día: no hay mensajes sin leer.' : 'No hay pedidos de información por ahora.'}
           </p>
         )}
@@ -814,14 +814,14 @@ function NoticeRow({
         <button type="button" onClick={onGo} className="flex min-w-0 flex-1 gap-3 text-left" aria-label={`${notice.lead} ${notice.text}`}>
           <NoticeAvatar notice={notice} />
           <span className="min-w-0 flex-1 pt-0.5">
-            <span className="block text-[0.86rem] leading-snug text-[#e8eef6]/78 phl:text-[0.8rem]">
+            <span className="block text-[0.86rem] leading-snug text-[#f3ebe3]/78 phl:text-[0.8rem]">
               <span className="font-semibold text-[#fbf3ec]">{notice.lead}</span> {notice.text}
               {(timeAgo(notice.at) || notice.kind === 'affinity') && (
-                <span className="whitespace-nowrap text-[0.72rem] text-[#e8eef6]/38"> · {timeAgo(notice.at) || 'Sugerencia'}</span>
+                <span className="whitespace-nowrap text-[0.72rem] text-[#f3ebe3]/38"> · {timeAgo(notice.at) || 'Sugerencia'}</span>
               )}
             </span>
             {notice.detail && (
-              <span className="mt-1 block truncate text-[0.78rem] text-[#e8eef6]/48 phl:text-[0.72rem]">
+              <span className="mt-1 block truncate text-[0.78rem] text-[#f3ebe3]/48 phl:text-[0.72rem]">
                 {quoted ? `«${notice.detail}»` : notice.detail}
               </span>
             )}
@@ -832,7 +832,7 @@ function NoticeRow({
             type="button"
             onClick={onMenu}
             aria-label="Opciones de la notificación"
-            className="flex h-7 w-7 items-center justify-center rounded-full text-[#e8eef6]/40 hover:bg-white/5 hover:text-[#e8eef6]/85"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-[#f3ebe3]/40 hover:bg-white/5 hover:text-[#f3ebe3]/85"
           >
             <MoreHorizontal className="h-4 w-4" />
           </button>
@@ -853,7 +853,7 @@ function NoticeRow({
             type="button"
             disabled={busy}
             onClick={() => onRespond('reject')}
-            className="h-8 flex-1 rounded-[0.5rem] border border-[#b0947a]/28 text-[0.76rem] text-[#e8eef6]/75 disabled:opacity-50"
+            className="h-8 flex-1 rounded-[0.5rem] border border-[#b0947a]/28 text-[0.76rem] text-[#f3ebe3]/75 disabled:opacity-50"
           >
             Rechazar
           </button>
@@ -1035,14 +1035,14 @@ export function Notices({
   ];
 
   return (
-    <div className="sway-panel-sheet sway-notices-backdrop fixed inset-0 z-50 mx-auto flex max-w-md flex-col text-[#e8eef6]">
+    <div className="sway-panel-sheet sway-notices-backdrop fixed inset-0 z-50 mx-auto flex max-w-md flex-col text-[#f3ebe3]">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-5 pt-5 md:px-7 md:pt-7 phl:grid-cols-[minmax(0,1fr)_auto_auto] phl:px-4 phl:pt-2.5">
-        <h2 className="col-start-1 row-start-1 truncate font-sway text-[2.3rem] leading-none tracking-[0.02em] text-[#e8eef6] phl:text-[1.5rem]">Notificaciones</h2>
+        <h2 className="col-start-1 row-start-1 truncate font-sway text-[2.3rem] leading-none tracking-[0.02em] text-[#f3ebe3] phl:text-[1.5rem]">Notificaciones</h2>
         <button type="button" onClick={onClose} aria-label="Cerrar" className="col-start-2 row-start-1 rounded-full border border-[#b0947a]/28 p-2 phl:col-start-3 phl:p-1.5">
           <X className="h-4 w-4" />
         </button>
         <div className="col-span-2 row-start-2 mt-2 flex min-h-[2rem] items-center justify-between gap-3 phl:col-span-1 phl:col-start-2 phl:row-start-1 phl:mt-0">
-          <p className="text-[0.8rem] text-[#e8eef6]/45 phl:hidden">
+          <p className="text-[0.8rem] text-[#f3ebe3]/45 phl:hidden">
             {allUnread > 0 ? `${allUnread} sin leer` : 'Estás al día'}
           </p>
           {allUnread > 0 && tab !== 'messages' && (
@@ -1067,7 +1067,7 @@ export function Notices({
             aria-selected={tab === item.id}
             onClick={() => setTab(item.id)}
             className={`relative -mb-px inline-flex h-10 flex-1 items-center justify-center gap-1.5 border-b-2 px-1 font-sway text-[0.98rem] tracking-[0.02em] transition-colors phl:h-8 phl:text-[0.88rem] ${
-              tab === item.id ? 'border-[#C17A4A] text-[#f3ebe3]' : 'border-transparent text-[#e8eef6]/50 hover:text-[#e8eef6]/80'
+              tab === item.id ? 'border-[#C17A4A] text-[#f3ebe3]' : 'border-transparent text-[#f3ebe3]/50 hover:text-[#f3ebe3]/80'
             }`}
           >
             {item.label}
@@ -1093,7 +1093,7 @@ export function Notices({
       )}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-10 pt-2 md:px-5 phl:px-2 phl:pb-4">
-        {loading && <p className="px-2 py-8 text-center text-sm text-[#e8eef6]/42">Cargando…</p>}
+        {loading && <p className="px-2 py-8 text-center text-sm text-[#f3ebe3]/42">Cargando…</p>}
 
         {!loading && tab === 'messages' && (
           threads.length === 0 ? (
@@ -1122,11 +1122,11 @@ export function Notices({
                         <span className="flex items-center gap-1.5">
                           <span className="truncate font-sway text-[1.05rem] leading-tight text-[#f3ebe3]">{thread.alias}</span>
                           {thread.online && <OnlineTag compact />}
-                          {thread.muted && <BellOff className="h-3 w-3 shrink-0 text-[#e8eef6]/38" strokeWidth={2} />}
-                          <span className="ml-auto shrink-0 text-[0.66rem] text-[#e8eef6]/40">{timeAgo(thread.at)}</span>
+                          {thread.muted && <BellOff className="h-3 w-3 shrink-0 text-[#f3ebe3]/38" strokeWidth={2} />}
+                          <span className="ml-auto shrink-0 text-[0.66rem] text-[#f3ebe3]/40">{timeAgo(thread.at)}</span>
                         </span>
                         <span className="mt-0.5 flex items-center gap-1.5">
-                          <span className={`min-w-0 flex-1 truncate text-[0.8rem] ${count > 0 ? 'text-[#e8eef6]/80' : 'text-[#e8eef6]/45'}`}>
+                          <span className={`min-w-0 flex-1 truncate text-[0.8rem] ${count > 0 ? 'text-[#f3ebe3]/80' : 'text-[#f3ebe3]/45'}`}>
                             {thread.lastFromMe ? `Tú: ${thread.preview}` : thread.preview}
                           </span>
                           <CountBadge count={count} muted={thread.muted} />
@@ -1213,7 +1213,7 @@ function MutedFooter({ count, onChanged }: { count: number; onChanged: () => voi
     swayApi.noticeMutes().then((data) => setPeople(data.muted || [])).catch(() => setPeople([]));
   }, [open, count]);
   return (
-    <div className="mx-2 mt-6 rounded-[0.9rem] border border-[#b0947a]/14 px-4 py-3 text-[0.78rem] text-[#e8eef6]/50">
+    <div className="mx-2 mt-6 rounded-[0.9rem] border border-[#b0947a]/14 px-4 py-3 text-[0.78rem] text-[#f3ebe3]/50">
       <button type="button" onClick={() => setOpen((value) => !value)} className="flex w-full items-center gap-2 text-left">
         <BellOff className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
         <span className="flex-1">Silenciaste los avisos de {count} {count === 1 ? 'perfil' : 'perfiles'}.</span>
@@ -1224,7 +1224,7 @@ function MutedFooter({ count, onChanged }: { count: number; onChanged: () => voi
           {people.map((person) => (
             <div key={person.id} className="flex items-center gap-2.5">
               <Avatar alias={person.alias} photo={person.photo} size="h-8 w-8" textSize="text-sm" />
-              <span className="min-w-0 flex-1 truncate text-[#e8eef6]/80">{person.alias}</span>
+              <span className="min-w-0 flex-1 truncate text-[#f3ebe3]/80">{person.alias}</span>
               <button
                 type="button"
                 onClick={() => void swayApi.muteNotices(person.id, false).then(onChanged)}

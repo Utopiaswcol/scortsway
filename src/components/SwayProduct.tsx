@@ -722,7 +722,7 @@ export const SwayProduct: React.FC = () => {
   };
 
   return (
-    <div className="relative mx-auto flex h-dvh max-w-md overflow-hidden text-[#e8eef6] md:max-w-none phl:max-w-none phl:pl-[var(--sal)] phl:pr-[var(--sar)]">
+    <div className="relative mx-auto flex h-dvh max-w-md overflow-hidden text-[#f3ebe3] md:max-w-none phl:max-w-none phl:pl-[var(--sal)] phl:pr-[var(--sar)]">
       <div className="pointer-events-none absolute inset-0 sway-app-backdrop" />
       <div className="pointer-events-none absolute inset-0 sway-app-texture" />
       {me && !hardLocked && (
@@ -767,7 +767,7 @@ export const SwayProduct: React.FC = () => {
                     <MessageCircle className="h-7 w-7 text-[#C17A4A] phl:h-5 phl:w-5" strokeWidth={1.3} />
                   </span>
                   <p className="mt-5 font-sway text-[2rem] leading-none text-[#f3ebe3] phl:mt-3 phl:text-[1.5rem]">Tus conversaciones</p>
-                  <p className="mt-3 max-w-[22rem] text-sm leading-relaxed text-[#e8eef6]/48">
+                  <p className="mt-3 max-w-[22rem] text-sm leading-relaxed text-[#f3ebe3]/48">
                     Elige un chat de la lista para leerlo aquí. Todo queda entre ustedes.
                   </p>
                 </div>
@@ -899,7 +899,7 @@ export const SwayProduct: React.FC = () => {
       {softNudge && (
         <div className="pointer-events-none absolute inset-x-0 bottom-[4.6rem] z-40 px-4 md:bottom-6 phl:bottom-3">
           <div className="pointer-events-auto sway-card mx-auto flex max-w-md items-center gap-3 rounded-[1.05rem] px-4 py-3">
-            <p className="min-w-0 flex-1 text-[0.78rem] leading-snug text-[#e8eef6]/70">
+            <p className="min-w-0 flex-1 text-[0.78rem] leading-snug text-[#f3ebe3]/70">
               Vista rápida lista. Completa tu perfil para seguir explorando con afinidad precisa.
             </p>
             <button type="button" className="shrink-0 text-[0.78rem] tracking-[0.06em] text-[#C17A4A]" onClick={() => setAdaptiveOn(true)}>
@@ -911,8 +911,8 @@ export const SwayProduct: React.FC = () => {
       {hardLocked && (
         <div className="absolute inset-0 z-50 flex items-end justify-center bg-[#0c0c0c]/42 px-5 pb-10 backdrop-blur-[3px] md:items-center md:pb-0 phl:items-center phl:pb-0">
           <div className="sway-card w-full rounded-[1.2rem] px-6 py-7 text-center md:max-w-md md:px-8 md:py-9 phl:max-w-md phl:py-5">
-            <p className="font-sway text-[1.85rem] leading-snug text-[#e8eef6]">Completa tu perfil</p>
-            <p className="mt-3 text-sm leading-relaxed text-[#e8eef6]/68">
+            <p className="font-sway text-[1.85rem] leading-snug text-[#f3ebe3]">Completa tu perfil</p>
+            <p className="mt-3 text-sm leading-relaxed text-[#f3ebe3]/68">
               Para ver perfiles y ser visto, completa unas preguntas breves. Esto ayuda a mostrar personas con las que tienes más afinidad.
             </p>
             <button type="button" className="sway-select sway-select-on mt-6 flex h-12 w-full items-center justify-center font-sway text-[1.05rem]" onClick={() => setAdaptiveOn(true)}>
@@ -1033,7 +1033,7 @@ function GuestSignupSheet({ onClose, onCreate }: { onClose: () => void; onCreate
       <div className="sway-dialog w-full max-w-md rounded-[1.1rem] px-5 py-6">
         <p className="text-[0.64rem] tracking-[0.18em] text-[#C17A4A]">OFERTA PLATINO</p>
         <h2 id="guest-signup-title" className="mt-1.5 font-sway text-[1.7rem] leading-tight text-[#f3ebe3]">Crea tu cuenta</h2>
-        <p className="mt-2 text-[0.88rem] leading-relaxed text-[#e8eef6]/72">{GUEST_SIGNUP_MESSAGE}</p>
+        <p className="mt-2 text-[0.88rem] leading-relaxed text-[#f3ebe3]/72">{GUEST_SIGNUP_MESSAGE}</p>
         <div className="mt-3.5">
           <GuestOfferChips />
         </div>
@@ -1152,10 +1152,10 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
         <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-56" />
         <button type="button" onClick={goLogin} className="relative text-sm text-[#C17A4A]">Volver a entrar</button>
         <h1 className="relative mt-8 font-sway text-5xl">Recuperar cuenta</h1>
-        <p className="relative mt-2 text-sm text-[#e8eef6]/60">
+        <p className="relative mt-2 text-sm text-[#f3ebe3]/60">
           Solo correo y nick. Te enviamos las instrucciones a tu correo electrónico.
         </p>
-        <label className="relative mt-8 text-sm text-[#e8eef6]/60">Correo electrónico</label>
+        <label className="relative mt-8 text-sm text-[#f3ebe3]/60">Correo electrónico</label>
         <input
           className="sway-field mt-1"
           value={email}
@@ -1164,7 +1164,7 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
           inputMode="email"
           placeholder="tu@correo.com"
         />
-        <label className="relative mt-4 text-sm text-[#e8eef6]/60">Nick del perfil</label>
+        <label className="relative mt-4 text-sm text-[#f3ebe3]/60">Nick del perfil</label>
         <input
           className="sway-field mt-1"
           value={nick}
@@ -1191,10 +1191,10 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
         <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-56" />
         <button type="button" onClick={goRecover} className="relative text-sm text-[#C17A4A]">Volver</button>
         <h1 className="relative mt-8 font-sway text-5xl">Código</h1>
-        <p className="relative mt-2 text-sm text-[#e8eef6]/60">
-          Revisa el correo <span className="text-[#e8eef6]/85">{email}</span>. Escribe el código y tu clave nueva.
+        <p className="relative mt-2 text-sm text-[#f3ebe3]/60">
+          Revisa el correo <span className="text-[#f3ebe3]/85">{email}</span>. Escribe el código y tu clave nueva.
         </p>
-        <label className="relative mt-8 text-sm text-[#e8eef6]/60">Código del correo</label>
+        <label className="relative mt-8 text-sm text-[#f3ebe3]/60">Código del correo</label>
         <input
           className="sway-field mt-1"
           value={code}
@@ -1203,7 +1203,7 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
           autoComplete="one-time-code"
           placeholder="6 dígitos"
         />
-        <label className="relative mt-4 text-sm text-[#e8eef6]/60">Nueva clave</label>
+        <label className="relative mt-4 text-sm text-[#f3ebe3]/60">Nueva clave</label>
         <input
           className="sway-field mt-1"
           type={showPassword ? 'text' : 'password'}
@@ -1211,7 +1211,7 @@ function Login({ onBack, onDone }: { onBack: () => void; onDone: (session: { tok
           onChange={(event) => setPassword(event.target.value)}
           autoComplete="new-password"
         />
-        <label className="relative mt-4 text-sm text-[#e8eef6]/60">Confirma la clave</label>
+        <label className="relative mt-4 text-sm text-[#f3ebe3]/60">Confirma la clave</label>
         <input
           className="sway-field mt-1"
           type={showPassword ? 'text' : 'password'}
@@ -1311,7 +1311,7 @@ function AccessChooser({
       className="relative w-full rounded-[0.8rem] border border-[#C17A4A]/45 bg-[#16120f]/90 px-4 py-3.5 text-left transition-colors hover:border-[#C17A4A] disabled:opacity-60 phl:py-2.5"
     >
       <p className="font-sway text-[1.35rem] leading-none text-[#f3ebe3] phl:text-[1.2rem]">{busy === as ? 'Entrando…' : title}</p>
-      <p className="mt-1.5 text-[0.74rem] leading-snug text-[#e8eef6]/55">{hint}</p>
+      <p className="mt-1.5 text-[0.74rem] leading-snug text-[#f3ebe3]/55">{hint}</p>
     </button>
   );
   return (
@@ -1345,7 +1345,7 @@ function KindPick({ onExit, onPick }: { onExit: () => void; onPick: (kind: 'mode
   const [picked, setPicked] = useState<'modelo' | 'cliente' | ''>('');
   return (
     <div
-      className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-hidden px-8 text-[#e8eef6]"
+      className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-hidden px-8 text-[#f3ebe3]"
       style={{
         background:
           'radial-gradient(ellipse 110% 80% at 12% -8%, rgba(193,122,74,0.28) 0%, rgba(28,22,18,0.18) 36%, transparent 62%), linear-gradient(180deg, #1a1614 0%, #141210 30%, #101010 64%, #0c0c0c 100%)',
@@ -1353,10 +1353,10 @@ function KindPick({ onExit, onPick }: { onExit: () => void; onPick: (kind: 'mode
     >
       <QuitSignupControl onConfirm={onExit} />
       <div className="relative flex flex-1 flex-col items-center justify-center pb-12 pt-10">
-        <h1 className="text-center font-sway text-[clamp(2.15rem,8.2vw,2.8rem)] font-medium leading-none tracking-[0.01em] text-[#e8eef6]">
+        <h1 className="text-center font-sway text-[clamp(2.15rem,8.2vw,2.8rem)] font-medium leading-none tracking-[0.01em] text-[#f3ebe3]">
           ¿Cómo entras?
         </h1>
-        <p className="mt-3 max-w-[18rem] text-center text-sm text-[#e8eef6]/62">
+        <p className="mt-3 max-w-[18rem] text-center text-sm text-[#f3ebe3]/62">
           Las modelos aparecen en Explorar. Los clientes buscan con un perfil mínimo.
         </p>
         <div className="mt-12 flex w-full max-w-[18.5rem] flex-col gap-3.5">
@@ -1373,7 +1373,7 @@ function KindPick({ onExit, onPick }: { onExit: () => void; onPick: (kind: 'mode
                   softVibrate();
                   setPicked(item.id);
                 }}
-                className={`sway-select flex min-h-[3.25rem] w-full items-center justify-center font-sway text-[1.08rem] text-[#e8eef6] ${
+                className={`sway-select flex min-h-[3.25rem] w-full items-center justify-center font-sway text-[1.08rem] text-[#f3ebe3] ${
                   on ? 'sway-select-on' : ''
                 }`}
               >
@@ -1386,7 +1386,7 @@ function KindPick({ onExit, onPick }: { onExit: () => void; onPick: (kind: 'mode
           <button
             type="button"
             onClick={() => onPick(picked)}
-            className="sway-select sway-select-on mt-10 flex h-12 w-full max-w-[18.5rem] items-center justify-center font-sway text-[1.05rem] text-[#e8eef6]"
+            className="sway-select sway-select-on mt-10 flex h-12 w-full max-w-[18.5rem] items-center justify-center font-sway text-[1.05rem] text-[#f3ebe3]"
           >
             Continuar
           </button>
@@ -1424,7 +1424,7 @@ function WhoAreYou({ onExit, onPick }: { onExit: () => void; onPick: (type: Prof
   ];
   return (
     <div
-      className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-hidden px-8 text-[#e8eef6]"
+      className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-hidden px-8 text-[#f3ebe3]"
       style={{
         /* Navy only — same shell as prefs / identity / quiz (no warm art). */
         background:
@@ -1440,7 +1440,7 @@ function WhoAreYou({ onExit, onPick }: { onExit: () => void; onPick: (type: Prof
         }}
       />
       <div className="relative flex flex-1 flex-col items-center justify-center pb-12 pt-10">
-        <h1 className="text-center font-sway text-[clamp(2.15rem,8.2vw,2.8rem)] font-medium leading-none tracking-[0.01em] text-[#e8eef6]">
+        <h1 className="text-center font-sway text-[clamp(2.15rem,8.2vw,2.8rem)] font-medium leading-none tracking-[0.01em] text-[#f3ebe3]">
           ¿Qué eres?
         </h1>
         <div className="mt-12 flex w-full max-w-[18.5rem] flex-col gap-3.5">
@@ -1452,7 +1452,7 @@ function WhoAreYou({ onExit, onPick }: { onExit: () => void; onPick: (type: Prof
                 type="button"
                 disabled={busy}
                 onClick={() => choose(item.id)}
-                className={`sway-select flex min-h-[3.25rem] w-full items-center justify-center font-sway text-[1.08rem] text-[#e8eef6] ${
+                className={`sway-select flex min-h-[3.25rem] w-full items-center justify-center font-sway text-[1.08rem] text-[#f3ebe3] ${
                   on ? 'sway-select-on' : ''
                 }`}
               >
@@ -1466,7 +1466,7 @@ function WhoAreYou({ onExit, onPick }: { onExit: () => void; onPick: (type: Prof
             type="button"
             disabled={busy}
             onClick={() => void confirm()}
-            className="sway-select sway-select-on mt-10 flex h-12 w-full max-w-[18.5rem] items-center justify-center font-sway text-[1.05rem] text-[#e8eef6] disabled:opacity-50"
+            className="sway-select sway-select-on mt-10 flex h-12 w-full max-w-[18.5rem] items-center justify-center font-sway text-[1.05rem] text-[#f3ebe3] disabled:opacity-50"
             style={{ animation: 'swayRise 340ms ease-out' }}
           >
             {busy ? '…' : 'Continuar'}
@@ -1608,7 +1608,7 @@ function AffinityQuiz({ guestType, onDone, onGuestDone, onExit }: {
 
   if (loading) {
     return (
-      <div className="flex h-dvh items-center justify-center bg-[#0c0c0c] font-sway text-[#e8eef6]/70">
+      <div className="flex h-dvh items-center justify-center bg-[#0c0c0c] font-sway text-[#f3ebe3]/70">
         Cargando…
       </div>
     );
@@ -1630,13 +1630,13 @@ function AffinityQuiz({ guestType, onDone, onGuestDone, onExit }: {
         />
         <div className="relative flex flex-1 flex-col items-center justify-center px-2" style={{ animation: 'swayRise 420ms ease-out' }}>
           <p
-            className="max-w-[17.5rem] text-center font-sway text-[clamp(1.55rem,6.2vw,1.85rem)] font-medium leading-[1.35] tracking-[0.01em] text-[#e8eef6]"
+            className="max-w-[17.5rem] text-center font-sway text-[clamp(1.55rem,6.2vw,1.85rem)] font-medium leading-[1.35] tracking-[0.01em] text-[#f3ebe3]"
             style={{ textShadow: '0 0 18px rgba(232,238,246,0.18)' }}
           >
             Responde con honestidad.
           </p>
           <p
-            className="mt-5 max-w-[18.5rem] text-center font-sway text-[clamp(1.05rem,4.2vw,1.2rem)] font-medium leading-[1.45] tracking-[0.01em] text-[#e8eef6]/88"
+            className="mt-5 max-w-[18.5rem] text-center font-sway text-[clamp(1.05rem,4.2vw,1.2rem)] font-medium leading-[1.45] tracking-[0.01em] text-[#f3ebe3]/88"
             style={{ textShadow: '0 0 14px rgba(232,238,246,0.12)' }}
           >
             Son obligatorias: así afinamos afinidades y cuidamos la calidad de la sala.
@@ -1660,7 +1660,7 @@ function AffinityQuiz({ guestType, onDone, onGuestDone, onExit }: {
         className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col items-center justify-center overflow-hidden px-8"
         style={{ background: quizBackdrop }}
       >
-        <p className="font-sway text-3xl text-[#e8eef6]" style={{ animation: 'swayFade 700ms ease' }}>Bloque completado</p>
+        <p className="font-sway text-3xl text-[#f3ebe3]" style={{ animation: 'swayFade 700ms ease' }}>Bloque completado</p>
         <style>{`@keyframes swayFade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}`}</style>
       </div>
     );
@@ -1691,7 +1691,7 @@ function AffinityQuiz({ guestType, onDone, onGuestDone, onExit }: {
         className={`relative mt-[9%] flex flex-1 flex-col items-center ${phase === 'leaving' ? 'opacity-0 translate-y-[-6px]' : 'opacity-100 translate-y-0'} transition-all duration-[340ms] ease-out`}
       >
         <h1
-          className="max-w-[22rem] text-center font-sway text-[clamp(1.65rem,6.8vw,2rem)] font-medium leading-[1.26] tracking-[0.01em] text-[#e8eef6]"
+          className="max-w-[22rem] text-center font-sway text-[clamp(1.65rem,6.8vw,2rem)] font-medium leading-[1.26] tracking-[0.01em] text-[#f3ebe3]"
           style={{ textShadow: '0 0 18px rgba(232,238,246,0.18)' }}
         >
           {current?.prompt}
@@ -1897,12 +1897,12 @@ function OwnProfilePhoto({
               onClick={(event) => event.stopPropagation()}
             >
               <div className="mb-4 flex items-center justify-between">
-                <p className="font-sway text-[1.25rem] text-[#e8eef6]">Tu foto</p>
+                <p className="font-sway text-[1.25rem] text-[#f3ebe3]">Tu foto</p>
                 <button
                   type="button"
                   onClick={() => setPreviewOpen(false)}
                   aria-label="Cerrar"
-                  className="rounded-full border border-[#b0947a]/35 p-2 text-[#e8eef6]"
+                  className="rounded-full border border-[#b0947a]/35 p-2 text-[#f3ebe3]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1922,7 +1922,7 @@ function OwnProfilePhoto({
               >
                 {busy ? 'Guardando…' : 'Cambiar foto'}
               </button>
-              <p className="mt-2.5 text-center text-[0.7rem] text-[#e8eef6]/50">Elige una imagen de la galería · JPEG o PNG</p>
+              <p className="mt-2.5 text-center text-[0.7rem] text-[#f3ebe3]/50">Elige una imagen de la galería · JPEG o PNG</p>
               {note && (
                 <p className={`mt-2 text-center text-[0.78rem] ${note.includes('actualizada') ? 'text-[#a8d4b4]' : 'text-[#e0b08a]'}`}>
                   {note}
@@ -1979,11 +1979,11 @@ function ExploreMainToggle({
       {icon}
       <span className="min-w-0 flex-1">
         <span className="block text-[0.86rem] font-medium leading-tight text-[#f6dcc4]">{title}</span>
-        <span className="block truncate text-[0.66rem] leading-tight text-[#e8eef6]/45">{hint}</span>
+        <span className="block truncate text-[0.66rem] leading-tight text-[#f3ebe3]/58">{hint}</span>
       </span>
       <span
         aria-hidden
-        className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? 'bg-[#C17A4A]' : 'bg-[#e8eef6]/15'}`}
+        className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? 'bg-[#C17A4A]' : 'bg-[#f3ebe3]/15'}`}
       >
         <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-[#f6dcc4] transition-all ${on ? 'left-[1.1rem]' : 'left-0.5'}`} />
       </span>
@@ -2198,7 +2198,7 @@ function Explore({
               {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
             </div>
           </div>
-          <p className="mt-1.5 text-[0.76rem] leading-snug text-[#f3ebe3]/52 md:mt-2 md:text-[0.85rem] phl:hidden">
+          <p className="mt-1.5 text-[0.76rem] leading-snug text-[#f3ebe3]/62 md:mt-2 md:text-[0.85rem] phl:hidden">
             Modelos por ciudad, servicio y edad.
           </p>
           <div className="mt-2.5 flex items-center gap-2">
@@ -2235,7 +2235,7 @@ function Explore({
             </button>
           </div>
           {(nearNote || near) && (
-            <p className={`mt-1.5 text-[0.68rem] leading-snug ${nearNote ? 'text-[#e0b08a]' : 'text-[#e8eef6]/42'}`}>
+            <p className={`mt-1.5 text-[0.68rem] leading-snug ${nearNote ? 'text-[#e0b08a]' : 'text-[#f3ebe3]/42'}`}>
               {nearNote || 'Ordenadas por cercanía (hasta 40 km). Solo se muestra la distancia aproximada, nunca la ubicación.'}
             </p>
           )}
@@ -2246,7 +2246,7 @@ function Explore({
                   key={name}
                   type="button"
                   onClick={() => chooseCity(name)}
-                  className="block w-full border-b border-[#b0947a]/10 px-4 py-2.5 text-left font-sway text-[1.05rem] text-[#e8eef6] last:border-0"
+                  className="block w-full border-b border-[#b0947a]/10 px-4 py-2.5 text-left font-sway text-[1.05rem] text-[#f3ebe3] last:border-0"
                 >
                   {name}
                 </button>
@@ -2289,7 +2289,7 @@ function Explore({
           <div className="mt-3 flex items-baseline justify-between gap-2">
             <p className="text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">TIPO DE MODELO</p>
             {prefTypes.length > 0 && wantKey && tipos.join(',') === prefTypes.join(',') && (
-              <p className="truncate text-[0.62rem] text-[#e8eef6]/40">Según «Qué quiero ver»</p>
+              <p className="truncate text-[0.62rem] text-[#f3ebe3]/40">Según «Qué quiero ver»</p>
             )}
           </div>
           <div className="scrollbar-none mt-1.5 flex gap-2 overflow-x-auto md:flex-wrap md:overflow-visible">
@@ -2421,13 +2421,13 @@ function Explore({
                   </div>
                 );
               })}
-              <p className="text-[0.62rem] leading-snug text-[#e8eef6]/40">Varias opciones en un atributo suman resultados; entre atributos se combinan.</p>
+              <p className="text-[0.62rem] leading-snug text-[#f3ebe3]/40">Varias opciones en un atributo suman resultados; entre atributos se combinan.</p>
             </div>
           )}
           </div>
         </aside>
         <section className="min-w-0" aria-label="Resultados">
-          <div className="mt-4 flex items-center justify-between gap-2 text-[0.7rem] text-[#e8eef6]/45 md:text-[0.8rem] phl:mt-3 lg:mt-1 lg:min-h-[2.5rem] lg:border-b lg:border-[#b0947a]/12 lg:pb-3">
+          <div className="mt-4 flex items-center justify-between gap-2 text-[0.7rem] text-[#f3ebe3]/45 md:text-[0.8rem] phl:mt-3 lg:mt-1 lg:min-h-[2.5rem] lg:border-b lg:border-[#b0947a]/12 lg:pb-3">
             <span className="tabular-nums" aria-live="polite">
               <span className="mr-2 hidden font-sway text-[1.35rem] text-[#f3ebe3] lg:inline">{near ? 'Cerca de ti' : picked || 'Todas las ciudades'}</span>
               {loading && people.length === 0 ? 'Buscando…' : `${people.length} ${people.length === 1 ? 'modelo' : 'modelos'}`}
@@ -2446,8 +2446,8 @@ function Explore({
           >
             {!loading && people.length === 0 && (
               <div className="sway-card rounded-[0.9rem] px-5 py-9 text-center md:col-span-full md:py-16 phl:col-span-full phl:py-8">
-                <p className="font-sway text-lg text-[#e8eef6]/70 md:text-2xl">No hay modelos con estos filtros.</p>
-                <p className="mt-1.5 text-[0.8rem] text-[#e8eef6]/45">Prueba ampliar la edad o quitar algún servicio.</p>
+                <p className="font-sway text-lg text-[#f3ebe3]/70 md:text-2xl">No hay modelos con estos filtros.</p>
+                <p className="mt-1.5 text-[0.8rem] text-[#f3ebe3]/45">Prueba ampliar la edad o quitar algún servicio.</p>
               </div>
             )}
             {people.map((person) => (
@@ -2487,7 +2487,7 @@ function AgeRangeSlider({ min, max, onChange }: { min: number; max: number; onCh
             <button
               type="button"
               onClick={() => onChange(EXPLORE_AGE_FLOOR, EXPLORE_AGE_CEIL)}
-              className="ml-2 text-[0.68rem] tracking-[0.04em] text-[#e8eef6]/45 underline-offset-2 hover:underline"
+              className="ml-2 text-[0.68rem] tracking-[0.04em] text-[#f3ebe3]/45 underline-offset-2 hover:underline"
             >
               Todas
             </button>
@@ -2518,7 +2518,7 @@ function AgeRangeSlider({ min, max, onChange }: { min: number; max: number; onCh
           onChange={(event) => onChange(min, Math.max(Number(event.target.value), min + 1))}
         />
       </div>
-      <div className="flex justify-between text-[0.6rem] text-[#e8eef6]/32">
+      <div className="flex justify-between text-[0.6rem] text-[#f3ebe3]/32">
         <span>{EXPLORE_AGE_FLOOR}</span>
         <span>{EXPLORE_AGE_CEIL}+</span>
       </div>
@@ -2551,7 +2551,7 @@ function NoviaOfferBox({ compact = false, price }: { compact?: boolean; price?: 
       <Heart className={`${compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} shrink-0 text-[#f0c9a6]`} strokeWidth={1.7} />
       <span className="min-w-0">
         <span className={`block font-medium leading-tight text-[#f6dcc4] ${compact ? 'text-[0.72rem]' : 'text-[0.86rem]'}`}>{NOVIA_POR_UN_DIA_LABEL}</span>
-        <span className={`block leading-snug text-[#e8eef6]/55 ${compact ? 'text-[0.6rem]' : 'text-[0.7rem]'}`}>
+        <span className={`block leading-snug text-[#f3ebe3]/55 ${compact ? 'text-[0.6rem]' : 'text-[0.7rem]'}`}>
           {price ? `Oferta · ${noviaPriceLabel(price)}` : 'Oferta con precio y descripción'}
         </span>
       </span>
@@ -2570,7 +2570,7 @@ function SoloTalkBox({ compact = false }: { compact?: boolean }) {
       <MessagesSquare className={`${compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} shrink-0 text-[#f0c9a6]`} strokeWidth={1.7} />
       <span className="min-w-0">
         <span className={`block font-medium leading-tight text-[#f6dcc4] ${compact ? 'text-[0.72rem]' : 'text-[0.86rem]'}`}>Solo conversar</span>
-        <span className={`block leading-snug text-[#e8eef6]/55 ${compact ? 'text-[0.6rem]' : 'text-[0.7rem]'}`}>Solo ofrece conversación, sin otros servicios.</span>
+        <span className={`block leading-snug text-[#f3ebe3]/55 ${compact ? 'text-[0.6rem]' : 'text-[0.7rem]'}`}>Solo ofrece conversación, sin otros servicios.</span>
       </span>
     </div>
   );
@@ -2647,15 +2647,15 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
             )}
             {person.rascaApproved && <RascaBadge />}
           </div>
-          <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[0.76rem] text-[#e8eef6]/60">
+          <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[0.76rem] text-[#f3ebe3]/68">
             <span className="shrink-0 text-[#C17A4A]">{type}</span>
-            <span className="text-[#e8eef6]/28">·</span>
+            <span className="text-[#f3ebe3]/38">·</span>
             <span className="truncate">{person.distanceKm != null ? `a ~${person.distanceKm} km` : person.city || 'Sin ciudad'}</span>
-            <span className="text-[#e8eef6]/28">·</span>
+            <span className="text-[#f3ebe3]/38">·</span>
             <span className="shrink-0 tabular-nums">{ageRange(person)}</span>
           </p>
           {places.length > 0 && (
-            <p className="mt-1 flex min-w-0 items-center gap-1 text-[0.7rem] text-[#e8eef6]/62">
+            <p className="mt-1 flex min-w-0 items-center gap-1 text-[0.7rem] text-[#f3ebe3]/62">
               <MapPin className="h-3 w-3 shrink-0 text-[#C17A4A]/80" strokeWidth={1.6} />
               <span className="truncate">{places.map((place) => SERVICE_PLACE_LABELS[place]).join(' · ')}</span>
             </p>
@@ -2773,11 +2773,11 @@ function ModelStatusToggles({ person, onSaved }: { person: SwayPerson; onSaved: 
   const row = (key: 'online' | 'available', label: string, hint: string, on: boolean) => (
     <div className="flex items-center justify-between gap-3">
       <div className="min-w-0">
-        <p className={`inline-flex items-center gap-1.5 font-sway text-[1.05rem] leading-tight ${on ? 'text-[#f3ebe3]' : 'text-[#e8eef6]/55'}`}>
-          <span className={`h-1.5 w-1.5 rounded-full ${on ? (key === 'online' ? 'bg-[#3ddc84]' : 'bg-[#f0c9a6]') : 'bg-[#e8eef6]/25'}`} aria-hidden />
+        <p className={`inline-flex items-center gap-1.5 font-sway text-[1.05rem] leading-tight ${on ? 'text-[#f3ebe3]' : 'text-[#f3ebe3]/55'}`}>
+          <span className={`h-1.5 w-1.5 rounded-full ${on ? (key === 'online' ? 'bg-[#3ddc84]' : 'bg-[#f0c9a6]') : 'bg-[#f3ebe3]/25'}`} aria-hidden />
           {label}
         </p>
-        <p className="mt-0.5 text-[0.7rem] leading-snug text-[#e8eef6]/42">{hint}</p>
+        <p className="mt-0.5 text-[0.7rem] leading-snug text-[#f3ebe3]/42">{hint}</p>
       </div>
       <button
         type="button"
@@ -2790,7 +2790,7 @@ function ModelStatusToggles({ person, onSaved }: { person: SwayPerson; onSaved: 
           on ? 'border-[#C17A4A] bg-[#C17A4A]/25' : 'border-[#b0947a]/30 bg-[#16120f]'
         }`}
       >
-        <span className={`absolute top-0.5 h-5 w-5 rounded-[0.35rem] transition-all ${on ? 'left-6 bg-[#C17A4A]' : 'left-0.5 bg-[#e8eef6]/35'}`} />
+        <span className={`absolute top-0.5 h-5 w-5 rounded-[0.35rem] transition-all ${on ? 'left-6 bg-[#C17A4A]' : 'left-0.5 bg-[#f3ebe3]/35'}`} />
       </button>
     </div>
   );
@@ -2799,7 +2799,7 @@ function ModelStatusToggles({ person, onSaved }: { person: SwayPerson; onSaved: 
       <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/80">TU ESTADO EN EXPLORAR</p>
       {row('online', 'En línea', onlineOn ? (person.online ? 'Apareces En línea ahora.' : 'Se mostrará mientras uses la app.') : 'Oculto: no apareces En línea.', onlineOn)}
       {row('available', 'Disponible', availableOn ? 'Apareces Disponible para servicios.' : 'Apagado: bajas en el orden de Explorar.', availableOn)}
-      <p className="text-[0.66rem] leading-snug text-[#e8eef6]/38">Primero salen las destacadas, luego quienes están En línea y Disponible.</p>
+      <p className="text-[0.66rem] leading-snug text-[#f3ebe3]/38">Primero salen las destacadas, luego quienes están En línea y Disponible.</p>
       {note && <p className="text-[0.74rem] text-[#e0b08a]">{note}</p>}
     </div>
   );
@@ -2830,12 +2830,12 @@ function HeaderAvailableSwitch({ person, onSaved }: { person: SwayPerson; onSave
       disabled={busy}
       onClick={() => void flip()}
       className={`inline-flex h-7 items-center gap-2 rounded-[0.5rem] border pl-2 pr-1 text-[0.7rem] tracking-[0.04em] transition-colors disabled:opacity-60 ${
-        on ? 'border-[#C17A4A] bg-[#C17A4A]/18 text-[#f6dcc4]' : 'border-[#b0947a]/30 bg-[#16120f]/85 text-[#e8eef6]/55'
+        on ? 'border-[#C17A4A] bg-[#C17A4A]/18 text-[#f6dcc4]' : 'border-[#b0947a]/30 bg-[#16120f]/85 text-[#f3ebe3]/55'
       }`}
     >
       Disponible
-      <span className={`relative h-5 w-9 rounded-[0.35rem] ${on ? 'bg-[#C17A4A]/45' : 'bg-[#e8eef6]/10'}`}>
-        <span className={`absolute top-0.5 h-4 w-4 rounded-[0.3rem] transition-all ${on ? 'left-[1.15rem] bg-[#C17A4A]' : 'left-0.5 bg-[#e8eef6]/40'}`} />
+      <span className={`relative h-5 w-9 rounded-[0.35rem] ${on ? 'bg-[#C17A4A]/45' : 'bg-[#f3ebe3]/10'}`}>
+        <span className={`absolute top-0.5 h-4 w-4 rounded-[0.3rem] transition-all ${on ? 'left-[1.15rem] bg-[#C17A4A]' : 'left-0.5 bg-[#f3ebe3]/40'}`} />
       </span>
     </button>
   );
@@ -2851,7 +2851,7 @@ function CreatorSheet({ title, kicker, onClose, children }: { title: string; kic
             {kicker && <p className="text-[0.62rem] tracking-[0.16em] text-[#C17A4A]/85">{kicker}</p>}
             <p className="truncate font-sway text-[1.45rem] leading-tight text-[#f3ebe3]">{title}</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-[0.5rem] border border-[#b0947a]/28 p-2 text-[#e8eef6]/75">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-[0.5rem] border border-[#b0947a]/28 p-2 text-[#f3ebe3]/75">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -2920,7 +2920,7 @@ function WhatsappSettings({ person, onSaved }: { person: SwayPerson; onSaved: (p
         <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/85">WHATSAPP</p>
         <span
           className={`rounded-[0.35rem] border px-2 py-0.5 text-[0.64rem] tracking-[0.04em] ${
-            verified ? 'border-[#3ddc84]/40 bg-[#3ddc84]/10 text-[#9fe3b8]' : person.whatsappPending ? 'border-[#f0c9a6]/40 text-[#f0c9a6]' : 'border-[#b0947a]/30 text-[#e8eef6]/50'
+            verified ? 'border-[#3ddc84]/40 bg-[#3ddc84]/10 text-[#9fe3b8]' : person.whatsappPending ? 'border-[#f0c9a6]/40 text-[#f0c9a6]' : 'border-[#b0947a]/30 text-[#f3ebe3]/50'
           }`}
         >
           {verified ? 'Verificado' : person.whatsappPending ? 'Falta el código' : 'Sin número'}
@@ -2941,7 +2941,7 @@ function WhatsappSettings({ person, onSaved }: { person: SwayPerson; onSaved: (p
       </div>
       {step === 'code' && (
         <div className="rounded-[0.7rem] border border-[#C17A4A]/30 bg-[#C17A4A]/6 px-3 py-2.5">
-          <p className="text-[0.72rem] text-[#e8eef6]/70">Escribe el código de 6 dígitos que llegó a tu WhatsApp.</p>
+          <p className="text-[0.72rem] text-[#f3ebe3]/70">Escribe el código de 6 dígitos que llegó a tu WhatsApp.</p>
           {devCode && <p className="mt-1 text-[0.66rem] text-[#f0c9a6]/80">Modo prueba · código: <span className="font-medium tabular-nums">{devCode}</span></p>}
           <div className="mt-2 flex gap-2">
             <input
@@ -2959,21 +2959,21 @@ function WhatsappSettings({ person, onSaved }: { person: SwayPerson; onSaved: (p
         </div>
       )}
       <div>
-        <p className="mb-1.5 text-[0.68rem] tracking-[0.1em] text-[#e8eef6]/50">QUIÉN VE TU WHATSAPP</p>
+        <p className="mb-1.5 text-[0.68rem] tracking-[0.1em] text-[#f3ebe3]/50">QUIÉN VE TU WHATSAPP</p>
         <div className="grid grid-cols-1 gap-2">
           {(['publico', 'registrados', 'desactivado'] as const).map((id) => (
             <button key={id} type="button" disabled={busy} onClick={() => void setVisibility(id)} className={`sway-chip flex-col items-start py-2 text-left ${visibility === id ? 'sway-chip-on' : ''}`}>
               <span>{WHATSAPP_VISIBILITY_LABELS[id]}</span>
-              <span className="mt-0.5 text-[0.62rem] text-[#e8eef6]/45">
+              <span className="mt-0.5 text-[0.62rem] text-[#f3ebe3]/45">
                 {id === 'publico' ? 'Lo abre cualquiera, incluso sin cuenta' : id === 'registrados' ? 'Solo usuarios con cuenta' : 'El botón no se muestra'}
               </span>
             </button>
           ))}
         </div>
-        {!verified && <p className="mt-1.5 text-[0.68rem] text-[#e8eef6]/40">Mientras no esté verificado, el botón de WhatsApp sale gris en tu perfil.</p>}
+        {!verified && <p className="mt-1.5 text-[0.68rem] text-[#f3ebe3]/40">Mientras no esté verificado, el botón de WhatsApp sale gris en tu perfil.</p>}
       </div>
       {person.whatsapp && (
-        <button type="button" disabled={busy} onClick={() => void remove()} className="text-[0.72rem] text-[#e8eef6]/45 underline-offset-2 hover:underline">
+        <button type="button" disabled={busy} onClick={() => void remove()} className="text-[0.72rem] text-[#f3ebe3]/45 underline-offset-2 hover:underline">
           Quitar número
         </button>
       )}
@@ -3006,7 +3006,7 @@ function InfoMessageEditor({ person, onSaved }: { person: SwayPerson; onSaved: (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/85">MENSAJE PREDEFINIDO · OBLIGATORIO</p>
-        <span className="text-[0.66rem] tabular-nums text-[#e8eef6]/40">{text.length}/{INFO_MESSAGE_MAX}</span>
+        <span className="text-[0.66rem] tabular-nums text-[#f3ebe3]/40">{text.length}/{INFO_MESSAGE_MAX}</span>
       </div>
       <textarea
         className="sway-field h-24 py-2"
@@ -3015,7 +3015,7 @@ function InfoMessageEditor({ person, onSaved }: { person: SwayPerson; onSaved: (
         value={text}
         onChange={(event) => setText(event.target.value.slice(0, INFO_MESSAGE_MAX))}
       />
-      <p className="text-[0.68rem] leading-snug text-[#e8eef6]/42">
+      <p className="text-[0.68rem] leading-snug text-[#f3ebe3]/42">
         Lo recibe al instante quien toca «Pedir información» (también sin cuenta) y quien te escribe por primera vez.
       </p>
       <button type="button" disabled={busy || short} onClick={() => void save()} className="h-10 w-full rounded-[0.6rem] bg-[#C17A4A] text-sm font-medium text-[#16110d] disabled:opacity-40">
@@ -3060,10 +3060,10 @@ function LiveLinksEditor({ person, onSaved }: { person: SwayPerson; onSaved: (pr
   return (
     <div className="space-y-2.5">
       <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/85">EN VIVO · MIS TRANSMISIONES</p>
-      <p className="text-[0.7rem] leading-snug text-[#e8eef6]/45">Pega el enlace de tu sala o solo tu usuario. Cada plataforma sale como botón en tu perfil.</p>
+      <p className="text-[0.7rem] leading-snug text-[#f3ebe3]/45">Pega el enlace de tu sala o solo tu usuario. Cada plataforma sale como botón en tu perfil.</p>
       {LIVE_STREAM_PLATFORMS.map((platform) => (
         <label key={platform.id} className="block">
-          <span className="mb-1 flex items-center gap-1.5 text-[0.74rem] text-[#e8eef6]/70">
+          <span className="mb-1 flex items-center gap-1.5 text-[0.74rem] text-[#f3ebe3]/70">
             <span className="h-2 w-2 rounded-full" style={{ background: LIVE_BRAND_COLORS[platform.label] }} aria-hidden />
             {platform.label}
           </span>
@@ -3086,7 +3086,7 @@ function LiveLinksEditor({ person, onSaved }: { person: SwayPerson; onSaved: (pr
         </label>
       ))}
       <div>
-        <span className="mb-1 block text-[0.74rem] text-[#e8eef6]/70">Otra plataforma <span className="text-[#e8eef6]/40">(opcional)</span></span>
+        <span className="mb-1 block text-[0.74rem] text-[#f3ebe3]/70">Otra plataforma <span className="text-[#f3ebe3]/40">(opcional)</span></span>
         <div className="flex gap-2">
           <input
             className="sway-field w-[7.5rem] shrink-0"
@@ -3131,7 +3131,7 @@ function IntroVideoBlock({ person, onEdit }: { person: SwayPerson; onEdit?: () =
         onClick={onEdit}
         className="relative z-10 mt-4 flex w-full items-center justify-between gap-3 rounded-[0.8rem] border border-dashed border-[#C17A4A]/40 px-3.5 py-2.5 text-left"
       >
-        <span className="flex min-w-0 items-center gap-2 text-[0.8rem] text-[#e8eef6]/70">
+        <span className="flex min-w-0 items-center gap-2 text-[0.8rem] text-[#f3ebe3]/70">
           <Video className="h-3.5 w-3.5 shrink-0 text-[#C17A4A]" strokeWidth={1.7} />
           Sube un vídeo corto de presentación
         </span>
@@ -3204,7 +3204,7 @@ function IntroVideoEditor({ person, onSaved }: { person: SwayPerson; onSaved: (p
   };
   return (
     <div className="space-y-2.5">
-      <p className="text-[0.7rem] leading-snug text-[#e8eef6]/45">
+      <p className="text-[0.7rem] leading-snug text-[#f3ebe3]/45">
         Un vídeo corto (MP4, WebM o MOV, hasta {INTRO_VIDEO_MAX_MB} MB) que los visitantes pueden reproducir desde tu perfil.
       </p>
       {person.introVideo && (
@@ -3292,7 +3292,7 @@ function ZoneControl({ person, onSaved }: { person: SwayPerson; onSaved: (profil
         <LocateFixed className="h-3 w-3" strokeWidth={1.8} />
         CERCA DE MÍ
       </p>
-      <p className="mt-1 text-[0.72rem] leading-snug text-[#e8eef6]/55">
+      <p className="mt-1 text-[0.72rem] leading-snug text-[#f3ebe3]/55">
         {person.hasZone
           ? 'Tienes una zona aproximada guardada. Los usuarios solo ven «a ~X km», nunca tu ubicación.'
           : 'Guarda una zona aproximada (~1 km) para salir en «Cerca de mí». Solo se muestra la distancia.'}
@@ -3335,7 +3335,7 @@ function LiveLinksBar({ links, onEdit }: { links: { label: string; url: string }
         onClick={onEdit}
         className="relative z-10 mt-4 flex w-full items-center justify-between gap-3 rounded-[0.8rem] border border-dashed border-[#C17A4A]/40 px-3.5 py-2.5 text-left"
       >
-        <span className="flex min-w-0 items-center gap-2 text-[0.8rem] text-[#e8eef6]/70">
+        <span className="flex min-w-0 items-center gap-2 text-[0.8rem] text-[#f3ebe3]/70">
           <Play className="h-3.5 w-3.5 shrink-0 text-[#C17A4A]" fill="currentColor" strokeWidth={1.2} />
           Agrega tus transmisiones: Stripchat, CamSoda, Chaturbate, OnlyFans…
         </span>
@@ -3370,7 +3370,7 @@ function LiveLinksBar({ links, onEdit }: { links: { label: string; url: string }
             >
               <Play className="h-3 w-3" style={{ color: color || '#C17A4A' }} fill="currentColor" strokeWidth={1.2} />
               {link.label}
-              <span className="text-[0.7rem] text-[#e8eef6]/45" aria-hidden>↗</span>
+              <span className="text-[0.7rem] text-[#f3ebe3]/45" aria-hidden>↗</span>
             </a>
           );
         })}
@@ -3444,11 +3444,11 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/80">TU FICHA EN EXPLORAR</p>
-          <p className="mt-1.5 text-sm text-[#e8eef6]/75">
+          <p className="mt-1.5 text-sm text-[#f3ebe3]/75">
             {MODEL_TYPE_LABELS[parseModelType(person.modelType, person.profileType)]} · {rateLabel(person)}
           </p>
           <p className="mt-0.5 truncate text-[0.74rem] text-[#e6c4a8]/80">{personSoloTalk(person) ? 'Solo conversar' : ((person.services || []).join(' · ') || 'Sin servicios')}</p>
-          <p className="mt-0.5 truncate text-[0.7rem] text-[#e8eef6]/45">Horario: {scheduleLabel(person.schedule)}</p>
+          <p className="mt-0.5 truncate text-[0.7rem] text-[#f3ebe3]/45">Horario: {scheduleLabel(person.schedule)}</p>
           <p className="mt-0.5 truncate text-[0.7rem] text-[#f0c9a6]">
             {person.noviaPorUnDia ? `${NOVIA_POR_UN_DIA_LABEL} · ${noviaPriceLabel(person.noviaPrice)}` : `${NOVIA_POR_UN_DIA_LABEL} · sin activar`}
           </p>
@@ -3539,7 +3539,7 @@ function NoviaOfferEditor({ person, onSaved }: { person: SwayPerson; onSaved: (p
   return (
     <div className="sway-card mt-4 rounded-[0.95rem] px-4 py-3.5">
       <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/80">OPCIÓN PRINCIPAL EN EXPLORAR</p>
-      <p className="mt-1.5 text-sm leading-snug text-[#e8eef6]/75">
+      <p className="mt-1.5 text-sm leading-snug text-[#f3ebe3]/75">
         Activa Novia por un día para aparecer en esa opción de Explorar. El precio y lo que incluye se ven en tu perfil.
       </p>
       <div className="mt-4">
@@ -3589,7 +3589,7 @@ function ServicePlacesEditor({ person, onSaved }: { person: SwayPerson; onSaved:
     <div className="space-y-4 pt-4">
       <div>
         <p className="mb-1 text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">¿DÓNDE OFRECES TU SERVICIO?</p>
-        <p className="mb-2.5 text-[0.74rem] leading-snug text-[#e8eef6]/50">Se muestra en tu tarjeta de Explorar y en tu perfil, y los usuarios pueden filtrar por lugar.</p>
+        <p className="mb-2.5 text-[0.74rem] leading-snug text-[#f3ebe3]/50">Se muestra en tu tarjeta de Explorar y en tu perfil, y los usuarios pueden filtrar por lugar.</p>
         <ServicePlacesPicker value={places} onChange={setPlaces} />
       </div>
       <button
@@ -3632,12 +3632,12 @@ function AttributesEditor({ person, onSaved }: { person: SwayPerson; onSaved: (p
   };
   return (
     <div className="space-y-4 pt-4">
-      <p className="text-[0.74rem] leading-snug text-[#e8eef6]/50">
+      <p className="text-[0.74rem] leading-snug text-[#f3ebe3]/50">
         Opcional. Se ven en tu perfil como «Apariencia» y ayudan a que te encuentren con los filtros de Explorar.
       </p>
       <ModelAttributesFields value={attributes} onChange={setAttributes} gender={gender} featured={shown} onFeaturedChange={setFeatured} />
       <div className="rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/80 px-3 py-2.5">
-        <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">ASÍ SE VE EN TU TARJETA</p>
+        <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/45">ASÍ SE VE EN TU TARJETA</p>
         {soloTalk ? (
           <SoloTalkBox compact />
         ) : (
@@ -3652,12 +3652,12 @@ function AttributesEditor({ person, onSaved }: { person: SwayPerson; onSaved: (p
         <div className="mt-1.5 flex min-w-0 gap-1.5">
           {shown.length > 0 ? (
             shown.map((key) => (
-              <span key={key} className="min-w-0 truncate rounded-[0.3rem] border border-dashed border-[#e8eef6]/22 px-1.5 py-0.5 text-[0.64rem] text-[#e8eef6]/68">
+              <span key={key} className="min-w-0 truncate rounded-[0.3rem] border border-dashed border-[#f3ebe3]/22 px-1.5 py-0.5 text-[0.64rem] text-[#f3ebe3]/68">
                 {attributeChipLabel(key, attributes[key] || '', gender)}
               </span>
             ))
           ) : (
-            <span className="text-[0.64rem] text-[#e8eef6]/35">Sin atributos destacados</span>
+            <span className="text-[0.64rem] text-[#f3ebe3]/35">Sin atributos destacados</span>
           )}
         </div>
       </div>
@@ -3729,32 +3729,32 @@ function LegalDocModal({ docId, onClose }: { docId: LegalDocId; onClose: () => v
       onClick={onClose}
     >
       <div
-        className="max-h-[84dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#1c1816] to-[#12100e] p-5 text-left text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="max-h-[84dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#1c1816] to-[#12100e] p-5 text-left text-[#f3ebe3] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-[0.66rem] uppercase tracking-[0.14em] text-[#C17A4A]/80">Legal · Scortsway</p>
-            <h2 className="mt-1 font-sway text-[1.38rem] leading-tight text-[#e8eef6]">{doc.title}</h2>
+            <h2 className="mt-1 font-sway text-[1.38rem] leading-tight text-[#f3ebe3]">{doc.title}</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="shrink-0 rounded-full border border-[#b0947a]/25 p-1.5 text-[#e8eef6]/75"
+            className="shrink-0 rounded-full border border-[#b0947a]/25 p-1.5 text-[#f3ebe3]/75"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="mt-4 space-y-3.5 text-[0.84rem] leading-relaxed text-[#e8eef6]/78">
+        <div className="mt-4 space-y-3.5 text-[0.84rem] leading-relaxed text-[#f3ebe3]/78">
           {doc.sections.map((section) => (
             <div key={section.heading}>
               <p className="font-medium text-[#f0d2bc]">{section.heading}</p>
-              <p className="mt-1 text-[#e8eef6]/74">{section.body}</p>
+              <p className="mt-1 text-[#f3ebe3]/74">{section.body}</p>
             </div>
           ))}
         </div>
-        <p className="mt-4 border-t border-[#b0947a]/16 pt-3 text-[0.7rem] text-[#e8eef6]/45">
+        <p className="mt-4 border-t border-[#b0947a]/16 pt-3 text-[0.7rem] text-[#f3ebe3]/45">
           {doc.updatedNote}
         </p>
         <button
@@ -3823,7 +3823,7 @@ function LegalConsentScreen({
 
   return (
     <div
-      className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-y-auto px-6 pb-10 pt-8 text-[#e8eef6]"
+      className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-y-auto px-6 pb-10 pt-8 text-[#f3ebe3]"
       style={{
         background:
           'radial-gradient(ellipse 120% 90% at 8% -10%, rgba(193,122,74,0.34) 0%, rgba(48,32,24,0.18) 34%, transparent 60%), linear-gradient(180deg, #1a1614 0%, #1c1816 28%, #12100e 62%, #0c0c0c 100%)',
@@ -3842,10 +3842,10 @@ function LegalConsentScreen({
       </div>
 
       <div className="mt-7 text-center">
-        <h1 className="font-sway text-[clamp(1.65rem,6.5vw,2.05rem)] font-medium leading-[1.2] text-[#e8eef6]">
+        <h1 className="font-sway text-[clamp(1.65rem,6.5vw,2.05rem)] font-medium leading-[1.2] text-[#f3ebe3]">
           Antes de entrar
         </h1>
-        <p className="mt-2 text-sm leading-relaxed text-[#e8eef6]/65">
+        <p className="mt-2 text-sm leading-relaxed text-[#f3ebe3]/65">
           Confirma estos consentimientos obligatorios para continuar.
         </p>
       </div>
@@ -3883,7 +3883,7 @@ function LegalConsentScreen({
                   softVibrate();
                   item.toggle();
                 }}
-                className="text-left text-[0.88rem] leading-snug text-[#e8eef6]/88"
+                className="text-left text-[0.88rem] leading-snug text-[#f3ebe3]/88"
               >
                 {item.label}
               </button>
@@ -3932,7 +3932,7 @@ function LegalConsentScreen({
           Continuar
         </button>
         {!allAccepted && (
-          <p className="mt-2.5 text-center text-[0.74rem] text-[#e8eef6]/48">
+          <p className="mt-2.5 text-center text-[0.74rem] text-[#f3ebe3]/48">
             Debes aceptar todos los puntos obligatorios para continuar.
           </p>
         )}
@@ -4004,14 +4004,14 @@ function TokenWalletModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c0c0c]/78 px-4 backdrop-blur-[4px]"
+      className="sway-dialog-overlay fixed inset-0 z-[120] flex items-center justify-center px-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="token-wallet-title"
       onClick={onClose}
     >
       <div
-        className="max-h-[86dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.15rem] border border-[#C17A4A]/35 bg-[#16120f] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="sway-dialog max-h-[86dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.15rem] px-5 py-5 text-[#f3ebe3]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3">
@@ -4019,17 +4019,17 @@ function TokenWalletModal({
             <Coins className="h-5 w-5 text-[#C17A4A]" strokeWidth={1.8} />
             <h2 id="token-wallet-title" className="font-sway text-[1.45rem] leading-none">Tokens y saldo</h2>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-[0.5rem] border border-[#b0947a]/25 p-1.5 text-[#e8eef6]/70">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-[0.5rem] border border-[#b0947a]/25 p-1.5 text-[#f3ebe3]/70">
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="mt-4 rounded-[0.85rem] border border-[#C17A4A]/28 bg-[#1c1816] px-4 py-3">
           <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]/80">Tu saldo</p>
-          <p className="mt-1 font-sway text-[1.85rem] leading-none text-[#e8eef6]">
+          <p className="mt-1 font-sway text-[1.85rem] leading-none text-[#f3ebe3]">
             {wallet ? `${wallet.balance} tokens` : '…'}
           </p>
-          <p className="mt-1 text-[0.72rem] text-[#e8eef6]/55">1 token ≈ $0.10 USD</p>
+          <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/55">1 token ≈ $0.10 USD</p>
           <p className="mt-1.5 inline-flex items-center gap-1.5 text-[0.78rem] font-medium text-[#e0b08a]">
             <Crown className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
             {wallet?.fanClubEnabled === false
@@ -4039,7 +4039,7 @@ function TokenWalletModal({
         </div>
 
         <div className="mt-4">
-          <p className="text-[0.7rem] uppercase tracking-[0.14em] text-[#e8eef6]/55">Comprar tokens</p>
+          <p className="text-[0.7rem] uppercase tracking-[0.14em] text-[#f3ebe3]/55">Comprar tokens</p>
           <div className="mt-2 space-y-2">
             {packs.map((pack) => (
               <button
@@ -4050,8 +4050,8 @@ function TokenWalletModal({
                 className="flex w-full items-center justify-between rounded-[0.7rem] border border-[#b0947a]/22 bg-[#1c1816] px-3.5 py-3 text-left transition-colors hover:border-[#C17A4A]/60 disabled:opacity-50"
               >
                 <div>
-                  <p className="text-[0.95rem] font-medium text-[#e8eef6]">{pack.label} · {pack.tokens} tokens</p>
-                  <p className="text-[0.72rem] text-[#e8eef6]/52">{pack.unitPrice} por token</p>
+                  <p className="text-[0.95rem] font-medium text-[#f3ebe3]">{pack.label} · {pack.tokens} tokens</p>
+                  <p className="text-[0.72rem] text-[#f3ebe3]/52">{pack.unitPrice} por token</p>
                 </div>
                 <span className="rounded-[0.45rem] bg-[#C17A4A] px-3 py-1.5 text-[0.84rem] font-medium text-[#16110d]">
                   {busyPack === pack.id ? '…' : `$${pack.priceUsd.toFixed(2)}`}
@@ -4064,16 +4064,16 @@ function TokenWalletModal({
         <div className="mt-4 rounded-[0.85rem] border border-[#b0947a]/18 bg-[#1c1816] px-4 py-3">
           <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]/80">Saldo de creador</p>
           <div className="mt-1.5 flex items-baseline justify-between gap-2">
-            <p className="font-sway text-[1.45rem] leading-none text-[#e8eef6]">
+            <p className="font-sway text-[1.45rem] leading-none text-[#f3ebe3]">
               ${earnedUsd.toFixed(2)} USD
             </p>
-            <p className="text-[0.74rem] text-[#e8eef6]/58">{wallet?.earnedTokens ?? 0} tokens recibidos</p>
+            <p className="text-[0.74rem] text-[#f3ebe3]/58">{wallet?.earnedTokens ?? 0} tokens recibidos</p>
           </div>
-          <p className="mt-1 text-[0.7rem] text-[#e8eef6]/48">Recibes $0.05 por cada token gastado en tu Club de fans.</p>
+          <p className="mt-1 text-[0.7rem] text-[#f3ebe3]/48">Recibes $0.05 por cada token gastado en tu Club de fans.</p>
           <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-[0.3rem] bg-white/10">
             <div className="h-full rounded-[0.3rem] bg-[#C17A4A]" style={{ width: `${progress}%` }} />
           </div>
-          <div className="mt-1.5 flex items-center justify-between text-[0.68rem] text-[#e8eef6]/52">
+          <div className="mt-1.5 flex items-center justify-between text-[0.68rem] text-[#f3ebe3]/52">
             <span>Progreso para retiro</span>
             <span>Mínimo ${minPayout} USD</span>
           </div>
@@ -4081,7 +4081,7 @@ function TokenWalletModal({
             type="button"
             disabled={!wallet?.canRequestPayout || payoutBusy}
             onClick={() => void requestPayout()}
-            className="mt-3 flex h-10 w-full items-center justify-center rounded-[0.7rem] border border-[#C17A4A]/40 bg-[#241c18] text-[0.84rem] text-[#e8eef6] disabled:opacity-40"
+            className="mt-3 flex h-10 w-full items-center justify-center rounded-[0.7rem] border border-[#C17A4A]/40 bg-[#241c18] text-[0.84rem] text-[#f3ebe3] disabled:opacity-40"
           >
             {payoutBusy ? 'Procesando…' : wallet?.canRequestPayout ? 'Solicitar retiro' : `Faltan $${Math.max(0, minPayout - earnedUsd).toFixed(2)} USD para retirar`}
           </button>
@@ -4131,27 +4131,27 @@ function ExclusiveUnlockModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c0c0c]/78 px-5 backdrop-blur-[4px]"
+      className="sway-dialog-overlay fixed inset-0 z-[120] flex items-center justify-center px-5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="exclusive-unlock-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm rounded-[1.15rem] border border-[#C17A4A]/35 bg-[#16120f] px-5 py-6 text-center text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="sway-dialog w-full max-w-sm rounded-[1.15rem] px-5 py-6 text-center text-[#f3ebe3]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[0.7rem] border border-[#C17A4A]/45 bg-[#C17A4A]/12 text-[#C17A4A]">
           <Lock className="h-5 w-5" strokeWidth={1.8} />
         </div>
         <h2 id="exclusive-unlock-title" className="mt-3 font-sway text-[1.5rem] leading-tight">Contenido exclusivo</h2>
-        <p className="mt-2.5 text-[0.86rem] leading-relaxed text-[#e8eef6]/74">
-          Desbloqueo permanente de <span className="text-[#e8eef6]">{post.author.alias}</span> por <span className="font-medium text-[#C17A4A]">{price} tokens</span>.
+        <p className="mt-2.5 text-[0.86rem] leading-relaxed text-[#f3ebe3]/74">
+          Desbloqueo permanente de <span className="text-[#f3ebe3]">{post.author.alias}</span> por <span className="font-medium text-[#C17A4A]">{price} tokens</span>.
         </p>
 
-        <div className="mt-4 rounded-[0.75rem] border border-[#b0947a]/20 bg-[#1c1816] px-4 py-2.5 text-[0.82rem] text-[#e8eef6]/80">
+        <div className="mt-4 rounded-[0.75rem] border border-[#b0947a]/20 bg-[#1c1816] px-4 py-2.5 text-[0.82rem] text-[#f3ebe3]/80">
           Tu saldo:{' '}
-          <span className="font-medium text-[#e8eef6]">{balance === null ? '…' : `${balance} tokens`}</span>
+          <span className="font-medium text-[#f3ebe3]">{balance === null ? '…' : `${balance} tokens`}</span>
         </div>
 
         {note && <p className="mt-3 text-[0.78rem] text-[#e8a0a0]">{note}</p>}
@@ -4162,7 +4162,7 @@ function ExclusiveUnlockModal({
               type="button"
               disabled={busy}
               onClick={() => void confirm()}
-              className="flex h-11 w-full items-center justify-center rounded-[0.75rem] bg-[#C17A4A] text-[0.95rem] font-medium text-[#16110d] disabled:opacity-50"
+              className="sway-btn sway-btn-primary h-11 w-full text-[0.95rem] disabled:opacity-50"
             >
               {busy ? 'Desbloqueando…' : `Desbloquear · ${price} tokens`}
             </button>
@@ -4170,7 +4170,7 @@ function ExclusiveUnlockModal({
             <button
               type="button"
               onClick={onBuyTokens}
-              className="flex h-11 w-full items-center justify-center rounded-[0.75rem] bg-[#C17A4A] text-[0.95rem] font-medium text-[#16110d]"
+              className="sway-btn sway-btn-primary h-11 w-full text-[0.95rem]"
             >
               Comprar tokens
             </button>
@@ -4179,7 +4179,7 @@ function ExclusiveUnlockModal({
             type="button"
             disabled={busy}
             onClick={onClose}
-            className="flex h-11 w-full items-center justify-center rounded-[0.75rem] border border-[#b0947a]/25 text-[0.86rem] text-[#e8eef6]/75"
+            className="sway-btn sway-btn-ghost h-11 w-full text-[0.86rem]"
           >
             Cancelar
           </button>
@@ -4218,7 +4218,7 @@ function MyFansModal({
       onClick={onClose}
     >
       <div
-        className="max-h-[82dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#1c1816] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="max-h-[82dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#1c1816] to-[#12100e] px-5 py-5 text-[#f3ebe3] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3">
@@ -4226,18 +4226,18 @@ function MyFansModal({
             <Crown className="h-5 w-5 text-[#C17A4A]" strokeWidth={1.8} />
             <h2 className="font-sway text-[1.45rem] leading-none">Mi club de fans</h2>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/25 p-1.5 text-[#e8eef6]/70">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/25 p-1.5 text-[#f3ebe3]/70">
             <X className="h-4 w-4" />
           </button>
         </div>
-        <p className="mt-1.5 text-[0.76rem] text-[#e8eef6]/55">Solo tú puedes ver quiénes son tus fans activos.</p>
+        <p className="mt-1.5 text-[0.76rem] text-[#f3ebe3]/55">Solo tú puedes ver quiénes son tus fans activos.</p>
 
         {note && <p className="mt-3 text-sm text-[#e8a0a0]">{note}</p>}
 
         <div className="mt-4 space-y-2">
-          {fans === null && <p className="py-4 text-center text-sm text-[#e8eef6]/50">Cargando…</p>}
+          {fans === null && <p className="py-4 text-center text-sm text-[#f3ebe3]/50">Cargando…</p>}
           {fans && fans.length === 0 && (
-            <p className="rounded-[0.95rem] border border-[#b0947a]/18 bg-[#16120f]/65 px-4 py-5 text-center text-sm text-[#e8eef6]/55">
+            <p className="rounded-[0.95rem] border border-[#b0947a]/18 bg-[#16120f]/65 px-4 py-5 text-center text-sm text-[#f3ebe3]/55">
               Aún no tienes fans activos.
             </p>
           )}
@@ -4254,12 +4254,12 @@ function MyFansModal({
               >
                 <Face person={{ alias: fan.alias, photo: fan.photo }} size="h-10 w-10" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-sway text-[1.08rem] leading-tight text-[#e8eef6]">{fan.alias}</p>
-                  <p className="mt-0.5 text-[0.72rem] text-[#e8eef6]/55">
+                  <p className="truncate font-sway text-[1.08rem] leading-tight text-[#f3ebe3]">{fan.alias}</p>
+                  <p className="mt-0.5 text-[0.72rem] text-[#f3ebe3]/55">
                     Vence {new Date(fan.expiresAt).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' })}
                   </p>
                 </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-[#e8eef6]/40" />
+                <ChevronRight className="h-4 w-4 shrink-0 text-[#f3ebe3]/40" />
               </button>
             ))}
         </div>
@@ -4289,7 +4289,7 @@ function TokenHistoryModal({ onClose }: { onClose: () => void }) {
       onClick={onClose}
     >
       <div
-        className="max-h-[85dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#1c1816] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="max-h-[85dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#1c1816] to-[#12100e] px-5 py-5 text-[#f3ebe3] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3">
@@ -4297,18 +4297,18 @@ function TokenHistoryModal({ onClose }: { onClose: () => void }) {
             <Coins className="h-5 w-5 text-[#C17A4A]" strokeWidth={1.8} />
             <h2 className="font-sway text-[1.4rem] leading-none">Historial de tokens</h2>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/25 p-1.5 text-[#e8eef6]/70">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/25 p-1.5 text-[#f3ebe3]/70">
             <X className="h-4 w-4" />
           </button>
         </div>
-        <p className="mt-1.5 text-xs text-[#e8eef6]/58">Compras, gastos en contenido, propinas e ingresos por Club de fans.</p>
+        <p className="mt-1.5 text-xs text-[#f3ebe3]/58">Compras, gastos en contenido, propinas e ingresos por Club de fans.</p>
 
         {note && <p className="mt-3 text-xs text-[#e8a0a0]">{note}</p>}
 
         <div className="mt-4 space-y-2">
-          {!wallet && !note && <p className="py-5 text-center text-sm text-[#e8eef6]/50">Cargando…</p>}
+          {!wallet && !note && <p className="py-5 text-center text-sm text-[#f3ebe3]/50">Cargando…</p>}
           {wallet && txs.length === 0 && (
-            <p className="rounded-[0.95rem] border border-[#b0947a]/18 bg-[#16120f]/65 px-4 py-5 text-center text-sm text-[#e8eef6]/55">
+            <p className="rounded-[0.95rem] border border-[#b0947a]/18 bg-[#16120f]/65 px-4 py-5 text-center text-sm text-[#f3ebe3]/55">
               Aún no tienes movimientos de tokens.
             </p>
           )}
@@ -4320,8 +4320,8 @@ function TokenHistoryModal({ onClose }: { onClose: () => void }) {
                 className="flex items-center justify-between gap-3 rounded-[0.9rem] border border-[#b0947a]/20 bg-[#16120f]/75 px-3.5 py-2.5"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs leading-snug text-[#e8eef6]/88">{tx.note || tx.kind}</p>
-                  <p className="mt-0.5 text-[0.68rem] text-[#e8eef6]/45">
+                  <p className="text-xs leading-snug text-[#f3ebe3]/88">{tx.note || tx.kind}</p>
+                  <p className="mt-0.5 text-[0.68rem] text-[#f3ebe3]/45">
                     {new Date(tx.createdAt).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                   </p>
                 </div>
@@ -4409,13 +4409,13 @@ function PayoutSettingsModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c0c0c]/78 px-4 backdrop-blur-[4px]"
+      className="sway-dialog-overlay fixed inset-0 z-[120] flex items-center justify-center px-4"
       role="dialog"
       aria-modal="true"
       onClick={onClose}
     >
       <div
-        className="max-h-[86dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#1c1816] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="sway-dialog max-h-[86dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] px-5 py-5 text-[#f3ebe3]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3">
@@ -4423,7 +4423,7 @@ function PayoutSettingsModal({
             <Coins className="h-5 w-5 text-[#C17A4A]" strokeWidth={1.8} />
             <h2 className="font-sway text-[1.4rem] leading-none">Ajustes de pago / retiro</h2>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/25 p-1.5 text-[#e8eef6]/70">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/25 p-1.5 text-[#f3ebe3]/70">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -4431,13 +4431,13 @@ function PayoutSettingsModal({
         <div className="mt-4 rounded-[1rem] border border-[#b0947a]/22 bg-[#16120f]/75 px-4 py-3">
           <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]/80">Saldo de creador</p>
           <div className="mt-1.5 flex items-baseline justify-between gap-2">
-            <p className="font-sway text-[1.55rem] leading-none text-[#e8eef6]">${earnedUsd.toFixed(2)} USD</p>
-            <p className="text-xs text-[#e8eef6]/58">{wallet?.earnedTokens ?? 0} tokens recibidos</p>
+            <p className="font-sway text-[1.55rem] leading-none text-[#f3ebe3]">${earnedUsd.toFixed(2)} USD</p>
+            <p className="text-xs text-[#f3ebe3]/58">{wallet?.earnedTokens ?? 0} tokens recibidos</p>
           </div>
-          <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#1a3356]">
+          <div className="mt-2.5 h-2 w-full overflow-hidden rounded-[0.3rem] bg-[#2a221c]">
             <div className="h-full rounded-full bg-[#C17A4A] transition-all" style={{ width: `${progress}%` }} />
           </div>
-          <p className="mt-1.5 text-[0.72rem] text-[#e8eef6]/58">
+          <p className="mt-1.5 text-[0.72rem] text-[#f3ebe3]/58">
             Progreso hacia el mínimo de retiro: ${earnedUsd.toFixed(2)} / ${minPayout} USD ({progress}%)
           </p>
         </div>
@@ -4456,8 +4456,8 @@ function PayoutSettingsModal({
                   }}
                   className={`rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
                     method === item
-                      ? 'border-[#C17A4A] bg-[#C17A4A]/25 text-[#e8eef6]'
-                      : 'border-[#b0947a]/25 bg-black/25 text-[#e8eef6]/70'
+                      ? 'border-[#C17A4A] bg-[#C17A4A]/25 text-[#f3ebe3]'
+                      : 'border-[#b0947a]/25 bg-black/25 text-[#f3ebe3]/70'
                   }`}
                 >
                   {item}
@@ -4467,7 +4467,7 @@ function PayoutSettingsModal({
           </div>
 
           <div>
-            <label className="block text-xs text-[#e8eef6]/75">
+            <label className="block text-xs text-[#f3ebe3]/75">
               Número de cuenta, teléfono o correo {method ? `(${method})` : ''}
             </label>
             <input
@@ -4479,7 +4479,7 @@ function PayoutSettingsModal({
                 setNote('');
               }}
               placeholder="Ej. 3001234567 o correo@ejemplo.com"
-              className="mt-1.5 h-10 w-full rounded-xl border border-[#C17A4A]/45 bg-[#100e0c] px-3 text-sm text-[#e8eef6] outline-none placeholder:text-[#e8eef6]/35 focus:border-[#C17A4A]"
+              className="mt-1.5 h-10 w-full rounded-xl border border-[#C17A4A]/45 bg-[#100e0c] px-3 text-sm text-[#f3ebe3] outline-none placeholder:text-[#f3ebe3]/35 focus:border-[#C17A4A]"
             />
           </div>
 
@@ -4490,7 +4490,7 @@ function PayoutSettingsModal({
               type="button"
               disabled={saving}
               onClick={() => void saveMethod()}
-              className="h-10 flex-1 rounded-xl border border-[#C17A4A]/45 bg-[#241c18]/80 text-xs font-medium text-[#e8eef6] disabled:opacity-50"
+              className="h-10 flex-1 rounded-xl border border-[#C17A4A]/45 bg-[#241c18]/80 text-xs font-medium text-[#f3ebe3] disabled:opacity-50"
             >
               {saving ? 'Guardando…' : 'Guardar método'}
             </button>
@@ -4560,7 +4560,7 @@ function TipTokensModal({
       onClick={onClose}
     >
       <div
-        className="max-h-[86dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#1c1816] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="max-h-[86dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#1c1816] to-[#12100e] px-5 py-5 text-[#f3ebe3] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3">
@@ -4568,17 +4568,17 @@ function TipTokensModal({
             <Coins className="h-5 w-5 text-[#C17A4A]" strokeWidth={1.8} />
             <h2 className="font-sway text-[1.4rem] leading-none">Enviar propina</h2>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/25 p-1.5 text-[#e8eef6]/70">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/25 p-1.5 text-[#f3ebe3]/70">
             <X className="h-4 w-4" />
           </button>
         </div>
-        <p className="mt-2 text-xs leading-relaxed text-[#e8eef6]/68">
-          Apoya directamente a <span className="text-[#e8eef6]">{creator.alias}</span> sin necesidad de unirte a su Club de fans.
+        <p className="mt-2 text-xs leading-relaxed text-[#f3ebe3]/68">
+          Apoya directamente a <span className="text-[#f3ebe3]">{creator.alias}</span> sin necesidad de unirte a su Club de fans.
         </p>
 
-        <div className="mt-3.5 rounded-[0.95rem] border border-[#b0947a]/22 bg-[#16120f]/75 px-3.5 py-2.5 text-xs text-[#e8eef6]/80">
+        <div className="mt-3.5 rounded-[0.95rem] border border-[#b0947a]/22 bg-[#16120f]/75 px-3.5 py-2.5 text-xs text-[#f3ebe3]/80">
           Tu saldo disponible:{' '}
-          <span className="font-medium text-[#e8eef6]">{balance === null ? '…' : `${balance} tokens`}</span>
+          <span className="font-medium text-[#f3ebe3]">{balance === null ? '…' : `${balance} tokens`}</span>
         </div>
 
         <div className="mt-3.5">
@@ -4594,8 +4594,8 @@ function TipTokensModal({
                 }}
                 className={`rounded-lg border px-3 py-1.5 text-xs transition-colors ${
                   amount === preset
-                    ? 'border-[#C17A4A] bg-[#C17A4A]/25 text-[#e8eef6]'
-                    : 'border-[#b0947a]/25 bg-black/25 text-[#e8eef6]/70'
+                    ? 'border-[#C17A4A] bg-[#C17A4A]/25 text-[#f3ebe3]'
+                    : 'border-[#b0947a]/25 bg-black/25 text-[#f3ebe3]/70'
                 }`}
               >
                 {preset}t
@@ -4616,21 +4616,21 @@ function TipTokensModal({
               }}
               placeholder="Ej. 30"
               aria-label="Cantidad personalizada de tokens"
-              className="h-10 w-28 rounded-xl border border-[#C17A4A]/55 bg-[#100e0c] px-3 text-center text-base font-medium text-[#e8eef6] outline-none focus:border-[#C17A4A]"
+              className="h-10 w-28 rounded-xl border border-[#C17A4A]/55 bg-[#100e0c] px-3 text-center text-base font-medium text-[#f3ebe3] outline-none focus:border-[#C17A4A]"
             />
-            <span className="text-xs text-[#e8eef6]/62">tokens (mín. 5)</span>
+            <span className="text-xs text-[#f3ebe3]/62">tokens (mín. 5)</span>
           </div>
         </div>
 
         <div className="mt-3.5">
-          <label className="block text-xs text-[#e8eef6]/70">Mensaje opcional</label>
+          <label className="block text-xs text-[#f3ebe3]/70">Mensaje opcional</label>
           <input
             type="text"
             maxLength={140}
             value={message}
             onChange={(e) => setMessage(e.target.value.slice(0, 140))}
             placeholder="Escribe una nota corta…"
-            className="mt-1.5 h-10 w-full rounded-xl border border-[#b0947a]/30 bg-[#100e0c] px-3 text-sm text-[#e8eef6] outline-none placeholder:text-[#e8eef6]/35 focus:border-[#C17A4A]"
+            className="mt-1.5 h-10 w-full rounded-xl border border-[#b0947a]/30 bg-[#100e0c] px-3 text-sm text-[#f3ebe3] outline-none placeholder:text-[#f3ebe3]/35 focus:border-[#C17A4A]"
           />
         </div>
 
@@ -4659,7 +4659,7 @@ function TipTokensModal({
             type="button"
             disabled={busy}
             onClick={onClose}
-            className="flex h-10 w-full items-center justify-center rounded-xl border border-[#b0947a]/28 text-xs text-[#e8eef6]/75"
+            className="flex h-10 w-full items-center justify-center rounded-xl border border-[#b0947a]/28 text-xs text-[#f3ebe3]/75"
           >
             Cancelar
           </button>
@@ -4709,14 +4709,14 @@ function FanSubscribeModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c0c0c]/78 px-5 backdrop-blur-[4px]"
+      className="sway-dialog-overlay fixed inset-0 z-[120] flex items-center justify-center px-5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="fan-subscribe-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm rounded-[1.15rem] border border-[#C17A4A]/35 bg-[#16120f] px-5 py-6 text-center text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="sway-dialog w-full max-w-sm rounded-[1.15rem] px-5 py-6 text-center text-[#f3ebe3]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[0.7rem] border border-[#C17A4A]/45 bg-[#C17A4A]/12 text-[#C17A4A]">
@@ -4725,14 +4725,14 @@ function FanSubscribeModal({
         <h2 id="fan-subscribe-title" className="mt-3 font-sway text-[1.5rem] leading-tight">
           {creator.isFan ? `Renovar Club de fans` : `Club de fans`}
         </h2>
-        <p className="mt-1 text-[0.78rem] text-[#e8eef6]/50">{creator.alias}</p>
-        <p className="mt-2.5 text-[0.86rem] leading-relaxed text-[#e8eef6]/74">
-          Acceso a su contenido <span className="text-[#e8eef6]">Solo Fans</span> durante 30 días por <span className="font-medium text-[#C17A4A]">{price} tokens</span>.
+        <p className="mt-1 text-[0.78rem] text-[#f3ebe3]/50">{creator.alias}</p>
+        <p className="mt-2.5 text-[0.86rem] leading-relaxed text-[#f3ebe3]/74">
+          Acceso a su contenido <span className="text-[#f3ebe3]">Solo Fans</span> durante 30 días por <span className="font-medium text-[#C17A4A]">{price} tokens</span>.
         </p>
 
-        <div className="mt-4 rounded-[0.75rem] border border-[#b0947a]/20 bg-[#1c1816] px-4 py-2.5 text-[0.82rem] text-[#e8eef6]/80">
+        <div className="mt-4 rounded-[0.75rem] border border-[#b0947a]/20 bg-[#1c1816] px-4 py-2.5 text-[0.82rem] text-[#f3ebe3]/80">
           Tu saldo:{' '}
-          <span className="font-medium text-[#e8eef6]">{balance === null ? '…' : `${balance} tokens`}</span>
+          <span className="font-medium text-[#f3ebe3]">{balance === null ? '…' : `${balance} tokens`}</span>
         </div>
 
         {note && <p className="mt-3 text-[0.78rem] text-[#e8a0a0]">{note}</p>}
@@ -4760,7 +4760,7 @@ function FanSubscribeModal({
             type="button"
             disabled={busy}
             onClick={onClose}
-            className="flex h-11 w-full items-center justify-center rounded-[0.75rem] border border-[#b0947a]/25 text-[0.86rem] text-[#e8eef6]/75"
+            className="flex h-11 w-full items-center justify-center rounded-[0.75rem] border border-[#b0947a]/25 text-[0.86rem] text-[#f3ebe3]/75"
           >
             Cancelar
           </button>
@@ -4816,13 +4816,13 @@ function ProfilePhotoPromptModal({
       }}
     >
       <div
-        className="w-full max-w-sm rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#1c1816] to-[#12100e] px-5 py-6 text-center text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="w-full max-w-sm rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#1c1816] to-[#12100e] px-5 py-6 text-center text-[#f3ebe3] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 id="photo-prompt-title" className="font-sway text-[1.55rem] leading-tight text-[#e8eef6]">
+        <h2 id="photo-prompt-title" className="font-sway text-[1.55rem] leading-tight text-[#f3ebe3]">
           Agrega tu foto de perfil
         </h2>
-        <p className="mt-3 text-[0.88rem] leading-relaxed text-[#e8eef6]/76">
+        <p className="mt-3 text-[0.88rem] leading-relaxed text-[#f3ebe3]/76">
           Una foto de perfil ayuda a que otros te reconozcan y genera más confianza en la sala. Solo la verán quienes visiten tu perfil.
         </p>
 
@@ -4873,22 +4873,22 @@ function VerifyExplainModal({
 }) {
   const modal = (
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c0c0c]/75 px-5 backdrop-blur-[4px]"
+      className="sway-dialog-overlay fixed inset-0 z-[120] flex items-center justify-center px-5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="verify-explain-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#1c1816] to-[#12100e] px-5 py-6 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        className="sway-dialog w-full max-w-sm rounded-[1.25rem] px-5 py-6 text-[#f3ebe3]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#C17A4A]/45 bg-[#1b3a66] text-[#C17A4A]">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.55rem] border border-[#C17A4A]/45 bg-[#241c18] text-[#C17A4A]">
               <BadgeCheck className="h-5 w-5" strokeWidth={1.8} />
             </span>
-            <h2 id="verify-explain-title" className="font-sway text-[1.45rem] leading-tight text-[#e8eef6]">
+            <h2 id="verify-explain-title" className="font-sway text-[1.45rem] leading-tight text-[#f3ebe3]">
               Verifica tu perfil
             </h2>
           </div>
@@ -4896,17 +4896,17 @@ function VerifyExplainModal({
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="rounded-full border border-[#b0947a]/25 p-1.5 text-[#e8eef6]/70"
+            className="rounded-full border border-[#b0947a]/25 p-1.5 text-[#f3ebe3]/70"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <p className="mt-3.5 text-[0.88rem] leading-relaxed text-[#e8eef6]/78">
+        <p className="mt-3.5 text-[0.88rem] leading-relaxed text-[#f3ebe3]/78">
           Una foto donde se lea tu nick junto a tu rostro ayuda a que otros sepan que eres real. Solo la ve el equipo de Scortsway. No aparece en tu perfil ni la ven otros usuarios.
         </p>
 
-        <ul className="mt-4 space-y-2.5 rounded-[0.95rem] border border-[#b0947a]/20 bg-[#16120f]/70 px-3.5 py-3 text-[0.84rem] text-[#e8eef6]/85">
+        <ul className="mt-4 space-y-2.5 rounded-[0.95rem] border border-[#b0947a]/20 bg-[#16120f]/70 px-3.5 py-3 text-[0.84rem] text-[#f3ebe3]/85">
           <li className="flex items-start gap-2.5">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />
             <span>Los perfiles verificados generan más confianza.</span>
@@ -4925,20 +4925,20 @@ function VerifyExplainModal({
           <button
             type="button"
             onClick={onVerifyNow}
-            className="flex h-11 w-full items-center justify-center rounded-xl bg-[#C17A4A] text-[0.95rem] font-medium tracking-[0.02em] text-white shadow-[0_8px_22px_rgba(193,122,74,0.38)] transition-opacity hover:opacity-95"
+            className="sway-btn sway-btn-primary h-11 w-full text-[0.95rem]"
           >
             Verificar ahora
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-10 w-full items-center justify-center rounded-xl border border-[#b0947a]/28 bg-transparent text-[0.88rem] text-[#e8eef6]/75 transition-colors hover:text-[#e8eef6]"
+            className="sway-btn sway-btn-ghost h-10 w-full text-[0.88rem]"
           >
             Más tarde
           </button>
         </div>
 
-        <p className="mt-3.5 text-center text-[0.72rem] leading-snug text-[#e8eef6]/50">
+        <p className="mt-3.5 text-center text-[0.72rem] leading-snug text-[#f3ebe3]/50">
           La foto de verificación nunca se muestra en tu perfil ni la ven otros usuarios.
         </p>
       </div>
@@ -4992,22 +4992,22 @@ function VerifyRequestSheet({
       <div className="flex items-center justify-between px-4 pb-2 pt-4">
         <div>
           <p className="text-[0.68rem] tracking-[0.14em] text-[#C17A4A]/75">VERIFICACIÓN OFICIAL</p>
-          <p className="mt-1 font-sway text-[1.35rem] leading-none text-[#e8eef6]">Pedir ✅ Verificado</p>
+          <p className="mt-1 font-sway text-[1.35rem] leading-none text-[#f3ebe3]">Pedir ✅ Verificado</p>
         </div>
         <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/28 p-2">
           <X className="h-4 w-4" />
         </button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-        <p className="text-sm leading-relaxed text-[#e8eef6]/68">
+        <p className="text-sm leading-relaxed text-[#f3ebe3]/68">
           Sube una foto donde se vea claramente tu nick <span className="text-[#C17A4A]">{person.alias}</span> escrito
           (papel o similar) junto a tu rostro. Solo con esa foto Scortsway otorga el ✅ oficial.
         </p>
-        <div className="mt-4 flex min-h-[12rem] items-center justify-center overflow-hidden rounded-[1.1rem] border border-[#b0947a]/22 bg-[#14080a]">
+        <div className="mt-4 flex min-h-[12rem] items-center justify-center overflow-hidden rounded-[1.1rem] border border-[#b0947a]/22 bg-[#16120f]">
           {preview ? (
             <img src={preview} alt="" className="max-h-72 w-full object-contain" />
           ) : (
-            <p className="px-6 text-center text-sm text-[#e8eef6]/40">Vista previa de tu foto de verificación</p>
+            <p className="px-6 text-center text-sm text-[#f3ebe3]/40">Vista previa de tu foto de verificación</p>
           )}
         </div>
         <input
@@ -5069,24 +5069,24 @@ function KnowPersonSheet({
     }
   };
   const modal = (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/72 px-4 backdrop-blur-[3px]" role="dialog" aria-modal="true">
-      <div className="sway-card max-h-[85dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.35rem] border border-[#b0947a]/25 px-5 py-5">
+    <div className="sway-dialog-overlay fixed inset-0 z-[120] flex items-center justify-center px-4" role="dialog" aria-modal="true">
+      <div className="sway-dialog max-h-[85dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.2rem] px-5 py-5">
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
-            <p className="text-[0.68rem] tracking-[0.12em] text-[#5b9aff]/80">COMUNIDAD</p>
-            <p className="mt-1 font-sway text-[1.35rem] leading-none text-[#e8eef6]">Conozco a {person.alias}</p>
+            <p className="sway-kicker">COMUNIDAD</p>
+            <p className="mt-1 font-sway text-[1.35rem] leading-none text-[#f3ebe3]">Conozco a {person.alias}</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/28 p-2">
             <X className="h-4 w-4" />
           </button>
         </div>
-        <p className="rounded-2xl border border-[#5b9aff]/35 bg-[#1c1816]/55 px-3.5 py-3 text-sm leading-relaxed text-[#e8eef6]/82">
+        <p className="rounded-[0.75rem] border border-[#C17A4A]/35 bg-[#1c1816]/55 px-3.5 py-3 text-sm leading-relaxed text-[#f3ebe3]/82">
           {COMMUNITY_CLAUSE}
         </p>
-        <p className="mt-3 text-[0.72rem] leading-relaxed text-[#e8eef6]/50">
+        <p className="mt-3 text-[0.72rem] leading-relaxed text-[#f3ebe3]/50">
           Esto no es el ✅ oficial. Es una afirmación tuya (solo Caballeros) visible como «Verificada por la comunidad».
         </p>
-        <label className="mt-4 flex items-start gap-2.5 text-sm text-[#e8eef6]/78">
+        <label className="mt-4 flex items-start gap-2.5 text-sm text-[#f3ebe3]/78">
           <input
             type="checkbox"
             className="mt-1 accent-[#C17A4A]"
@@ -5133,18 +5133,18 @@ function ModelPublicPanel({ person, onEdit, onEditAttributes }: { person: SwayPe
     <div className="relative z-10 mt-4 space-y-3">
       <div className="grid grid-cols-3 gap-2">
         <div className="rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-2.5 py-2">
-          <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">TARIFA</p>
-          <p className={`mt-1 font-sway text-[1rem] leading-tight ${person.rateOnRequest ? 'text-[#e8eef6]/70' : 'text-[#f0c9a6]'}`}>{rateLabel(person)}</p>
+          <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/45">TARIFA</p>
+          <p className={`mt-1 font-sway text-[1rem] leading-tight ${person.rateOnRequest ? 'text-[#f3ebe3]/70' : 'text-[#f0c9a6]'}`}>{rateLabel(person)}</p>
         </div>
         <div className="rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-2.5 py-2">
-          <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">DISPONIBLE</p>
-          <p className={`mt-1 inline-flex items-center gap-1.5 font-sway text-[1rem] leading-tight ${availability === 'consultar' ? 'text-[#e8eef6]/70' : 'text-[#9fe3b8]'}`}>
+          <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/45">DISPONIBLE</p>
+          <p className={`mt-1 inline-flex items-center gap-1.5 font-sway text-[1rem] leading-tight ${availability === 'consultar' ? 'text-[#f3ebe3]/70' : 'text-[#9fe3b8]'}`}>
             {availability !== 'consultar' && <span className="h-1.5 w-1.5 rounded-full bg-[#3ddc84]" aria-hidden />}
             {AVAILABILITY_LABELS[availability]}
           </p>
         </div>
         <div className="rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-2.5 py-2">
-          <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">SEGUIDORES · FANS</p>
+          <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/45">SEGUIDORES · FANS</p>
           <p className="mt-1 font-sway text-[1rem] leading-tight text-[#f3ebe3] tabular-nums">
             {person.followerCount ?? 0} · {person.fanCount ?? 0}
           </p>
@@ -5152,11 +5152,11 @@ function ModelPublicPanel({ person, onEdit, onEditAttributes }: { person: SwayPe
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div className="min-w-0 rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-2.5 py-2">
-          <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">HORARIO</p>
-          <p className={`mt-0.5 text-[0.84rem] leading-snug ${person.schedule && person.schedule.mode !== 'consultar' ? 'text-[#f3ebe3]' : 'text-[#e8eef6]/70'}`}>{scheduleLabel(person.schedule)}</p>
+          <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/45">HORARIO</p>
+          <p className={`mt-0.5 text-[0.84rem] leading-snug ${person.schedule && person.schedule.mode !== 'consultar' ? 'text-[#f3ebe3]' : 'text-[#f3ebe3]/70'}`}>{scheduleLabel(person.schedule)}</p>
         </div>
         <div className="min-w-0 rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-2.5 py-2">
-          <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">LUGAR DE SERVICIO</p>
+          <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/45">LUGAR DE SERVICIO</p>
           {places.length > 0 ? (
             <div className="mt-0.5 space-y-0.5">
               {places.map((place) => (
@@ -5167,14 +5167,14 @@ function ModelPublicPanel({ person, onEdit, onEditAttributes }: { person: SwayPe
               ))}
             </div>
           ) : (
-            <p className="mt-0.5 text-[0.84rem] leading-snug text-[#e8eef6]/70">{soloTalk ? 'Solo conversar' : 'A consultar'}</p>
+            <p className="mt-0.5 text-[0.84rem] leading-snug text-[#f3ebe3]/70">{soloTalk ? 'Solo conversar' : 'A consultar'}</p>
           )}
         </div>
       </div>
       {(soloTalk || main.length > 0) && (
         <div>
           <div className="mb-1.5 flex items-center justify-between gap-2">
-            <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">{soloTalk ? 'SERVICIO' : 'SERVICIOS PRINCIPALES'}</p>
+            <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/45">{soloTalk ? 'SERVICIO' : 'SERVICIOS PRINCIPALES'}</p>
             {onEdit && (
               <button type="button" onClick={onEdit} className="shrink-0 text-[0.74rem] text-[#C17A4A]">
                 Editar ficha
@@ -5204,10 +5204,10 @@ function ModelPublicPanel({ person, onEdit, onEditAttributes }: { person: SwayPe
       )}
       {extra.length > 0 && (
         <div>
-          <p className="mb-1.5 text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">TAMBIÉN OFRECE</p>
+          <p className="mb-1.5 text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/45">TAMBIÉN OFRECE</p>
           <div className="flex flex-wrap gap-1.5" aria-label="Servicios secundarios">
             {extra.map((service) => (
-              <span key={service} className="rounded-[0.35rem] border border-[#b0947a]/22 px-2 py-0.5 text-[0.72rem] text-[#e8eef6]/62">
+              <span key={service} className="rounded-[0.35rem] border border-[#b0947a]/22 px-2 py-0.5 text-[0.72rem] text-[#f3ebe3]/62">
                 {service}
               </span>
             ))}
@@ -5217,7 +5217,7 @@ function ModelPublicPanel({ person, onEdit, onEditAttributes }: { person: SwayPe
       {attributes.length > 0 && (
         <div>
           <div className="mb-1.5 flex items-center justify-between gap-2">
-            <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">APARIENCIA</p>
+            <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/45">APARIENCIA</p>
             {onEditAttributes && (
               <button type="button" onClick={onEditAttributes} className="shrink-0 text-[0.74rem] text-[#C17A4A]">
                 Editar atributos
@@ -5226,8 +5226,8 @@ function ModelPublicPanel({ person, onEdit, onEditAttributes }: { person: SwayPe
           </div>
           <div className="flex flex-wrap gap-1.5" aria-label="Atributos físicos">
             {attributes.map((key) => (
-              <span key={key} className="inline-flex items-baseline gap-1 rounded-[0.35rem] border border-dashed border-[#e8eef6]/20 px-2 py-0.5 text-[0.74rem] text-[#e8eef6]/78">
-                {key !== 'tatuajes' && key !== 'piercings' && <span className="text-[0.62rem] text-[#e8eef6]/42">{ATTRIBUTE_LABELS[key]}</span>}
+              <span key={key} className="inline-flex items-baseline gap-1 rounded-[0.35rem] border border-dashed border-[#f3ebe3]/20 px-2 py-0.5 text-[0.74rem] text-[#f3ebe3]/78">
+                {key !== 'tatuajes' && key !== 'piercings' && <span className="text-[0.62rem] text-[#f3ebe3]/42">{ATTRIBUTE_LABELS[key]}</span>}
                 {attributeOptionLabel(key, person.attributes?.[key] || '', gender).split(' · ')[0]}
               </span>
             ))}
@@ -5235,7 +5235,7 @@ function ModelPublicPanel({ person, onEdit, onEditAttributes }: { person: SwayPe
         </div>
       )}
       {attributes.length === 0 && onEditAttributes && (
-        <button type="button" onClick={onEditAttributes} className="w-full rounded-[0.7rem] border border-dashed border-[#b0947a]/35 px-3 py-2.5 text-[0.8rem] text-[#e8eef6]/70">
+        <button type="button" onClick={onEditAttributes} className="w-full rounded-[0.7rem] border border-dashed border-[#b0947a]/35 px-3 py-2.5 text-[0.8rem] text-[#f3ebe3]/70">
           Agrega tus atributos (opcional): cuerpo, ojos, cabello…
         </button>
       )}
@@ -5316,9 +5316,9 @@ function NoviaOfferModal({
           <div>
             <p className="text-[0.64rem] tracking-[0.16em] text-[#C17A4A]">OFERTA</p>
             <p id="novia-offer-title" className="mt-1 font-sway text-[1.45rem] leading-tight text-[#f3ebe3]">{NOVIA_POR_UN_DIA_LABEL}</p>
-            <p className="mt-1 text-[0.76rem] text-[#e8eef6]/52">{person.alias}</p>
+            <p className="mt-1 text-[0.76rem] text-[#f3ebe3]/52">{person.alias}</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-[0.5rem] border border-[#b0947a]/25 p-2 text-[#e8eef6]/70">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-[0.5rem] border border-[#b0947a]/25 p-2 text-[#f3ebe3]/70">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -5327,11 +5327,11 @@ function NoviaOfferModal({
           <p className="mt-1 font-sway text-[1.4rem] leading-none text-[#f0c9a6]">{noviaPriceLabel(person.noviaPrice)}</p>
         </div>
         <div className="mt-3.5">
-          <p className="text-[0.62rem] tracking-[0.14em] text-[#e8eef6]/45">QUÉ INCLUYE</p>
-          <p className="mt-1.5 whitespace-pre-line text-[0.9rem] leading-relaxed text-[#e8eef6]/82">{person.noviaDescription || 'Sin descripción.'}</p>
+          <p className="text-[0.62rem] tracking-[0.14em] text-[#f3ebe3]/45">QUÉ INCLUYE</p>
+          <p className="mt-1.5 whitespace-pre-line text-[0.9rem] leading-relaxed text-[#f3ebe3]/82">{person.noviaDescription || 'Sin descripción.'}</p>
         </div>
         {mine ? (
-          <p className="mt-4 text-center text-[0.74rem] text-[#e8eef6]/45">Así lo ven quienes abren tu perfil.</p>
+          <p className="mt-4 text-center text-[0.74rem] text-[#f3ebe3]/45">Así lo ven quienes abren tu perfil.</p>
         ) : (
           <div className="mt-3">
             <ContactActions person={person} viewer={viewer} chatOpen={chatOpen} onChat={onChat} />
@@ -5393,7 +5393,7 @@ function FollowButton({
       >
         {following ? <UserCheck className="h-4 w-4" strokeWidth={1.8} /> : <UserPlus className="h-4 w-4" strokeWidth={1.8} />}
         {following ? 'Siguiendo' : `Seguir a ${person.alias}`}
-        <span className="text-[0.74rem] font-normal tabular-nums text-[#e8eef6]/45">· {count} {count === 1 ? 'seguidor' : 'seguidores'}</span>
+        <span className="text-[0.74rem] font-normal tabular-nums text-[#f3ebe3]/45">· {count} {count === 1 ? 'seguidor' : 'seguidores'}</span>
       </button>
       {note && <p className="mt-1.5 text-center text-[0.72rem] text-[#e0b08a]">{note}</p>}
     </div>
@@ -5459,7 +5459,7 @@ function ContactActions({
       disabled
       aria-disabled="true"
       title={whatsappReason}
-      className="flex h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-[0.8rem] border border-[#e8eef6]/10 bg-[#e8eef6]/[0.05] text-[0.9rem] text-[#e8eef6]/35"
+      className="flex h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-[0.8rem] border border-[#f3ebe3]/10 bg-[#f3ebe3]/[0.05] text-[0.9rem] text-[#f3ebe3]/35"
     >
       <WhatsAppLogo className="h-[1.1rem] w-[1.1rem] opacity-70" />
       WhatsApp
@@ -5503,14 +5503,14 @@ function ContactActions({
           </div>
         </>
       )}
-      {whatsappReason && <p className="text-center text-[0.68rem] text-[#e8eef6]/38">{whatsappReason}</p>}
+      {whatsappReason && <p className="text-center text-[0.68rem] text-[#f3ebe3]/38">{whatsappReason}</p>}
       {infoReply && (
         <div className="rounded-[0.8rem] border border-[#C17A4A]/35 bg-[#C17A4A]/8 px-3.5 py-2.5">
           <p className="text-[0.6rem] tracking-[0.14em] text-[#C17A4A]/85">{person.alias.toUpperCase()} RESPONDE</p>
           <p className="mt-1 text-[0.86rem] leading-relaxed text-[#f3ebe3]/90">{infoReply}</p>
         </div>
       )}
-      {ghost && <p className="text-center text-[0.7rem] leading-snug text-[#e8eef6]/42">{GUEST_SIGNUP_MESSAGE}</p>}
+      {ghost && <p className="text-center text-[0.7rem] leading-snug text-[#f3ebe3]/42">{GUEST_SIGNUP_MESSAGE}</p>}
       {note && <p className="text-center text-[0.72rem] text-[#e0b08a]">{note}</p>}
     </div>
   );
@@ -5531,7 +5531,7 @@ function ModelStatsPanel({ person, defaultOpen = false }: { person: SwayPerson; 
   const cell = (label: string, value: React.ReactNode) => (
     <div className="rounded-[0.6rem] border border-[#b0947a]/15 bg-[#120f0d] px-2.5 py-2">
       <p className="font-sway text-[1.2rem] leading-none text-[#f3ebe3] tabular-nums">{value}</p>
-      <p className="mt-1 text-[0.6rem] tracking-[0.1em] text-[#e8eef6]/45">{label}</p>
+      <p className="mt-1 text-[0.6rem] tracking-[0.1em] text-[#f3ebe3]/45">{label}</p>
     </div>
   );
   return (
@@ -5542,11 +5542,11 @@ function ModelStatsPanel({ person, defaultOpen = false }: { person: SwayPerson; 
             <BarChart3 className="h-3.5 w-3.5" strokeWidth={1.7} />
             ESTADÍSTICAS PRIVADAS
           </span>
-          <span className="mt-1 block text-[0.74rem] text-[#e8eef6]/50">Solo tú las ves.</span>
+          <span className="mt-1 block text-[0.74rem] text-[#f3ebe3]/50">Solo tú las ves.</span>
         </span>
         <span className={`sway-chip shrink-0 ${open ? 'sway-chip-on' : ''}`}>{open ? 'Cerrar' : 'Ver'}</span>
       </button>
-      {open && !stats && <p className="mt-3 text-sm text-[#e8eef6]/50">{note || 'Cargando…'}</p>}
+      {open && !stats && <p className="mt-3 text-sm text-[#f3ebe3]/50">{note || 'Cargando…'}</p>}
       {open && stats && totals && (
         <div className="mt-3.5 space-y-3">
           <div className="grid grid-cols-3 gap-2">
@@ -5557,16 +5557,16 @@ function ModelStatsPanel({ person, defaultOpen = false }: { person: SwayPerson; 
             {cell('COMENTARIOS', totals.comments)}
             {cell('MENSAJES', `${totals.messages}`)}
           </div>
-          <p className="text-[0.72rem] text-[#e8eef6]/55">
+          <p className="text-[0.72rem] text-[#f3ebe3]/55">
             {totals.messagePeople} personas te escribieron · {totals.unreadMessages} sin leer
           </p>
           <div className="rounded-[0.7rem] border border-[#C17A4A]/30 bg-[#C17A4A]/8 px-3 py-2.5">
             <p className="text-[0.62rem] tracking-[0.14em] text-[#C17A4A]">INGRESOS</p>
             <p className="mt-1 font-sway text-[1.3rem] leading-none text-[#f3ebe3]">
-              {stats.income.earnedTokens} tokens <span className="text-[0.85rem] text-[#e8eef6]/55">· ${stats.income.earnedUsd.toFixed(2)}</span>
+              {stats.income.earnedTokens} tokens <span className="text-[0.85rem] text-[#f3ebe3]/55">· ${stats.income.earnedUsd.toFixed(2)}</span>
             </p>
             {stats.income.byKind.length > 0 && (
-              <p className="mt-1 text-[0.68rem] text-[#e8eef6]/50">
+              <p className="mt-1 text-[0.68rem] text-[#f3ebe3]/50">
                 {stats.income.byKind.map((row) => `${STATS_INCOME_LABELS[row.kind] || row.kind}: ${row.tokens}t`).join(' · ')}
               </p>
             )}
@@ -5578,7 +5578,7 @@ function ModelStatsPanel({ person, defaultOpen = false }: { person: SwayPerson; 
           </div>
           {tab === 'posts' && (
             <div className="space-y-2">
-              {stats.posts.length === 0 && <p className="text-sm text-[#e8eef6]/45">Aún no publicaste.</p>}
+              {stats.posts.length === 0 && <p className="text-sm text-[#f3ebe3]/45">Aún no publicaste.</p>}
               {stats.posts.map((post) => (
                 <div key={post.id} className="rounded-[0.6rem] border border-[#b0947a]/15 bg-[#120f0d] px-3 py-2.5">
                   <button type="button" onClick={() => setExpanded((value) => (value === post.id ? null : post.id))} className="flex w-full items-center gap-2.5 text-left">
@@ -5586,8 +5586,8 @@ function ModelStatsPanel({ person, defaultOpen = false }: { person: SwayPerson; 
                       <img src={post.mediaUrl} alt="" className="h-10 w-10 shrink-0 rounded-[0.35rem] object-cover" />
                     ) : null}
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[0.8rem] text-[#e8eef6]/80">{post.body || 'Foto / vídeo'}</span>
-                      <span className="mt-0.5 block text-[0.66rem] text-[#e8eef6]/45">
+                      <span className="block truncate text-[0.8rem] text-[#f3ebe3]/80">{post.body || 'Foto / vídeo'}</span>
+                      <span className="mt-0.5 block text-[0.66rem] text-[#f3ebe3]/45">
                         {VISIBILITY_SHORT[post.visibility] || post.visibility} · {post.likes} likes · {post.comments} comentarios
                         {post.unlocks > 0 ? ` · ${post.unlocks} desbloqueos (${post.unlockTokens}t)` : ''}
                       </span>
@@ -5595,9 +5595,9 @@ function ModelStatsPanel({ person, defaultOpen = false }: { person: SwayPerson; 
                   </button>
                   {expanded === post.id && (
                     <div className="mt-2 space-y-1 border-t border-[#b0947a]/12 pt-2 text-[0.72rem]">
-                      <p className="text-[#e8eef6]/55">Likes: {post.likers.length ? post.likers.join(', ') : 'nadie todavía'}</p>
+                      <p className="text-[#f3ebe3]/55">Likes: {post.likers.length ? post.likers.join(', ') : 'nadie todavía'}</p>
                       {post.commentList.map((comment) => (
-                        <p key={comment.id} className={comment.mine ? 'pl-3 text-[#e0b08a]/85' : 'text-[#e8eef6]/70'}>
+                        <p key={comment.id} className={comment.mine ? 'pl-3 text-[#e0b08a]/85' : 'text-[#f3ebe3]/70'}>
                           <span className="text-[#f3ebe3]">{comment.mine ? 'Tú' : comment.alias}:</span> {comment.body}
                         </p>
                       ))}
@@ -5610,14 +5610,14 @@ function ModelStatsPanel({ person, defaultOpen = false }: { person: SwayPerson; 
           {tab !== 'posts' && (
             <div className="space-y-1.5">
               {(tab === 'seguidores' ? stats.followers : stats.fans).length === 0 && (
-                <p className="text-sm text-[#e8eef6]/45">{tab === 'seguidores' ? 'Todavía nadie te sigue.' : 'Aún no tienes fans activos.'}</p>
+                <p className="text-sm text-[#f3ebe3]/45">{tab === 'seguidores' ? 'Todavía nadie te sigue.' : 'Aún no tienes fans activos.'}</p>
               )}
               {(tab === 'seguidores' ? stats.followers : stats.fans).map((row) => (
                 <div key={row.id} className="flex items-center gap-2.5 rounded-[0.55rem] bg-[#120f0d] px-2.5 py-2">
                   <Face person={row} size="h-8 w-8" />
-                  <span className="truncate text-[0.82rem] text-[#e8eef6]/85">{row.alias}</span>
+                  <span className="truncate text-[0.82rem] text-[#f3ebe3]/85">{row.alias}</span>
                   {'expiresAt' in row && (
-                    <span className="ml-auto shrink-0 text-[0.66rem] text-[#e8eef6]/40">
+                    <span className="ml-auto shrink-0 text-[0.66rem] text-[#f3ebe3]/40">
                       hasta {new Date(row.expiresAt).toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}
                     </span>
                   )}
@@ -5625,7 +5625,7 @@ function ModelStatsPanel({ person, defaultOpen = false }: { person: SwayPerson; 
               ))}
             </div>
           )}
-          <p className="text-[0.66rem] text-[#e8eef6]/35">{person.alias}, esto no lo ve nadie más.</p>
+          <p className="text-[0.66rem] text-[#f3ebe3]/35">{person.alias}, esto no lo ve nadie más.</p>
         </div>
       )}
     </div>
@@ -5680,12 +5680,12 @@ function MyPurchases({ purchases, onOpen }: { purchases: SwayPurchase[] | null; 
     return [...map.values()];
   }, [tiles]);
 
-  if (purchases === null) return <p className="py-4 text-center text-[0.78rem] text-[#e8eef6]/45">Cargando…</p>;
+  if (purchases === null) return <p className="py-4 text-center text-[0.78rem] text-[#f3ebe3]/45">Cargando…</p>;
   if (purchases.length === 0) {
     return (
       <div className="rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-4 py-4 text-center">
-        <p className="text-[0.82rem] text-[#e8eef6]/70">Todavía no has comprado contenido.</p>
-        <p className="mt-1 text-[0.72rem] text-[#e8eef6]/45">Lo que desbloquees en los posts exclusivos queda guardado aquí para siempre.</p>
+        <p className="text-[0.82rem] text-[#f3ebe3]/70">Todavía no has comprado contenido.</p>
+        <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/45">Lo que desbloquees en los posts exclusivos queda guardado aquí para siempre.</p>
       </div>
     );
   }
@@ -5741,7 +5741,7 @@ function MyPurchases({ purchases, onOpen }: { purchases: SwayPurchase[] | null; 
         </div>
       )}
       {tiles.length === 0 ? (
-        <p className="py-3 text-center text-[0.76rem] text-[#e8eef6]/45">Nada con estos filtros.</p>
+        <p className="py-3 text-center text-[0.76rem] text-[#f3ebe3]/45">Nada con estos filtros.</p>
       ) : byModel ? (
         groups.map((list) => {
           const owner = list[0].purchase.creator;
@@ -5835,11 +5835,11 @@ function MembershipCard({ person, ghost, onSelf }: { person: SwayPerson; ghost: 
   };
   if (ghost) {
     return (
-      <div className="overflow-hidden rounded-[0.95rem] border border-[#C17A4A]/55 bg-[#16120f]/95 shadow-[0_12px_28px_rgba(193,122,74,0.14)]">
-        <div className="border-b border-[#C17A4A]/22 bg-[#C17A4A]/12 px-4 py-3.5">
+      <div className="sway-offer overflow-hidden rounded-[0.95rem] shadow-[0_12px_28px_rgba(193,122,74,0.14)]">
+        <div className="border-b border-[#C17A4A]/22 px-4 py-3.5">
           <p className="text-[0.64rem] tracking-[0.16em] text-[#C17A4A]">OFERTA PARA TI</p>
           <p className="mt-1 font-sway text-[1.5rem] leading-tight text-[#f3ebe3]">6 meses de Usuario Platino</p>
-          <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#f3ebe3]/66">
+          <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#f3ebe3]/72">
             Crea tu cuenta para comprar tokens, desbloquear contenido y activar el descuento.
           </p>
         </div>
@@ -5848,7 +5848,7 @@ function MembershipCard({ person, ghost, onSelf }: { person: SwayPerson; ghost: 
           <p className="mt-3 font-sway text-[1.4rem] leading-none text-[#f0c9a6]">
             ${MEMBERSHIP_PRICE_COP.toLocaleString('es-CO')} COP
           </p>
-          <p className="mt-1.5 text-[0.7rem] leading-snug text-[#f3ebe3]/48">
+          <p className="mt-1.5 text-[0.72rem] leading-snug text-[#f3ebe3]/58">
             Opcional. Puedes seguir mirando sin pagar.
           </p>
           <button
@@ -5865,7 +5865,7 @@ function MembershipCard({ person, ghost, onSelf }: { person: SwayPerson; ghost: 
   return (
     <div className={`rounded-[0.85rem] border px-4 py-3.5 ${active ? 'border-[#C17A4A]/55 bg-[#1c1510]/95' : 'border-[#b0947a]/18 bg-[#16120f]/90'}`}>
       <p className="text-[0.66rem] tracking-[0.14em] text-[#C17A4A]">{active ? 'MEMBRESÍA CABALLERO ACTIVA' : 'MEMBRESÍA CABALLERO'}</p>
-      <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#e8eef6]/60">
+      <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#f3ebe3]/60">
         {active
           ? `Vence el ${membershipDate(person.membershipUntil || '')}. Nick de color, comentarios destacados y ${MEMBERSHIP_DISCOUNT_PCT}% menos en desbloqueos.`
           : `6 meses por $${MEMBERSHIP_PRICE_COP.toLocaleString('es-CO')} COP. ${MEMBERSHIP_DISCOUNT_PCT}% de descuento en desbloqueos, nick de color y comentarios destacados. Incluye ${MEMBERSHIP_GIFT_TOKENS} tokens de regalo.`}
@@ -5979,14 +5979,14 @@ function ClientProfile({
               type="button"
               onClick={() => { if (level === 'fantasma') askGuestAccount(); else setWalletOpen(true); }}
               aria-label="Tokens"
-              className="inline-flex h-9 items-center gap-1 rounded-[0.6rem] border border-[#C17A4A]/40 bg-[#1c1816]/80 px-2.5 text-xs font-medium tabular-nums text-[#e8eef6]"
+              className="inline-flex h-9 items-center gap-1 rounded-[0.6rem] border border-[#C17A4A]/40 bg-[#1c1816]/80 px-2.5 text-xs font-medium tabular-nums text-[#f3ebe3]"
             >
               <Coins className="h-3.5 w-3.5 text-[#C17A4A]" strokeWidth={1.8} />
               {person.tokenBalance ?? 0}t
             </button>
           )}
           {mine && onSettings && (
-            <button type="button" onClick={onSettings} aria-label="Configuración" className="flex h-10 w-10 items-center justify-center rounded-[0.6rem] border border-[#b0947a]/25 text-[#e8eef6]/80">
+            <button type="button" onClick={onSettings} aria-label="Configuración" className="flex h-10 w-10 items-center justify-center rounded-[0.6rem] border border-[#b0947a]/25 text-[#f3ebe3]/80">
               <Settings className="h-[1.05rem] w-[1.05rem]" strokeWidth={1.6} />
             </button>
           )}
@@ -6002,13 +6002,13 @@ function ClientProfile({
         <div className="mt-6 space-y-2.5">
           <div className="rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-4 py-3.5">
             <p className="text-[0.66rem] tracking-[0.14em] text-[#C17A4A]">TU PERFIL ES PRIVADO</p>
-            <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#e8eef6]/60">
+            <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#f3ebe3]/60">
               Las modelos solo ven tu nick, tu nivel y tu foto (si la subes). No hay bio, galería ni datos públicos.
             </p>
           </div>
           <MembershipCard person={person} ghost={level === 'fantasma'} onSelf={onSelf} />
 
-          <button type="button" onClick={() => { if (level === 'fantasma') askGuestAccount(); else setWalletOpen(true); }} className="h-11 w-full rounded-[0.8rem] border border-[#C17A4A]/50 text-sm text-[#f0c9a6]">
+          <button type="button" onClick={() => { if (level === 'fantasma') askGuestAccount(); else setWalletOpen(true); }} className="sway-btn sway-btn-secondary h-11 w-full text-sm text-[#f0c9a6]">
             {level === 'fantasma' ? 'Comprar tokens' : `Tokens: ${person.tokenBalance ?? 0} · Comprar`}
           </button>
           <div className="grid grid-cols-2 gap-2">
@@ -6018,7 +6018,7 @@ function ClientProfile({
                 onClick={onWantPrefs}
                 className="flex h-auto min-h-11 flex-col items-start justify-center rounded-[0.8rem] border border-[#b0947a]/25 bg-[#16120f]/90 px-3 py-2 text-left"
               >
-                <span className="text-[0.82rem] text-[#e8eef6]/85">Qué quiero ver</span>
+                <span className="text-[0.82rem] text-[#f3ebe3]/85">Qué quiero ver</span>
                 <span className="mt-0.5 w-full truncate text-[0.68rem] text-[#C17A4A]">{wantTypesSummary(person.wantTypes)}</span>
               </button>
             )}
@@ -6026,7 +6026,7 @@ function ClientProfile({
               <button
                 type="button"
                 onClick={onSettings}
-                className={`flex min-h-11 items-center justify-center gap-1.5 rounded-[0.8rem] border border-[#b0947a]/25 bg-[#16120f]/90 text-[0.82rem] text-[#e8eef6]/85 ${onWantPrefs ? '' : 'col-span-2'}`}
+                className={`flex min-h-11 items-center justify-center gap-1.5 rounded-[0.8rem] border border-[#b0947a]/25 bg-[#16120f]/90 text-[0.82rem] text-[#f3ebe3]/85 ${onWantPrefs ? '' : 'col-span-2'}`}
               >
                 <Settings className="h-3.5 w-3.5" strokeWidth={1.6} />
                 Ajustes
@@ -6047,11 +6047,11 @@ function ClientProfile({
           {section === 'compras' && <MyPurchases purchases={purchases} onOpen={onOpen} />}
           {section === 'siguiendo' && (
             following === null ? (
-              <p className="py-4 text-center text-[0.78rem] text-[#e8eef6]/45">Cargando…</p>
+              <p className="py-4 text-center text-[0.78rem] text-[#f3ebe3]/45">Cargando…</p>
             ) : following.length === 0 ? (
               <div className="rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-4 py-4 text-center">
-                <p className="text-[0.82rem] text-[#e8eef6]/70">Todavía no sigues a nadie.</p>
-                <p className="mt-1 text-[0.72rem] text-[#e8eef6]/45">Toca «Seguir» en un post o en el perfil de una modelo.</p>
+                <p className="text-[0.82rem] text-[#f3ebe3]/70">Todavía no sigues a nadie.</p>
+                <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/45">Toca «Seguir» en un post o en el perfil de una modelo.</p>
               </div>
             ) : (
               <div className="overflow-hidden rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90">
@@ -6065,7 +6065,7 @@ function ClientProfile({
                     <Face person={item} size="h-11 w-11" ringClass={item.featured ? 'sway-ring ring-2 ring-[#C17A4A]' : 'sway-ring'} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-sway text-[1.02rem] text-[#f3ebe3]">{item.alias}</span>
-                      <span className="mt-0.5 block truncate text-[0.7rem] text-[#e8eef6]/50">
+                      <span className="mt-0.5 block truncate text-[0.7rem] text-[#f3ebe3]/50">
                         {[item.modelType ? MODEL_TYPE_LABELS[item.modelType] : '', item.city].filter(Boolean).join(' · ')}
                       </span>
                     </span>
@@ -6086,8 +6086,8 @@ function ClientProfile({
           {section === 'guardados' && (
             saved.length === 0 ? (
               <div className="rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-4 py-4 text-center">
-                <p className="text-[0.82rem] text-[#e8eef6]/70">No tienes posts guardados.</p>
-                <p className="mt-1 text-[0.72rem] text-[#e8eef6]/45">Toca «Guardar» en un post para tenerlo aquí.</p>
+                <p className="text-[0.82rem] text-[#f3ebe3]/70">No tienes posts guardados.</p>
+                <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/45">Toca «Guardar» en un post para tenerlo aquí.</p>
               </div>
             ) : (
               <div className="space-y-4">
@@ -6113,8 +6113,8 @@ function ClientProfile({
             </button>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" disabled={busy} onClick={() => void run('block')} className="h-11 rounded-[0.8rem] border border-[#b0947a]/25 text-sm text-[#e8eef6]/80 disabled:opacity-50">Bloquear</button>
-            <button type="button" disabled={busy} onClick={() => void run('report')} className="h-11 rounded-[0.8rem] border border-[#b0947a]/25 text-sm text-[#e8eef6]/80 disabled:opacity-50">Denunciar</button>
+            <button type="button" disabled={busy} onClick={() => void run('block')} className="h-11 rounded-[0.8rem] border border-[#b0947a]/25 text-sm text-[#f3ebe3]/80 disabled:opacity-50">Bloquear</button>
+            <button type="button" disabled={busy} onClick={() => void run('report')} className="h-11 rounded-[0.8rem] border border-[#b0947a]/25 text-sm text-[#f3ebe3]/80 disabled:opacity-50">Denunciar</button>
           </div>
           {mode === 'super' && (
             <button type="button" disabled={busy} onClick={() => void run('level')} className="h-11 w-full rounded-[0.8rem] border border-[#C17A4A]/50 text-sm text-[#f0c9a6] disabled:opacity-50">
@@ -6283,13 +6283,13 @@ function ProfileView({
       <div className="mx-auto w-full max-w-[54rem] px-6 pb-sway-nav pt-10 md:px-10 phl:pt-4">
         {onBack && <button type="button" onClick={onBack} className="mb-6 text-sm text-[#C17A4A]">Volver</button>}
         <div className="sway-card rounded-[1.2rem] px-5 py-7 text-center">
-          <p className="font-sway text-[1.7rem] text-[#e8eef6]">Completa tu perfil</p>
-          <p className="mt-3 text-sm leading-relaxed text-[#e8eef6]/65">{blocked}</p>
+          <p className="font-sway text-[1.7rem] text-[#f3ebe3]">Completa tu perfil</p>
+          <p className="mt-3 text-sm leading-relaxed text-[#f3ebe3]/65">{blocked}</p>
         </div>
       </div>
     );
   }
-  if (!data) return <p className="p-6 text-sm text-[#e8eef6]/50">Cargando.</p>;
+  if (!data) return <p className="p-6 text-sm text-[#f3ebe3]/50">Cargando.</p>;
   const person = data.profile;
   const kind = typeLabel(person);
   const age = ageRange(person);
@@ -6325,7 +6325,7 @@ function ProfileView({
       ? 'border-[#6a9e7a]/75 bg-[#1a2a1e]/55 text-[#a8d4b4]'
       : status === 'pending_out'
         ? 'border-[#C17A4A]/45 bg-[#2a221c]/50 text-[#e0b08a]'
-        : 'sway-outline bg-transparent text-[#e8eef6]';
+        : 'sway-outline bg-transparent text-[#f3ebe3]';
   const onConnectTap = async () => {
     if (connectBusy || status === 'pending_in') return;
     setConnectBusy(true);
@@ -6484,7 +6484,7 @@ function ProfileView({
               type="button"
               onClick={() => setWalletOpen(true)}
               aria-label="Tokens y saldo"
-              className="inline-flex h-9 items-center gap-1 rounded-full border border-[#C17A4A]/40 bg-[#1c1816]/80 px-2.5 text-xs font-medium tabular-nums text-[#e8eef6]"
+              className="inline-flex h-9 items-center gap-1 rounded-full border border-[#C17A4A]/40 bg-[#1c1816]/80 px-2.5 text-xs font-medium tabular-nums text-[#f3ebe3]"
             >
               <Coins className="h-3.5 w-3.5 text-[#C17A4A]" strokeWidth={1.8} />
               {person.tokenBalance ?? 0}t
@@ -6495,7 +6495,7 @@ function ProfileView({
               type="button"
               onClick={() => setGearMenuOpen(true)}
               aria-label="Configuración"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#b0947a]/28 text-[#e8eef6]/80"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#b0947a]/28 text-[#f3ebe3]/80"
             >
               <Settings className="h-[1.05rem] w-[1.05rem]" strokeWidth={1.6} />
             </button>
@@ -6508,7 +6508,7 @@ function ProfileView({
                 setSafetyOpen(true);
               }}
               aria-label="Más opciones"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#b0947a]/28 text-[#e8eef6]/70"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#b0947a]/28 text-[#f3ebe3]/70"
             >
               <MoreHorizontal className="h-[1.05rem] w-[1.05rem]" strokeWidth={1.6} />
             </button>
@@ -6530,24 +6530,24 @@ function ProfileView({
         )}
         <div className="min-w-0 flex-1">
           {!isModel && (
-            <p className={`text-[0.8rem] tracking-[0.04em] ${kind.startsWith('Pareja') ? 'text-[#C17A4A]/90' : 'text-[#e8eef6]/58'}`}>{kind}</p>
+            <p className={`text-[0.8rem] tracking-[0.04em] ${kind.startsWith('Pareja') ? 'text-[#C17A4A]/90' : 'text-[#f3ebe3]/58'}`}>{kind}</p>
           )}
           <h1
-            className={`sway-name truncate font-sway text-[2rem] leading-[1.12] tracking-[0.01em] text-[#e8eef6] md:text-[2.75rem] phl:text-[2.05rem] ${isModel ? '' : 'mt-1'}`}
+            className={`sway-name truncate font-sway text-[2rem] leading-[1.12] tracking-[0.01em] text-[#f3ebe3] md:text-[2.75rem] phl:text-[2.05rem] ${isModel ? '' : 'mt-1'}`}
             title={person.alias}
           >
             {person.alias}
           </h1>
           {isModel ? (
-            <p className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[0.9rem] tracking-[0.02em] text-[#e8eef6]/62">
+            <p className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[0.9rem] tracking-[0.02em] text-[#f3ebe3]/70">
               <span className="text-[#C17A4A]">{MODEL_TYPE_LABELS[parseModelType(person.modelType, person.profileType)]}</span>
-              <span className="text-[#e8eef6]/28">·</span>
+              <span className="text-[#f3ebe3]/38">·</span>
               <span>{person.city || 'Sin ciudad'}</span>
-              <span className="text-[#e8eef6]/28">·</span>
+              <span className="text-[#f3ebe3]/38">·</span>
               <span className="tabular-nums">{age}</span>
             </p>
           ) : (
-            <p className="mt-1.5 text-[0.9rem] tracking-[0.02em] text-[#e8eef6]/62">{person.city} · {age}</p>
+            <p className="mt-1.5 text-[0.9rem] tracking-[0.02em] text-[#f3ebe3]/62">{person.city} · {age}</p>
           )}
           <Checks person={person} creator={isModel} />
           {isModel && (person.online || person.available || mine) && (
@@ -6593,7 +6593,7 @@ function ProfileView({
         </div>
       )}
       {isModel && !mine && person.bio && (
-        <p className="relative z-10 mt-4 whitespace-pre-line text-[0.92rem] leading-relaxed text-[#e8eef6]/78">{person.bio}</p>
+        <p className="relative z-10 mt-4 whitespace-pre-line text-[0.92rem] leading-relaxed text-[#f3ebe3]/78">{person.bio}</p>
       )}
 
       {isModel && <IntroVideoBlock person={person} onEdit={mine ? () => setCreatorSheet('video') : undefined} />}
@@ -6644,7 +6644,7 @@ function ProfileView({
           onClick={() => setCreatorSheet('whatsapp')}
           className="relative z-10 mt-4 flex w-full items-center justify-between gap-3 rounded-[0.8rem] border border-dashed border-[#C17A4A]/40 px-3.5 py-2.5 text-left"
         >
-          <span className="text-[0.8rem] text-[#e8eef6]/70">Verifica tu WhatsApp para activar el botón en tu perfil.</span>
+          <span className="text-[0.8rem] text-[#f3ebe3]/70">Verifica tu WhatsApp para activar el botón en tu perfil.</span>
           <span className="shrink-0 text-[0.74rem] text-[#C17A4A]">Configurar</span>
         </button>
       )}
@@ -6663,9 +6663,9 @@ function ProfileView({
                     <Coins className="h-3.5 w-3.5" strokeWidth={1.7} />
                     TOKENS
                   </p>
-                  <p className="mt-0.5 font-sway text-[1.15rem] leading-none text-[#e8eef6]">
+                  <p className="mt-0.5 font-sway text-[1.15rem] leading-none text-[#f3ebe3]">
                     {person.tokenBalance ?? 0}t
-                    <span className="ml-2 text-xs font-sans text-[#e8eef6]/65">
+                    <span className="ml-2 text-xs font-sans text-[#f3ebe3]/65">
                       · ${(person.earnedUsd ?? 0).toFixed(2)} ingresos
                     </span>
                   </p>
@@ -6684,10 +6684,10 @@ function ProfileView({
           <div className="sway-card relative rounded-[1.05rem] px-3.5 py-2.5">
             <div className="flex items-center justify-between gap-2.5">
               <div className="min-w-0">
-                <p className="inline-flex items-center gap-1.5 text-sm font-medium text-[#e8eef6]">
+                <p className="inline-flex items-center gap-1.5 text-sm font-medium text-[#f3ebe3]">
                   <Crown className="h-3.5 w-3.5 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />
                   Club de fans
-                  <span className="text-xs font-normal text-[#e8eef6]/65">
+                  <span className="text-xs font-normal text-[#f3ebe3]/65">
                     {person.fanClubEnabled !== false
                       ? `· ${person.fanClubPrice || 150}t / 30d`
                       : '· Desactivado'}
@@ -6704,7 +6704,7 @@ function ProfileView({
                       setFanPriceNote('');
                       setFanPriceEditing((v) => !v);
                     }}
-                    className="rounded-lg border border-[#C17A4A]/45 bg-[#241c18]/70 px-2.5 py-1 text-[0.72rem] font-medium text-[#e8eef6]"
+                    className="rounded-lg border border-[#C17A4A]/45 bg-[#241c18]/70 px-2.5 py-1 text-[0.72rem] font-medium text-[#f3ebe3]"
                   >
                     {fanPriceEditing ? 'Cerrar' : 'Editar'}
                   </button>
@@ -6757,7 +6757,7 @@ function ProfileView({
 
             {person.fanClubEnabled !== false && fanPriceEditing && (
               <div className="mt-3 rounded-[0.9rem] border border-[#C17A4A]/30 bg-[#16120f]/85 px-3.5 py-3">
-                <p className="text-xs text-[#e8eef6]/78">Define un precio entre 50 y 500 tokens por 30 días:</p>
+                <p className="text-xs text-[#f3ebe3]/78">Define un precio entre 50 y 500 tokens por 30 días:</p>
                 <div className="mt-2.5 flex flex-wrap items-center gap-2">
                   {[100, 150, 200, 300].map((preset) => {
                     const active = Number(fanPriceDraft) === preset;
@@ -6771,8 +6771,8 @@ function ProfileView({
                         }}
                         className={`rounded-lg border px-3 py-1.5 text-xs transition-colors ${
                           active
-                            ? 'border-[#C17A4A] bg-[#C17A4A]/25 text-[#e8eef6]'
-                            : 'border-[#b0947a]/25 bg-black/25 text-[#e8eef6]/70'
+                            ? 'border-[#C17A4A] bg-[#C17A4A]/25 text-[#f3ebe3]'
+                            : 'border-[#b0947a]/25 bg-black/25 text-[#f3ebe3]/70'
                         }`}
                       >
                         {preset}t
@@ -6785,7 +6785,7 @@ function ProfileView({
                     <label className="block text-xs font-medium text-[#e0b08a]">
                       Descripción de tu Club de fans
                     </label>
-                    <span className="text-[0.68rem] tabular-nums text-[#e8eef6]/48">{fanBioDraft.length}/140</span>
+                    <span className="text-[0.68rem] tabular-nums text-[#f3ebe3]/48">{fanBioDraft.length}/140</span>
                   </div>
                   <textarea
                     rows={2}
@@ -6793,7 +6793,7 @@ function ProfileView({
                     value={fanBioDraft}
                     onChange={(e) => setFanBioDraft(e.target.value.slice(0, 140))}
                     placeholder="Explica qué hace especial tu Club de fans"
-                    className="mt-1.5 w-full resize-none rounded-xl border border-[#C17A4A]/45 bg-[#100e0c] px-3 py-2 text-xs leading-relaxed text-[#e8eef6] outline-none placeholder:text-[#e8eef6]/38 focus:border-[#C17A4A]"
+                    className="mt-1.5 w-full resize-none rounded-xl border border-[#C17A4A]/45 bg-[#100e0c] px-3 py-2 text-xs leading-relaxed text-[#f3ebe3] outline-none placeholder:text-[#f3ebe3]/38 focus:border-[#C17A4A]"
                   />
                 </div>
                 <div className="mt-3 flex items-end justify-between gap-2.5">
@@ -6814,9 +6814,9 @@ function ProfileView({
                         }}
                         placeholder="Ej. 180"
                         aria-label="Precio personalizado en tokens"
-                        className="h-10 w-28 rounded-xl border border-[#C17A4A]/55 bg-[#100e0c] px-3 text-center text-base font-medium text-[#e8eef6] outline-none focus:border-[#C17A4A]"
+                        className="h-10 w-28 rounded-xl border border-[#C17A4A]/55 bg-[#100e0c] px-3 text-center text-base font-medium text-[#f3ebe3] outline-none focus:border-[#C17A4A]"
                       />
-                      <span className="text-xs text-[#e8eef6]/68">tokens</span>
+                      <span className="text-xs text-[#f3ebe3]/68">tokens</span>
                     </div>
                   </div>
                   <button
@@ -6864,7 +6864,7 @@ function ProfileView({
                   Fan activo · Solo Fans desbloqueado
                 </p>
                 {person.fanExpiresAt && (
-                  <p className="mt-0.5 text-[0.7rem] text-[#e8eef6]/55">
+                  <p className="mt-0.5 text-[0.7rem] text-[#f3ebe3]/55">
                     Vence {new Date(person.fanExpiresAt).toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}
                   </p>
                 )}
@@ -6874,7 +6874,7 @@ function ProfileView({
                   <button
                     type="button"
                     onClick={() => { if (viewer?.userLevel === 'fantasma') askGuestAccount(); else setFanModalOpen(true); }}
-                    className="rounded-lg border border-[#C17A4A]/45 px-2.5 py-1 text-[0.74rem] text-[#e8eef6]/85"
+                    className="rounded-lg border border-[#C17A4A]/45 px-2.5 py-1 text-[0.74rem] text-[#f3ebe3]/85"
                   >
                     Renovar
                   </button>
@@ -6926,7 +6926,7 @@ function ProfileView({
             </div>
           )}
           {person.fanClubEnabled !== false && person.fanClubBio && (
-            <p className="text-xs leading-relaxed text-[#e8eef6]/68">{person.fanClubBio}</p>
+            <p className="text-xs leading-relaxed text-[#f3ebe3]/68">{person.fanClubBio}</p>
           )}
           {tipNotice && <p className="text-xs text-[#a8d4b4]">{tipNotice}</p>}
         </div>
@@ -6948,7 +6948,7 @@ function ProfileView({
               type="button"
               disabled={connectBusy}
               onClick={() => void onInviteRespond('reject')}
-              className="sway-outline h-12 rounded-2xl text-[0.92rem] tracking-[0.04em] text-[#e8eef6] disabled:opacity-50"
+              className="sway-outline h-12 rounded-2xl text-[0.92rem] tracking-[0.04em] text-[#f3ebe3] disabled:opacity-50"
             >
               {connectBusy ? '…' : 'Rechazar'}
             </button>
@@ -6992,7 +6992,7 @@ function ProfileView({
       {mine && !person.verifiedApp && (
         <div className="sway-card relative mt-4 rounded-[1.05rem] px-4 py-3.5">
           <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/70">VERIFICACIÓN OFICIAL</p>
-          <p className="mt-1.5 text-sm leading-relaxed text-[#e8eef6]/68">
+          <p className="mt-1.5 text-sm leading-relaxed text-[#f3ebe3]/68">
             {person.verificationStatus === 'pending'
               ? 'Tu foto está en revisión. El ✅ aparece cuando Scortsway la aprueba.'
               : person.verificationStatus === 'rejected'
@@ -7032,7 +7032,7 @@ function ProfileView({
                   .then((next) => setData({ ...data, profile: next.profile }))
                   .finally(() => setKnowBusy(false));
               }}
-              className="text-[0.72rem] tracking-[0.04em] text-[#e8eef6]/45 underline-offset-2 hover:underline"
+              className="text-[0.72rem] tracking-[0.04em] text-[#f3ebe3]/45 underline-offset-2 hover:underline"
             >
               Quitar mi afirmación de comunidad
             </button>
@@ -7046,7 +7046,7 @@ function ProfileView({
               La conozco en persona
             </button>
           ) : (
-            <p className="text-center text-[0.7rem] text-[#e8eef6]/40">Solo los Caballeros (membresía activa) pueden dar la verificación de comunidad.</p>
+            <p className="text-center text-[0.7rem] text-[#f3ebe3]/40">Solo los Caballeros (membresía activa) pueden dar la verificación de comunidad.</p>
           )}
         </div>
       )}
@@ -7060,11 +7060,11 @@ function ProfileView({
             }}
             className={`sway-card rounded-[0.8rem] px-2.5 py-2 text-left ${panel === 'conexiones' ? 'ring-1 ring-[#C17A4A]/45' : ''}`}
           >
-            <p className="inline-flex items-center gap-1.5 font-sway text-[1.3rem] leading-none text-[#e8eef6]">
+            <p className="inline-flex items-center gap-1.5 font-sway text-[1.3rem] leading-none text-[#f3ebe3]">
               <Users className="h-3.5 w-3.5 shrink-0 text-[#C17A4A]" strokeWidth={1.7} />
               {person.connectionsCount ?? connectionsPeople.length}
             </p>
-            <p className="mt-1 truncate text-[0.64rem] tracking-[0.06em] text-[#e8eef6]/60">Conexiones</p>
+            <p className="mt-1 truncate text-[0.64rem] tracking-[0.06em] text-[#f3ebe3]/60">Conexiones</p>
           </button>
           <button
             type="button"
@@ -7074,18 +7074,18 @@ function ProfileView({
             }}
             className={`sway-card rounded-[0.8rem] px-2.5 py-2 text-left ${panel === 'invitaciones' ? 'ring-1 ring-[#C17A4A]/45' : ''}`}
           >
-            <p className="inline-flex items-center gap-1.5 font-sway text-[1.3rem] leading-none text-[#e8eef6]">
+            <p className="inline-flex items-center gap-1.5 font-sway text-[1.3rem] leading-none text-[#f3ebe3]">
               <Bell className="h-3.5 w-3.5 shrink-0 text-[#C17A4A]" strokeWidth={1.7} />
               {person.pendingInvitesCount ?? pendingInvitesPeople.length}
             </p>
-            <p className="mt-1 truncate text-[0.64rem] tracking-[0.06em] text-[#e8eef6]/60">Invitaciones</p>
+            <p className="mt-1 truncate text-[0.64rem] tracking-[0.06em] text-[#f3ebe3]/60">Invitaciones</p>
           </button>
           <button
             type="button"
             onClick={() => setMyFansOpen(true)}
             className="sway-card rounded-[0.8rem] px-2.5 py-2 text-left hover:border-[#C17A4A]/45"
           >
-            <p className="inline-flex items-center gap-1.5 font-sway text-[1.3rem] leading-none text-[#e8eef6]">
+            <p className="inline-flex items-center gap-1.5 font-sway text-[1.3rem] leading-none text-[#f3ebe3]">
               <Crown className="h-3.5 w-3.5 shrink-0 text-[#C17A4A]" strokeWidth={1.7} />
               {person.fanClubEnabled === false ? 'Off' : (person.fanCount ?? 0)}
             </p>
@@ -7106,7 +7106,7 @@ function ProfileView({
                   <p className="text-xs font-medium text-[#e0b08a]">{shared.tags.join(' · ')}</p>
                 )}
                 {shared.line && (
-                  <p className="mt-0.5 text-xs text-[#e8eef6]/68">{shared.line}</p>
+                  <p className="mt-0.5 text-xs text-[#f3ebe3]/68">{shared.line}</p>
                 )}
               </div>
             );
@@ -7115,7 +7115,7 @@ function ProfileView({
             <div className="mt-3.5 space-y-2">
               {topBars.map((bar) => (
                 <div key={bar.label} className="flex items-center gap-2.5">
-                  <span className="w-[4.6rem] shrink-0 text-[0.7rem] tracking-[0.02em] text-[#e8eef6]/55">{bar.label}</span>
+                  <span className="w-[4.6rem] shrink-0 text-[0.7rem] tracking-[0.02em] text-[#f3ebe3]/55">{bar.label}</span>
                   <span className="h-[0.28rem] flex-1 overflow-hidden rounded-full bg-[#b0947a]/14">
                     <span className="block h-full rounded-full bg-[linear-gradient(90deg,#C17A4A,#C17A4A)]" style={{ width: `${Math.max(0, Math.min(100, bar.value))}%` }} />
                   </span>
@@ -7124,7 +7124,7 @@ function ProfileView({
               ))}
             </div>
           )}
-          {!limited && person.because && <p className="mt-3 text-sm leading-relaxed text-[#e8eef6]/62">{person.because}</p>}
+          {!limited && person.because && <p className="mt-3 text-sm leading-relaxed text-[#f3ebe3]/62">{person.because}</p>}
           {!limited && person.reason && <AffinityReason text={person.reason} />}
         </section>
       )}
@@ -7133,15 +7133,15 @@ function ProfileView({
           {mine ? (
             <BioLine bio={person.bio} onSaved={(next) => { setData({ ...data, profile: next }); onSelf?.(next); }} />
           ) : (
-            !limited && person.bio && <p className="text-sm leading-relaxed text-[#e8eef6]/75">{person.bio}</p>
+            !limited && person.bio && <p className="text-sm leading-relaxed text-[#f3ebe3]/75">{person.bio}</p>
           )}
         </div>
       )}
       {!limited && !isModel && <TasteTags person={person} showInterests={Boolean(mine)} />}
       {limited && (
         <div className="sway-card relative mt-5 rounded-[1.15rem] px-4 py-4 text-center">
-          <p className="font-sway text-[1.45rem] text-[#e8eef6]/90">Perfil limitado</p>
-          <p className="mt-2 text-sm leading-relaxed text-[#e8eef6]/52">
+          <p className="font-sway text-[1.45rem] text-[#f3ebe3]/90">Perfil limitado</p>
+          <p className="mt-2 text-sm leading-relaxed text-[#f3ebe3]/52">
             {status === 'pending_out' || status === 'pending_in'
               ? 'La solicitud está pendiente. Gustos, bio y posts completos se abren al conectar.'
               : 'Conecta para ver gustos, bio, posts y galería completa.'}
@@ -7177,14 +7177,14 @@ function ProfileView({
         <div className="relative mt-5 space-y-4">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#e8eef6]">Posts</h2>
-              <p className="mt-1 text-[0.72rem] leading-snug text-[#e8eef6]/42">{mine ? 'Notas y medios de tu perfil' : `Publicaciones de ${person.alias}`}</p>
+              <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3ebe3]">Posts</h2>
+              <p className="mt-1 text-[0.72rem] leading-snug text-[#f3ebe3]/42">{mine ? 'Notas y medios de tu perfil' : `Publicaciones de ${person.alias}`}</p>
             </div>
             {mine && onCompose && (
               <button
                 type="button"
                 onClick={onCompose}
-                className="sway-outline inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.78rem] tracking-[0.04em] text-[#e8eef6]/90 transition-colors hover:border-[#C17A4A]/45 hover:text-[#C17A4A]"
+                className="sway-outline inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.78rem] tracking-[0.04em] text-[#f3ebe3]/90 transition-colors hover:border-[#C17A4A]/45 hover:text-[#C17A4A]"
               >
                 <Plus className="h-3.5 w-3.5" strokeWidth={1.7} />
                 Publicar
@@ -7222,10 +7222,10 @@ function ProfileView({
         <div className="relative mt-5 pb-2">
           <div className="mb-3 flex items-end justify-between gap-3">
             <div>
-              <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#e8eef6]">
+              <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3ebe3]">
                 {panel === 'fans' ? 'Solo fans' : panel === 'exclusivo' ? 'Exclusivo' : 'Galería'}
               </h2>
-              <p className="mt-1 text-[0.72rem] text-[#e8eef6]/42">
+              <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/42">
                 {panel === 'fans'
                   ? 'Solo contenido del Club de fans. Lo público no aparece aquí.'
                   : panel === 'exclusivo'
@@ -7248,10 +7248,10 @@ function ProfileView({
           )}
           {ghostViewer && !mine && (panel === 'fans' || panel === 'exclusivo') ? (
             <div className="sway-card rounded-[1.2rem] px-4 py-8 text-center">
-              <p className="font-sway text-[1.55rem] text-[#e8eef6]/88">
+              <p className="font-sway text-[1.55rem] text-[#f3ebe3]/88">
                 {panel === 'fans' ? 'Club de fans' : 'Contenido exclusivo'}
               </p>
-              <p className="mt-2 text-sm leading-relaxed text-[#e8eef6]/50">
+              <p className="mt-2 text-sm leading-relaxed text-[#f3ebe3]/64">
                 {panel === 'fans'
                   ? 'Crea tu cuenta para comprar tokens y entrar al Club de fans.'
                   : 'Crea tu cuenta para comprar tokens y desbloquear este contenido.'}
@@ -7259,7 +7259,7 @@ function ProfileView({
               <button
                 type="button"
                 onClick={() => askGuestAccount()}
-                className="sway-clay mx-auto mt-5 flex h-11 items-center justify-center rounded-2xl px-6 text-sm"
+                className="sway-btn sway-btn-primary mx-auto mt-5 h-11 px-6 text-sm"
               >
                 Crear cuenta
               </button>
@@ -7344,7 +7344,7 @@ function ProfileView({
                       <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0c0c0c]/35 via-transparent to-transparent opacity-80" />
                     </button>
                     {tile.body && !tile.locked && (
-                      <figcaption className="mt-1.5 line-clamp-2 px-0.5 text-[0.68rem] leading-snug text-[#e8eef6]/62">{tile.body}</figcaption>
+                      <figcaption className="mt-1.5 line-clamp-2 px-0.5 text-[0.68rem] leading-snug text-[#f3ebe3]/62">{tile.body}</figcaption>
                     )}
                   </figure>
                 ))}
@@ -7366,8 +7366,8 @@ function ProfileView({
             )
           ) : (
             <div className="sway-card rounded-[1.2rem] px-4 py-8 text-center">
-              <p className="font-sway text-3xl text-[#e8eef6]/85">Galería privada</p>
-              <p className="mt-2 text-sm text-[#e8eef6]/48">Se abre cuando hay conexión mutua.</p>
+              <p className="font-sway text-3xl text-[#f3ebe3]/85">Galería privada</p>
+              <p className="mt-2 text-sm text-[#f3ebe3]/48">Se abre cuando hay conexión mutua.</p>
               {person.galleryCount > 0 && <p className="mt-2 text-sm text-[#C17A4A]">{person.galleryCount} fotos esperando.</p>}
             </div>
           )}
@@ -7376,10 +7376,10 @@ function ProfileView({
       {panel === 'eventos' && (
         <div className="relative mt-5 space-y-4">
           <div>
-            <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#e8eef6]">
+            <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3ebe3]">
               {mine ? 'Mis eventos' : 'Eventos'}
             </h2>
-            <p className="mt-1 text-[0.72rem] leading-snug text-[#e8eef6]/42">
+            <p className="mt-1 text-[0.72rem] leading-snug text-[#f3ebe3]/42">
               {mine
                 ? 'Públicos van a Eventos general; privados solo aquí (tú y conexiones).'
                 : limited
@@ -7397,7 +7397,7 @@ function ProfileView({
               Crear evento
             </button>
           )}
-          {eventsLoading && <p className="text-sm text-[#e8eef6]/42">Cargando eventos…</p>}
+          {eventsLoading && <p className="text-sm text-[#f3ebe3]/42">Cargando eventos…</p>}
           {!eventsLoading && myEvents.map((event) => (
             <EventCard
               key={event.id}
@@ -7457,15 +7457,15 @@ function ProfileView({
       )}
       {panel === 'gusta' && mine && (
         <div className="relative mt-5 space-y-3">
-          {liked.map((post) => <p key={post.id} className="text-sm leading-relaxed text-[#e8eef6]/68">{post.body || 'Foto o video'}</p>)}
-          {liked.length === 0 && <p className="text-sm text-[#e8eef6]/42">Todavía no marcaste me gusta.</p>}
+          {liked.map((post) => <p key={post.id} className="text-sm leading-relaxed text-[#f3ebe3]/68">{post.body || 'Foto o video'}</p>)}
+          {liked.length === 0 && <p className="text-sm text-[#f3ebe3]/42">Todavía no marcaste me gusta.</p>}
         </div>
       )}
       {panel === 'guardados' && mine && (
         <div className="relative mt-5 space-y-4">
           <div>
-            <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#e8eef6]">Guardados</h2>
-            <p className="mt-1 text-[0.72rem] leading-snug text-[#e8eef6]/42">Posts que guardaste para ver después</p>
+            <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3ebe3]">Guardados</h2>
+            <p className="mt-1 text-[0.72rem] leading-snug text-[#f3ebe3]/42">Posts que guardaste para ver después</p>
           </div>
           {savedPosts.map((post) => (
             <PostCard
@@ -7477,7 +7477,7 @@ function ProfileView({
             />
           ))}
           {savedPosts.length === 0 && (
-            <p className="text-sm text-[#e8eef6]/42">Aún no guardaste ningún post. Usa Guardar en el feed.</p>
+            <p className="text-sm text-[#f3ebe3]/42">Aún no guardaste ningún post. Usa Guardar en el feed.</p>
           )}
         </div>
       )}
@@ -7489,8 +7489,8 @@ function ProfileView({
       {panel === 'invitaciones' && mine && (
         <div ref={invitacionesRef} className="relative mt-5">
           <div className="mb-3">
-            <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#e8eef6]">Invitaciones</h2>
-            <p className="mt-1 text-[0.72rem] leading-snug text-[#e8eef6]/42">Acepta, rechaza o mira el perfil limitado</p>
+            <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3ebe3]">Invitaciones</h2>
+            <p className="mt-1 text-[0.72rem] leading-snug text-[#f3ebe3]/42">Acepta, rechaza o mira el perfil limitado</p>
           </div>
           <InviteList
             empty="No hay invitaciones pendientes."
@@ -7554,7 +7554,7 @@ function ProfileView({
                 onClick={() => setGearMenuOpen(false)}
               >
                 <div
-                  className="max-h-[92dvh] w-full max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#1c1816] to-[#12100e] px-5 py-5 text-[#e8eef6] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+                  className="max-h-[92dvh] w-full max-w-sm overflow-y-auto rounded-[1.25rem] border border-[#C17A4A]/35 bg-gradient-to-b from-[#1c1816] to-[#12100e] px-5 py-5 text-[#f3ebe3] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="flex items-center justify-between gap-3">
@@ -7566,7 +7566,7 @@ function ProfileView({
                       type="button"
                       onClick={() => setGearMenuOpen(false)}
                       aria-label="Cerrar"
-                      className="rounded-full border border-[#b0947a]/25 p-1.5 text-[#e8eef6]/70"
+                      className="rounded-full border border-[#b0947a]/25 p-1.5 text-[#f3ebe3]/70"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -7593,16 +7593,16 @@ function ProfileView({
                               setGearMenuOpen(false);
                               setCreatorSheet(id);
                             }}
-                            className="flex w-full items-center justify-between rounded-xl border border-[#C17A4A]/28 bg-[#16120f]/75 px-4 py-2.5 text-left text-sm text-[#e8eef6] hover:border-[#C17A4A]/60"
+                            className="flex w-full items-center justify-between rounded-xl border border-[#C17A4A]/28 bg-[#16120f]/75 px-4 py-2.5 text-left text-sm text-[#f3ebe3] hover:border-[#C17A4A]/60"
                           >
                             <span className="min-w-0">
                               <span className="block">{label}</span>
-                              <span className="block text-[0.68rem] text-[#e8eef6]/45">{hint}</span>
+                              <span className="block text-[0.68rem] text-[#f3ebe3]/45">{hint}</span>
                             </span>
-                            <ChevronRight className="h-4 w-4 shrink-0 text-[#e8eef6]/45" />
+                            <ChevronRight className="h-4 w-4 shrink-0 text-[#f3ebe3]/45" />
                           </button>
                         ))}
-                        <p className="pt-2 text-[0.62rem] tracking-[0.16em] text-[#e8eef6]/40">CUENTA</p>
+                        <p className="pt-2 text-[0.62rem] tracking-[0.16em] text-[#f3ebe3]/40">CUENTA</p>
                       </>
                     )}
                     <button
@@ -7611,10 +7611,10 @@ function ProfileView({
                         setGearMenuOpen(false);
                         setHistoryOpen(true);
                       }}
-                      className="flex w-full items-center justify-between rounded-xl border border-[#b0947a]/20 bg-[#16120f]/75 px-4 py-3 text-left text-sm text-[#e8eef6] hover:border-[#C17A4A]/50"
+                      className="flex w-full items-center justify-between rounded-xl border border-[#b0947a]/20 bg-[#16120f]/75 px-4 py-3 text-left text-sm text-[#f3ebe3] hover:border-[#C17A4A]/50"
                     >
                       <span>Historial de tokens</span>
-                      <ChevronRight className="h-4 w-4 text-[#e8eef6]/45" />
+                      <ChevronRight className="h-4 w-4 text-[#f3ebe3]/45" />
                     </button>
                     <button
                       type="button"
@@ -7622,10 +7622,10 @@ function ProfileView({
                         setGearMenuOpen(false);
                         setPayoutOpen(true);
                       }}
-                      className="flex w-full items-center justify-between rounded-xl border border-[#b0947a]/20 bg-[#16120f]/75 px-4 py-3 text-left text-sm text-[#e8eef6] hover:border-[#C17A4A]/50"
+                      className="flex w-full items-center justify-between rounded-xl border border-[#b0947a]/20 bg-[#16120f]/75 px-4 py-3 text-left text-sm text-[#f3ebe3] hover:border-[#C17A4A]/50"
                     >
                       <span>Ajustes de pago / retiro</span>
-                      <ChevronRight className="h-4 w-4 text-[#e8eef6]/45" />
+                      <ChevronRight className="h-4 w-4 text-[#f3ebe3]/45" />
                     </button>
                     <button
                       type="button"
@@ -7633,10 +7633,10 @@ function ProfileView({
                         setGearMenuOpen(false);
                         setMyFansOpen(true);
                       }}
-                      className="flex w-full items-center justify-between rounded-xl border border-[#b0947a]/20 bg-[#16120f]/75 px-4 py-3 text-left text-sm text-[#e8eef6] hover:border-[#C17A4A]/50"
+                      className="flex w-full items-center justify-between rounded-xl border border-[#b0947a]/20 bg-[#16120f]/75 px-4 py-3 text-left text-sm text-[#f3ebe3] hover:border-[#C17A4A]/50"
                     >
                       <span>Mi Club de Fans</span>
-                      <ChevronRight className="h-4 w-4 text-[#e8eef6]/45" />
+                      <ChevronRight className="h-4 w-4 text-[#f3ebe3]/45" />
                     </button>
                     <button
                       type="button"
@@ -7644,10 +7644,10 @@ function ProfileView({
                         setGearMenuOpen(false);
                         onSettings?.();
                       }}
-                      className="flex w-full items-center justify-between rounded-xl border border-[#b0947a]/20 bg-[#16120f]/75 px-4 py-3 text-left text-sm text-[#e8eef6] hover:border-[#C17A4A]/50"
+                      className="flex w-full items-center justify-between rounded-xl border border-[#b0947a]/20 bg-[#16120f]/75 px-4 py-3 text-left text-sm text-[#f3ebe3] hover:border-[#C17A4A]/50"
                     >
                       <span>Ajustes y Privacidad</span>
-                      <ChevronRight className="h-4 w-4 text-[#e8eef6]/45" />
+                      <ChevronRight className="h-4 w-4 text-[#f3ebe3]/45" />
                     </button>
                     {onLogout && (
                       <button
@@ -7867,7 +7867,7 @@ function AffinityReason({ text }: { text: string }) {
   if (!trimmed) return null;
   return (
     <div className="mt-2.5">
-      <p className={`text-sm leading-relaxed text-[#e8eef6]/48 ${!open && long ? 'line-clamp-2' : ''}`}>{trimmed}</p>
+      <p className={`text-sm leading-relaxed text-[#f3ebe3]/48 ${!open && long ? 'line-clamp-2' : ''}`}>{trimmed}</p>
       {long && (
         <button type="button" className="mt-1.5 text-[0.72rem] tracking-[0.08em] text-[#C17A4A]" onClick={() => setOpen((value) => !value)}>
           {open ? 'Ver menos' : 'Ver más'}
@@ -7880,15 +7880,15 @@ function AffinityReason({ text }: { text: string }) {
 function EmptyPublish({ title, hint, cta, onCta, foot }: { title: string; hint: string; cta?: string; onCta?: () => void; foot?: string }) {
   return (
     <div className="sway-card rounded-[1.2rem] px-5 py-9 text-center">
-      <p className="font-sway text-[1.65rem] leading-snug text-[#e8eef6]/88">{title}</p>
-      <p className="mt-2 text-sm leading-relaxed text-[#e8eef6]/48">{hint}</p>
+      <p className="font-sway text-[1.65rem] leading-snug text-[#f3ebe3]/88">{title}</p>
+      <p className="mt-2 text-sm leading-relaxed text-[#f3ebe3]/48">{hint}</p>
       {cta && onCta && (
         <button type="button" className="sway-clay mx-auto mt-5 flex h-11 items-center justify-center rounded-2xl px-6 text-sm" onClick={onCta}>
           {cta}
         </button>
       )}
       {foot !== '' && (
-        <p className="mt-3 text-[0.68rem] tracking-[0.04em] text-[#e8eef6]/32">{foot ?? POST_LIMIT_HINT}</p>
+        <p className="mt-3 text-[0.68rem] tracking-[0.04em] text-[#f3ebe3]/32">{foot ?? POST_LIMIT_HINT}</p>
       )}
     </div>
   );
@@ -8052,7 +8052,7 @@ function MediaFullscreenViewer({
 
   const sheet = (
     <div
-      className="fixed inset-0 z-[140] flex flex-col bg-[#020814] text-[#e8eef6]"
+      className="fixed inset-0 z-[140] flex flex-col bg-[#020814] text-[#f3ebe3]"
       role="dialog"
       aria-modal="true"
       aria-label={current.kind === 'video' ? 'Video a pantalla completa' : 'Foto a pantalla completa'}
@@ -8064,16 +8064,16 @@ function MediaFullscreenViewer({
         <div className="pointer-events-auto min-w-0 px-1">
           {label ? <p className="text-[0.68rem] tracking-[0.14em] text-[#C17A4A]/85">{label}</p> : null}
           {safeItems.length > 1 ? (
-            <p className="mt-1 text-[0.68rem] text-[#e8eef6]/50">{index + 1} / {safeItems.length}</p>
+            <p className="mt-1 text-[0.68rem] text-[#f3ebe3]/50">{index + 1} / {safeItems.length}</p>
           ) : (
-            <p className="mt-1 text-[0.68rem] text-[#e8eef6]/42">{current.kind === 'video' ? 'Video' : 'Foto'}</p>
+            <p className="mt-1 text-[0.68rem] text-[#f3ebe3]/42">{current.kind === 'video' ? 'Video' : 'Foto'}</p>
           )}
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="Cerrar"
-          className="pointer-events-auto rounded-full border border-[#b0947a]/35 bg-[#0c0c0c]/78 p-2.5 text-[#e8eef6] shadow-[0_8px_20px_rgba(0,0,0,0.4)] backdrop-blur-md"
+          className="pointer-events-auto rounded-full border border-[#b0947a]/35 bg-[#0c0c0c]/78 p-2.5 text-[#f3ebe3] shadow-[0_8px_20px_rgba(0,0,0,0.4)] backdrop-blur-md"
         >
           <X className="h-5 w-5" strokeWidth={1.7} />
         </button>
@@ -8113,7 +8113,7 @@ function MediaFullscreenViewer({
               aria-label="Anterior"
               disabled={index <= 0}
               onClick={() => go(index - 1)}
-              className="absolute left-2 z-10 rounded-full border border-[#b0947a]/35 bg-[#0c0c0c]/78 p-2.5 text-[#e8eef6] disabled:opacity-25"
+              className="absolute left-2 z-10 rounded-full border border-[#b0947a]/35 bg-[#0c0c0c]/78 p-2.5 text-[#f3ebe3] disabled:opacity-25"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -8122,7 +8122,7 @@ function MediaFullscreenViewer({
               aria-label="Siguiente"
               disabled={index >= safeItems.length - 1}
               onClick={() => go(index + 1)}
-              className="absolute right-2 z-10 rounded-full border border-[#b0947a]/35 bg-[#0c0c0c]/78 p-2.5 text-[#e8eef6] disabled:opacity-25"
+              className="absolute right-2 z-10 rounded-full border border-[#b0947a]/35 bg-[#0c0c0c]/78 p-2.5 text-[#f3ebe3] disabled:opacity-25"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
@@ -8167,7 +8167,7 @@ function ProfileFaceLightbox({
       aria-modal="true"
       onClick={onClose}
     >
-      <button type="button" onClick={onClose} aria-label="Cerrar" className="absolute right-4 top-[max(0.85rem,env(safe-area-inset-top))] rounded-full border border-[#b0947a]/35 p-2.5 text-[#e8eef6]">
+      <button type="button" onClick={onClose} aria-label="Cerrar" className="absolute right-4 top-[max(0.85rem,env(safe-area-inset-top))] rounded-full border border-[#b0947a]/35 p-2.5 text-[#f3ebe3]">
         <X className="h-5 w-5" />
       </button>
       <span className="font-sway text-7xl text-[#C17A4A]">{person.alias.slice(0, 1) || '?'}</span>
@@ -8223,12 +8223,12 @@ function GalleryLightbox({
               type="button"
               aria-label={`Foto ${itemIndex + 1}`}
               onClick={() => setIndex(itemIndex)}
-              className={`h-1.5 rounded-full transition-all ${itemIndex === index ? 'w-5 bg-[#C17A4A]' : 'w-1.5 bg-[#e8eef6]/28'}`}
+              className={`h-1.5 rounded-full transition-all ${itemIndex === index ? 'w-5 bg-[#C17A4A]' : 'w-1.5 bg-[#f3ebe3]/28'}`}
             />
           ))}
         </div>
       )}
-      {tile.body && <p className="text-sm leading-relaxed text-[#e8eef6]/72">{tile.body}</p>}
+      {tile.body && <p className="text-sm leading-relaxed text-[#f3ebe3]/72">{tile.body}</p>}
       {(onOpenPost || (mine && onPin) || pinned) && (
         <div className="flex flex-wrap items-center gap-3">
           {pinned && (
@@ -8246,7 +8246,7 @@ function GalleryLightbox({
             <button
               type="button"
               disabled={busy}
-              className={`ml-auto text-[0.78rem] tracking-[0.06em] ${pinned ? 'text-[#C17A4A]' : 'text-[#e8eef6]/55'}`}
+              className={`ml-auto text-[0.78rem] tracking-[0.06em] ${pinned ? 'text-[#C17A4A]' : 'text-[#f3ebe3]/55'}`}
               onClick={() => {
                 if (busy) return;
                 setBusy(true);
@@ -8326,7 +8326,7 @@ function GalleryTileFullscreen({
   };
 
   const sheet = (
-    <div className="fixed inset-0 z-[140] flex flex-col bg-[#020814] text-[#e8eef6]" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-[140] flex flex-col bg-[#020814] text-[#f3ebe3]" role="dialog" aria-modal="true">
       <div
         className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between px-3 pb-8 pt-[max(0.85rem,env(safe-area-inset-top))]"
         style={{ background: 'linear-gradient(180deg, rgba(2,8,20,0.88) 0%, transparent 100%)' }}
@@ -8334,16 +8334,16 @@ function GalleryTileFullscreen({
         <div className="pointer-events-auto min-w-0 px-1">
           <p className="text-[0.68rem] tracking-[0.14em] text-[#C17A4A]/85">{label}</p>
           {items.length > 1 ? (
-            <p className="mt-1 text-[0.68rem] text-[#e8eef6]/50">{index + 1} / {items.length}</p>
+            <p className="mt-1 text-[0.68rem] text-[#f3ebe3]/50">{index + 1} / {items.length}</p>
           ) : (
-            <p className="mt-1 text-[0.68rem] text-[#e8eef6]/42">{current.kind === 'video' ? 'Video' : 'Foto'}</p>
+            <p className="mt-1 text-[0.68rem] text-[#f3ebe3]/42">{current.kind === 'video' ? 'Video' : 'Foto'}</p>
           )}
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="Cerrar"
-          className="pointer-events-auto rounded-full border border-[#b0947a]/35 bg-[#0c0c0c]/78 p-2.5 text-[#e8eef6] shadow-[0_8px_20px_rgba(0,0,0,0.4)] backdrop-blur-md"
+          className="pointer-events-auto rounded-full border border-[#b0947a]/35 bg-[#0c0c0c]/78 p-2.5 text-[#f3ebe3] shadow-[0_8px_20px_rgba(0,0,0,0.4)] backdrop-blur-md"
         >
           <X className="h-5 w-5" strokeWidth={1.7} />
         </button>
@@ -8375,7 +8375,7 @@ function GalleryTileFullscreen({
               aria-label="Anterior"
               disabled={index <= 0}
               onClick={() => go(index - 1)}
-              className="absolute left-2 z-10 rounded-full border border-[#b0947a]/35 bg-[#0c0c0c]/78 p-2.5 text-[#e8eef6] disabled:opacity-25"
+              className="absolute left-2 z-10 rounded-full border border-[#b0947a]/35 bg-[#0c0c0c]/78 p-2.5 text-[#f3ebe3] disabled:opacity-25"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -8384,7 +8384,7 @@ function GalleryTileFullscreen({
               aria-label="Siguiente"
               disabled={index >= items.length - 1}
               onClick={() => go(index + 1)}
-              className="absolute right-2 z-10 rounded-full border border-[#b0947a]/35 bg-[#0c0c0c]/78 p-2.5 text-[#e8eef6] disabled:opacity-25"
+              className="absolute right-2 z-10 rounded-full border border-[#b0947a]/35 bg-[#0c0c0c]/78 p-2.5 text-[#f3ebe3] disabled:opacity-25"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
@@ -8500,8 +8500,8 @@ function GalleryAddSheet({
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-[0.62rem] tracking-[0.2em] text-[#C17A4A]/85">GALERÍA</p>
-            <h2 className="mt-1 font-sway text-[2.35rem] leading-none text-[#e8eef6]">Añadir medios</h2>
-            <p className="mt-2 max-w-[17rem] text-[0.74rem] leading-snug text-[#e8eef6]/50">
+            <h2 className="mt-1 font-sway text-[2.35rem] leading-none text-[#f3ebe3]">Añadir medios</h2>
+            <p className="mt-2 max-w-[17rem] text-[0.74rem] leading-snug text-[#f3ebe3]/50">
               {visibility === 'fans' || visibility === 'exclusive'
                 ? 'Máx. 3 fotos o 1 vídeo ≤60 s en contenido de pago. Sin mezclar.'
                 : 'Máx. 2 fotos o 1 vídeo ≤15 s. Con dos fotos puedes marcar Álbum.'}
@@ -8515,7 +8515,7 @@ function GalleryAddSheet({
         <div className="mt-4 space-y-4 pb-4">
           <div className="rounded-[1.05rem] border border-[#C17A4A]/22 bg-[#C17A4A]/08 px-3.5 py-3">
             <p className="text-[0.58rem] tracking-[0.16em] text-[#C17A4A]/85">ESTADO</p>
-            <p className="mt-1 text-[0.86rem] text-[#e8eef6]/78">{statusLabel}</p>
+            <p className="mt-1 text-[0.86rem] text-[#f3ebe3]/78">{statusLabel}</p>
           </div>
 
           <MediaSlots
@@ -8530,8 +8530,8 @@ function GalleryAddSheet({
 
           <div>
             <div className="mb-2 flex items-center justify-between gap-3">
-              <p className="text-[0.68rem] tracking-[0.14em] text-[#e8eef6]/45">LEYENDA · OPCIONAL</p>
-              <span className="tabular-nums text-[0.7rem] text-[#e8eef6]/40">{body.length}/{POST_BODY_MAX}</span>
+              <p className="text-[0.68rem] tracking-[0.14em] text-[#f3ebe3]/45">LEYENDA · OPCIONAL</p>
+              <span className="tabular-nums text-[0.7rem] text-[#f3ebe3]/40">{body.length}/{POST_BODY_MAX}</span>
             </div>
             <textarea
               className="sway-field h-20 py-3"
@@ -8562,12 +8562,12 @@ function GalleryAddSheet({
                   : 'border-[#b0947a]/18 bg-black/25'
               }`}
             >
-              <span className={`flex h-10 w-10 items-center justify-center rounded-xl border ${asAlbum ? 'border-[#C17A4A]/45 text-[#C17A4A]' : 'border-[#b0947a]/22 text-[#e8eef6]/45'}`}>
+              <span className={`flex h-10 w-10 items-center justify-center rounded-xl border ${asAlbum ? 'border-[#C17A4A]/45 text-[#C17A4A]' : 'border-[#b0947a]/22 text-[#f3ebe3]/45'}`}>
                 <Images className="h-4 w-4" strokeWidth={1.6} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block font-sway text-[1.2rem] leading-none text-[#e8eef6]">Álbum</span>
-                <span className="mt-1.5 block text-[0.72rem] leading-snug text-[#e8eef6]/45">
+                <span className="block font-sway text-[1.2rem] leading-none text-[#f3ebe3]">Álbum</span>
+                <span className="mt-1.5 block text-[0.72rem] leading-snug text-[#f3ebe3]/45">
                   Las dos fotos quedan juntas en la cuadrícula y se abren como un set.
                 </span>
               </span>
@@ -8618,13 +8618,13 @@ function ConnectionList({
     return people.filter((person) => normalizeSearch(person.alias).includes(needle));
   }, [people, query]);
 
-  if (people.length === 0) return <p className={`${className} text-sm text-[#e8eef6]/42`}>{empty}</p>;
+  if (people.length === 0) return <p className={`${className} text-sm text-[#f3ebe3]/42`}>{empty}</p>;
 
   return (
     <div className={className}>
       <div className="mb-3">
-        <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#e8eef6]">Conexiones</h2>
-        <p className="mt-1 text-[0.72rem] leading-snug text-[#e8eef6]/42">
+        <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3ebe3]">Conexiones</h2>
+        <p className="mt-1 text-[0.72rem] leading-snug text-[#f3ebe3]/42">
           Busca por nombre solo entre quienes ya conectaste.
         </p>
       </div>
@@ -8645,7 +8645,7 @@ function ConnectionList({
             type="button"
             aria-label="Limpiar búsqueda"
             onClick={() => setQuery('')}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[#e8eef6]/45"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[#f3ebe3]/45"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -8660,11 +8660,11 @@ function ConnectionList({
             className="sway-card flex w-full items-center gap-3 rounded-[1.1rem] px-4 py-3 text-left"
           >
             <Face person={person} size="h-11 w-11" />
-            <span className="font-sway text-[1.15rem] text-[#e8eef6]">{person.alias}</span>
+            <span className="font-sway text-[1.15rem] text-[#f3ebe3]">{person.alias}</span>
           </button>
         ))}
         {filtered.length === 0 && (
-          <p className="px-1 py-4 text-center text-sm text-[#e8eef6]/42">
+          <p className="px-1 py-4 text-center text-sm text-[#f3ebe3]/42">
             Ninguna conexión coincide con «{query.trim()}».
           </p>
         )}
@@ -8698,7 +8698,7 @@ function InviteList({
       setBusyId(null);
     }
   };
-  if (people.length === 0) return <p className="text-sm text-[#e8eef6]/42">{empty}</p>;
+  if (people.length === 0) return <p className="text-sm text-[#f3ebe3]/42">{empty}</p>;
   return (
     <div className="space-y-2.5">
       {people.map((person) => (
@@ -8717,7 +8717,7 @@ function InviteList({
               onClick={() => onOpen(person.id)}
               className="min-w-0 flex-1 text-left"
             >
-              <span className="block truncate font-sway text-[1.15rem] leading-none text-[#e8eef6]">{person.alias}</span>
+              <span className="block truncate font-sway text-[1.15rem] leading-none text-[#f3ebe3]">{person.alias}</span>
               <span className="mt-1.5 block text-[0.72rem] text-[#c4a48a]/80">Quiere conectar · perfil limitado</span>
             </button>
           </div>
@@ -8933,7 +8933,7 @@ function NotifyBell({ unread, onClick }: { unread: number; onClick: () => void }
       type="button"
       onClick={onClick}
       aria-label={count > 0 ? `Notificaciones, ${count} sin leer` : 'Notificaciones'}
-      className="relative mt-1 flex h-11 w-11 items-center justify-center rounded-full border border-[#b0947a]/28 bg-[#1c1816]/55 text-[#e8eef6]/75"
+      className="relative mt-1 flex h-11 w-11 items-center justify-center rounded-full border border-[#b0947a]/28 bg-[#1c1816]/55 text-[#f3ebe3]/75"
     >
       <Bell className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.3} />
       {count > 0 && (
@@ -9013,7 +9013,7 @@ function WantTypesGate({ onSaved }: { onSaved: (profile: SwayPerson) => void }) 
       <div className="w-full rounded-[1rem] border border-[#b0947a]/22 bg-[#16120f] px-5 py-6 shadow-[0_24px_60px_rgba(0,0,0,0.5)] md:max-w-lg md:rounded-[1.35rem] md:px-8 md:py-8 phl:max-h-[calc(100dvh-1rem)] phl:max-w-xl phl:overflow-y-auto phl:px-6 phl:py-4">
         <p className="text-[0.64rem] tracking-[0.18em] text-[#C17A4A]">PREFERENCIAS</p>
         <h2 id="want-types-title" className="mt-1.5 font-sway text-[1.75rem] leading-tight text-[#f3ebe3] phl:mt-1 phl:text-[1.5rem]">Qué quiero ver</h2>
-        <p className="mt-2 text-[0.8rem] leading-relaxed text-[#e8eef6]/58 phl:mt-1">
+        <p className="mt-2 text-[0.8rem] leading-relaxed text-[#f3ebe3]/58 phl:mt-1">
           Elige qué perfiles quieres en tu Inicio. Puedes marcar varios y cambiarlo cuando quieras en Ajustes.
         </p>
         <div className="mt-5 phl:mt-3">
@@ -9115,7 +9115,7 @@ function Feed({
           <div className="flex items-start justify-between gap-3">
             <div>
               <SexosferaHeaderBrand className="lg:hidden phl:hidden" />
-              <h1 className="mt-1.5 font-sway text-[1.45rem] font-medium tracking-[0.04em] text-[#e8eef6]/62 md:text-[2.4rem] md:leading-none md:text-[#f3ebe3] lg:mt-0 phl:mt-0 phl:text-[1.7rem] phl:leading-none phl:text-[#f3ebe3]">Inicio</h1>
+              <h1 className="mt-1.5 font-sway text-[1.45rem] font-medium tracking-[0.04em] text-[#f3ebe3]/62 md:text-[2.4rem] md:leading-none md:text-[#f3ebe3] lg:mt-0 phl:mt-0 phl:text-[1.7rem] phl:leading-none phl:text-[#f3ebe3]">Inicio</h1>
             </div>
             {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
           </div>
@@ -9132,7 +9132,7 @@ function Feed({
               >
                 <Face person={person} size="mx-auto h-14 w-14 phl:mx-0 phl:h-9 phl:w-9 phl:shrink-0" ringClass={person.featured ? 'sway-ring ring-2 ring-[#C17A4A]' : 'sway-ring'} />
                 <span className="contents phl:block phl:min-w-0">
-                  <p className="mt-2.5 truncate text-[11px] text-[#e8eef6]/75 phl:mt-0 phl:text-[0.78rem]">{person.alias.split(' ')[0]}</p>
+                  <p className="mt-2.5 truncate text-[11px] text-[#f3ebe3]/75 phl:mt-0 phl:text-[0.78rem]">{person.alias.split(' ')[0]}</p>
                   {person.featured ? (
                     <p className="mt-1 truncate text-[0.55rem] tracking-[0.1em] text-[#C17A4A] phl:mt-0.5">DESTACADA</p>
                   ) : (
@@ -9154,7 +9154,7 @@ function Feed({
                 <span className="flex h-14 w-14 items-center justify-center phl:h-9 phl:w-9 rounded-full border border-[#C17A4A]/40 bg-[#1c1816]/55 text-[#C17A4A]">
                   <ChevronRight className="h-5 w-5" strokeWidth={1.7} />
                 </span>
-                <p className="mt-2.5 font-sway text-[0.95rem] leading-none text-[#e8eef6] phl:mt-0">Más</p>
+                <p className="mt-2.5 font-sway text-[0.95rem] leading-none text-[#f3ebe3] phl:mt-0">Más</p>
                 <p className="mt-1 text-[0.55rem] tracking-[0.06em] text-[#C17A4A]/80 phl:hidden">Explorar</p>
               </button>
             )}
@@ -9173,8 +9173,8 @@ function Feed({
               className="mt-5 flex w-full items-center gap-3 rounded-[1.15rem] border border-[#b0947a]/22 bg-[#1c1816]/45 px-4 py-3.5 text-left phl:mt-3 phl:py-2.5 transition-colors hover:border-[#C17A4A]/35"
             >
               <span className="min-w-0 flex-1">
-                <span className="block text-[0.95rem] text-[#e8eef6]/55">¿Qué estás pensando?</span>
-                <span className="mt-1 block text-[0.68rem] tracking-[0.04em] text-[#e8eef6]/32">{POST_LIMIT_HINT}</span>
+                <span className="block text-[0.95rem] text-[#f3ebe3]/55">¿Qué estás pensando?</span>
+                <span className="mt-1 block text-[0.68rem] tracking-[0.04em] text-[#f3ebe3]/32">{POST_LIMIT_HINT}</span>
               </span>
               <span className="shrink-0 rounded-xl border border-[#C17A4A]/40 bg-[#C17A4A]/12 px-3 py-2 text-[0.72rem] tracking-[0.08em] text-[#C17A4A]">
                 Abrir
@@ -9183,10 +9183,10 @@ function Feed({
           )}
           {tab === 'eventos' && (
             <div className="mt-5 space-y-3">
-              <div className="rounded-[1.25rem] border border-[#C17A4A]/32 bg-[linear-gradient(165deg,rgba(24,48,84,0.62)_0%,rgba(10,22,40,0.92)_100%)] px-4 py-4 shadow-[0_16px_36px_rgba(0,0,0,0.28)]">
+              <div className="sway-card rounded-[1.15rem] px-4 py-4">
                 <p className="text-[0.62rem] tracking-[0.2em] text-[#C17A4A]/85">EVENTOS</p>
-                <p className="mt-1.5 font-sway text-[1.65rem] leading-none text-[#e8eef6]">Casas y encuentros</p>
-                <p className="mt-2 text-[0.72rem] leading-snug text-[#e8eef6]/45">
+                <p className="mt-1.5 font-sway text-[1.65rem] leading-none text-[#f3ebe3]">Casas y encuentros</p>
+                <p className="mt-2 text-[0.72rem] leading-snug text-[#f3ebe3]/58">
                   La dirección no se publica. «Me interesa» pide info; el anfitrión decide a quién responde.
                 </p>
               </div>
@@ -9218,7 +9218,7 @@ function Feed({
               <>
                 <div className="rounded-[1.15rem] border border-[#C17A4A]/22 bg-[#1c1816]/40 px-4 py-3">
                   <p className="text-[0.62rem] tracking-[0.18em] text-[#C17A4A]/80">EJEMPLOS</p>
-                  <p className="mt-1.5 text-[0.78rem] leading-snug text-[#e8eef6]/48">
+                  <p className="mt-1.5 text-[0.78rem] leading-snug text-[#f3ebe3]/48">
                     Así se ven publicados. Desaparecen cuando haya eventos reales.
                   </p>
                 </div>
@@ -9273,7 +9273,7 @@ function Feed({
               <p className="text-[0.62rem] tracking-[0.18em] text-[#C17A4A]/85">AHORA EN SCORTSWAY</p>
               <p className="mt-1 font-sway text-[1.45rem] leading-tight text-[#f3ebe3]">Destacadas y activas</p>
               <div className="mt-3 space-y-0.5">
-                {strip.length === 0 && <p className="py-3 text-[0.8rem] text-[#e8eef6]/42">Nadie activo por ahora.</p>}
+                {strip.length === 0 && <p className="py-3 text-[0.8rem] text-[#f3ebe3]/42">Nadie activo por ahora.</p>}
                 {strip.slice(0, 8).map((person) => (
                   <button
                     key={person.id}
@@ -9284,7 +9284,7 @@ function Feed({
                     <Face person={person} size="h-11 w-11" ringClass={person.featured ? 'sway-ring ring-2 ring-[#C17A4A]' : 'sway-ring'} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-sway text-[1.08rem] leading-tight text-[#f3ebe3]">{person.alias}</span>
-                      <span className="mt-0.5 block truncate text-[0.7rem] text-[#e8eef6]/45">{person.city || 'Sin ciudad'}</span>
+                      <span className="mt-0.5 block truncate text-[0.7rem] text-[#f3ebe3]/45">{person.city || 'Sin ciudad'}</span>
                     </span>
                     {person.featured ? (
                       <span className="shrink-0 text-[0.55rem] tracking-[0.12em] text-[#C17A4A]">DESTACADA</span>
@@ -9318,7 +9318,7 @@ function Feed({
                 Publicar
               </button>
             )}
-            <p className="px-1 text-[0.68rem] leading-relaxed text-[#e8eef6]/32">
+            <p className="px-1 text-[0.68rem] leading-relaxed text-[#f3ebe3]/32">
               Scortsway · Privado y discreto · Solo +18. Tu ubicación nunca se publica.
             </p>
           </div>
@@ -9515,7 +9515,7 @@ function PostCard({
           <Face person={post.author} size="h-10 w-10" />
           <span className="min-w-0">
             <span className="flex min-w-0 items-center gap-1.5">
-              <span className={`truncate text-[0.95rem] ${nickToneClass(post.author.nickTone) || 'text-[#e8eef6]'}`}>{post.author.alias}</span>
+              <span className={`truncate text-[0.95rem] ${nickToneClass(post.author.nickTone) || 'text-[#f3ebe3]'}`}>{post.author.alias}</span>
               {post.author.verifiedApp && (
                 <span className="sway-verify sway-verify-official shrink-0" title="Verificado">
                   <BadgeCheck className="sway-verify-check" strokeWidth={1.35} />
@@ -9528,7 +9528,7 @@ function PostCard({
               )}
             </span>
             {post.author.city && (
-              <span className="mt-0.5 block text-[0.74rem] text-[#e8eef6]/58">{cityName(post.author.city)}</span>
+              <span className="mt-0.5 block text-[0.74rem] text-[#f3ebe3]/58">{cityName(post.author.city)}</span>
             )}
           </span>
         </button>
@@ -9566,7 +9566,7 @@ function PostCard({
                 if (menuOpen) setMenuOpen(false);
                 else openMenu();
               }}
-              className="rounded-full p-1.5 text-[#e8eef6]/55 hover:bg-white/5 hover:text-[#e8eef6]/85"
+              className="rounded-full p-1.5 text-[#f3ebe3]/55 hover:bg-white/5 hover:text-[#f3ebe3]/85"
             >
               <MoreHorizontal className="h-4 w-4" strokeWidth={1.6} />
             </button>
@@ -9593,7 +9593,7 @@ function PostCard({
                 type="button"
                 disabled={busy}
                 onClick={() => void runMenu('hide')}
-                className="block w-full border-b border-[#b0947a]/12 px-3.5 py-2.5 text-left text-[0.78rem] text-[#e8eef6]/88 disabled:opacity-50"
+                className="block w-full border-b border-[#b0947a]/12 px-3.5 py-2.5 text-left text-[0.78rem] text-[#f3ebe3]/88 disabled:opacity-50"
               >
                 No me interesa este post
               </button>
@@ -9601,7 +9601,7 @@ function PostCard({
                 type="button"
                 disabled={busy}
                 onClick={() => void runMenu('follow')}
-                className="block w-full border-b border-[#b0947a]/12 px-3.5 py-2.5 text-left text-[0.78rem] text-[#e8eef6]/88 disabled:opacity-50"
+                className="block w-full border-b border-[#b0947a]/12 px-3.5 py-2.5 text-left text-[0.78rem] text-[#f3ebe3]/88 disabled:opacity-50"
               >
                 {following ? 'Dejar de seguir' : 'Seguir'}
               </button>
@@ -9609,7 +9609,7 @@ function PostCard({
                 type="button"
                 disabled={busy}
                 onClick={() => void runMenu('block')}
-                className="block w-full border-b border-[#b0947a]/12 px-3.5 py-2.5 text-left text-[0.78rem] text-[#e8eef6]/88 disabled:opacity-50"
+                className="block w-full border-b border-[#b0947a]/12 px-3.5 py-2.5 text-left text-[0.78rem] text-[#f3ebe3]/88 disabled:opacity-50"
               >
                 Bloquear
               </button>
@@ -9643,7 +9643,7 @@ function PostCard({
             <p className="mt-2.5 font-sway text-[1.25rem] leading-tight text-white">
               {post.visibility === 'exclusive' ? 'Contenido exclusivo' : post.visibility === 'private' ? 'Contenido privado' : 'Contenido Solo Fans'}
             </p>
-            <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#e8eef6]/88">
+            <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#f3ebe3]/88">
               {post.visibility === 'exclusive'
                 ? `Desbloqueo permanente por ${post.priceTokens || 50} tokens${post.listPriceTokens && post.listPriceTokens > (post.priceTokens || 0) ? ` (antes ${post.listPriceTokens})` : ''}.`
                 : post.visibility === 'private'
@@ -9770,9 +9770,9 @@ function PostCard({
           )}
         </div>
       )}
-      {post.body && <p className="mt-2.5 px-4 text-sm leading-relaxed text-[#e8eef6]/74">{post.body}</p>}
+      {post.body && <p className="mt-2.5 px-4 text-sm leading-relaxed text-[#f3ebe3]/74">{post.body}</p>}
       {post.visibility === 'private' && <p className="mt-1.5 px-4 text-[0.72rem] tracking-[0.14em] text-[#C17A4A]/80">PRIVADO</p>}
-      <div className="mt-2 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-3 text-[0.72rem] leading-none text-[#e8eef6]/55 scrollbar-none">
+      <div className="mt-2 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-3 text-[0.72rem] leading-none text-[#f3ebe3]/55 scrollbar-none">
         <button
           type="button"
           onClick={() => react('like')}
@@ -9834,7 +9834,7 @@ function PostCard({
       </div>
       {open && (
         <div className="mt-2 space-y-2 px-4">
-          <p className="text-[0.66rem] tracking-[0.04em] text-[#e8eef6]/38">
+          <p className="text-[0.66rem] tracking-[0.04em] text-[#f3ebe3]/38">
             {own
               ? post.commentRule === 'fans'
                 ? 'Solo tus fans activos pueden comentar. Cada uno ve solo su comentario y tu respuesta.'
@@ -9853,7 +9853,7 @@ function PostCard({
           {own && replyTo && (
             <p className="flex items-center gap-2 text-[0.7rem] text-[#C17A4A]">
               Respondiendo a {replyTo.alias}
-              <button type="button" className="text-[#e8eef6]/45" onClick={() => setReplyTo(null)}>Cancelar</button>
+              <button type="button" className="text-[#f3ebe3]/45" onClick={() => setReplyTo(null)}>Cancelar</button>
             </p>
           )}
           {!own && post.canComment === false && (
@@ -9911,14 +9911,14 @@ function CommentLine({
   const tierRing = badge === 'diamante' || badge === 'platino' || badge === 'oro' ? `sway-comment-${badge}` : '';
   return (
     <div className={`text-sm ${comment.fromAuthor ? 'ml-4 border-l border-[#C17A4A]/35 pl-2.5' : ''} ${tierRing} ${comment.featured ? 'rounded-[0.6rem] border border-[#C17A4A]/35 bg-[#C17A4A]/8 px-2 py-1.5' : ''}`}>
-      <p className="text-[#e8eef6]/62">
-        <span className={comment.fromAuthor ? 'text-[#e0b08a]' : 'text-[#e8eef6]'}>{who}{target}</span>
+      <p className="text-[#f3ebe3]/62">
+        <span className={comment.fromAuthor ? 'text-[#e0b08a]' : 'text-[#f3ebe3]'}>{who}{target}</span>
         {badge && badge !== 'registrado' && <MemberBadgeChip badge={badge} compact className="mx-1.5 align-middle" />}
-        <span className={comment.fromAuthor ? 'text-[#e0b08a]' : 'text-[#e8eef6]'}>{badge && badge !== 'registrado' ? '' : '. '}</span>
+        <span className={comment.fromAuthor ? 'text-[#e0b08a]' : 'text-[#f3ebe3]'}>{badge && badge !== 'registrado' ? '' : '. '}</span>
         {comment.body}
       </p>
       {own && !comment.fromAuthor && (
-        <button type="button" onClick={onReply} className={`mt-0.5 text-[0.68rem] ${selected ? 'text-[#C17A4A]' : 'text-[#e8eef6]/40'}`}>
+        <button type="button" onClick={onReply} className={`mt-0.5 text-[0.68rem] ${selected ? 'text-[#C17A4A]' : 'text-[#f3ebe3]/40'}`}>
           Responder
         </button>
       )}
@@ -9982,7 +9982,7 @@ function ChatMediaBlock({
                     className={`max-h-44 w-full object-cover ${blurred ? 'pointer-events-none scale-105 blur-[16px]' : ''}`}
                   />
                 ) : (
-                  <div className="h-36 bg-[radial-gradient(circle_at_30%_20%,#1e4fcc,transparent_55%),linear-gradient(160deg,#1c1816,#120608)]" />
+                  <div className="h-36 bg-[radial-gradient(circle_at_30%_20%,#C17A4A,transparent_55%),linear-gradient(160deg,#1c1816,#120608)]" />
                 )
               ) : src ? (
                 <img src={src} alt="" className={`max-h-44 w-full object-cover ${blurred ? 'scale-110 blur-[18px]' : ''}`} />
@@ -10036,7 +10036,7 @@ function SafetySheet({
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c0c0c]/62 px-5 backdrop-blur-[3px]">
       <button type="button" aria-label="Cerrar" className="absolute inset-0 cursor-default" onClick={onClose} />
       <div className="relative z-[121] w-full max-w-[22rem] overflow-hidden rounded-[1.2rem] border border-[#b0947a]/28 bg-[#12100e] shadow-[0_18px_40px_rgba(2,8,20,0.55)]">
-        <p className="border-b border-[#b0947a]/12 px-4 py-3 text-center text-[0.72rem] tracking-[0.08em] text-[#e8eef6]/45">
+        <p className="border-b border-[#b0947a]/12 px-4 py-3 text-center text-[0.72rem] tracking-[0.08em] text-[#f3ebe3]/45">
           {title}
         </p>
         {items.map((item, index) => (
@@ -10047,7 +10047,7 @@ function SafetySheet({
             onClick={item.onClick}
             className={`block w-full px-4 py-3.5 text-center font-sway text-[1.05rem] disabled:opacity-50 ${
               index < items.length - 1 ? 'border-b border-[#b0947a]/12' : ''
-            } ${item.tone === 'danger' ? 'text-[#e8a0a0]' : 'text-[#e8eef6]'}`}
+            } ${item.tone === 'danger' ? 'text-[#e8a0a0]' : 'text-[#f3ebe3]'}`}
           >
             {item.label}
           </button>
@@ -10306,7 +10306,7 @@ function Chat({
           type="button"
           onClick={onBack}
           aria-label="Volver"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#e8eef6]/80 hover:bg-white/5 phl:h-8 phl:w-8"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#f3ebe3]/80 hover:bg-white/5 phl:h-8 phl:w-8"
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
@@ -10335,7 +10335,7 @@ function Chat({
           type="button"
           onClick={() => setMenuOpen(true)}
           aria-label={`Opciones de ${alias || 'conversación'}`}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#e8eef6]/70 hover:bg-white/5 phl:h-8 phl:w-8"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#f3ebe3]/70 hover:bg-white/5 phl:h-8 phl:w-8"
         >
           <MoreHorizontal className="h-5 w-5" />
         </button>
@@ -10380,7 +10380,7 @@ function Chat({
                   <p className={`break-words whitespace-pre-wrap ${line.media?.length ? 'mt-2' : ''}`}>{line.body}</p>
                 )}
                 <div className="mt-1 flex items-center justify-end gap-1">
-                  {mineLine && line.mediaAcceptance === 'rejected' && <span className="mr-auto text-[10px] text-[#e8eef6]/55">No aceptada</span>}
+                  {mineLine && line.mediaAcceptance === 'rejected' && <span className="mr-auto text-[10px] text-[#f3ebe3]/55">No aceptada</span>}
                   <span className={`text-[10px] tabular-nums ${mineLine ? 'text-white/50' : 'text-white/38'}`}>{clockTime(line.at)}</span>
                   {mineLine && (
                     <span className="flex items-center" title={line.deliveryLabel || ''}>
@@ -10405,7 +10405,7 @@ function Chat({
         <div ref={endRef} />
       </div>
       {!error && loaded && !canReply && (
-        <div className="border-t border-white/10 px-4 py-3.5 text-center text-[0.8rem] leading-relaxed text-[#e8eef6]/55 md:px-6 phl:py-2 phl:pb-[max(0.5rem,var(--sab))]">
+        <div className="border-t border-white/10 px-4 py-3.5 text-center text-[0.8rem] leading-relaxed text-[#f3ebe3]/55 md:px-6 phl:py-2 phl:pb-[max(0.5rem,var(--sab))]">
           {replyBlocked === 'ghost'
             ? 'Como fantasma solo recibes la respuesta a «Pedir información». Crea tu cuenta para chatear y comprar tokens.'
             : replyBlocked === 'peer_ghost'
@@ -10428,7 +10428,7 @@ function Chat({
                   }}
                   title={reply}
                   className={`h-8 max-w-[16rem] shrink-0 truncate rounded-[0.5rem] border px-3 text-[0.74rem] disabled:opacity-50 phl:h-7 ${
-                    index === 0 && hasInfoReply ? 'border-[#C17A4A]/60 bg-[#C17A4A]/12 text-[#f3d2b6]' : 'border-white/14 bg-black/30 text-[#e8eef6]/72 hover:border-[#C17A4A]/40'
+                    index === 0 && hasInfoReply ? 'border-[#C17A4A]/60 bg-[#C17A4A]/12 text-[#f3d2b6]' : 'border-white/14 bg-black/30 text-[#f3ebe3]/72 hover:border-[#C17A4A]/40'
                   }`}
                 >
                   {index === 0 && hasInfoReply ? `Mi mensaje: ${reply}` : reply}
@@ -10634,7 +10634,7 @@ function BioLine({ bio, onSaved }: { bio: string; onSaved: (person: SwayPerson) 
   if (!editing) {
     return (
       <div>
-        <p className="text-sm leading-relaxed text-[#e8eef6]/70">{bio || 'Una línea sobre ti.'}</p>
+        <p className="text-sm leading-relaxed text-[#f3ebe3]/70">{bio || 'Una línea sobre ti.'}</p>
         <button type="button" className="mt-2 text-[0.78rem] tracking-[0.08em] text-[#C17A4A]" onClick={() => { setValue(bio); setEditing(true); }}>Editar bio</button>
       </div>
     );
@@ -10644,8 +10644,8 @@ function BioLine({ bio, onSaved }: { bio: string; onSaved: (person: SwayPerson) 
       <textarea className="sway-field h-24 py-2" maxLength={180} value={value} onChange={(event) => setValue(event.target.value)} placeholder="Una bio corta" />
       <div className="mt-2 flex items-center gap-3">
         <button type="button" className="sway-clay rounded-xl px-4 py-2 text-sm" onClick={save}>Guardar</button>
-        <button type="button" className="text-sm text-[#e8eef6]/50" onClick={() => setEditing(false)}>Cancelar</button>
-        <span className="ml-auto text-[11px] text-[#e8eef6]/35">{value.length}/180</span>
+        <button type="button" className="text-sm text-[#f3ebe3]/50" onClick={() => setEditing(false)}>Cancelar</button>
+        <span className="ml-auto text-[11px] text-[#f3ebe3]/35">{value.length}/180</span>
       </div>
       {note && <p className="mt-2 text-sm text-[#e0b08a]">{note}</p>}
     </div>
@@ -10707,17 +10707,17 @@ function VisibilityPick({
                 on ? 'border-[#C17A4A] bg-[#C17A4A]/14 shadow-[0_0_0_1px_rgba(193,122,74,0.25)]' : 'border-[#b0947a]/18 bg-[#16120f] hover:border-[#C17A4A]/40'
               }`}
             >
-              <p className={`inline-flex items-center gap-1.5 text-[0.9rem] font-medium ${on ? 'text-[#f6e6d8]' : 'text-[#e8eef6]/85'}`}>
-                <span className={on ? 'text-[#C17A4A]' : 'text-[#e8eef6]/40'}>{option.icon}</span>
+              <p className={`inline-flex items-center gap-1.5 text-[0.9rem] font-medium ${on ? 'text-[#f6e6d8]' : 'text-[#f3ebe3]/85'}`}>
+                <span className={on ? 'text-[#C17A4A]' : 'text-[#f3ebe3]/40'}>{option.icon}</span>
                 {option.title}
               </p>
-              <p className="mt-1 text-[0.68rem] leading-snug text-[#e8eef6]/50">{option.hint}</p>
+              <p className="mt-1 text-[0.68rem] leading-snug text-[#f3ebe3]/50">{option.hint}</p>
             </button>
           );
         })}
       </div>
       {post && (
-        <p className="mt-2.5 flex items-start gap-1.5 text-[0.7rem] leading-snug text-[#e8eef6]/55">
+        <p className="mt-2.5 flex items-start gap-1.5 text-[0.7rem] leading-snug text-[#f3ebe3]/55">
           <MessageCircle className="mt-[1px] h-3.5 w-3.5 shrink-0 text-[#C17A4A]" strokeWidth={1.6} />
           {commentRule}
         </p>
@@ -10726,7 +10726,7 @@ function VisibilityPick({
         <div className="mt-3 rounded-[0.7rem] border border-[#C17A4A]/35 bg-[#16120f] px-3.5 py-3">
           <div className="flex items-center justify-between gap-2">
             <label className="block text-xs font-medium text-[#e0b08a]">Tu precio</label>
-            <span className="text-[0.7rem] text-[#e8eef6]/55">Entre 20 y 500 tokens</span>
+            <span className="text-[0.7rem] text-[#f3ebe3]/55">Entre 20 y 500 tokens</span>
           </div>
           <div className="mt-2 flex items-center gap-2.5">
             <input
@@ -10741,9 +10741,9 @@ function VisibilityPick({
               }}
               placeholder="Ej. 35"
               aria-label="Precio personalizado en tokens"
-              className="h-10 w-32 rounded-xl border border-[#C17A4A]/55 bg-[#100e0c] px-3 text-center text-base font-medium text-[#e8eef6] outline-none focus:border-[#C17A4A]"
+              className="h-10 w-32 rounded-xl border border-[#C17A4A]/55 bg-[#100e0c] px-3 text-center text-base font-medium text-[#f3ebe3] outline-none focus:border-[#C17A4A]"
             />
-            <span className="text-xs text-[#e8eef6]/68">tokens · desbloqueo permanente</span>
+            <span className="text-xs text-[#f3ebe3]/68">tokens · desbloqueo permanente</span>
           </div>
           {priceTokens < 20 && (
             <p className="mt-1.5 text-xs text-[#e8a0a0]">El precio mínimo es 20 tokens.</p>
@@ -10857,8 +10857,8 @@ function EventCard({
         <button type="button" onClick={onOpenHost} className="flex min-w-0 items-center gap-3 text-left" disabled={example}>
           <Face person={{ alias: event.host, photo: event.hostPhoto || '' }} size="h-9 w-9" />
           <span className="min-w-0">
-            <span className="block truncate text-[0.9rem] text-[#e8eef6]">{event.host}</span>
-            <span className="mt-0.5 block text-[0.68rem] tracking-[0.04em] text-[#e8eef6]/40">{event.city}</span>
+            <span className="block truncate text-[0.9rem] text-[#f3ebe3]">{event.host}</span>
+            <span className="mt-0.5 block text-[0.68rem] tracking-[0.04em] text-[#f3ebe3]/40">{event.city}</span>
           </span>
         </button>
         <div className="flex shrink-0 items-center gap-2">
@@ -10874,7 +10874,7 @@ function EventCard({
           {event.visibility === 'private' ? (
             <span className="text-[0.58rem] tracking-[0.14em] text-[#C17A4A]/75">PRIVADO</span>
           ) : (
-            <span className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/35">PÚBLICO</span>
+            <span className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/35">PÚBLICO</span>
           )}
         </div>
       </div>
@@ -10913,17 +10913,17 @@ function EventCard({
       <div className="px-4 pb-5 pt-4">
         <div className="flex items-end gap-3">
           <div className="min-w-0 flex-1">
-            <p className="font-sway text-[2rem] leading-[1.05] text-[#e8eef6]">{event.title}</p>
+            <p className="font-sway text-[2rem] leading-[1.05] text-[#f3ebe3]">{event.title}</p>
             {event.description ? (
-              <p className="mt-2 text-[0.86rem] leading-relaxed text-[#e8eef6]/58">{event.description}</p>
+              <p className="mt-2 text-[0.86rem] leading-relaxed text-[#f3ebe3]/58">{event.description}</p>
             ) : null}
           </div>
         </div>
 
         <div className="mt-4 rounded-[1rem] border border-[#C17A4A]/28 bg-[#C17A4A]/08 px-3.5 py-3">
           <p className="text-[0.58rem] tracking-[0.18em] text-[#C17A4A]/80">FECHA Y HORA</p>
-          <p className="mt-1 font-sway text-[1.45rem] leading-none text-[#e8eef6]">{event.day}</p>
-          <p className="mt-2 text-[0.72rem] text-[#e8eef6]/45">Quién puede llegar · {event.audience}</p>
+          <p className="mt-1 font-sway text-[1.45rem] leading-none text-[#f3ebe3]">{event.day}</p>
+          <p className="mt-2 text-[0.72rem] text-[#f3ebe3]/45">Quién puede llegar · {event.audience}</p>
         </div>
 
         {locked && !example && (
@@ -10938,21 +10938,21 @@ function EventCard({
               <button type="button" disabled className="sway-clay h-11 rounded-2xl px-5 text-sm">
                 Me interesa
               </button>
-              <span className="text-[0.68rem] tracking-[0.04em] text-[#e8eef6]/35">
+              <span className="text-[0.68rem] tracking-[0.04em] text-[#f3ebe3]/35">
                 {event.asks} {event.asks === 1 ? 'interesado' : 'interesados'}
               </span>
             </div>
           </div>
         ) : event.mine ? (
           <div className="mt-4 space-y-3">
-            <p className="text-sm text-[#e8eef6]/62">
+            <p className="text-sm text-[#f3ebe3]/62">
               {event.asks === 0
                 ? 'Todavía nadie pidió información.'
                 : `${event.asks} ${event.asks === 1 ? 'interesado' : 'interesados'}`}
               {event.closed ? ' · Cerrado' : event.full ? ' · Lleno' : ' · Abierto'}
             </p>
             {event.whatsapp ? (
-              <p className="text-[0.72rem] text-[#e8eef6]/40">WhatsApp en la tarjeta: +{event.whatsapp}</p>
+              <p className="text-[0.72rem] text-[#f3ebe3]/40">WhatsApp en la tarjeta: +{event.whatsapp}</p>
             ) : null}
             {(event.interested || []).length > 0 && (
               <div className="rounded-[0.95rem] border border-[#b0947a]/22 bg-[#0c1830]/55 px-3 py-2.5">
@@ -10966,7 +10966,7 @@ function EventCard({
                       className="flex w-full items-center gap-2.5 text-left"
                     >
                       <Face person={person} size="h-8 w-8" />
-                      <span className="truncate text-sm text-[#e8eef6]/78">{person.alias}</span>
+                      <span className="truncate text-sm text-[#f3ebe3]/78">{person.alias}</span>
                     </button>
                   ))}
                 </div>
@@ -11008,7 +11008,7 @@ function EventCard({
                 </button>
               )}
               {event.asks > 0 && (
-                <span className="text-[0.68rem] tracking-[0.04em] text-[#e8eef6]/35">
+                <span className="text-[0.68rem] tracking-[0.04em] text-[#f3ebe3]/35">
                   {event.asks} {event.asks === 1 ? 'interesado' : 'interesados'}
                 </span>
               )}
@@ -11119,20 +11119,20 @@ function MediaSlots({
     <section className="rounded-[1.15rem] border border-[#b0947a]/20 bg-[#0c0c0c]/55 p-3.5">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-[0.68rem] tracking-[0.18em] text-[#e8eef6]/55">
+          <p className="text-[0.68rem] tracking-[0.18em] text-[#f3ebe3]/55">
             {optional ? 'MEDIO (OPCIONAL)' : 'MEDIO'}
           </p>
-          <p className="mt-1.5 text-[0.68rem] leading-snug text-[#e8eef6]/48">
+          <p className="mt-1.5 text-[0.68rem] leading-snug text-[#f3ebe3]/48">
             Máx. {maxPhotos} fotos o 1 vídeo ≤{maxVideoSeconds} s. Sin mezclar.
           </p>
         </div>
-        <span className="shrink-0 text-[0.7rem] tabular-nums text-[#e8eef6]/40">{mediaHint}</span>
+        <span className="shrink-0 text-[0.7rem] tabular-nums text-[#f3ebe3]/40">{mediaHint}</span>
       </div>
       <div className="mt-3 space-y-3">
         {media.length === 1 && media[0].kind === 'image' && (
           <div className="relative">
             <img src={media[0].url} alt="" className="max-h-56 w-full rounded-[1rem] object-cover" />
-            <button type="button" onClick={() => { setMedia([]); setNote(''); }} className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#e8eef6]" aria-label="Quitar">
+            <button type="button" onClick={() => { setMedia([]); setNote(''); }} className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#f3ebe3]" aria-label="Quitar">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -11140,7 +11140,7 @@ function MediaSlots({
         {media.length === 1 && media[0].kind === 'video' && (
           <div className="relative">
             <video src={media[0].url} controls playsInline className="max-h-56 w-full rounded-[1rem] bg-black" />
-            <button type="button" onClick={() => { setMedia([]); setNote(''); }} className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#e8eef6]" aria-label="Quitar">
+            <button type="button" onClick={() => { setMedia([]); setNote(''); }} className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#f3ebe3]" aria-label="Quitar">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -11153,7 +11153,7 @@ function MediaSlots({
                 <button
                   type="button"
                   onClick={() => setMedia((prev) => prev.filter((_, i) => i !== index))}
-                  className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#e8eef6]"
+                  className="absolute right-2 top-2 rounded-full bg-black/55 p-1.5 text-[#f3ebe3]"
                   aria-label="Quitar foto"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -11238,7 +11238,7 @@ function EventEditSheet({
         <div className="mb-4 flex items-center justify-between">
           <div>
             <p className="text-[0.68rem] tracking-[0.14em] text-[#C17A4A]/75">MIS EVENTOS</p>
-            <p className="mt-1 font-sway text-[1.45rem] leading-none text-[#e8eef6]">Editar evento</p>
+            <p className="mt-1 font-sway text-[1.45rem] leading-none text-[#f3ebe3]">Editar evento</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/35 p-2">
             <X className="h-4 w-4" />
@@ -11246,32 +11246,32 @@ function EventEditSheet({
         </div>
         <div className="space-y-3">
           <label className="block">
-            <span className="text-[0.68rem] tracking-[0.1em] text-[#e8eef6]/45">Nombre</span>
+            <span className="text-[0.68rem] tracking-[0.1em] text-[#f3ebe3]/45">Nombre</span>
             <input
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              className="mt-1.5 h-11 w-full rounded-2xl border border-[#b0947a]/25 bg-[#14080a]/70 px-3.5 text-sm text-[#e8eef6] outline-none"
+              className="mt-1.5 h-11 w-full rounded-2xl border border-[#b0947a]/25 bg-[#16120f]/70 px-3.5 text-sm text-[#f3ebe3] outline-none"
             />
           </label>
           <label className="block">
-            <span className="text-[0.68rem] tracking-[0.1em] text-[#e8eef6]/45">Fecha y hora</span>
+            <span className="text-[0.68rem] tracking-[0.1em] text-[#f3ebe3]/45">Fecha y hora</span>
             <input
               value={day}
               onChange={(event) => setDay(event.target.value)}
-              className="mt-1.5 h-11 w-full rounded-2xl border border-[#b0947a]/25 bg-[#14080a]/70 px-3.5 text-sm text-[#e8eef6] outline-none"
+              className="mt-1.5 h-11 w-full rounded-2xl border border-[#b0947a]/25 bg-[#16120f]/70 px-3.5 text-sm text-[#f3ebe3] outline-none"
             />
           </label>
           <label className="block">
-            <span className="text-[0.68rem] tracking-[0.1em] text-[#e8eef6]/45">Descripción</span>
+            <span className="text-[0.68rem] tracking-[0.1em] text-[#f3ebe3]/45">Descripción</span>
             <textarea
               value={description}
               onChange={(event) => setDescription(event.target.value.slice(0, 280))}
               rows={3}
-              className="mt-1.5 w-full resize-none rounded-2xl border border-[#b0947a]/25 bg-[#14080a]/70 px-3.5 py-2.5 text-sm text-[#e8eef6] outline-none"
+              className="mt-1.5 w-full resize-none rounded-2xl border border-[#b0947a]/25 bg-[#16120f]/70 px-3.5 py-2.5 text-sm text-[#f3ebe3] outline-none"
             />
           </label>
           <div>
-            <p className="text-[0.68rem] tracking-[0.1em] text-[#e8eef6]/45">Público</p>
+            <p className="text-[0.68rem] tracking-[0.1em] text-[#f3ebe3]/45">Público</p>
             <div className="mt-2 flex gap-2">
               {(['Parejas', 'Mujeres', 'Todos'] as const).map((item) => (
                 <button
@@ -11359,8 +11359,8 @@ function EventCompose({ mode, onClose, onCreated }: { mode: Mode; onClose: () =>
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-[0.62rem] tracking-[0.22em] text-[#C17A4A]/85">NUEVO EVENTO</p>
-            <h2 className="mt-1 font-sway text-[2.55rem] leading-none text-[#e8eef6]">Abrir casa</h2>
-            <p className="mt-2 max-w-[16rem] text-[0.72rem] leading-snug text-[#e8eef6]/45">
+            <h2 className="mt-1 font-sway text-[2.55rem] leading-none text-[#f3ebe3]">Abrir casa</h2>
+            <p className="mt-2 max-w-[16rem] text-[0.72rem] leading-snug text-[#f3ebe3]/45">
               Formulario propio de Eventos. Distinto a publicar un post.
             </p>
           </div>
@@ -11392,8 +11392,8 @@ function EventCompose({ mode, onClose, onCreated }: { mode: Mode; onClose: () =>
 
           <section className="rounded-[1.15rem] border border-[#b0947a]/18 bg-black/20 p-3.5">
             <div className="flex items-center justify-between gap-3">
-              <p className="text-[0.62rem] tracking-[0.18em] text-[#e8eef6]/55">3 · DESCRIPCIÓN CORTA</p>
-              <span className="tabular-nums text-[0.68rem] text-[#e8eef6]/35">{description.length}/{DESC_MAX}</span>
+              <p className="text-[0.62rem] tracking-[0.18em] text-[#f3ebe3]/55">3 · DESCRIPCIÓN CORTA</p>
+              <span className="tabular-nums text-[0.68rem] text-[#f3ebe3]/35">{description.length}/{DESC_MAX}</span>
             </div>
             <textarea
               className="sway-field mt-2 h-20 py-2"
@@ -11424,13 +11424,13 @@ function EventCompose({ mode, onClose, onCreated }: { mode: Mode; onClose: () =>
               inputMode="numeric"
               autoComplete="tel"
             />
-            <p className="mt-1.5 text-[0.72rem] leading-snug text-[#e8eef6]/42">
+            <p className="mt-1.5 text-[0.72rem] leading-snug text-[#f3ebe3]/42">
               No es obligatorio. El contacto principal es «Me interesa» en la app.
             </p>
           </div>
 
           <div className="rounded-[1.05rem] border border-[#b0947a]/16 bg-[#1c1816]/35 px-3.5 py-3">
-            <p className="text-[0.78rem] leading-relaxed text-[#e8eef6]/62">
+            <p className="text-[0.78rem] leading-relaxed text-[#f3ebe3]/62">
               La dirección no se publica. Quien diga «Me interesa» te pide información; tú decides a quién responder.
             </p>
           </div>
@@ -11507,9 +11507,9 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
         <div className="flex items-center justify-between">
           <div>
             <h2 className="font-sway text-[1.9rem] leading-none text-[#f3ebe3] phl:text-[1.5rem]">Nuevo post</h2>
-            <p className="mt-1.5 text-[0.74rem] text-[#e8eef6]/50 phl:mt-1">Tú decides quién lo ve y quién comenta.</p>
+            <p className="mt-1.5 text-[0.74rem] text-[#f3ebe3]/50 phl:mt-1">Tú decides quién lo ve y quién comenta.</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-[0.6rem] border border-[#b0947a]/25 p-2 text-[#e8eef6]/70"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-[0.6rem] border border-[#b0947a]/25 p-2 text-[#f3ebe3]/70"><X className="h-4 w-4" /></button>
         </div>
         <div className="mt-4 space-y-4 phl:mt-3 phl:space-y-3">
           <div>
@@ -11520,7 +11520,7 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
               value={body}
               onChange={(event) => setBody(event.target.value.slice(0, POST_BODY_MAX))}
             />
-            <p className="mt-1 text-right tabular-nums text-[0.68rem] text-[#e8eef6]/40">{body.length}/{POST_BODY_MAX}</p>
+            <p className="mt-1 text-right tabular-nums text-[0.68rem] text-[#f3ebe3]/40">{body.length}/{POST_BODY_MAX}</p>
           </div>
           <VisibilityPick
             value={visibility}
@@ -11642,7 +11642,7 @@ function AdaptiveFlow({ type, onDone }: { type: ProfilePick; onDone: (profile: S
   if (phase === 'done') {
     return (
       <div className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col items-center justify-center overflow-hidden px-8" style={{ background: quizBackdrop }}>
-        <p className="text-center font-sway text-[2rem] leading-snug text-[#e8eef6]">Tu perfil está listo</p>
+        <p className="text-center font-sway text-[2rem] leading-snug text-[#f3ebe3]">Tu perfil está listo</p>
       </div>
     );
   }
@@ -11666,7 +11666,7 @@ function AdaptiveFlow({ type, onDone }: { type: ProfilePick; onDone: (profile: S
         key={`${current?.key || step}`}
         className={`relative mt-[9%] flex flex-1 flex-col items-center ${phase === 'leaving' ? 'opacity-0 -translate-y-1.5' : 'opacity-100 translate-y-0'} transition-all duration-[340ms] ease-out`}
       >
-        <h1 className="max-w-[22rem] text-center font-sway text-[clamp(1.6rem,6.5vw,1.95rem)] font-medium leading-[1.28] text-[#e8eef6]" style={{ textShadow: '0 0 18px rgba(232,238,246,0.18)' }}>
+        <h1 className="max-w-[22rem] text-center font-sway text-[clamp(1.6rem,6.5vw,1.95rem)] font-medium leading-[1.28] text-[#f3ebe3]" style={{ textShadow: '0 0 18px rgba(232,238,246,0.18)' }}>
           {current?.prompt}
         </h1>
         {current?.max === 2 && <p className="mt-3 text-[0.86rem] tracking-[0.06em] text-[#c4a48a]/80">Hasta dos</p>}
@@ -11932,7 +11932,7 @@ function SettingsScreen({
   };
 
   const fieldClass =
-    'sway-field h-11 w-full rounded-[0.45rem] px-3.5 text-left font-sway text-[1rem] outline-none placeholder:text-[#e8eef6]/35';
+    'sway-field h-11 w-full rounded-[0.45rem] px-3.5 text-left font-sway text-[1rem] outline-none placeholder:text-[#f3ebe3]/35';
 
   const Row = ({ label, value, onClick }: { label: string; value?: string; onClick: () => void }) => (
     <button
@@ -11941,8 +11941,8 @@ function SettingsScreen({
       className="flex w-full items-center justify-between gap-3 border-b border-[#b0947a]/12 px-1 py-2.5 text-left last:border-0"
     >
       <span className="min-w-0">
-        <span className="block font-sway text-[1.05rem] text-[#e8eef6]">{label}</span>
-        {value ? <span className="mt-0.5 block truncate text-[0.74rem] text-[#e8eef6]/45">{value}</span> : null}
+        <span className="block font-sway text-[1.05rem] text-[#f3ebe3]">{label}</span>
+        {value ? <span className="mt-0.5 block truncate text-[0.74rem] text-[#f3ebe3]/45">{value}</span> : null}
       </span>
       <ChevronRight className="h-4 w-4 shrink-0 text-[#b0947a]/55" />
     </button>
@@ -11968,19 +11968,19 @@ function SettingsScreen({
       >
         <ChevronLeft className="h-4 w-4" />
       </button>
-      <h3 className="font-sway text-[1.45rem] text-[#e8eef6]">{title}</h3>
+      <h3 className="font-sway text-[1.45rem] text-[#f3ebe3]">{title}</h3>
     </div>
   );
 
   return (
-    <div className="sway-panel-sheet fixed inset-0 z-50 mx-auto flex max-w-md flex-col sway-notices-backdrop text-[#e8eef6]">
+    <div className="sway-panel-sheet fixed inset-0 z-50 mx-auto flex max-w-md flex-col sway-notices-backdrop text-[#f3ebe3]">
       <div className="flex items-center justify-between px-5 pt-5 md:px-7 md:pt-7 phl:pt-3">
         <div>
-          <h2 className="font-sway text-[2.2rem] leading-none tracking-[0.02em] text-[#e8eef6] phl:text-[1.7rem]">
+          <h2 className="font-sway text-[2.2rem] leading-none tracking-[0.02em] text-[#f3ebe3] phl:text-[1.7rem]">
             {panel === 'home' ? 'Configuración' : panel === 'want' ? 'Preferencias' : 'Cuenta'}
           </h2>
           {panel === 'home' && (
-            <p className="mt-1.5 text-sm text-[#e8eef6]/48 phl:hidden">Gestiona tu cuenta y preferencias.</p>
+            <p className="mt-1.5 text-sm text-[#f3ebe3]/48 phl:hidden">Gestiona tu cuenta y preferencias.</p>
           )}
         </div>
         <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/28 p-2">
@@ -12056,7 +12056,7 @@ function SettingsScreen({
           <div className="space-y-3">
             <Back title="Cambiar nick" />
             <input className={fieldClass} value={nick} onChange={(event) => setNick(event.target.value)} maxLength={18} aria-label="Nuevo nick" />
-            <p className="text-[0.72rem] text-[#e8eef6]/45">3–18 caracteres, empieza con letra, sin espacios.</p>
+            <p className="text-[0.72rem] text-[#f3ebe3]/45">3–18 caracteres, empieza con letra, sin espacios.</p>
             {note && <p className="text-[0.82rem] text-[#e0b08a]">{note}</p>}
             <button type="button" disabled={busy} onClick={() => void saveNick()} className="sway-select sway-select-on flex h-11 w-full items-center justify-center disabled:opacity-50">
               {busy ? 'Guardando…' : 'Guardar nick'}
@@ -12119,7 +12119,7 @@ function SettingsScreen({
                   }}
                   className="block w-full border-b border-[#b0947a]/10 px-3.5 py-2.5 text-left last:border-0"
                 >
-                  <span className="block font-sway text-[1rem] text-[#e8eef6]">{formatPlace(item)}</span>
+                  <span className="block font-sway text-[1rem] text-[#f3ebe3]">{formatPlace(item)}</span>
                 </button>
               ))}
             </div>
@@ -12160,7 +12160,7 @@ function SettingsScreen({
             <button type="button" className="text-[0.78rem] text-[#C17A4A]" onClick={() => setShowPass((on) => !on)}>
               {showPass ? 'Ocultar' : 'Mostrar'}
             </button>
-            <p className="text-[0.72rem] text-[#e8eef6]/45">Mínimo 8 caracteres, una mayúscula y un número.</p>
+            <p className="text-[0.72rem] text-[#f3ebe3]/45">Mínimo 8 caracteres, una mayúscula y un número.</p>
             {note && <p className="text-[0.82rem] text-[#e0b08a]">{note}</p>}
             <button type="button" disabled={busy} onClick={() => void savePassword()} className="sway-select sway-select-on flex h-11 w-full items-center justify-center disabled:opacity-50">
               {busy ? 'Guardando…' : 'Guardar contraseña'}
@@ -12182,9 +12182,9 @@ function SettingsScreen({
               className={`sway-select flex h-12 w-full items-center justify-between rounded-[0.85rem] px-4 ${notifyOn ? 'sway-select-on' : 'border-[#b0947a]/18'}`}
             >
               <span className="font-sway text-[1.05rem]">{notifyOn ? 'Activadas' : 'Desactivadas'}</span>
-              <span className="text-[0.78rem] text-[#e8eef6]/55">{notifyOn ? 'Toca para desactivar' : 'Toca para activar'}</span>
+              <span className="text-[0.78rem] text-[#f3ebe3]/55">{notifyOn ? 'Toca para desactivar' : 'Toca para activar'}</span>
             </button>
-            <p className="text-[0.78rem] leading-relaxed text-[#e8eef6]/48">
+            <p className="text-[0.78rem] leading-relaxed text-[#f3ebe3]/48">
               Controla si quieres recibir avisos de la sala en este dispositivo.
             </p>
             {note && <p className="text-[0.82rem] text-[#e0b08a]">{note}</p>}
@@ -12194,7 +12194,7 @@ function SettingsScreen({
         {panel === 'want' && (
           <div className="space-y-3">
             <Back title="Qué quiero ver" />
-            <p className="text-[0.82rem] leading-relaxed text-[#e8eef6]/55">
+            <p className="text-[0.82rem] leading-relaxed text-[#f3ebe3]/55">
               Elige qué perfiles aparecen en tu Inicio: posts de Para ti, Siguiendo y Top, y el carrusel de Destacadas y Activas.
             </p>
             <WantTypesPicker value={wantTypes} onChange={setWantTypes} />
@@ -12213,7 +12213,7 @@ function SettingsScreen({
         {panel === 'privacy' && (
           <div className="space-y-3">
             <Back title="Privacidad" />
-            <p className="text-[0.82rem] leading-relaxed text-[#e8eef6]/55">Elige quién puede verte en Explorar.</p>
+            <p className="text-[0.82rem] leading-relaxed text-[#f3ebe3]/55">Elige quién puede verte en Explorar.</p>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -12249,14 +12249,14 @@ function SettingsScreen({
           return (
             <div className="space-y-3">
               <Back title={doc.title} />
-              <div className="sway-card space-y-3.5 rounded-[1.05rem] px-4 py-4 text-[0.86rem] leading-relaxed text-[#e8eef6]/78">
+              <div className="sway-card space-y-3.5 rounded-[1.05rem] px-4 py-4 text-[0.86rem] leading-relaxed text-[#f3ebe3]/78">
                 {doc.sections.map((section) => (
                   <div key={section.heading}>
                     <p className="font-medium text-[#f0d2bc]">{section.heading}</p>
-                    <p className="mt-1 text-[#e8eef6]/74">{section.body}</p>
+                    <p className="mt-1 text-[#f3ebe3]/74">{section.body}</p>
                   </div>
                 ))}
-                <p className="border-t border-[#b0947a]/16 pt-2.5 text-[0.72rem] text-[#e8eef6]/45">
+                <p className="border-t border-[#b0947a]/16 pt-2.5 text-[0.72rem] text-[#f3ebe3]/45">
                   {doc.updatedNote}
                 </p>
               </div>
@@ -12268,8 +12268,8 @@ function SettingsScreen({
       {logoutAsk && (
         <div className="absolute inset-0 z-10 flex items-end bg-[#0c0c0c]/55 px-5 pb-10 backdrop-blur-[2px]">
           <div className="sway-card w-full rounded-[1.15rem] px-5 py-5">
-            <p className="font-sway text-[1.55rem] text-[#e8eef6]">¿Cerrar sesión?</p>
-            <p className="mt-2 text-sm text-[#e8eef6]/55">Tendrás que entrar de nuevo con tu correo y contraseña.</p>
+            <p className="font-sway text-[1.55rem] text-[#f3ebe3]">¿Cerrar sesión?</p>
+            <p className="mt-2 text-sm text-[#f3ebe3]/55">Tendrás que entrar de nuevo con tu correo y contraseña.</p>
             <div className="mt-4 flex gap-2">
               <button type="button" onClick={onLogout} className="h-11 flex-1 rounded-xl border border-[#e8a0a0]/45 bg-[#2a1218]/55 text-[#e8a0a0]">
                 Cerrar sesión
@@ -12343,7 +12343,7 @@ function SecuritySettingsPanel({
           <ChevronLeft className="h-3.5 w-3.5" />
           Volver
         </button>
-        <p className="font-sway text-[1.25rem] text-[#e8eef6]">
+        <p className="font-sway text-[1.25rem] text-[#f3ebe3]">
           {mode === 'blocked' ? 'Usuarios bloqueados' : 'Actividad de seguridad'}
         </p>
       </div>
@@ -12351,9 +12351,9 @@ function SecuritySettingsPanel({
 
       {mode === 'blocked' ? (
         <div className="space-y-2">
-          {blocked === null && <p className="py-4 text-center text-sm text-[#e8eef6]/50">Cargando…</p>}
+          {blocked === null && <p className="py-4 text-center text-sm text-[#f3ebe3]/50">Cargando…</p>}
           {blocked && blocked.length === 0 && (
-            <div className="sway-card rounded-[1rem] px-4 py-5 text-center text-sm text-[#e8eef6]/60">
+            <div className="sway-card rounded-[1rem] px-4 py-5 text-center text-sm text-[#f3ebe3]/60">
               No tienes usuarios bloqueados.
             </div>
           )}
@@ -12365,13 +12365,13 @@ function SecuritySettingsPanel({
               >
                 <div className="flex min-w-0 items-center gap-2.5">
                   <Face person={{ alias: item.alias, photo: item.photo }} size="h-9 w-9" />
-                  <p className="truncate font-sway text-[1rem] text-[#e8eef6]">{item.alias}</p>
+                  <p className="truncate font-sway text-[1rem] text-[#f3ebe3]">{item.alias}</p>
                 </div>
                 <button
                   type="button"
                   disabled={busyId === item.id}
                   onClick={() => void unblock(item.id)}
-                  className="shrink-0 rounded-lg border border-[#C17A4A]/45 bg-[#241c18]/75 px-3 py-1.5 text-xs text-[#e8eef6] disabled:opacity-45"
+                  className="shrink-0 rounded-lg border border-[#C17A4A]/45 bg-[#241c18]/75 px-3 py-1.5 text-xs text-[#f3ebe3] disabled:opacity-45"
                 >
                   {busyId === item.id ? '…' : 'Desbloquear'}
                 </button>
@@ -12380,9 +12380,9 @@ function SecuritySettingsPanel({
         </div>
       ) : (
         <div className="space-y-2">
-          {activity === null && <p className="py-4 text-center text-sm text-[#e8eef6]/50">Cargando…</p>}
+          {activity === null && <p className="py-4 text-center text-sm text-[#f3ebe3]/50">Cargando…</p>}
           {activity && activity.length === 0 && (
-            <div className="sway-card rounded-[1rem] px-4 py-5 text-center text-sm text-[#e8eef6]/60">
+            <div className="sway-card rounded-[1rem] px-4 py-5 text-center text-sm text-[#f3ebe3]/60">
               Aún no hay eventos recientes registrados.
             </div>
           )}
@@ -12392,8 +12392,8 @@ function SecuritySettingsPanel({
                 key={item.id}
                 className="sway-card flex items-center justify-between gap-3 rounded-[0.95rem] px-3.5 py-2.5"
               >
-                <p className="text-xs text-[#e8eef6]/85">{item.label}</p>
-                <span className="shrink-0 text-[0.68rem] text-[#e8eef6]/45">
+                <p className="text-xs text-[#f3ebe3]/85">{item.label}</p>
+                <span className="shrink-0 text-[0.68rem] text-[#f3ebe3]/45">
                   {new Date(item.createdAt).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                 </span>
               </div>

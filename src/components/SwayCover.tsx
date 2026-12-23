@@ -12,7 +12,7 @@ interface SwayCoverProps {
 export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate, onGuest }) => {
   return (
     <div className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-hidden bg-[#0c0c0c]">
-      <div className="relative w-full shrink-0 phl:hidden" style={{ aspectRatio: '576 / 520' }}>
+      <div className="relative w-full shrink-0 overflow-hidden phl:hidden" style={{ aspectRatio: '576 / 520' }}>
         <img
           src="/sway-cover-art.jpg"
           alt=""
@@ -20,21 +20,21 @@ export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate, onGuest
           height={520}
           decoding="async"
           fetchPriority="high"
-          className="block h-full w-full object-cover object-[center_22%]"
+          className="absolute inset-0 h-full w-full object-cover object-[center_22%]"
           style={{
-            filter: 'brightness(0.78) contrast(1.06) saturate(0.52) sepia(0.18)',
+            filter: 'brightness(0.9) contrast(1.05) saturate(0.58) sepia(0.14)',
           }}
           draggable={false}
         />
         <div
           className="pointer-events-none absolute inset-0"
           style={{
-            background: 'rgba(28, 18, 12, 0.28)',
+            background: 'rgba(28, 18, 12, 0.16)',
             mixBlendMode: 'multiply',
           }}
           aria-hidden
         />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[28%] bg-gradient-to-b from-transparent via-[#0c0c0c]/45 to-[#0c0c0c]" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[34%] bg-gradient-to-b from-transparent via-[#0c0c0c]/40 to-[#0c0c0c]" />
       </div>
 
       <div className="relative z-10 -mt-[5%] flex min-h-0 flex-1 flex-col items-center px-[10.8%] pb-[max(1.4rem,env(safe-area-inset-bottom))] phl:mt-0 phl:pb-[max(0.85rem,env(safe-area-inset-bottom))] phl:pt-5">
@@ -68,7 +68,7 @@ export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate, onGuest
             Explorar sin cuenta
           </button>
         )}
-        <p className="mt-3 max-w-[18rem] text-center text-[0.68rem] leading-snug text-[#f3ebe3]/48">
+        <p className="mt-3 max-w-[18rem] text-center text-[0.7rem] leading-snug text-[#f3ebe3]/62">
           Crea tu cuenta para comprar tokens y activar 6 meses de Usuario Platino con descuento.
         </p>
 
@@ -95,11 +95,11 @@ export function SwayMural({ className = 'h-[68%] w-full' }: { className?: string
     >
       <rect width="390" height="640" fill="#0c0c0c" />
       <g opacity="0.55">
-        <path d="M28 150 C70 40, 150 70, 168 168 C186 266, 120 250, 96 188 C72 126, 70 210, 28 150 Z" fill="#1e4fcc" />
-        <path d="M118 168 C150 120, 196 150, 188 214 C180 278, 112 250, 118 168 Z" fill="#1c3a52" />
+        <path d="M28 150 C70 40, 150 70, 168 168 C186 266, 120 250, 96 188 C72 126, 70 210, 28 150 Z" fill="#C17A4A" />
+        <path d="M118 168 C150 120, 196 150, 188 214 C180 278, 112 250, 118 168 Z" fill="#3a2a22" />
         <path d="M210 90 C270 20, 360 80, 348 190 C336 300, 250 250, 230 170 C210 90, 190 130, 210 90 Z" fill="#a34b32" />
         <path d="M248 176 C290 130, 350 170, 336 230 C322 290, 250 270, 248 176 Z" fill="#c9843a" opacity="0.85" />
-        <path d="M40 420 L120 360 L150 470 L60 520 Z" fill="#14283a" />
+        <path d="M40 420 L120 360 L150 470 L60 520 Z" fill="#2a221c" />
         <path d="M230 430 L320 390 L340 500 L240 530 Z" fill="#6e3424" />
       </g>
       <g stroke="#f2efe6" strokeWidth="1.15" fill="none" opacity="0.8">

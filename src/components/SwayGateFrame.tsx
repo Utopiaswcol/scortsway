@@ -17,8 +17,8 @@ export function SwayGateFrame({ children }: { children: React.ReactNode }) {
           src="/sway-cover-art.jpg"
           alt=""
           aria-hidden
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[center_22%] opacity-60"
-          style={{ filter: 'brightness(0.62) contrast(1.06) saturate(0.48) sepia(0.2)' }}
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[center_22%] opacity-72"
+          style={{ filter: 'brightness(0.74) contrast(1.05) saturate(0.54) sepia(0.16)' }}
           draggable={false}
         />
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,rgba(12,12,12,0.25)_0%,rgba(12,12,12,0.55)_55%,#0c0c0c_100%)]" />
@@ -34,7 +34,7 @@ export function SwayGateFrame({ children }: { children: React.ReactNode }) {
             Modelos y creadoras,
             <span className="block text-[#e0a77c]">con la discreción que mereces.</span>
           </h2>
-          <ul className="mt-9 space-y-4 text-[0.95rem] text-[#e8eef6]/72 phl:hidden">
+          <ul className="mt-9 space-y-4 text-[0.95rem] text-[#f3ebe3]/72 phl:hidden">
             <li className="flex items-center gap-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#C17A4A]/40 bg-[#C17A4A]/10">
                 <BadgeCheck className="h-4 w-4 text-[#e0a77c]" strokeWidth={1.6} />
@@ -56,7 +56,7 @@ export function SwayGateFrame({ children }: { children: React.ReactNode }) {
           </ul>
         </div>
 
-        <p className="relative text-[0.72rem] tracking-[0.08em] text-[#e8eef6]/38 phl:text-[0.62rem]">Solo para mayores de 18 años.</p>
+        <p className="relative text-[0.72rem] tracking-[0.08em] text-[#f3ebe3]/55 phl:text-[0.62rem]">Solo para mayores de 18 años.</p>
       </aside>
 
       <div className="relative h-full md:flex md:min-w-0 md:flex-1 md:items-center md:justify-center md:p-8 phl:flex phl:min-w-0 phl:flex-1 phl:p-0">

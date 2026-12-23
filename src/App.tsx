@@ -242,7 +242,7 @@ function LegacyApp() {
           <SwayJoin onDone={finishJoin} onBack={() => setJoining(false)} />
         )}
         {doorOpen && (
-        <div className="w-full h-dvh bg-[#0c0c0c] text-[#e8eef6] font-sans selection:bg-[#1e4fcc] selection:text-[#e8eef6] flex flex-row overflow-hidden">
+        <div className="w-full h-dvh bg-[#0c0c0c] text-[#f3ebe3] font-sans selection:bg-[#C17A4A] selection:text-[#f3ebe3] flex flex-row overflow-hidden">
           {/* PC Left Desktop Sidebar (Visible on md and above) */}
           {isDevMode && <DesktopSidebar
             activeTab={activeTab}

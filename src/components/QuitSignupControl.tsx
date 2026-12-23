@@ -11,7 +11,7 @@ export function QuitSignupControl({ onConfirm }: { onConfirm: () => void }) {
         type="button"
         aria-label="Cerrar registro"
         onClick={() => setOpen(true)}
-        className="absolute right-4 top-4 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-[#b0947a]/28 bg-[#0c0c0c]/55 text-[#e8eef6]/75 transition-colors hover:border-[#C17A4A]/45 hover:text-[#e8eef6]"
+        className="absolute right-4 top-4 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-[#b0947a]/28 bg-[#0c0c0c]/55 text-[#f3ebe3]/75 transition-colors hover:border-[#C17A4A]/45 hover:text-[#f3ebe3]"
       >
         <X className="h-[1.15rem] w-[1.15rem]" strokeWidth={1.5} />
       </button>
@@ -24,12 +24,12 @@ export function QuitSignupControl({ onConfirm }: { onConfirm: () => void }) {
           aria-labelledby="quit-signup-title"
         >
           <div className="sway-card w-full max-w-md rounded-[1.2rem] px-5 py-6 text-center">
-            <p id="quit-signup-title" className="font-sway text-[1.65rem] leading-snug text-[#e8eef6]">
+            <p id="quit-signup-title" className="font-sway text-[1.65rem] leading-snug text-[#f3ebe3]">
               ¿Salir del registro?
             </p>
-            <p className="mt-3 text-[0.9rem] leading-relaxed text-[#e8eef6]/68">
+            <p className="mt-3 text-[0.9rem] leading-relaxed text-[#f3ebe3]/68">
               Estas preguntas son obligatorias: afinan lo que ves y cuidan la calidad de Scortsway.
-              Si sales ahora, <span className="text-[#e8eef6]/88">perderás el progreso</span> y te
+              Si sales ahora, <span className="text-[#f3ebe3]/88">perderás el progreso</span> y te
               enviaremos a Entrar.
             </p>
             <div className="mt-6 flex flex-col gap-2.5">

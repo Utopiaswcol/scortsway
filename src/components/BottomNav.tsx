@@ -67,8 +67,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     const Icon = icon;
     return (
       <button type="button" onClick={onClick} className="flex flex-1 flex-col items-center gap-0.5 py-1">
-        <Icon className={`h-[1.15rem] w-[1.15rem] ${on ? 'text-[#C17A4A]' : 'text-[#f3ebe3]/46'}`} strokeWidth={1.25} />
-        <span className={`text-[9px] tracking-[0.04em] ${on ? 'text-[#C17A4A]' : 'text-[#f3ebe3]/42'}`}>{label}</span>
+        <Icon className={`h-[1.15rem] w-[1.15rem] ${on ? 'text-[#C17A4A]' : 'text-[#f3ebe3]/58'}`} strokeWidth={1.25} />
+        <span className={`text-[9px] tracking-[0.04em] ${on ? 'text-[#C17A4A]' : 'text-[#f3ebe3]/54'}`}>{label}</span>
         <span className={`mt-0.5 h-px w-3 rounded-full ${on ? 'bg-[#C17A4A]/80' : 'bg-transparent'}`} />
       </button>
     );
@@ -96,7 +96,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           }`}
           aria-label="Publicar"
         >
-          <Plus className="h-5 w-5 text-[#e8eef6]" strokeWidth={1.35} />
+          <Plus className="h-5 w-5 text-[#f3ebe3]" strokeWidth={1.35} />
         </button>
         )}
         {item('chat', 'Mensajes', MessageCircle)}
