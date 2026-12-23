@@ -1015,8 +1015,8 @@ function GuestOfferChips({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       <span className={chip}>6 meses</span>
-      <span className={chip}>Usuario Platino</span>
       <span className={chip}>{MEMBERSHIP_DISCOUNT_PCT}% de descuento</span>
+      <span className={chip}>{MEMBERSHIP_GIFT_TOKENS} tokens</span>
     </div>
   );
 }
@@ -1025,14 +1025,11 @@ function GuestSignupSheet({ onClose, onCreate }: { onClose: () => void; onCreate
   return (
     <div className="sway-dialog-overlay fixed inset-0 z-[140] flex items-end justify-center px-4 pb-8 md:items-center md:pb-0" role="dialog" aria-modal="true" aria-labelledby="guest-signup-title">
       <div className="sway-dialog w-full max-w-md rounded-[1.1rem] px-5 py-6">
-        <p className="text-[0.64rem] tracking-[0.18em] text-[#C17A4A]">OFERTA PLATINO</p>
+        <p className="text-[0.64rem] tracking-[0.18em] text-[#C17A4A]">CUENTA</p>
         <h2 id="guest-signup-title" className="mt-1.5 font-sway text-[1.7rem] leading-tight text-[#f3ebe3]">Crea tu cuenta</h2>
         <p className="mt-2 text-[0.88rem] leading-relaxed text-[#f3ebe3]/72">{GUEST_SIGNUP_MESSAGE}</p>
-        <div className="mt-3.5">
-          <GuestOfferChips />
-        </div>
-        <p className="mt-3 text-[0.78rem] text-[#f0c9a6]">
-          ${MEMBERSHIP_PRICE_COP.toLocaleString('es-CO')} COP · 6 meses
+        <p className="mt-2.5 text-[0.78rem] leading-relaxed text-[#f3ebe3]/55">
+          El registro es rápido. Si prefieres, sigue explorando y crea la cuenta cuando quieras.
         </p>
         <button type="button" onClick={onCreate} className="sway-btn sway-btn-primary mt-5 h-12 w-full text-[0.95rem]">
           Crear cuenta
@@ -4000,21 +3997,22 @@ function TokenWalletModal({
         </div>
 
         <div className="mt-4">
-          <p className="text-[0.7rem] uppercase tracking-[0.14em] text-[#f3ebe3]/55">Comprar tokens</p>
-          <div className="mt-2 space-y-2">
+          <p className="text-[0.7rem] uppercase tracking-[0.14em] text-[#C17A4A]/80">Comprar tokens</p>
+          <p className="mt-1 text-[0.74rem] leading-snug text-[#f3ebe3]/55">Elige un paquete. El saldo queda en tu cuenta al instante.</p>
+          <div className="mt-2.5 space-y-2">
             {packs.map((pack) => (
               <button
                 key={pack.id}
                 type="button"
                 disabled={Boolean(busyPack)}
                 onClick={() => void buy(pack.id)}
-                className="flex w-full items-center justify-between rounded-[0.7rem] border border-[#b0947a]/22 bg-[#1c1816] px-3.5 py-3 text-left transition-colors hover:border-[#C17A4A]/60 disabled:opacity-50"
+                className="flex w-full items-center justify-between rounded-[0.8rem] border border-[#C17A4A]/28 bg-[#1c1510] px-3.5 py-3.5 text-left transition-colors hover:border-[#C17A4A]/60 disabled:opacity-50"
               >
                 <div>
-                  <p className="text-[0.95rem] font-medium text-[#f3ebe3]">{pack.label} · {pack.tokens} tokens</p>
-                  <p className="text-[0.72rem] text-[#f3ebe3]/52">{pack.unitPrice} por token</p>
+                  <p className="font-sway text-[1.15rem] leading-none text-[#f3ebe3]">{pack.tokens} tokens</p>
+                  <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/52">{pack.label} · {pack.unitPrice} por token</p>
                 </div>
-                <span className="rounded-[0.45rem] bg-[#C17A4A] px-3 py-1.5 text-[0.84rem] font-medium text-[#16110d]">
+                <span className="rounded-[0.5rem] bg-[#C17A4A] px-3 py-1.5 text-[0.84rem] font-medium text-[#16110d]">
                   {busyPack === pack.id ? '…' : `$${pack.priceUsd.toFixed(2)}`}
                 </span>
               </button>
@@ -5401,7 +5399,7 @@ function ContactActions({
     : whatsappOff
       ? ''
       : ghost
-        ? 'WhatsApp disponible solo para usuarios registrados'
+        ? 'WhatsApp está disponible solo si tienes cuenta'
         : 'WhatsApp no disponible para tu cuenta.';
   const whatsappHref = `https://wa.me/${whatsapp}${ghost ? `?text=${encodeURIComponent(WHATSAPP_GUEST_PREFILL)}` : ''}`;
   const whatsappButton = whatsapp ? (
@@ -5796,62 +5794,72 @@ function MembershipCard({ person, ghost, onSelf }: { person: SwayPerson; ghost: 
   };
   if (ghost) {
     return (
-      <div className="sway-offer overflow-hidden rounded-[0.95rem] shadow-[0_12px_28px_rgba(193,122,74,0.14)]">
-        <div className="border-b border-[#C17A4A]/22 px-4 py-3.5">
-          <p className="text-[0.64rem] tracking-[0.16em] text-[#C17A4A]">OFERTA PARA TI</p>
-          <p className="mt-1 font-sway text-[1.5rem] leading-tight text-[#f3ebe3]">6 meses de Usuario Platino</p>
+      <div className="sway-offer overflow-hidden rounded-[1.05rem] shadow-[0_16px_36px_rgba(193,122,74,0.16)]">
+        <div className="border-b border-[#C17A4A]/22 px-4 py-4">
+          <p className="text-[0.64rem] tracking-[0.16em] text-[#C17A4A]">MEMBRESÍA CABALLERO</p>
+          <p className="mt-1 font-sway text-[1.55rem] leading-tight text-[#f3ebe3]">Membresía de 6 meses</p>
           <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#f3ebe3]/72">
-            Crea tu cuenta para comprar tokens, desbloquear contenido y activar el descuento.
+            Nick de color, comentarios destacados, {MEMBERSHIP_DISCOUNT_PCT}% menos en desbloqueos y {MEMBERSHIP_GIFT_TOKENS} tokens de regalo.
           </p>
         </div>
-        <div className="px-4 py-3.5">
+        <div className="px-4 py-4">
           <GuestOfferChips />
-          <p className="mt-3 font-sway text-[1.4rem] leading-none text-[#f0c9a6]">
+          <p className="mt-3.5 font-sway text-[1.55rem] leading-none text-[#f0c9a6]">
             ${MEMBERSHIP_PRICE_COP.toLocaleString('es-CO')} COP
           </p>
           <p className="mt-1.5 text-[0.72rem] leading-snug text-[#f3ebe3]/58">
-            Opcional. Puedes seguir mirando sin pagar.
+            Es opcional. Primero crea tu cuenta. Después, si quieres, activas la membresía.
           </p>
           <button
             type="button"
             onClick={() => askGuestAccount()}
             className="sway-btn sway-btn-primary mt-3.5 h-11 w-full text-sm"
           >
-            Crear cuenta y comprar
+            Crear cuenta
           </button>
         </div>
       </div>
     );
   }
   return (
-    <div className={`rounded-[0.85rem] border px-4 py-3.5 ${active ? 'border-[#C17A4A]/55 bg-[#1c1510]/95' : 'border-[#b0947a]/18 bg-[#16120f]/90'}`}>
-      <p className="text-[0.66rem] tracking-[0.14em] text-[#C17A4A]">{active ? 'MEMBRESÍA CABALLERO ACTIVA' : 'MEMBRESÍA CABALLERO'}</p>
-      <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#f3ebe3]/60">
-        {active
-          ? `Vence el ${membershipDate(person.membershipUntil || '')}. Nick de color, comentarios destacados y ${MEMBERSHIP_DISCOUNT_PCT}% menos en desbloqueos.`
-          : `6 meses por $${MEMBERSHIP_PRICE_COP.toLocaleString('es-CO')} COP. ${MEMBERSHIP_DISCOUNT_PCT}% de descuento en desbloqueos, nick de color y comentarios destacados. Incluye ${MEMBERSHIP_GIFT_TOKENS} tokens de regalo.`}
-      </p>
-      {!active && (
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
-          <span className="sway-chip px-2.5 py-1 text-[0.7rem]">6 meses</span>
-          <span className="sway-chip px-2.5 py-1 text-[0.7rem]">{MEMBERSHIP_DISCOUNT_PCT}% descuento</span>
-          <span className="sway-chip px-2.5 py-1 text-[0.7rem]">{MEMBERSHIP_GIFT_TOKENS} tokens</span>
-        </div>
-      )}
-      {next && (
-        <p className="mt-1.5 text-[0.72rem] text-[#e6c4a8]/80">
-          Te faltan {next.missing} tokens en tu cuenta para {MEMBER_BADGE_LABELS[next.tier]}.
+    <div className={`overflow-hidden rounded-[1.05rem] border ${active ? 'border-[#C17A4A]/55 bg-[#1c1510]/95' : 'sway-offer border-[#C17A4A]/28'}`}>
+      <div className="px-4 py-4">
+        <p className="text-[0.66rem] tracking-[0.14em] text-[#C17A4A]">{active ? 'MEMBRESÍA CABALLERO ACTIVA' : 'MEMBRESÍA CABALLERO'}</p>
+        <p className="mt-1 font-sway text-[1.4rem] leading-tight text-[#f3ebe3]">
+          {active ? 'Tu membresía está activa' : 'Membresía de 6 meses'}
         </p>
-      )}
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => void buy()}
-        className={`mt-3 h-11 w-full rounded-[0.7rem] text-sm font-medium disabled:opacity-50 ${active ? 'border border-[#C17A4A]/50 text-[#f0c9a6]' : 'bg-[#C17A4A] text-[#16110d]'}`}
-      >
-        {busy ? 'Procesando…' : active ? 'Renovar 6 meses' : `Activar 6 meses · $${MEMBERSHIP_PRICE_COP.toLocaleString('es-CO')}`}
-      </button>
-      {note && <p className="mt-2 text-center text-[0.72rem] text-[#e0b08a]">{note}</p>}
+        <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#f3ebe3]/68">
+          {active
+            ? `Vence el ${membershipDate(person.membershipUntil || '')}. Nick de color, comentarios destacados y ${MEMBERSHIP_DISCOUNT_PCT}% menos en desbloqueos.`
+            : `Nick de color, comentarios destacados, ${MEMBERSHIP_DISCOUNT_PCT}% menos en desbloqueos y ${MEMBERSHIP_GIFT_TOKENS} tokens de regalo.`}
+        </p>
+        {!active && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            <span className="sway-chip px-2.5 py-1 text-[0.7rem]">6 meses</span>
+            <span className="sway-chip px-2.5 py-1 text-[0.7rem]">{MEMBERSHIP_DISCOUNT_PCT}% descuento</span>
+            <span className="sway-chip px-2.5 py-1 text-[0.7rem]">{MEMBERSHIP_GIFT_TOKENS} tokens</span>
+          </div>
+        )}
+        {!active && (
+          <p className="mt-3 font-sway text-[1.45rem] leading-none text-[#f0c9a6]">
+            ${MEMBERSHIP_PRICE_COP.toLocaleString('es-CO')} COP
+          </p>
+        )}
+        {next && (
+          <p className="mt-1.5 text-[0.72rem] text-[#e6c4a8]/80">
+            Te faltan {next.missing} tokens en tu cuenta para {MEMBER_BADGE_LABELS[next.tier]}.
+          </p>
+        )}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void buy()}
+          className={`mt-3.5 h-11 w-full rounded-[0.7rem] text-sm font-medium disabled:opacity-50 ${active ? 'border border-[#C17A4A]/50 text-[#f0c9a6]' : 'bg-[#C17A4A] text-[#16110d]'}`}
+        >
+          {busy ? 'Procesando…' : active ? 'Renovar 6 meses' : `Activar membresía · $${MEMBERSHIP_PRICE_COP.toLocaleString('es-CO')}`}
+        </button>
+        {note && <p className="mt-2 text-center text-[0.72rem] text-[#e0b08a]">{note}</p>}
+      </div>
     </div>
   );
 }
@@ -5970,7 +5978,7 @@ function ClientProfile({
           <MembershipCard person={person} ghost={level === 'fantasma'} onSelf={onSelf} />
 
           <button type="button" onClick={() => { if (level === 'fantasma') askGuestAccount(); else setWalletOpen(true); }} className="sway-btn sway-btn-secondary h-11 w-full text-sm text-[#f0c9a6]">
-            {level === 'fantasma' ? 'Comprar tokens' : `Tokens: ${person.tokenBalance ?? 0} · Comprar`}
+            {level === 'fantasma' ? 'Crear cuenta para comprar tokens' : `Tokens: ${person.tokenBalance ?? 0} · Comprar`}
           </button>
           <div className="grid grid-cols-2 gap-2">
             {onWantPrefs && (
@@ -7212,8 +7220,8 @@ function ProfileView({
               </p>
               <p className="mt-2 text-sm leading-relaxed text-[#f3ebe3]/64">
                 {panel === 'fans'
-                  ? 'Crea tu cuenta para comprar tokens y entrar al Club de fans.'
-                  : 'Crea tu cuenta para comprar tokens y desbloquear este contenido.'}
+                  ? 'Para entrar al Club de fans necesitas una cuenta.'
+                  : 'Para ver este contenido necesitas una cuenta.'}
               </p>
               <button
                 type="button"
@@ -9369,12 +9377,12 @@ function PostCard({
     return () => onOverlayChange?.(false);
   }, [viewerAt, onOverlayChange]);
   const react = (kind: 'like' | 'dislike') => swayApi.react(post.id, kind).then((data) => onChange(data.post)).catch((err) => {
-    if (err instanceof Error && err.message.includes('Regístrate')) askGuestAccount();
+    if (err instanceof Error && (err.message.includes('Regístrate') || err.message.includes('Crea tu cuenta'))) askGuestAccount();
   });
   const toggleSave = () => {
     const call = post.saved ? swayApi.unsavePost(post.id) : swayApi.savePost(post.id);
     return call.then((data) => onChange(data.post)).catch((err) => {
-      if (err instanceof Error && err.message.includes('Regístrate')) askGuestAccount();
+      if (err instanceof Error && (err.message.includes('Regístrate') || err.message.includes('Crea tu cuenta'))) askGuestAccount();
     });
   };
   const [replyTo, setReplyTo] = useState<{ id: number; alias: string } | null>(null);
@@ -9598,7 +9606,7 @@ function PostCard({
               {post.visibility === 'exclusive'
                 ? `Desbloqueo permanente por ${post.priceTokens || 50} tokens${post.listPriceTokens && post.listPriceTokens > (post.priceTokens || 0) ? ` (antes ${post.listPriceTokens})` : ''}.`
                 : post.visibility === 'private'
-                  ? 'Crea tu cuenta para ver este contenido privado.'
+                  ? 'Para ver este contenido privado necesitas una cuenta.'
                   : `Club de fans de ${post.author.alias}: ${post.author.fanClubPrice || 150} tokens por 30 días.`}
             </p>
             <button
@@ -10358,9 +10366,9 @@ function Chat({
       {!error && loaded && !canReply && (
         <div className="border-t border-white/10 px-4 py-3.5 text-center text-[0.8rem] leading-relaxed text-[#f3ebe3]/55 md:px-6 phl:py-2 phl:pb-[max(0.5rem,var(--sab))]">
           {replyBlocked === 'ghost'
-            ? 'Como fantasma solo recibes la respuesta a «Pedir información». Crea tu cuenta para chatear y comprar tokens.'
+            ? 'Estás explorando sin cuenta. Aquí solo ves la respuesta a «Pedir información». Crea tu cuenta para chatear.'
             : replyBlocked === 'peer_ghost'
-              ? 'Este perfil es fantasma: no usa el chat interno. Ya recibió tu mensaje predefinido.'
+              ? 'Esta persona explora sin cuenta y no usa el chat interno. Ya recibió tu mensaje de «Pedir información».'
               : 'No puedes responder en esta conversación.'}
         </div>
       )}

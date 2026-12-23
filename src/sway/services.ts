@@ -453,7 +453,7 @@ export function memberPrice(listPrice: number, member: boolean) {
 
 /** Mensaje al fantasma cuando intenta una acción de cuenta. */
 export const GUEST_SIGNUP_MESSAGE =
-  'Crea tu cuenta para comprar tokens, desbloquear contenido y activar 6 meses de Usuario Platino con descuento.';
+  'Con una cuenta puedes chatear, comentar y guardar lo que te gusta.';
 
 /** Texto que abre WhatsApp cuando un fantasma toca un número público. */
 export const WHATSAPP_GUEST_PREFILL =

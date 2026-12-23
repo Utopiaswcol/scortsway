@@ -2390,7 +2390,7 @@ function isGhost(row: Pick<ProfileRow, 'user_level' | 'profile_kind'> | undefine
   return userLevelOf(row) === 'fantasma';
 }
 
-const GHOST_BLOCKED = 'Regístrate y desbloquea más. Comenta, guarda, ve contenido exclusivo y contacta modelos. 100% anónimo · Rápido · Seguro.';
+const GHOST_BLOCKED = 'Crea tu cuenta para continuar. El registro es rápido y puedes seguir explorando cuando quieras.';
 
 function nickToneOf(row: ProfileRow): 'plain' | 'tokens' | 'member' {
   if (parseProfileKind(row.profile_kind) === 'modelo' || isGhost(row)) return 'plain';
@@ -5407,7 +5407,7 @@ export function mountSway(app: Express) {
       return res.status(403).json({ error: 'El chat se abre con ✅ Verificado (tuyo o suyo) o cuando están conectados.' });
     }
     if (isGhost(other)) {
-      return res.status(403).json({ error: 'Este perfil es fantasma: no usa el chat interno. Ya recibió tu mensaje de «Pedir información».', field: 'peer_ghost' });
+      return res.status(403).json({ error: 'Esta persona explora sin cuenta y no usa el chat interno. Ya recibió tu mensaje de «Pedir información».', field: 'peer_ghost' });
     }
     const body = String(req.body?.body || '').trim().slice(0, 280);
     const parsed = sanitizeIncomingMedia(req.body?.media);

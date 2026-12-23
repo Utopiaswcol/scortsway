@@ -69,7 +69,7 @@ export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate, onGuest
           </button>
         )}
         <p className="mt-3 max-w-[18rem] text-center text-[0.7rem] leading-snug text-[#f3ebe3]/62">
-          Crea tu cuenta para comprar tokens y activar 6 meses de Usuario Platino con descuento.
+          Puedes explorar sin cuenta. El registro es rápido cuando quieras chatear, comentar o guardar.
         </p>
 
         <div className="mt-auto flex flex-col items-center pt-5 phl:pt-3">

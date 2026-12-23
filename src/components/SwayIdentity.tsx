@@ -427,7 +427,7 @@ export function SwayIdentity({
         </h1>
         <p className="mt-2.5 text-[0.95rem] text-[#f3ebe3]/72">
           {client
-            ? 'Regístrate y desbloquea más. Comenta, guarda, ve contenido exclusivo y contacta modelos. 100% anónimo · Rápido · Seguro.'
+            ? 'Crea tu cuenta para chatear, comentar y guardar. El registro es rápido.'
             : 'Esto es lo que verán los demás.'}
         </p>
       </div>
