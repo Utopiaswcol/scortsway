@@ -53,10 +53,10 @@ export interface SwayPerson {
   available?: boolean;
   /** Modelo: presentation video (data URL), playable from the profile. */
   introVideo?: string;
-  /** «Cerca de mí»: approximate distance in km from the viewer (never the exact location). */
-  distanceKm?: number | null;
-  /** Owner-only: an approximate zone is saved for «Cerca de mí». */
-  hasZone?: boolean;
+  /** Sector / zona in Bogotá, Medellín, Cali or Barranquilla. Never an exact address. */
+  sector?: string;
+  /** Client-only: shown as «cerca de ti» while «Cerca de mí» is on. Never a distance. */
+  nearYou?: boolean;
   /** Owner-only switches: «En línea» (combined with real activity) and «Disponible». */
   onlineToggle?: boolean;
   availableToggle?: boolean;
@@ -538,7 +538,7 @@ export const swayApi = {
     call<{ profile: SwayPerson }>('/api/sway/bio', { method: 'POST', body: JSON.stringify({ bio }) }),
   savePhoto: (photo: string) =>
     call<{ profile: SwayPerson }>('/api/sway/photo', { method: 'POST', body: JSON.stringify({ photo }) }),
-  saveListing: (body: { modelType?: SwayModelType; services?: string[]; servicesExtra?: string[]; soloConversar?: boolean; places?: ServicePlace[]; attributes?: ModelAttributes; featuredAttrs?: AttributeKey[]; schedule?: ModelSchedule; rateMin?: number; rateMax?: number; rateOnRequest?: boolean; whatsapp?: string; autoReply?: string; noviaPorUnDia?: boolean; noviaPrice?: number; noviaDescription?: string }) =>
+  saveListing: (body: { modelType?: SwayModelType; services?: string[]; servicesExtra?: string[]; soloConversar?: boolean; places?: ServicePlace[]; attributes?: ModelAttributes; featuredAttrs?: AttributeKey[]; schedule?: ModelSchedule; rateMin?: number; rateMax?: number; rateOnRequest?: boolean; whatsapp?: string; autoReply?: string; noviaPorUnDia?: boolean; noviaPrice?: number; noviaDescription?: string; sector?: string }) =>
     call<{ profile: SwayPerson }>('/api/sway/listing', { method: 'POST', body: JSON.stringify(body) }),
   stats: () => call<SwayStats>('/api/sway/stats'),
   setStatus: (body: { online?: boolean; available?: boolean }) =>
@@ -552,9 +552,9 @@ export const swayApi = {
   /** video: data URL; '' removes it. */
   saveIntroVideo: (video: string) =>
     call<{ profile: SwayPerson }>('/api/sway/intro-video', { method: 'POST', body: JSON.stringify({ video }) }),
-  /** Approximate zone for «Cerca de mí» (rounded on the server); null clears it. */
-  saveZone: (coords: { lat: number; lng: number } | null) =>
-    call<{ profile: SwayPerson }>('/api/sway/zone', { method: 'POST', body: JSON.stringify(coords ? coords : { clear: true }) }),
+  /** Sector / zona of a model in the 4 big cities. Empty clears it. */
+  saveSector: (sector: string) =>
+    call<{ profile: SwayPerson }>('/api/sway/sector', { method: 'POST', body: JSON.stringify({ sector }) }),
   purchases: () => call<{ purchases: SwayPurchase[] }>('/api/sway/purchases'),
   infoRequest: (id: number) =>
     call<{ ok: boolean; already: boolean; reply: string }>(`/api/sway/info-request/${id}`, { method: 'POST', body: '{}' }),
@@ -631,14 +631,11 @@ export const swayApi = {
     seekAgeMax: number;
   }) =>
     call<{ profile: SwayPerson }>('/api/sway/prefs', { method: 'POST', body: JSON.stringify(body) }),
-  people: (query: { city?: string; role?: string; near?: { lat: number; lng: number } | null; verified?: boolean; style?: string; band?: string; usePrefs?: boolean; kind?: SwayProfileKind | 'all'; services?: string[]; soloConversar?: boolean; lugar?: string[]; attrs?: Partial<Record<AttributeKey, string[]>>; ageMin?: number; ageMax?: number; explore?: boolean; tipo?: SwayModelType | ''; tipos?: SwayModelType[] }, mode?: 'user' | 'super') => {
+  people: (query: { city?: string; role?: string; sector?: string; verified?: boolean; style?: string; band?: string; usePrefs?: boolean; kind?: SwayProfileKind | 'all'; services?: string[]; soloConversar?: boolean; lugar?: string[]; attrs?: Partial<Record<AttributeKey, string[]>>; ageMin?: number; ageMax?: number; explore?: boolean; tipo?: SwayModelType | ''; tipos?: SwayModelType[] }, mode?: 'user' | 'super') => {
     const params = new URLSearchParams();
     if (query.city) params.set('city', query.city);
     if (query.role) params.set('role', query.role);
-    if (query.near) {
-      params.set('lat', query.near.lat.toFixed(2));
-      params.set('lng', query.near.lng.toFixed(2));
-    }
+    if (query.sector) params.set('sector', query.sector);
     if (query.style) params.set('style', query.style);
     if (query.band) params.set('band', query.band);
     if (query.verified) params.set('verified', '1');

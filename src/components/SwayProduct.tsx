@@ -14,6 +14,7 @@ import { BONDS, INTERESTS, LIMITS, PRACTICES, bondLabel, readAffinity, type Tast
 import { questionsFor } from '../sway/questions';
 import { questionsForAdaptive } from '../sway/adaptive';
 import { cityName } from '../sway/cityName';
+import { NEAR_MARGINS, cityHasSectors, closestSector, haversineKm, marginKm, modelApproxPoint, sectorNamesForCity, type NearMarginId } from '../sway/sectors';
 import { formatPlace, searchColombiaPlaces } from '../sway/colombiaPlaces';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
@@ -40,6 +41,18 @@ function nickToneClass(tone?: string) {
 
 function personSoloTalk(person: Pick<SwayPerson, 'soloConversar' | 'services'>) {
   return isSoloConversar(person.soloConversar, person.services);
+}
+
+/** Tarjeta: sector o «cerca de ti». Nunca kilómetros ni una dirección. */
+function placeOnCard(person: Pick<SwayPerson, 'city' | 'sector' | 'nearYou'>) {
+  if (person.nearYou) return person.sector ? `${person.sector} · cerca de ti` : 'cerca de ti';
+  if (person.sector) return person.sector;
+  return person.city || 'Sin ciudad';
+}
+
+function placeOnProfile(person: Pick<SwayPerson, 'city' | 'sector'>) {
+  if (person.sector) return `${person.city || 'Sin ciudad'} · ${person.sector}`;
+  return person.city || 'Sin ciudad';
 }
 
 const POST_BODY_MAX = 140;
@@ -2192,22 +2205,41 @@ function Explore({
   const [rascaOnly, setRascaOnly] = useState(false);
   const [soloTalkOnly, setSoloTalkOnly] = useState(false);
   const [mainExplain, setMainExplain] = useState<ExploreMainKey | null>(null);
+  const [sector, setSector] = useState('');
   const [fetched, setFetched] = useState<SwayPerson[]>([]);
-  // Estado se filtra en el cliente sobre la lista ya cargada: respuesta inmediata, sin otra petición.
-  const people = useMemo(
-    () =>
-      fetched.filter(
-        (person) =>
-          (!onlineOnly || person.online) &&
-          (!availableOnly || person.available) &&
-          (!featuredOnly || person.featured) &&
-          (!verifiedOnly || person.verifiedApp || person.verifiedUsers || (person.communityCount || 0) > 0) &&
-          (!sellsOnly || person.sellsContent) &&
-          (!noviaOnly || person.noviaPorUnDia) &&
-          (!rascaOnly || person.rascaApproved),
-      ),
-    [fetched, onlineOnly, availableOnly, featuredOnly, verifiedOnly, sellsOnly, noviaOnly, rascaOnly],
-  );
+  const citySectors = useMemo(() => sectorNamesForCity(picked), [picked]);
+  // «Cerca de mí»: GPS solo en esta sesión del navegador. Nunca se guarda ni se muestra.
+  const [near, setNear] = useState<{ lat: number; lng: number } | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [nearNote, setNearNote] = useState('');
+  const [margin, setMargin] = useState<NearMarginId>('city');
+  // Estado, margen y orden por cercanía se resuelven en el cliente: el GPS no sale de esta sesión.
+  const people = useMemo(() => {
+    const filtered = fetched.filter(
+      (person) =>
+        (!onlineOnly || person.online) &&
+        (!availableOnly || person.available) &&
+        (!featuredOnly || person.featured) &&
+        (!verifiedOnly || person.verifiedApp || person.verifiedUsers || (person.communityCount || 0) > 0) &&
+        (!sellsOnly || person.sellsContent) &&
+        (!noviaOnly || person.noviaPorUnDia) &&
+        (!rascaOnly || person.rascaApproved),
+    );
+    if (!near) return filtered;
+    const limit = marginKm(margin);
+    const ranked = filtered
+      .map((person) => {
+        const point = modelApproxPoint(person.city, person.sector || '', null, null);
+        const km = point ? haversineKm(near, point) : Number.POSITIVE_INFINITY;
+        return { person, km };
+      })
+      .filter((item) => limit <= 0 || item.km <= limit)
+      .sort((a, b) => a.km - b.km || Number(b.person.featured) - Number(a.person.featured) || b.person.id - a.person.id);
+    return ranked.map((item, index) => ({
+      ...item.person,
+      nearYou: item.km <= 5 || index < 3,
+    }));
+  }, [fetched, onlineOnly, availableOnly, featuredOnly, verifiedOnly, sellsOnly, noviaOnly, rascaOnly, near, margin]);
   const suggestions = useMemo(() => {
     const seen = new Set<string>();
     const names: string[] = [];
@@ -2220,34 +2252,46 @@ function Explore({
     }
     return names.slice(0, 6);
   }, [query]);
-  // «Cerca de mí»: posición del navegador redondeada (~1 km) solo en memoria; nunca se guarda ni se muestra.
-  const [near, setNear] = useState<{ lat: number; lng: number } | null>(null);
-  const [locating, setLocating] = useState(false);
-  const [nearNote, setNearNote] = useState('');
   const toggleNear = () => {
     if (near) {
       setNear(null);
       setNearNote('');
+      setMargin('city');
       return;
     }
     if (!navigator.geolocation) {
-      setNearNote('Tu navegador no permite usar la ubicación.');
+      setNearNote('Este navegador no puede usar la ubicación. Puedes seguir buscando por ciudad.');
       return;
     }
     setLocating(true);
     setNearNote('');
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        const point = { lat: position.coords.latitude, lng: position.coords.longitude };
         setLocating(false);
-        setNear({ lat: Math.round(position.coords.latitude * 100) / 100, lng: Math.round(position.coords.longitude * 100) / 100 });
+        setNear(point);
+        setMargin('city');
+        if (cityHasSectors(picked)) {
+          const closest = closestSector(picked, point);
+          if (closest) setSector(closest.name);
+        }
       },
       (error) => {
         setLocating(false);
-        setNearNote(error.code === error.PERMISSION_DENIED ? 'Activa el permiso de ubicación para ver modelos cerca de ti.' : 'No pudimos obtener tu ubicación. Intenta de nuevo.');
+        setNear(null);
+        setNearNote(
+          error.code === error.PERMISSION_DENIED
+            ? 'No usamos tu ubicación porque el permiso está desactivado. Puedes seguir buscando por ciudad.'
+            : 'No pudimos obtener tu ubicación. Puedes intentar de nuevo o buscar por ciudad.',
+        );
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 },
     );
   };
+  useEffect(() => {
+    if (!cityHasSectors(picked)) setSector('');
+    else if (sector && !sectorNamesForCity(picked).includes(sector)) setSector('');
+  }, [picked, sector]);
   useEffect(() => {
     let live = true;
     setLoading(true);
@@ -2255,8 +2299,8 @@ function Explore({
     const timer = window.setTimeout(() => {
       swayApi
         .people({
-          city: near ? '' : picked,
-          near,
+          city: picked,
+          sector: cityHasSectors(picked) ? sector : '',
           kind: 'modelo',
           explore: true,
           tipos,
@@ -2277,7 +2321,7 @@ function Explore({
       window.clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [picked, near, tipos, services, soloTalkOnly, lugar, attrsKey, ageMin, ageMax, mode]);
+  }, [picked, sector, tipos, services, soloTalkOnly, lugar, attrsKey, ageMin, ageMax, mode]);
   const toggleService = (service: string) =>
     setServices((list) => (list.includes(service) ? list.filter((item) => item !== service) : [...list, service]));
   const otherPicked = services.filter((service) => (EXPLORE_OTHER_SERVICES as readonly string[]).includes(service));
@@ -2292,7 +2336,7 @@ function Explore({
   const noviaCount = fetched.filter((person) => person.noviaPorUnDia).length;
   const rascaCount = fetched.filter((person) => person.rascaApproved).length;
   const statusActive = onlineOnly || availableOnly || featuredOnly || verifiedOnly || sellsOnly || noviaOnly || rascaOnly || soloTalkOnly;
-  const anyFilter = tipos.length > 0 || services.length > 0 || lugar.length > 0 || attrsPicked > 0 || ageMin > EXPLORE_AGE_FLOOR || ageMax < EXPLORE_AGE_CEIL || statusActive;
+  const anyFilter = tipos.length > 0 || services.length > 0 || lugar.length > 0 || attrsPicked > 0 || ageMin > EXPLORE_AGE_FLOOR || ageMax < EXPLORE_AGE_CEIL || statusActive || Boolean(sector);
   // Etiquetas de Apariencia según el tipo filtrado: solo Hombre = masculinas; si hay mezcla, se suman las de ambos.
   const attrGenders: ('f' | 'm')[] = tipos.length === 1 && tipos[0] === 'hombre' ? ['m'] : tipos.length === 0 || tipos.includes('hombre') ? ['f', 'm'] : ['f'];
   const clearFilters = () => {
@@ -2310,12 +2354,14 @@ function Explore({
     setNoviaOnly(false);
     setRascaOnly(false);
     setSoloTalkOnly(false);
+    setSector('');
   };
   const chooseCity = (name: string) => {
     const next = cityName(name) || name;
     setPicked(next);
     setQuery(next);
     setSuggesting(false);
+    setSector('');
   };
   return (
     <div className="relative min-h-full pb-28 md:pb-14 phl:pb-8">
@@ -2346,10 +2392,9 @@ function Explore({
             <label className="relative min-w-0 flex-1">
               <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C17A4A]/55" strokeWidth={1.25} />
               <input
-                className={`sway-field sway-field-search ${near ? 'opacity-45' : ''}`}
+                className="sway-field sway-field-search"
                 placeholder="Buscar ciudad"
-                value={near ? 'Tu zona aproximada' : query}
-                readOnly={Boolean(near)}
+                value={query}
                 autoComplete="off"
                 inputMode="search"
                 enterKeyHint="search"
@@ -2358,9 +2403,12 @@ function Explore({
                   const value = event.target.value;
                   setQuery(value);
                   setSuggesting(true);
-                  if (!value.trim()) setPicked('');
+                  if (!value.trim()) {
+                    setPicked('');
+                    setSector('');
+                  }
                 }}
-                onFocus={() => { if (!near) setSuggesting(true); }}
+                onFocus={() => setSuggesting(true)}
                 onBlur={() => setTimeout(() => setSuggesting(false), 150)}
               />
             </label>
@@ -2377,8 +2425,52 @@ function Explore({
           </div>
           {(nearNote || near) && (
             <p className={`mt-1.5 text-[0.68rem] leading-snug ${nearNote ? 'text-[#e0b08a]' : 'text-[#f3ebe3]/55'}`}>
-              {nearNote || 'Ordenadas por cercanía (hasta 40 km). Solo se muestra la distancia aproximada, nunca la ubicación.'}
+              {nearNote || 'Ordenadas de la más cercana a la más lejana. No mostramos distancias ni tu ubicación.'}
             </p>
+          )}
+          {near && (
+            <div className="mt-2">
+              <p className="text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">MARGEN</p>
+              <div className="scrollbar-none mt-1.5 flex gap-2 overflow-x-auto md:flex-wrap md:overflow-visible">
+                {NEAR_MARGINS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={margin === item.id}
+                    onClick={() => setMargin(item.id)}
+                    className={`sway-chip shrink-0 ${margin === item.id ? 'sway-chip-on' : ''}`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {citySectors.length > 0 && (
+            <div className="mt-2">
+              <p className="text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">SECTOR / ZONA</p>
+              <div className="scrollbar-none mt-1.5 flex gap-2 overflow-x-auto md:flex-wrap md:overflow-visible">
+                <button
+                  type="button"
+                  aria-pressed={!sector}
+                  onClick={() => setSector('')}
+                  className={`sway-chip shrink-0 ${!sector ? 'sway-chip-on' : ''}`}
+                >
+                  Toda la ciudad
+                </button>
+                {citySectors.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-pressed={sector === name}
+                    onClick={() => setSector(name)}
+                    className={`sway-chip shrink-0 ${sector === name ? 'sway-chip-on' : ''}`}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
           {suggesting && suggestions.length > 0 && (
             <div className="sway-card mt-1.5 overflow-hidden rounded-[1rem]">
@@ -2815,7 +2907,7 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
           <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[0.76rem] text-[#f3ebe3]/68">
             <span className="shrink-0 text-[#C17A4A]">{type}</span>
             <span className="text-[#f3ebe3]/38">·</span>
-            <span className="truncate">{person.distanceKm != null ? `a ~${person.distanceKm} km` : person.city || 'Sin ciudad'}</span>
+            <span className="truncate">{placeOnCard(person)}</span>
             <span className="text-[#f3ebe3]/38">·</span>
             <span className="shrink-0 tabular-nums">{ageRange(person)}</span>
           </p>
@@ -3314,47 +3406,22 @@ function IntroVideoEditor({ person, onSaved }: { person: SwayPerson; onSaved: (p
   );
 }
 
-/** «Cerca de mí»: la modelo guarda una zona aproximada (redondeada ~1 km); nadie ve su ubicación, solo la distancia. */
-function ZoneControl({ person, onSaved }: { person: SwayPerson; onSaved: (profile: SwayPerson) => void }) {
+/** Sector / zona: solo en las 4 ciudades grandes. Nunca se pide ni se muestra una ubicación exacta. */
+function SectorControl({ person, onSaved }: { person: SwayPerson; onSaved: (profile: SwayPerson) => void }) {
+  const sectors = sectorNamesForCity(person.city);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
-  const locate = () => {
-    if (busy) return;
-    if (!navigator.geolocation) {
-      setNote('Tu navegador no permite usar la ubicación.');
-      return;
-    }
-    setBusy(true);
-    setNote('');
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        try {
-          const result = await swayApi.saveZone({ lat: position.coords.latitude, lng: position.coords.longitude });
-          onSaved(result.profile);
-          setNote('Zona guardada. Apareces en «Cerca de mí» con distancia aproximada.');
-        } catch (err) {
-          setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
-        } finally {
-          setBusy(false);
-        }
-      },
-      (error) => {
-        setBusy(false);
-        setNote(error.code === error.PERMISSION_DENIED ? 'Activa el permiso de ubicación para guardar tu zona.' : 'No pudimos obtener tu ubicación.');
-      },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 },
-    );
-  };
-  const clear = async () => {
+  if (sectors.length === 0) return null;
+  const save = async (next: string) => {
     if (busy) return;
     setBusy(true);
     setNote('');
     try {
-      const result = await swayApi.saveZone(null);
+      const result = await swayApi.saveSector(next);
       onSaved(result.profile);
-      setNote('Zona quitada: ya no sales en «Cerca de mí».');
+      setNote(next ? 'Sector guardado. En Explorar solo se ve el sector, nunca una dirección.' : 'Sector quitado.');
     } catch (err) {
-      setNote(err instanceof Error ? err.message : 'No se pudo quitar.');
+      setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
     } finally {
       setBusy(false);
     }
@@ -3362,23 +3429,34 @@ function ZoneControl({ person, onSaved }: { person: SwayPerson; onSaved: (profil
   return (
     <div className="mt-4 rounded-[0.8rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-3.5 py-3">
       <p className="inline-flex items-center gap-1.5 text-[0.62rem] tracking-[0.14em] text-[#C17A4A]/85">
-        <LocateFixed className="h-3 w-3" strokeWidth={1.8} />
-        CERCA DE MÍ
+        <MapPin className="h-3 w-3" strokeWidth={1.8} />
+        SECTOR / ZONA
       </p>
       <p className="mt-1 text-[0.72rem] leading-snug text-[#f3ebe3]/55">
-        {person.hasZone
-          ? 'Tienes una zona aproximada guardada. Los usuarios solo ven «a ~X km», nunca tu ubicación.'
-          : 'Guarda una zona aproximada (~1 km) para salir en «Cerca de mí». Solo se muestra la distancia.'}
+        Elige el sector donde atiendes en {cityName(person.city) || person.city}. Los visitantes ven el sector, nunca tu ubicación exacta.
       </p>
-      <div className="mt-2.5 flex gap-2">
-        <button type="button" disabled={busy} onClick={locate} className="sway-chip h-9 flex-1 justify-center">
-          {busy ? 'Ubicando…' : person.hasZone ? 'Actualizar zona' : 'Usar mi ubicación aproximada'}
+      <div className="scrollbar-none mt-2.5 flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          disabled={busy}
+          aria-pressed={!person.sector}
+          onClick={() => void save('')}
+          className={`sway-chip ${!person.sector ? 'sway-chip-on' : ''}`}
+        >
+          Sin sector
         </button>
-        {person.hasZone && (
-          <button type="button" disabled={busy} onClick={() => void clear()} className="sway-chip h-9 px-3">
-            Quitar
+        {sectors.map((name) => (
+          <button
+            key={name}
+            type="button"
+            disabled={busy}
+            aria-pressed={person.sector === name}
+            onClick={() => void save(name)}
+            className={`sway-chip ${person.sector === name ? 'sway-chip-on' : ''}`}
+          >
+            {name}
           </button>
-        )}
+        ))}
       </div>
       {note && <p className="mt-2 text-[0.72rem] text-[#e0b08a]">{note}</p>}
     </div>
@@ -3455,6 +3533,7 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
           </p>
           <p className="mt-0.5 truncate text-[0.74rem] text-[#e6c4a8]/80">{personSoloTalk(person) ? 'Solo conversar' : ((person.services || []).join(' · ') || 'Sin servicios')}</p>
           <p className="mt-0.5 truncate text-[0.7rem] text-[#f3ebe3]/45">Horario: {scheduleLabel(person.schedule)}</p>
+          {person.sector && <p className="mt-0.5 truncate text-[0.7rem] text-[#f3ebe3]/45">Sector: {person.sector}</p>}
           <p className="mt-0.5 truncate text-[0.7rem] text-[#f0c9a6]">
             {person.noviaPorUnDia ? `${NOVIA_POR_UN_DIA_LABEL} · ${noviaPriceLabel(person.noviaPrice)}` : `${NOVIA_POR_UN_DIA_LABEL} · sin activar`}
           </p>
@@ -6631,7 +6710,7 @@ function ProfileView({
             <p className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[0.9rem] tracking-[0.02em] text-[#f3ebe3]/70">
               <span className="text-[#C17A4A]">{MODEL_TYPE_LABELS[parseModelType(person.modelType, person.profileType)]}</span>
               <span className="text-[#f3ebe3]/38">·</span>
-              <span>{person.city || 'Sin ciudad'}</span>
+              <span>{placeOnProfile(person)}</span>
               <span className="text-[#f3ebe3]/38">·</span>
               <span className="tabular-nums">{age}</span>
             </p>
@@ -7788,7 +7867,7 @@ function ProfileView({
             <>
               <ModelListingEditor person={person} onSaved={saveSelf} defaultOpen />
               <ModelStatusToggles person={person} onSaved={saveSelf} />
-              <ZoneControl person={person} onSaved={saveSelf} />
+              <SectorControl person={person} onSaved={saveSelf} />
             </>
           )}
           {creatorSheet === 'novia' && <NoviaOfferEditor person={person} onSaved={saveSelf} />}

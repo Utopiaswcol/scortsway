@@ -9,7 +9,7 @@ const DEMO_SALT = 'swaycolombiademo2025v1';
 export const DEMO_PASSWORD_HASH = `${DEMO_SALT}:${scryptSync(DEMO_LOGIN_PASSWORD, DEMO_SALT, 32).toString('hex')}`;
 
 export const DEMO_EMAIL_DOMAIN = '@sway.demo';
-export const DEMO_TARGET_COUNT = 120;
+export const DEMO_TARGET_COUNT = 160;
 
 type ProfileType = 'hombre' | 'mujer' | 'pareja' | '';
 
@@ -63,6 +63,7 @@ const CITIES = [
   { slug: 'bogota', name: 'Bogotá' },
   { slug: 'cali', name: 'Cali' },
   { slug: 'medellin', name: 'Medellín' },
+  { slug: 'barranquilla', name: 'Barranquilla' },
 ] as const;
 
 const MALE_NAMES = [
@@ -243,7 +244,7 @@ export function buildDemoSpecs(): DemoSpec[] {
       const type: ProfileType = i % 3 === 1 ? 'hombre' : i % 3 === 2 ? 'mujer' : 'pareja';
       const variant = i + nameOffset;
       const taste = tasteFor(type, variant);
-      const cityTag = city.slug === 'medellin' ? 'Mde' : city.slug === 'cali' ? 'Cali' : 'Bta';
+      const cityTag = city.slug === 'medellin' ? 'Mde' : city.slug === 'cali' ? 'Cali' : city.slug === 'barranquilla' ? 'Baq' : 'Bta';
       const uniqueAlias =
         type === 'mujer'
           ? `${pick(FEMALE_NAMES, variant)}_${cityTag}`

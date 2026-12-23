@@ -7,6 +7,7 @@ import { BONDS, INTERESTS, LIMITS, PRACTICES, ROOM, parseAge, parseEmail, readAf
 import { QUIZ_BLOCK, questionsFor, tasteFromAnswers, type ProfilePick } from '../sway/questions';
 import { applyAdaptive, normalizeAdaptive, phrasesFrom, type AdaptiveAnswers } from '../sway/adaptive';
 import { cityName, sameCity } from '../sway/cityName';
+import { cityCentroid, cityHasSectors, demoSectorFor, parseSector, sectorCentroid } from '../sway/sectors';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
 import { DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MODEL_TYPES, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, NOVIA_DESC_MAX, NOVIA_DESC_MIN, attributesOf, defaultServicesFor, demoAttributesFor, demoPlacesFor, hasLegacyServiceTags, isSecondaryService, isSoloConversar, memberBadgeFor, memberPrice, membershipPlanMeta, normalizeFeaturedAttrs, noviaOfferReady, parseAttributeFilter, parseAttributes, parseMembershipPlan, parseNoviaDescription, parseNoviaEnabled, parseNoviaPrice, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type MembershipPlan, type ModelAttributes, type ModelService, type ModelType, type ProfileKind, type ServicePlace, type UserLevel } from '../sway/services';
@@ -120,6 +121,7 @@ interface ProfileRow {
   intro_video_at?: string;
   geo_lat?: number | null;
   geo_lng?: number | null;
+  sector?: string;
   official_account?: number;
   content_offer?: string;
   company_pref?: string;
@@ -569,25 +571,20 @@ function seedEducation() {
 }
 
 /**
- * Demo accounts only: creators without a zone get an approximate one around their city centre
- * (fixed offset by id, 1–12 km) so «Cerca de mí» has data. Real accounts set it themselves.
+ * Demo accounts only: assign a sector in the 4 big cities and stamp the sector or city centroid
+ * so «Cerca de mí» can sort without showing distance. Real accounts choose a sector themselves.
  */
 function seedDemoZones() {
-  const demos = db().prepare(`SELECT p.id, p.city FROM profiles p JOIN users u ON u.id = p.id
-    WHERE p.profile_kind = 'modelo' AND p.geo_lat IS NULL
-      AND (u.email LIKE '%@sway.demo' OR u.email LIKE '%@sway.local')`).all() as { id: number; city: string }[];
-  const stamp = db().prepare('UPDATE profiles SET geo_lat = ?, geo_lng = ? WHERE id = ?');
+  const demos = db().prepare(`SELECT p.id, p.city, p.sector FROM profiles p JOIN users u ON u.id = p.id
+    WHERE p.profile_kind = 'modelo'
+      AND (u.email LIKE '%@sway.demo' OR u.email LIKE '%@sway.local')`).all() as { id: number; city: string; sector: string }[];
+  const stamp = db().prepare('UPDATE profiles SET sector = ?, geo_lat = ?, geo_lng = ? WHERE id = ?');
   for (const row of demos) {
-    const key = String(row.city || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(',')[0].trim();
-    const centre = CITY_CENTERS[key];
-    if (!centre) continue;
-    const angle = (row.id * 137.5 * Math.PI) / 180;
-    const km = 1 + ((row.id * 7) % 12);
-    const point = roundedPoint(
-      centre.lat + (km * Math.sin(angle)) / 111,
-      centre.lng + (km * Math.cos(angle)) / (111 * Math.cos((centre.lat * Math.PI) / 180)),
-    );
-    if (point) stamp.run(point.lat, point.lng, row.id);
+    const city = cityName(row.city) || row.city;
+    const sector = cityHasSectors(city) ? (parseSector(city, row.sector) || demoSectorFor(city, row.id)) : '';
+    const point = sectorCentroid(city, sector) || cityCentroid(city);
+    if (!point) continue;
+    stamp.run(sector, point.lat, point.lng, row.id);
   }
 }
 
@@ -884,6 +881,7 @@ function migrate() {
   add('intro_video_at', "intro_video_at TEXT NOT NULL DEFAULT ''");
   add('geo_lat', 'geo_lat REAL');
   add('geo_lng', 'geo_lng REAL');
+  add('sector', "sector TEXT NOT NULL DEFAULT ''");
   add('official_account', 'official_account INTEGER NOT NULL DEFAULT 0');
   add('content_offer', "content_offer TEXT NOT NULL DEFAULT ''");
   add('company_pref', "company_pref TEXT NOT NULL DEFAULT ''");
@@ -2277,6 +2275,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     previewMax: PREVIEW_MAX,
     stylePhrases: parseList(row.style_phrases || '[]').slice(0, 3),
     city: cityName(row.city),
+    sector: parseProfileKind(row.profile_kind) === 'modelo' ? parseSector(row.city, row.sector) : '',
     ageMin: row.age_min,
     ageMax: row.age_max,
     seeks: taste.seeks,
@@ -2332,7 +2331,6 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     // WhatsApp: solo si está verificado y la visibilidad que eligió la modelo incluye el nivel del visitante.
     ...whatsappFieldsOf(row, mine, isModel, viewer),
     introVideo: isModel && row.intro_video_at ? `/api/sway/intro-video/${row.id}?v=${encodeURIComponent(row.intro_video_at)}` : '',
-    hasZone: mine ? row.geo_lat != null && row.geo_lng != null : undefined,
     autoReply: mine ? String(row.auto_reply || '') : '',
     hasAutoReply: isModel && Boolean(String(row.auto_reply || '').trim()),
     wantTypes: mine ? parseWantTypes(row.want_types) : [],
@@ -2378,48 +2376,13 @@ function whatsappFieldsOf(row: ProfileRow, mine: boolean, isModel: boolean, view
   };
 }
 
-const NEAR_RADIUS_KM = 40;
-
-/** Centros aproximados de ciudades (zona demo para «Cerca de mí»). */
-const CITY_CENTERS: Record<string, { lat: number; lng: number }> = {
-  bogota: { lat: 4.65, lng: -74.08 },
-  medellin: { lat: 6.25, lng: -75.57 },
-  cali: { lat: 3.44, lng: -76.52 },
-  barranquilla: { lat: 10.97, lng: -74.8 },
-  cartagena: { lat: 10.39, lng: -75.51 },
-  bucaramanga: { lat: 7.12, lng: -73.12 },
-  pereira: { lat: 4.81, lng: -75.69 },
-  manizales: { lat: 5.07, lng: -75.52 },
-  'santa marta': { lat: 11.24, lng: -74.2 },
-  cucuta: { lat: 7.89, lng: -72.5 },
-};
-
 const INTRO_VIDEO_MAX_MB = 20;
 const INTRO_VIDEO_MAX_CHARS = Math.ceil((INTRO_VIDEO_MAX_MB * 1024 * 1024 * 4) / 3) + 64;
 
-/** Coordenadas redondeadas a 2 decimales (~1 km): la zona, nunca el punto exacto. */
-function roundedPoint(lat: unknown, lng: unknown): { lat: number; lng: number } | null {
-  const la = Number(lat);
-  const ln = Number(lng);
-  if (!Number.isFinite(la) || !Number.isFinite(ln) || Math.abs(la) > 90 || Math.abs(ln) > 180) return null;
-  return { lat: Math.round(la * 100) / 100, lng: Math.round(ln * 100) / 100 };
-}
-
-function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
-  const rad = Math.PI / 180;
-  const dLat = (b.lat - a.lat) * rad;
-  const dLng = (b.lng - a.lng) * rad;
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
-  return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
-}
-
-/** Distancia mostrada en pasos gruesos (1 km cerca, 5 km lejos) para no permitir triangular la zona. */
-function approxDistanceKm(row: ProfileRow, from: { lat: number; lng: number } | null): number | null {
-  if (!from || row.geo_lat == null || row.geo_lng == null) return null;
-  const km = haversineKm(from, { lat: row.geo_lat, lng: row.geo_lng });
-  if (km < 1.5) return 1;
-  if (km < 10) return Math.round(km);
-  return Math.round(km / 5) * 5;
+function stampApproxPoint(id: number, city: string, sector: string) {
+  const point = sectorCentroid(city, sector) || cityCentroid(city);
+  if (point) db().prepare('UPDATE profiles SET geo_lat = ?, geo_lng = ? WHERE id = ?').run(point.lat, point.lng, id);
+  else db().prepare('UPDATE profiles SET geo_lat = NULL, geo_lng = NULL WHERE id = ?').run(id);
 }
 
 /** Membresía Caballero vigente (solo clientes con cuenta; el vencimiento manda). */
@@ -2937,7 +2900,7 @@ function superMode(req: Request, res: Response, next: NextFunction) {
 
 export function mountSway(app: Express) {
   db();
-  app.get('/api/sway/health', (_req, res) => res.json({ ok: true }));
+  app.get('/api/sway/health', (_req, res) => res.json({ ok: true, build: 'sway-223' }));
 
   app.get('/api/sway/nick', (req, res) => {
     const rl = checkRateLimit('lookup', hashClientIp(req), 45, 60_000);
@@ -3602,8 +3565,7 @@ export function mountSway(app: Express) {
       .filter(([, ids]) => ids.length > 0);
     const ageMinQ = Number(req.query.ageMin);
     const ageMaxQ = Number(req.query.ageMax);
-    // «Cerca de mí»: el cliente manda su posición ya redondeada; aquí se vuelve a redondear y no se guarda.
-    const near = req.query.lat !== undefined && req.query.lng !== undefined ? roundedPoint(req.query.lat, req.query.lng) : null;
+    const wantedSector = cityHasSectors(city) ? parseSector(city, req.query.sector) : '';
     const usePrefs = !explore && req.query.prefs !== '0';
     const seeAll = Boolean(me.is_super) && req.header('x-sway-mode') === 'super';
     const blockedSet = blockedIdsBothWays(me.id);
@@ -3628,10 +3590,8 @@ export function mountSway(app: Express) {
         if (isOfficial(row)) return false;
         const rowKind = parseProfileKind(row.profile_kind);
         if (forceModelo && kindFilter !== 'all' && rowKind !== kindFilter) return false;
-        if (near) {
-          const km = approxDistanceKm(row, near);
-          if (km === null || km > NEAR_RADIUS_KM) return false;
-        } else if (city && !sameCity(row.city, city)) return false;
+        if (city && !sameCity(row.city, city)) return false;
+        if (wantedSector && parseSector(row.city, row.sector) !== wantedSector) return false;
         if (style) {
           const styles = parseList(row.styles);
           if (!styles.includes(style)) return false;
@@ -3662,12 +3622,8 @@ export function mountSway(app: Express) {
         }
         return true;
       })
-      .map((row) => ({ ...publicProfile(row, me.id), distanceKm: approxDistanceKm(row, near) }))
+      .map((row) => publicProfile(row, me.id))
       .sort((a, b) => {
-        if (near) {
-          const distance = (a.distanceKm ?? NEAR_RADIUS_KM) - (b.distanceKm ?? NEAR_RADIUS_KM);
-          if (distance) return distance;
-        }
         if (explore) {
           // Destacadas (visibilidad pagada) → En línea y Disponible → En línea o Disponible → resto.
           const featured = Number(b.featured) - Number(a.featured);
@@ -3800,11 +3756,19 @@ export function mountSway(app: Express) {
       if (noviaPrice <= 0) return res.status(400).json({ error: 'Para activar Novia por un día indica el precio.', field: 'noviaPrice' });
       return res.status(400).json({ error: `Para activar Novia por un día escribe qué incluye (mín. ${NOVIA_DESC_MIN} caracteres, máx. ${NOVIA_DESC_MAX}).`, field: 'noviaDescription' });
     }
+    const nextSector = body.sector === undefined
+      ? parseSector(me.city, me.sector)
+      : cityHasSectors(me.city)
+        ? parseSector(me.city, body.sector)
+        : '';
+    if (body.sector !== undefined && String(body.sector || '').trim() && !nextSector) {
+      return res.status(400).json({ error: 'Elige un sector de tu ciudad.', field: 'sector' });
+    }
     // Un número nuevo (o borrado) pierde la verificación hasta confirmar el código otra vez.
     if (whatsapp !== String(me.whatsapp || '')) {
       db().prepare(`UPDATE profiles SET whatsapp_verified = 0, whatsapp_code = '', whatsapp_code_expires = '' WHERE id = ?`).run(me.id);
     }
-    db().prepare('UPDATE profiles SET services = ?, services_extra = ?, solo_conversar = ?, service_places = ?, attributes = ?, featured_attrs = ?, schedule = ?, model_type = ?, rate_min = ?, rate_max = ?, rate_on_request = ?, whatsapp = ?, auto_reply = ?, novia_por_un_dia = ?, novia_price = ?, novia_description = ? WHERE id = ?').run(
+    db().prepare('UPDATE profiles SET services = ?, services_extra = ?, solo_conversar = ?, service_places = ?, attributes = ?, featured_attrs = ?, schedule = ?, model_type = ?, rate_min = ?, rate_max = ?, rate_on_request = ?, whatsapp = ?, auto_reply = ?, novia_por_un_dia = ?, novia_price = ?, novia_description = ?, sector = ? WHERE id = ?').run(
       JSON.stringify(services),
       JSON.stringify(servicesExtra),
       soloConversar ? 1 : 0,
@@ -3821,8 +3785,10 @@ export function mountSway(app: Express) {
       noviaPorUnDia ? 1 : 0,
       noviaPrice,
       noviaDescription,
+      nextSector,
       me.id
     );
+    stampApproxPoint(me.id, me.city, nextSector);
     res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
   });
 
@@ -3953,17 +3919,20 @@ export function mountSway(app: Express) {
     res.end(data);
   });
 
-  /** «Cerca de mí»: la modelo guarda una zona aproximada; solo se conserva redondeada (~1 km), nunca la exacta. */
-  app.post('/api/sway/zone', auth, (req, res) => {
+  /** Sector / zona: solo en Bogotá, Medellín, Cali y Barranquilla. Nunca se guarda GPS exacto. */
+  app.post('/api/sway/sector', auth, (req, res) => {
     const me = viewer(req);
     if (parseProfileKind(me.profile_kind) !== 'modelo') return res.status(403).json({ error: 'Solo para perfiles de modelo.' });
-    if (req.body?.clear) {
-      db().prepare('UPDATE profiles SET geo_lat = NULL, geo_lng = NULL WHERE id = ?').run(me.id);
-      return res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
+    if (!cityHasSectors(me.city)) {
+      db().prepare(`UPDATE profiles SET sector = '' WHERE id = ?`).run(me.id);
+      stampApproxPoint(me.id, me.city, '');
+      return res.status(400).json({ error: 'El sector solo se elige en Bogotá, Medellín, Cali o Barranquilla.' });
     }
-    const point = roundedPoint(req.body?.lat, req.body?.lng);
-    if (!point) return res.status(400).json({ error: 'Ubicación no válida.' });
-    db().prepare('UPDATE profiles SET geo_lat = ?, geo_lng = ? WHERE id = ?').run(point.lat, point.lng, me.id);
+    const raw = String(req.body?.sector || '').trim();
+    const sector = raw ? parseSector(me.city, raw) : '';
+    if (raw && !sector) return res.status(400).json({ error: 'Elige un sector de tu ciudad.', field: 'sector' });
+    db().prepare('UPDATE profiles SET sector = ? WHERE id = ?').run(sector, me.id);
+    stampApproxPoint(me.id, me.city, sector);
     res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
   });
 
@@ -4122,7 +4091,9 @@ export function mountSway(app: Express) {
       return res.status(400).json({ error: 'Elige ciudad y departamento.', field: 'place' });
     }
     const placeLabel = `${city} – ${department}`;
-    db().prepare('UPDATE profiles SET city = ?, department = ? WHERE id = ?').run(placeLabel, department, me.id);
+    const nextSector = cityHasSectors(city) ? parseSector(city, me.sector) : '';
+    db().prepare('UPDATE profiles SET city = ?, department = ?, sector = ? WHERE id = ?').run(placeLabel, department, nextSector, me.id);
+    stampApproxPoint(me.id, city, nextSector);
     res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
   });
 
