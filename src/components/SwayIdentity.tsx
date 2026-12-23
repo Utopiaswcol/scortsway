@@ -6,7 +6,7 @@ import { validateNick } from '../sway/nickRules';
 import { passwordStrength, validatePassword } from '../sway/passwordRules';
 import type { ProfilePick } from '../sway/questions';
 import { MAX_SERVICE_TAGS, attributeGender, mainServicesReady, type ModelAttributes, type ServicePlace } from '../sway/services';
-import { ModelAttributesFields, ModelListingFields, ModelServicesPicker, ServicePlacesPicker, listingPayload, type ModelListingValue } from './ModelListingFields';
+import { ModelAttributesFields, ModelListingFields, ModelServicesPicker, ServicePlacesPicker, SoloConversarToggle, listingPayload, type ModelListingValue } from './ModelListingFields';
 import { QuitSignupControl } from './QuitSignupControl';
 
 const AGE_BANDS = [
@@ -231,6 +231,7 @@ export function SwayIdentity({
   const [partnerAgeBand, setPartnerAgeBand] = useState<AgeBandId | ''>('');
   const [coupleComposition, setCoupleComposition] = useState<CoupleCompositionId | ''>('');
   const [services, setServices] = useState<string[]>([]);
+  const [soloConversar, setSoloConversar] = useState(false);
   const [places, setPlaces] = useState<ServicePlace[]>([]);
   const [attributes, setAttributes] = useState<ModelAttributes>({});
   const [attributesOpen, setAttributesOpen] = useState(false);
@@ -291,7 +292,7 @@ export function SwayIdentity({
   const ageReady = client || (Boolean(ageBand) && (!couple || Boolean(partnerAgeBand)));
   const compositionReady = !couple || Boolean(coupleComposition);
   const placeReady = client || Boolean(place);
-  const servicesReady = client || mainServicesReady(services);
+  const servicesReady = client || mainServicesReady(services, soloConversar);
   const ready = nickReady && emailReady && passwordReady && compositionReady && ageReady && placeReady && servicesReady && (client || answers.length >= 8);
 
   const ageLabel = (id: AgeBandId | '') => AGE_BANDS.find((item) => item.id === id)?.label || '';
@@ -330,7 +331,7 @@ export function SwayIdentity({
     age: !ageBand ? (couple ? `Elige ${coupleAgeLabels[0]}` : 'Elige tu rango de edad') : '',
     partnerAge: couple && !partnerAgeBand ? `Elige ${coupleAgeLabels[1]}` : '',
     place: !place ? 'Selecciona tu ciudad o municipio' : '',
-    services: !client && !mainServicesReady(services) ? `Elige ${MAX_SERVICE_TAGS} servicios principales (o solo «Solo conversar»)` : '',
+    services: !client && !mainServicesReady(services, soloConversar) ? `Elige ${MAX_SERVICE_TAGS} servicios principales` : '',
   };
 
   const invite = (message: string) => (attempted && message ? message : '');
@@ -371,7 +372,8 @@ export function SwayIdentity({
         department: place!.d,
         profileType,
         profileKind: 'modelo',
-        services,
+        services: soloConversar ? [] : services,
+        soloConversar,
         places,
         attributes,
         ...listingPayload(listing),
@@ -555,8 +557,11 @@ export function SwayIdentity({
 
         {!client && (
           <div className="w-full">
+            <div className="mb-4">
+              <SoloConversarToggle on={soloConversar} onChange={setSoloConversar} centered />
+            </div>
             <p className="mb-2.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">4 SERVICIOS PRINCIPALES</p>
-            <ModelServicesPicker value={services} onChange={setServices} onTap={softVibrate} centered />
+            <ModelServicesPicker value={services} onChange={setServices} onTap={softVibrate} centered locked={soloConversar} />
             <p className="mt-1 text-center text-[0.68rem] text-[#e8eef6]/38">Los secundarios los agregas luego desde tu perfil.</p>
             <Guide show={Boolean(invite(soft.services))}>{invite(soft.services)}</Guide>
             <div className="mt-5">

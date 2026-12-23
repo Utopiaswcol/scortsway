@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Star } from 'lucide-react';
 import {
   ATTRIBUTE_KEYS,
@@ -30,44 +30,85 @@ import {
   type ModelType,
 } from '../sway/services';
 
+/** Toggle «Modo solo conversar»: independiente de los tags de servicio. */
+export function SoloConversarToggle({
+  on,
+  onChange,
+  centered = false,
+}: {
+  on: boolean;
+  onChange: (next: boolean) => void;
+  centered?: boolean;
+}) {
+  return (
+    <div className="w-full">
+      <button
+        type="button"
+        aria-pressed={on}
+        onClick={() => onChange(!on)}
+        className={`flex h-11 w-full items-center gap-2.5 rounded-[0.8rem] border px-3.5 text-left transition-colors ${
+          on ? 'border-[#C17A4A] bg-[#C17A4A]/20' : 'border-[#C17A4A]/35 bg-[#C17A4A]/[0.06] hover:bg-[#C17A4A]/12'
+        } ${centered ? '' : ''}`}
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block text-[0.86rem] font-medium leading-tight text-[#f6dcc4]">Modo solo conversar</span>
+          <span className="block truncate text-[0.66rem] leading-tight text-[#e8eef6]/45">
+            {on ? 'Activo · los tags de servicio quedan bloqueados' : 'Solo ofrece conversación, sin otros servicios'}
+          </span>
+        </span>
+        <span
+          aria-hidden
+          className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? 'bg-[#C17A4A]' : 'bg-[#e8eef6]/15'}`}
+        >
+          <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-[#f6dcc4] transition-all ${on ? 'left-[1.1rem]' : 'left-0.5'}`} />
+        </span>
+      </button>
+      {on && (
+        <p className={`mt-2 rounded-[0.45rem] border border-[#C17A4A]/45 bg-[#C17A4A]/10 px-2.5 py-1.5 text-[0.72rem] leading-snug text-[#f0c9a6] ${centered ? 'text-center' : ''}`} role="status">
+          {SOLO_CONVERSAR_NOTICE}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /**
- * Service tags a model shows in Explorar. «Solo conversar» is exclusive: picking it clears and disables the rest.
- * Same rules as the server (normalizeModelServices).
+ * Service tags a model shows in Explorar. Same rules as the server (normalizeModelServices).
+ * «Solo conversar» is a mode, not a tag: when locked, every chip is disabled.
  */
 export function ModelServicesPicker({
   value,
   onChange,
   centered = false,
   onTap,
+  locked = false,
 }: {
   value: string[];
   onChange: (next: string[]) => void;
   centered?: boolean;
   onTap?: () => void;
+  locked?: boolean;
 }) {
-  const [notice, setNotice] = useState(false);
-  const solo = value.includes(SOLO_CONVERSAR);
-  const full = !solo && value.length >= MAX_SERVICE_TAGS;
+  const clean = value.filter((service) => service !== SOLO_CONVERSAR);
+  const full = clean.length >= MAX_SERVICE_TAGS;
   // Older profiles may still carry a secondary tag as principal: keep it visible so she can swap it out.
-  const legacy = value.filter((service) => !(PRIMARY_SERVICES as readonly string[]).includes(service));
+  const legacy = clean.filter((service) => !(PRIMARY_SERVICES as readonly string[]).includes(service) && service !== SOLO_CONVERSAR);
   return (
-    <div className="w-full">
+    <div className={`w-full ${locked ? 'pointer-events-none opacity-40' : ''}`} aria-disabled={locked}>
       <div className={`flex flex-wrap gap-2 ${centered ? 'justify-center' : ''}`}>
         {[...PRIMARY_SERVICES, ...legacy].map((service) => {
-          const on = value.includes(service);
-          const isSolo = service === SOLO_CONVERSAR;
-          const locked = !on && ((solo && !isSolo) || (full && !isSolo));
+          const on = clean.includes(service);
+          const blocked = locked || (!on && full);
           return (
             <button
               key={service}
               type="button"
-              disabled={locked}
+              disabled={blocked}
               aria-pressed={on}
               onClick={() => {
+                if (locked) return;
                 onTap?.();
-                if (isSolo && !on) setNotice(true);
-                if (isSolo && on) setNotice(false);
-                onChange(toggleModelService(value, service));
+                onChange(toggleModelService(clean, service));
               }}
               className={`sway-chip ${on ? 'sway-chip-on' : ''}`}
             >
@@ -76,37 +117,38 @@ export function ModelServicesPicker({
           );
         })}
       </div>
-      {(solo || notice) ? (
-        <p className={`mt-2 rounded-[0.45rem] border border-[#C17A4A]/45 bg-[#C17A4A]/10 px-2.5 py-1.5 text-[0.72rem] leading-snug text-[#f0c9a6] ${centered ? 'text-center' : ''}`} role="status">
-          {SOLO_CONVERSAR_NOTICE}
+      {locked ? (
+        <p className={`mt-1.5 text-[0.68rem] text-[#e8eef6]/40 ${centered ? 'text-center' : ''}`}>
+          Tags bloqueados mientras el modo solo conversar esté activo.
         </p>
       ) : (
-        <p className={`mt-1.5 text-[0.68rem] ${value.length === MAX_SERVICE_TAGS ? 'text-[#9fe3b8]/80' : 'text-[#e8eef6]/45'} ${centered ? 'text-center' : ''}`}>
-          {value.length === MAX_SERVICE_TAGS
+        <p className={`mt-1.5 text-[0.68rem] ${clean.length === MAX_SERVICE_TAGS ? 'text-[#9fe3b8]/80' : 'text-[#e8eef6]/45'} ${centered ? 'text-center' : ''}`}>
+          {clean.length === MAX_SERVICE_TAGS
             ? `Listo · ${MAX_SERVICE_TAGS}/${MAX_SERVICE_TAGS} principales · toca uno marcado para cambiarlo`
-            : `Elige ${MAX_SERVICE_TAGS} principales · ${value.length}/${MAX_SERVICE_TAGS}`}
+            : `Elige ${MAX_SERVICE_TAGS} principales · ${clean.length}/${MAX_SERVICE_TAGS}`}
         </p>
       )}
     </div>
   );
 }
 
-/** Secondary tags: as many as she wants, shown only in the full profile. Off while «Solo conversar» is on. */
+/** Secondary tags: as many as she wants, shown only in the full profile. Off while solo-conversar mode is on. */
 export function ModelExtraServicesPicker({
   main,
   value,
   onChange,
   centered = false,
+  locked = false,
 }: {
   main: string[];
   value: string[];
   onChange: (next: string[]) => void;
   centered?: boolean;
+  locked?: boolean;
 }) {
-  const solo = main.includes(SOLO_CONVERSAR);
   const options = [...SECONDARY_SERVICES, ...PRIMARY_SERVICES].filter((service) => service !== SOLO_CONVERSAR && !main.includes(service));
-  if (solo) {
-    return <p className={`text-[0.7rem] text-[#e8eef6]/40 ${centered ? 'text-center' : ''}`}>Con Solo conversar no hay tags secundarios.</p>;
+  if (locked) {
+    return <p className={`text-[0.7rem] text-[#e8eef6]/40 ${centered ? 'text-center' : ''}`}>Con el modo solo conversar no hay tags secundarios.</p>;
   }
   return (
     <div className="w-full">

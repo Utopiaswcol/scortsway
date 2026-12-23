@@ -44,7 +44,6 @@ export const PRIMARY_SERVICES = [
   'Show privado',
   'Videollamada',
   'Viajes',
-  'Solo conversar',
 ] as const satisfies readonly ModelService[];
 
 /** Secundarios: solo en el perfil completo. */
@@ -58,7 +57,7 @@ export function isSecondaryService(service: string): boolean {
  * Explorar · Servicios, por importancia. Los más explícitos se abren con «Otros».
  * Filtra sobre principales + secundarios de cada modelo.
  */
-export const EXPLORE_MAIN_SERVICES = ['Encuentro completo', 'Encuentro suave', 'Masajes', 'Novia por un día', 'Cenas y eventos', 'Acompañamiento', 'Show privado', 'Solo conversar', 'Videollamada', 'Viajes'] as const satisfies readonly ModelService[];
+export const EXPLORE_MAIN_SERVICES = ['Encuentro completo', 'Encuentro suave', 'Masajes', 'Novia por un día', 'Cenas y eventos', 'Acompañamiento', 'Show privado', 'Videollamada', 'Viajes'] as const satisfies readonly ModelService[];
 export const EXPLORE_OTHER_SERVICES = ['Tríos', 'Parejas', 'Oral', 'Anal', 'Juego de roles', 'Fetichismo', 'Dominación', 'BDSM', 'Orgías', 'Otros'] as const satisfies readonly ModelService[];
 
 /** Lugar de servicio: campo propio de la creadora (varios a la vez), nunca un tag. */
@@ -117,38 +116,44 @@ export function servicePlacesLabel(places: readonly ServicePlace[]): string {
   return places.map((place) => SERVICE_PLACE_LABELS[place]).join(' · ');
 }
 
-/** Exclusive tag: a model offering only conversation carries no other service tag. */
+/** Legacy service name. No longer a selectable tag: maps to the «Modo solo conversar» flag. */
 export const SOLO_CONVERSAR: ModelService = 'Solo conversar';
 
 /** Principal tags: exactly this many (shown on her Explorar card and highlighted in the profile). */
 export const MAX_SERVICE_TAGS = 4;
 
-export const SOLO_CONVERSAR_NOTICE = 'Si activas Solo conversar no podrás usar otros tags.';
+export const SOLO_CONVERSAR_NOTICE = 'Con el modo solo conversar activo no puedes usar tags de servicio.';
 
-/** Rules for what a model saves: «Solo conversar» excludes everything else; at most MAX_SERVICE_TAGS. */
-export function normalizeModelServices(value: unknown): ModelService[] {
-  const list = parseServices(value);
-  if (list.includes(SOLO_CONVERSAR)) return [SOLO_CONVERSAR];
-  return list.slice(0, MAX_SERVICE_TAGS);
+/** True when the stored flag is on, or old data still carries the «Solo conversar» tag. */
+export function isSoloConversar(flag: unknown, services?: unknown): boolean {
+  if (flag === true || flag === 1 || flag === '1' || flag === 'true') return true;
+  return parseServices(services).includes(SOLO_CONVERSAR);
 }
 
-/** Principal tags are complete: exactly MAX_SERVICE_TAGS, or only «Solo conversar». */
-export function mainServicesReady(list: readonly string[]): boolean {
-  return (list.length === 1 && list[0] === SOLO_CONVERSAR) || (list.length === MAX_SERVICE_TAGS && !list.includes(SOLO_CONVERSAR));
+/** Rules for what a model saves: never the old «Solo conversar» tag; at most MAX_SERVICE_TAGS. */
+export function normalizeModelServices(value: unknown): ModelService[] {
+  return parseServices(value).filter((item) => item !== SOLO_CONVERSAR).slice(0, MAX_SERVICE_TAGS);
+}
+
+/** Principal tags are complete: exactly MAX_SERVICE_TAGS. Solo-conversar mode skips this check. */
+export function mainServicesReady(list: readonly string[], soloConversar = false): boolean {
+  if (soloConversar) return true;
+  const clean = list.filter((item) => item !== SOLO_CONVERSAR);
+  return clean.length === MAX_SERVICE_TAGS;
 }
 
 /** UI toggle that applies the same rules as normalizeModelServices. */
 export function toggleModelService(list: readonly string[], service: string): ModelService[] {
   const current = normalizeModelServices(list);
+  if (service === SOLO_CONVERSAR) return current;
   if (current.includes(service as ModelService)) return current.filter((item) => item !== service);
-  if (service === SOLO_CONVERSAR) return [SOLO_CONVERSAR];
-  if (current.includes(SOLO_CONVERSAR) || current.length >= MAX_SERVICE_TAGS) return current;
+  if (current.length >= MAX_SERVICE_TAGS) return current;
   return normalizeModelServices([...current, service]);
 }
 
-/** Secondary tags (profile only): any number, never a principal tag, none with «Solo conversar». */
-export function normalizeExtraServices(value: unknown, main: readonly string[]): ModelService[] {
-  if (main.includes(SOLO_CONVERSAR)) return [];
+/** Secondary tags (profile only): any number, never a principal tag, none in solo-conversar mode. */
+export function normalizeExtraServices(value: unknown, main: readonly string[], soloConversar = false): ModelService[] {
+  if (soloConversar || main.includes(SOLO_CONVERSAR)) return [];
   return parseServices(value).filter((item) => item !== SOLO_CONVERSAR && !main.includes(item));
 }
 

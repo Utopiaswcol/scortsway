@@ -9,7 +9,7 @@ import { applyAdaptive, normalizeAdaptive, phrasesFrom, type AdaptiveAnswers } f
 import { cityName, sameCity } from '../sway/cityName';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
-import { DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MODEL_TYPES, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, attributesOf, defaultServicesFor, demoAttributesFor, demoPlacesFor, hasLegacyServiceTags, isSecondaryService, memberBadgeFor, memberPrice, normalizeFeaturedAttrs, parseAttributeFilter, parseAttributes, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseLiveLinks, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type ModelAttributes, type ModelService, type ModelType, type ProfileKind, type ServicePlace, type UserLevel } from '../sway/services';
+import { DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MODEL_TYPES, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, attributesOf, defaultServicesFor, demoAttributesFor, demoPlacesFor, hasLegacyServiceTags, isSecondaryService, isSoloConversar, memberBadgeFor, memberPrice, normalizeFeaturedAttrs, parseAttributeFilter, parseAttributes, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseLiveLinks, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type ModelAttributes, type ModelService, type ModelType, type ProfileKind, type ServicePlace, type UserLevel } from '../sway/services';
 import { enrichTestAccount, furnishDemoProfiles } from './demoSeed';
 import { sendRecoveryEmail } from './swayMail';
 import {
@@ -79,6 +79,7 @@ interface ProfileRow {
   payout_account?: string;
   profile_kind?: string;
   services?: string;
+  solo_conversar?: number;
   user_level?: string;
   membership_until?: string;
   model_type?: string;
@@ -307,7 +308,8 @@ function db() {
     CREATE TABLE IF NOT EXISTS gallery (
       id INTEGER PRIMARY KEY,
       owner_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-      url TEXT NOT NULL
+      url TEXT NOT NULL,
+      caption TEXT NOT NULL DEFAULT ''
     );
     CREATE TABLE IF NOT EXISTS events (
       id INTEGER PRIMARY KEY,
@@ -557,6 +559,24 @@ function migrateLegacyServiceTags() {
   }
 }
 
+/** El tag antiguo «Solo conversar» pasa al modo; se quita de services / services_extra. Idempotente. */
+function migrateSoloConversar() {
+  const rows = db().prepare(`SELECT id, services, services_extra, solo_conversar FROM profiles`).all() as { id: number; services: string; services_extra: string; solo_conversar: number }[];
+  const stamp = db().prepare('UPDATE profiles SET solo_conversar = ?, services = ?, services_extra = ? WHERE id = ?');
+  for (const row of rows) {
+    const tagged = parseServices(row.services).includes(SOLO_CONVERSAR) || parseServices(row.services_extra).includes(SOLO_CONVERSAR);
+    const on = Boolean(row.solo_conversar) || tagged;
+    if (!on && !tagged) {
+      const services = normalizeModelServices(row.services);
+      const extra = normalizeExtraServices(row.services_extra, services);
+      if (JSON.stringify(parseServices(row.services)) === JSON.stringify(services) && JSON.stringify(parseServices(row.services_extra)) === JSON.stringify(extra)) continue;
+      stamp.run(0, JSON.stringify(services), JSON.stringify(extra), row.id);
+      continue;
+    }
+    stamp.run(1, '[]', '[]', row.id);
+  }
+}
+
 /**
  * Demo accounts only, once per profile: sample physical attributes, 0–2 featured on the card and a place of
  * service when none is set, so the Explorar filters have results. Marked as seeded so clearing them sticks.
@@ -587,9 +607,9 @@ function seedDemoAttributes() {
 const DEMO_CREATOR_EMAILS_SQL = `(u.email LIKE '%@sway.demo' OR u.email LIKE '%@sway.local' OR u.email IN ('distisexmen@sway.com', 'distrisexella@sway.com'))`;
 
 function topUpDemoTags() {
-  const demos = db().prepare(`SELECT p.id, p.services, p.services_extra, p.schedule FROM profiles p JOIN users u ON u.id = p.id
-    WHERE p.profile_kind = 'modelo' AND (${DEMO_CREATOR_EMAILS_SQL} OR (u.email = ? AND p.services IN ('', '[]')))`).all(TEST_EMAIL) as { id: number; services: string; services_extra: string; schedule: string }[];
-  const pool: string[] = PRIMARY_SERVICES.filter((tag) => tag !== SOLO_CONVERSAR);
+  const demos = db().prepare(`SELECT p.id, p.services, p.services_extra, p.schedule, p.solo_conversar FROM profiles p JOIN users u ON u.id = p.id
+    WHERE p.profile_kind = 'modelo' AND (${DEMO_CREATOR_EMAILS_SQL} OR (u.email = ? AND p.services IN ('', '[]')))`).all(TEST_EMAIL) as { id: number; services: string; services_extra: string; schedule: string; solo_conversar: number }[];
+  const pool: string[] = [...PRIMARY_SERVICES];
   const secondaryPool: string[] = [...SECONDARY_SERVICES];
   const schedules = [
     { mode: 'horario', days: [0, 1, 2, 3, 4, 5, 6], from: '10:00', to: '23:00' },
@@ -599,12 +619,13 @@ function topUpDemoTags() {
   ];
   const stamp = db().prepare('UPDATE profiles SET services = ?, services_extra = ?, schedule = ? WHERE id = ?');
   for (const row of demos) {
+    if (isSoloConversar(row.solo_conversar, row.services)) continue;
     const saved = normalizeModelServices(row.services);
     const moved = saved.filter((tag) => isSecondaryService(tag));
-    if (moved.length === 0 && (saved.length === MAX_SERVICE_TAGS || (saved.length === 1 && saved[0] === SOLO_CONVERSAR))) continue;
+    if (moved.length === 0 && saved.length === MAX_SERVICE_TAGS) continue;
     const main = saved.filter((tag) => !isSecondaryService(tag));
     const rotated = [...pool.slice(row.id % pool.length), ...pool.slice(0, row.id % pool.length)];
-    const full = main.includes(SOLO_CONVERSAR) ? [SOLO_CONVERSAR] : normalizeModelServices([...main, ...rotated.filter((tag) => !main.includes(tag as ModelService))]);
+    const full = normalizeModelServices([...main, ...rotated.filter((tag) => !main.includes(tag as ModelService))]);
     const currentExtra = [...moved, ...parseServices(row.services_extra)];
     const rotatedSecondary = [...secondaryPool.slice(row.id % secondaryPool.length), ...secondaryPool.slice(0, row.id % secondaryPool.length)];
     const extra = normalizeExtraServices(currentExtra.length > 0 ? currentExtra : rotatedSecondary.slice(0, row.id % 4), full);
@@ -670,6 +691,7 @@ function migrate() {
   add('plan_until', "plan_until TEXT NOT NULL DEFAULT ''");
   add('profile_kind', "profile_kind TEXT NOT NULL DEFAULT 'modelo'");
   add('services', "services TEXT NOT NULL DEFAULT '[]'");
+  add('solo_conversar', 'solo_conversar INTEGER NOT NULL DEFAULT 0');
   add('user_level', "user_level TEXT NOT NULL DEFAULT 'registrado'");
   db().prepare(`UPDATE profiles SET profile_kind = 'modelo' WHERE profile_kind IS NULL OR profile_kind = ''`).run();
   db().prepare(`UPDATE profiles SET user_level = 'registrado' WHERE user_level IS NULL OR user_level = ''`).run();
@@ -698,11 +720,16 @@ function migrate() {
   add('attributes', "attributes TEXT NOT NULL DEFAULT '{}'");
   add('featured_attrs', "featured_attrs TEXT NOT NULL DEFAULT '[]'");
   add('attributes_seeded', 'attributes_seeded INTEGER NOT NULL DEFAULT 0');
+  // Primero el modo: si se normalizan tags antes, se perdería el antiguo «Solo conversar».
+  migrateSoloConversar();
   migrateLegacyServiceTags();
-  const emptyServices = db().prepare(`SELECT id, services, profile_kind FROM profiles`).all() as { id: number; services: string; profile_kind: string }[];
+  const galleryCols = new Set((db().prepare('PRAGMA table_info(gallery)').all() as { name: string }[]).map((column) => column.name));
+  if (!galleryCols.has('caption')) db().exec("ALTER TABLE gallery ADD COLUMN caption TEXT NOT NULL DEFAULT ''");
+  const emptyServices = db().prepare(`SELECT id, services, profile_kind, solo_conversar FROM profiles`).all() as { id: number; services: string; profile_kind: string; solo_conversar: number }[];
   const stampServices = db().prepare('UPDATE profiles SET services = ? WHERE id = ?');
   for (const row of emptyServices) {
     if (parseProfileKind(row.profile_kind) !== 'modelo') continue;
+    if (isSoloConversar(row.solo_conversar, row.services)) continue;
     if (parseServices(row.services).length > 0) continue;
     stampServices.run(JSON.stringify(defaultServicesFor(row.id)), row.id);
   }
@@ -2020,7 +2047,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
   const open = connected || mine || isModel;
   const galleryCount = (db().prepare('SELECT COUNT(*) AS n FROM gallery WHERE owner_id = ?').get(row.id) as { n: number }).n;
   const gallery = open
-    ? (db().prepare('SELECT id, url FROM gallery WHERE owner_id = ?').all(row.id) as { id: number; url: string }[])
+    ? (db().prepare('SELECT id, url, caption FROM gallery WHERE owner_id = ?').all(row.id) as { id: number; url: string; caption: string }[]).map((item) => ({ id: item.id, url: item.url, caption: String(item.caption || '').trim() }))
     : [];
   const voices = db().prepare(`SELECT p.alias FROM verifications v JOIN profiles p ON p.id = v.author_id WHERE v.subject_id = ? AND v.kind = 'user' ORDER BY v.id`).all(row.id) as { alias: string }[];
   const latestReq = db().prepare(
@@ -2039,13 +2066,9 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     row.verified_app ? '✅ Oficial: Scortsway revisó la foto con tu nick escrito junto al rostro.' : '',
     verificationStatus === 'pending' ? 'Tu pedido de verificación oficial está en revisión.' : '',
     verificationStatus === 'rejected' ? 'El último pedido de verificación no pasó. Puedes enviar otra foto.' : '',
-    voices.length === 1
-      ? `Comunidad: ${voices[0].alias} afirma conocerte en persona.`
-      : voices.length > 1
-        ? `Comunidad: ${voices.map((voice) => voice.alias).join(', ')} afirman conocerte en persona.`
-        : row.verified_users
-          ? 'Comunidad: otras personas de la sala afirman conocerte en persona.'
-          : ''
+    voices.length > 0 || row.verified_users
+      ? 'Verificada por la comunidad'
+      : ''
   ].filter(Boolean).join(' ');
   const seekGenders = parseSeekGenders(row.seek_genders);
   const visibleTo = parseSeekGenders(row.visible_to);
@@ -2072,8 +2095,9 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     alias: row.alias,
     role: row.role,
     profileKind: parseProfileKind(row.profile_kind),
-    services: parseProfileKind(row.profile_kind) === 'modelo' ? parseServices(row.services) : [],
-    servicesExtra: parseProfileKind(row.profile_kind) === 'modelo' ? normalizeExtraServices(row.services_extra, parseServices(row.services)) : [],
+    services: parseProfileKind(row.profile_kind) === 'modelo' && !isSoloConversar(row.solo_conversar, row.services) ? normalizeModelServices(row.services) : [],
+    soloConversar: parseProfileKind(row.profile_kind) === 'modelo' && isSoloConversar(row.solo_conversar, row.services),
+    servicesExtra: parseProfileKind(row.profile_kind) === 'modelo' && !isSoloConversar(row.solo_conversar, row.services) ? normalizeExtraServices(row.services_extra, parseServices(row.services)) : [],
     ...placeAndAttributesOf(row),
     schedule: parseProfileKind(row.profile_kind) === 'modelo' ? scheduleOf(row.schedule) : null,
     userLevel: userLevelOf(row),
@@ -2419,7 +2443,7 @@ function limitedProfileView(profile: ReturnType<typeof publicProfile>, mine: boo
     because: '',
     bars: [],
     city: '',
-    gallery: [] as { id: number; url: string }[],
+    gallery: [] as { id: number; url: string; caption?: string }[],
     galleryOpen: false,
     galleryCount: 0,
     communityNames: [] as string[],
@@ -2914,13 +2938,15 @@ export function mountSway(app: Express) {
         type === 'pareja' ? coupleComposition : '',
         id
       );
+      const soloConversar = isSoloConversar(body.soloConversar, body.services);
       const picked = normalizeModelServices(body.services);
-      const services = picked.length > 0 ? picked : defaultServicesFor(id);
+      const services = soloConversar ? [] : (picked.length > 0 ? picked : defaultServicesFor(id));
       const rate = parseRate(body.rateMin, body.rateMax, body.rateOnRequest);
-      db().prepare(`UPDATE profiles SET profile_kind = 'modelo', services = ?, services_extra = ?, user_level = 'registrado',
+      db().prepare(`UPDATE profiles SET profile_kind = 'modelo', services = ?, services_extra = ?, solo_conversar = ?, user_level = 'registrado',
         model_type = ?, rate_min = ?, rate_max = ?, rate_on_request = ?, featured = 0, auto_reply = ? WHERE id = ?`).run(
         JSON.stringify(services),
-        JSON.stringify(normalizeExtraServices(body.servicesExtra, services)),
+        JSON.stringify(normalizeExtraServices(body.servicesExtra, services, soloConversar)),
+        soloConversar ? 1 : 0,
         parseModelType(body.modelType, type),
         rate.rateMin,
         rate.rateMax,
@@ -3251,7 +3277,8 @@ export function mountSway(app: Express) {
     const kindQuery = String(req.query.kind || '').trim().toLowerCase();
     const forceModelo = explore || kindQuery === 'modelo' || kindQuery === '';
     const kindFilter: ProfileKind | 'all' = kindQuery === 'all' && !explore ? 'all' : kindQuery === 'cliente' && !explore ? 'cliente' : 'modelo';
-    const wantedServices = parseServices(String(req.query.services || ''));
+    const wantedServices = parseServices(String(req.query.services || '')).filter((item) => item !== SOLO_CONVERSAR);
+    const wantedSolo = req.query.soloConversar === '1' || parseServices(String(req.query.services || '')).includes(SOLO_CONVERSAR);
     // tipo: uno o varios separados por coma; vacío o «todas» = todos los tipos.
     const tipoQuery = String(req.query.tipo || '').trim().toLowerCase();
     const tipoList = tipoQuery.split(',').map((item) => item.trim()).filter((item) => (MODEL_TYPES as readonly string[]).includes(item));
@@ -3296,7 +3323,9 @@ export function mountSway(app: Express) {
           const styles = parseList(row.styles);
           if (!styles.includes(style)) return false;
         }
+        if (wantedSolo && !isSoloConversar(row.solo_conversar, row.services)) return false;
         if (wantedServices.length > 0) {
+          if (isSoloConversar(row.solo_conversar, row.services)) return false;
           const offered = [...parseServices(row.services), ...parseServices(row.services_extra)];
           if (!wantedServices.some((item) => offered.includes(item))) return false;
         }
@@ -3407,13 +3436,15 @@ export function mountSway(app: Express) {
       return res.status(403).json({ error: 'Solo los perfiles de modelo tienen ficha en Explorar.' });
     }
     const body = req.body || {};
-    // «Solo conversar» es exclusivo: si viene, se guarda solo ese tag.
-    const services = normalizeModelServices(body.services === undefined ? me.services : body.services);
-    if (services.length === 0) return res.status(400).json({ error: 'Elige al menos un servicio.' });
-    if (body.services !== undefined && !services.includes(SOLO_CONVERSAR) && parseServices(body.services).length !== MAX_SERVICE_TAGS) {
-      return res.status(400).json({ error: `Elige exactamente ${MAX_SERVICE_TAGS} tags principales (o solo «Solo conversar»).`, field: 'services' });
+    const soloConversar = body.soloConversar === undefined
+      ? isSoloConversar(me.solo_conversar, me.services)
+      : isSoloConversar(body.soloConversar, body.services);
+    const services = soloConversar ? [] : normalizeModelServices(body.services === undefined ? me.services : body.services);
+    if (!soloConversar && services.length === 0) return res.status(400).json({ error: 'Elige al menos un servicio.' });
+    if (!soloConversar && body.services !== undefined && parseServices(body.services).filter((item) => item !== SOLO_CONVERSAR).length !== MAX_SERVICE_TAGS) {
+      return res.status(400).json({ error: `Elige exactamente ${MAX_SERVICE_TAGS} tags principales.`, field: 'services' });
     }
-    const servicesExtra = normalizeExtraServices(body.servicesExtra === undefined ? me.services_extra : body.servicesExtra, services);
+    const servicesExtra = soloConversar ? [] : normalizeExtraServices(body.servicesExtra === undefined ? me.services_extra : body.servicesExtra, services);
     let schedule = String(me.schedule || '');
     if (body.schedule !== undefined) {
       const parsed = parseSchedule(body.schedule);
@@ -3444,9 +3475,10 @@ export function mountSway(app: Express) {
     if (whatsapp !== String(me.whatsapp || '')) {
       db().prepare(`UPDATE profiles SET whatsapp_verified = 0, whatsapp_code = '', whatsapp_code_expires = '' WHERE id = ?`).run(me.id);
     }
-    db().prepare('UPDATE profiles SET services = ?, services_extra = ?, service_places = ?, attributes = ?, featured_attrs = ?, schedule = ?, model_type = ?, rate_min = ?, rate_max = ?, rate_on_request = ?, whatsapp = ?, auto_reply = ? WHERE id = ?').run(
+    db().prepare('UPDATE profiles SET services = ?, services_extra = ?, solo_conversar = ?, service_places = ?, attributes = ?, featured_attrs = ?, schedule = ?, model_type = ?, rate_min = ?, rate_max = ?, rate_on_request = ?, whatsapp = ?, auto_reply = ? WHERE id = ?').run(
       JSON.stringify(services),
       JSON.stringify(servicesExtra),
+      soloConversar ? 1 : 0,
       JSON.stringify(extras.extras.places),
       JSON.stringify(extras.extras.attributes),
       JSON.stringify(extras.extras.featuredAttrs),
@@ -3698,7 +3730,7 @@ export function mountSway(app: Express) {
     } else {
       db().prepare(`UPDATE profiles SET profile_kind = 'modelo' WHERE id = ?`).run(me.id);
       const row = rowById(me.id)!;
-      if (parseServices(row.services).length === 0) {
+      if (!isSoloConversar(row.solo_conversar, row.services) && parseServices(row.services).length === 0) {
         db().prepare('UPDATE profiles SET services = ? WHERE id = ?').run(JSON.stringify(defaultServicesFor(me.id)), me.id);
       }
     }
@@ -4306,7 +4338,7 @@ export function mountSway(app: Express) {
     if (!rl.allowed) {
       return res.status(429).json({ error: 'Estás publicando muy rápido. Espera unos minutos.' });
     }
-    const rawBody = String(req.body?.body || '').trim();
+    const rawBody = String(req.body?.caption ?? req.body?.body ?? '').trim();
     if (rawBody.length > POST_BODY_MAX) {
       return res.status(400).json({ error: `El texto puede tener hasta ${POST_BODY_MAX} caracteres.` });
     }
@@ -6029,6 +6061,7 @@ function postCard(post: PostRow, viewerId: number) {
   return {
     id: post.id,
     body: locked ? '' : post.body,
+    caption: locked ? '' : String(post.body || '').trim(),
     at: post.created_at,
     author: {
       id: author.id,

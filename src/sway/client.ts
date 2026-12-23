@@ -16,6 +16,8 @@ export interface SwayPerson {
   role: 'solo_male' | 'solo_female' | 'couple';
   profileKind: SwayProfileKind;
   services: string[];
+  /** Modo solo conversar: sin tags de servicio; se destaca en tarjeta y perfil. */
+  soloConversar?: boolean;
   /** Secondary tags: profile only, never on the Explorar card. */
   servicesExtra?: string[];
   /** Lugar de servicio (campo propio, varios). */
@@ -130,7 +132,7 @@ export interface SwayPerson {
   pendingInvitesCount?: number | null;
   galleryOpen: boolean;
   galleryCount: number;
-  gallery: { id: number; url: string }[];
+  gallery: { id: number; url: string; caption?: string }[];
   fanClubPrice?: number;
   fanClubEnabled?: boolean;
   fanClubBio?: string;
@@ -262,6 +264,8 @@ export interface SwayMembership {
 export interface SwayPost {
   id: number;
   body: string;
+  /** Leyenda corta de galería (mismo texto que body; vacío si el post está bloqueado). */
+  caption?: string;
   at: string;
   author: {
     id: number;
@@ -495,7 +499,7 @@ export const swayApi = {
     call<{ profile: SwayPerson }>('/api/sway/bio', { method: 'POST', body: JSON.stringify({ bio }) }),
   savePhoto: (photo: string) =>
     call<{ profile: SwayPerson }>('/api/sway/photo', { method: 'POST', body: JSON.stringify({ photo }) }),
-  saveListing: (body: { modelType?: SwayModelType; services?: string[]; servicesExtra?: string[]; places?: ServicePlace[]; attributes?: ModelAttributes; featuredAttrs?: AttributeKey[]; schedule?: ModelSchedule; rateMin?: number; rateMax?: number; rateOnRequest?: boolean; whatsapp?: string; autoReply?: string }) =>
+  saveListing: (body: { modelType?: SwayModelType; services?: string[]; servicesExtra?: string[]; soloConversar?: boolean; places?: ServicePlace[]; attributes?: ModelAttributes; featuredAttrs?: AttributeKey[]; schedule?: ModelSchedule; rateMin?: number; rateMax?: number; rateOnRequest?: boolean; whatsapp?: string; autoReply?: string }) =>
     call<{ profile: SwayPerson }>('/api/sway/listing', { method: 'POST', body: JSON.stringify(body) }),
   stats: () => call<SwayStats>('/api/sway/stats'),
   setStatus: (body: { online?: boolean; available?: boolean }) =>
@@ -568,7 +572,7 @@ export const swayApi = {
     seekAgeMax: number;
   }) =>
     call<{ profile: SwayPerson }>('/api/sway/prefs', { method: 'POST', body: JSON.stringify(body) }),
-  people: (query: { city?: string; role?: string; near?: { lat: number; lng: number } | null; verified?: boolean; style?: string; band?: string; usePrefs?: boolean; kind?: SwayProfileKind | 'all'; services?: string[]; lugar?: string[]; attrs?: Partial<Record<AttributeKey, string[]>>; ageMin?: number; ageMax?: number; explore?: boolean; tipo?: SwayModelType | ''; tipos?: SwayModelType[] }, mode?: 'user' | 'super') => {
+  people: (query: { city?: string; role?: string; near?: { lat: number; lng: number } | null; verified?: boolean; style?: string; band?: string; usePrefs?: boolean; kind?: SwayProfileKind | 'all'; services?: string[]; soloConversar?: boolean; lugar?: string[]; attrs?: Partial<Record<AttributeKey, string[]>>; ageMin?: number; ageMax?: number; explore?: boolean; tipo?: SwayModelType | ''; tipos?: SwayModelType[] }, mode?: 'user' | 'super') => {
     const params = new URLSearchParams();
     if (query.city) params.set('city', query.city);
     if (query.role) params.set('role', query.role);
@@ -583,6 +587,7 @@ export const swayApi = {
     else params.set('prefs', '1');
     if (query.kind) params.set('kind', query.kind);
     if (query.services?.length) params.set('services', query.services.join(','));
+    if (query.soloConversar) params.set('soloConversar', '1');
     if (query.ageMin) params.set('ageMin', String(query.ageMin));
     if (query.ageMax) params.set('ageMax', String(query.ageMax));
     if (query.explore) params.set('explore', '1');
@@ -642,6 +647,7 @@ export const swayApi = {
   inbox: () => call<{ threads: SwayInboxThread[]; ghost?: boolean }>('/api/sway/inbox'),
   post: (body: {
     body?: string;
+    caption?: string;
     media?: SwayPostMedia[];
     mediaUrl?: string;
     mediaKind?: '' | 'image' | 'video';

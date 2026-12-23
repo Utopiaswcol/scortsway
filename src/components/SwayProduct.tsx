@@ -20,8 +20,8 @@ import { validatePassword } from '../sway/passwordRules';
 import { LEGAL_DOCUMENTS, getLegalDocument, type LegalDocId } from '../sway/legalDocs';
 import { SexosferaHeaderBrand } from './SexosferaBrand';
 import { QuitSignupControl } from './QuitSignupControl';
-import { DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, LIVE_OTHER_LABEL_MAX, LIVE_STREAM_PLATFORMS, MAX_SERVICE_TAGS, MODEL_TYPES, MODEL_TYPE_LABELS, SOLO_CONVERSAR, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, SERVICE_PLACES, SERVICE_PLACE_LABELS, attributeChipLabel, attributeGender, attributeOptionLabel, attributeOptionsFor, normalizeFeaturedAttrs, type AttributeKey, type ModelAttributes, type ServicePlace, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_PRICE_COP, MEMBERSHIP_GIFT_TOKENS, nextMemberTier, isMemberTier, memberPrice, GUEST_SIGNUP_MESSAGE, WHATSAPP_GUEST_PREFILL, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type ModelSchedule } from '../sway/services';
-import { ModelAttributesFields, ModelExtraServicesPicker, ModelListingFields, ModelServicesPicker, ScheduleFields, ServicePlacesPicker, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
+import { DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, LIVE_OTHER_LABEL_MAX, LIVE_STREAM_PLATFORMS, MAX_SERVICE_TAGS, MODEL_TYPES, MODEL_TYPE_LABELS, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, SERVICE_PLACES, SERVICE_PLACE_LABELS, attributeChipLabel, attributeGender, attributeOptionLabel, attributeOptionsFor, isSoloConversar, normalizeFeaturedAttrs, type AttributeKey, type ModelAttributes, type ServicePlace, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_PRICE_COP, MEMBERSHIP_GIFT_TOKENS, nextMemberTier, isMemberTier, memberPrice, GUEST_SIGNUP_MESSAGE, WHATSAPP_GUEST_PREFILL, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type ModelSchedule } from '../sway/services';
+import { ModelAttributesFields, ModelExtraServicesPicker, ModelListingFields, ModelServicesPicker, ScheduleFields, ServicePlacesPicker, SoloConversarToggle, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
 
 const GUEST_ACCOUNT_EVENT = 'sway:need-account';
 
@@ -33,6 +33,10 @@ function nickToneClass(tone?: string) {
   if (tone === 'member') return 'text-[#f0c27a]';
   if (tone === 'tokens') return 'text-[#C17A4A]';
   return '';
+}
+
+function personSoloTalk(person: Pick<SwayPerson, 'soloConversar' | 'services'>) {
+  return isSoloConversar(person.soloConversar, person.services);
 }
 
 const POST_BODY_MAX = 140;
@@ -1986,6 +1990,7 @@ function Explore({
   const [featuredOnly, setFeaturedOnly] = useState(false);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [sellsOnly, setSellsOnly] = useState(false);
+  const [soloTalkOnly, setSoloTalkOnly] = useState(false);
   const [fetched, setFetched] = useState<SwayPerson[]>([]);
   // Estado se filtra en el cliente sobre la lista ya cargada: respuesta inmediata, sin otra petición.
   const people = useMemo(
@@ -2053,6 +2058,7 @@ function Explore({
           explore: true,
           tipos,
           services,
+          soloConversar: soloTalkOnly,
           lugar,
           attrs,
           ageMin,
@@ -2068,7 +2074,7 @@ function Explore({
       window.clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [picked, near, tipos, services, lugar, attrsKey, ageMin, ageMax, mode]);
+  }, [picked, near, tipos, services, soloTalkOnly, lugar, attrsKey, ageMin, ageMax, mode]);
   const toggleService = (service: string) =>
     setServices((list) => (list.includes(service) ? list.filter((item) => item !== service) : [...list, service]));
   const otherPicked = services.filter((service) => (EXPLORE_OTHER_SERVICES as readonly string[]).includes(service));
@@ -2079,7 +2085,7 @@ function Explore({
     { key: 'verified', label: 'Verificadas', on: verifiedOnly, toggle: () => setVerifiedOnly((on) => !on), dot: '' },
   ];
   const sellersCount = fetched.filter((person) => person.sellsContent).length;
-  const statusActive = onlineOnly || availableOnly || featuredOnly || verifiedOnly || sellsOnly;
+  const statusActive = onlineOnly || availableOnly || featuredOnly || verifiedOnly || sellsOnly || soloTalkOnly;
   const anyFilter = tipos.length > 0 || services.length > 0 || lugar.length > 0 || attrsPicked > 0 || ageMin > EXPLORE_AGE_FLOOR || ageMax < EXPLORE_AGE_CEIL || statusActive;
   // Etiquetas de Apariencia según el tipo filtrado: solo Hombre = masculinas; si hay mezcla, se suman las de ambos.
   const attrGenders: ('f' | 'm')[] = tipos.length === 1 && tipos[0] === 'hombre' ? ['m'] : tipos.length === 0 || tipos.includes('hombre') ? ['f', 'm'] : ['f'];
@@ -2095,6 +2101,7 @@ function Explore({
     setFeaturedOnly(false);
     setVerifiedOnly(false);
     setSellsOnly(false);
+    setSoloTalkOnly(false);
   };
   const chooseCity = (name: string) => {
     const next = cityName(name) || name;
@@ -2224,6 +2231,28 @@ function Explore({
               Todas
             </button>
           </div>
+          <button
+            type="button"
+            aria-pressed={soloTalkOnly}
+            onClick={() => setSoloTalkOnly((on) => !on)}
+            className={`mt-2.5 flex h-11 w-full items-center gap-2.5 rounded-[0.8rem] border px-3.5 text-left transition-colors ${
+              soloTalkOnly ? 'border-[#C17A4A] bg-[#C17A4A]/20' : 'border-[#C17A4A]/35 bg-[#C17A4A]/[0.06] hover:bg-[#C17A4A]/12'
+            }`}
+          >
+            <MessagesSquare className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[0.86rem] font-medium leading-tight text-[#f6dcc4]">Solo conversar</span>
+              <span className="block truncate text-[0.66rem] leading-tight text-[#e8eef6]/45">
+                {soloTalkOnly ? 'Activo · solo perfiles en modo conversación' : 'Ver solo creadoras que ofrecen conversación'}
+              </span>
+            </span>
+            <span
+              aria-hidden
+              className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${soloTalkOnly ? 'bg-[#C17A4A]' : 'bg-[#e8eef6]/15'}`}
+            >
+              <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-[#f6dcc4] transition-all ${soloTalkOnly ? 'left-[1.1rem]' : 'left-0.5'}`} />
+            </span>
+          </button>
           <p className="mt-3 text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">SERVICIOS</p>
           <div className="scrollbar-none mt-1.5 flex gap-2 overflow-x-auto md:flex-wrap md:overflow-visible">
             {EXPLORE_MAIN_SERVICES.map((service) => (
@@ -2476,8 +2505,8 @@ function SoloTalkBox({ compact = false }: { compact?: boolean }) {
 function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPerson | null; onOpen: () => void; showAffinityLabel?: boolean }) {
   const [failed, setFailed] = useState(false);
   const type = MODEL_TYPE_LABELS[parseModelType(person.modelType, person.profileType)];
-  // «Solo conversar» no es un tag: es exclusivo y se muestra como caja propia.
-  const soloTalk = (person.services || []).includes(SOLO_CONVERSAR);
+  // «Solo conversar» no es un tag: es un modo y se muestra como caja propia.
+  const soloTalk = personSoloTalk(person);
   const tags = soloTalk ? [] : (person.services || []).slice(0, MAX_SERVICE_TAGS);
   const community = person.verifiedUsers || (person.communityCount || 0) > 0;
   const places = person.places || [];
@@ -3278,16 +3307,18 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
   const [open, setOpen] = useState(defaultOpen);
   const [listing, setListing] = useState<ModelListingValue>(() => listingFromPerson(person));
   const [services, setServices] = useState<string[]>(person.services || []);
+  const [soloConversar, setSoloConversar] = useState(personSoloTalk(person));
   const [extraDraft, setExtraDraft] = useState<string[]>(person.servicesExtra || []);
   const [schedule, setSchedule] = useState<ModelSchedule>(() => person.schedule || { ...DEFAULT_SCHEDULE });
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
-  const extra = normalizeExtraServices(extraDraft, services);
+  const extra = normalizeExtraServices(extraDraft, services, soloConversar);
   const scheduleCheck = parseSchedule(schedule);
+  const tagsReady = mainServicesReady(services, soloConversar);
   const save = async () => {
     if (busy) return;
-    if (!mainServicesReady(services)) {
-      setNote(`Elige exactamente ${MAX_SERVICE_TAGS} tags principales (o solo «Solo conversar»).`);
+    if (!tagsReady) {
+      setNote(`Elige exactamente ${MAX_SERVICE_TAGS} tags principales.`);
       return;
     }
     if (scheduleCheck.ok === false) {
@@ -3297,9 +3328,18 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
     setBusy(true);
     setNote('');
     try {
-      const result = await swayApi.saveListing({ ...listingPayload(listing), services, servicesExtra: extra, schedule: scheduleCheck.schedule });
+      const result = await swayApi.saveListing({
+        ...listingPayload(listing),
+        soloConversar,
+        services: soloConversar ? [] : services,
+        servicesExtra: soloConversar ? [] : extra,
+        schedule: scheduleCheck.schedule,
+      });
       onSaved(result.profile);
       setListing(listingFromPerson(result.profile));
+      setServices(result.profile.services || []);
+      setSoloConversar(personSoloTalk(result.profile));
+      setExtraDraft(result.profile.servicesExtra || []);
       setNote('Guardado.');
       if (!defaultOpen) setOpen(false);
     } catch (err) {
@@ -3316,7 +3356,7 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
           <p className="mt-1.5 text-sm text-[#e8eef6]/75">
             {MODEL_TYPE_LABELS[parseModelType(person.modelType, person.profileType)]} · {rateLabel(person)}
           </p>
-          <p className="mt-0.5 truncate text-[0.74rem] text-[#e6c4a8]/80">{(person.services || []).join(' · ') || 'Sin servicios'}</p>
+          <p className="mt-0.5 truncate text-[0.74rem] text-[#e6c4a8]/80">{personSoloTalk(person) ? 'Solo conversar' : ((person.services || []).join(' · ') || 'Sin servicios')}</p>
           <p className="mt-0.5 truncate text-[0.7rem] text-[#e8eef6]/45">Horario: {scheduleLabel(person.schedule)}</p>
         </div>
         {!defaultOpen && (
@@ -3327,13 +3367,14 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
       </div>
       {open && (
         <div className="mt-4 space-y-4">
+          <SoloConversarToggle on={soloConversar} onChange={setSoloConversar} />
           <div>
             <p className="mb-2 text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">4 TAGS PRINCIPALES · TARJETA Y PERFIL</p>
-            <ModelServicesPicker value={services} onChange={setServices} />
+            <ModelServicesPicker value={services} onChange={setServices} locked={soloConversar} />
           </div>
           <div>
             <p className="mb-2 text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">TAGS SECUNDARIOS · SOLO PERFIL</p>
-            <ModelExtraServicesPicker main={services} value={extra} onChange={setExtraDraft} />
+            <ModelExtraServicesPicker main={services} value={extra} onChange={setExtraDraft} locked={soloConversar} />
           </div>
           <ModelListingFields value={listing} onChange={setListing} />
           <div>
@@ -3342,11 +3383,11 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
           </div>
           <button
             type="button"
-            disabled={busy || !mainServicesReady(services) || !scheduleCheck.ok}
+            disabled={busy || !tagsReady || !scheduleCheck.ok}
             onClick={() => void save()}
             className="h-11 w-full rounded-[0.7rem] bg-[#C17A4A] text-sm font-medium text-[#16110d] disabled:opacity-50"
           >
-            {busy ? 'Guardando…' : !mainServicesReady(services) ? `Elige ${MAX_SERVICE_TAGS} principales para guardar` : 'Guardar ficha'}
+            {busy ? 'Guardando…' : !tagsReady ? `Elige ${MAX_SERVICE_TAGS} principales para guardar` : 'Guardar ficha'}
           </button>
         </div>
       )}
@@ -3403,7 +3444,7 @@ function AttributesEditor({ person, onSaved }: { person: SwayPerson; onSaved: (p
   const [note, setNote] = useState('');
   const gender = attributeGender(person.modelType);
   const shown = normalizeFeaturedAttrs(featured, attributes);
-  const soloTalk = (person.services || []).includes(SOLO_CONVERSAR);
+  const soloTalk = personSoloTalk(person);
   const save = async () => {
     if (busy) return;
     setBusy(true);
@@ -3499,8 +3540,7 @@ function Checks({
           title="Afirmación de otros usuarios, no es verificación oficial"
         >
           <Users className="sway-verify-check" strokeWidth={1.35} />
-          {creator ? 'Verificada por la comunidad' : 'Conocida en persona'}
-          {!compact && (person.communityCount || 0) > 1 ? ` · ${person.communityCount}` : ''}
+          Verificada por la comunidad
         </span>
       )}
     </span>
@@ -4911,7 +4951,7 @@ const AVAILABILITY_LABELS: Record<'ahora' | 'consultar', string> = {
 function ModelPublicPanel({ person, onEdit, onEditAttributes }: { person: SwayPerson; onEdit?: () => void; onEditAttributes?: () => void }) {
   const availability = person.availability || 'consultar';
   const main = (person.services || []).slice(0, MAX_SERVICE_TAGS);
-  const soloTalk = main.includes(SOLO_CONVERSAR);
+  const soloTalk = personSoloTalk(person);
   const extra = soloTalk ? [] : person.servicesExtra || [];
   const places = person.places || [];
   const gender = attributeGender(person.modelType);
@@ -4958,7 +4998,7 @@ function ModelPublicPanel({ person, onEdit, onEditAttributes }: { person: SwayPe
           )}
         </div>
       </div>
-      {main.length > 0 && (
+      {(soloTalk || main.length > 0) && (
         <div>
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <p className="text-[0.58rem] tracking-[0.14em] text-[#e8eef6]/45">{soloTalk ? 'SERVICIO' : 'SERVICIOS PRINCIPALES'}</p>
@@ -4984,7 +5024,7 @@ function ModelPublicPanel({ person, onEdit, onEditAttributes }: { person: SwayPe
           )}
         </div>
       )}
-      {main.length === 0 && onEdit && (
+      {!soloTalk && main.length === 0 && onEdit && (
         <button type="button" onClick={onEdit} className="w-full rounded-[0.7rem] border border-dashed border-[#C17A4A]/45 px-3 py-2.5 text-[0.8rem] text-[#f0c9a6]">
           Elige tus 4 servicios principales
         </button>
@@ -5835,7 +5875,7 @@ function ProfileView({
   onLogout?: () => void;
 }) {
   const [data, setData] = useState<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; saved: SwayPost[]; chatOpen: boolean } | null>(null);
-  const [panel, setPanel] = useState<'posts' | 'galeria' | 'eventos' | 'gusta' | 'guardados' | 'conexiones' | 'invitaciones'>('posts');
+  const [panel, setPanel] = useState<'posts' | 'galeria' | 'fans' | 'exclusivo' | 'eventos' | 'gusta' | 'guardados' | 'conexiones' | 'invitaciones'>('posts');
   const [editing, setEditing] = useState(false);
   const [blocked, setBlocked] = useState('');
   const [connectBusy, setConnectBusy] = useState(false);
@@ -5872,7 +5912,6 @@ function ProfileView({
   const [fanToggleNote, setFanToggleNote] = useState('');
   const [gearMenuOpen, setGearMenuOpen] = useState(false);
   const [creatorSheet, setCreatorSheet] = useState<'' | 'stats' | 'listing' | 'lugar' | 'attrs' | 'whatsapp' | 'live' | 'video'>('');
-  const [gallerySection, setGallerySection] = useState<'todas' | GallerySection>('todas');
   const [historyOpen, setHistoryOpen] = useState(false);
   const [payoutOpen, setPayoutOpen] = useState(false);
   const [tipOpen, setTipOpen] = useState(false);
@@ -5976,11 +6015,20 @@ function ProfileView({
   };
   const limited = Boolean(!mine && !isModel && (person.limited || status !== 'connected'));
   const galleryTiles = galleryTilesFrom(person, data.posts);
-  const shownGalleryTiles = isModel && gallerySection !== 'todas' ? galleryTiles.filter((tile) => gallerySectionOf(tile) === gallerySection) : galleryTiles;
+  const shownGalleryTiles = panel === 'fans'
+    ? galleryTiles.filter((tile) => tile.fans && !tile.exclusive)
+    : panel === 'exclusivo'
+      ? galleryTiles.filter((tile) => tile.exclusive)
+      : galleryTiles;
+  const ghostViewer = viewer?.userLevel === 'fantasma';
   const topBars = [...(person.bars || [])].sort((a, b) => b.value - a.value).slice(0, 2);
-  const tabs = mine
-    ? ([['posts', 'Posts'], ['galeria', 'Galería'], ['gusta', 'Me gusta'], ['guardados', 'Guardados'], ['conexiones', 'Conexiones']] as const)
-    : ([['posts', 'Posts'], ['galeria', 'Galería']] as const);
+  const tabs = isModel
+    ? (mine
+      ? ([['posts', 'Posts'], ['galeria', 'Galería'], ['fans', 'Solo fans'], ['exclusivo', 'Exclusivo'], ['gusta', 'Me gusta'], ['guardados', 'Guardados'], ['conexiones', 'Conexiones']] as const)
+      : ([['posts', 'Posts'], ['galeria', 'Galería'], ['fans', 'Solo fans'], ['exclusivo', 'Exclusivo']] as const))
+    : (mine
+      ? ([['posts', 'Posts'], ['galeria', 'Galería'], ['gusta', 'Me gusta'], ['guardados', 'Guardados'], ['conexiones', 'Conexiones']] as const)
+      : ([['posts', 'Posts'], ['galeria', 'Galería']] as const));
   const connectLabel = status === 'connected' ? 'Conectados' : status === 'pending_out' ? 'Pendiente' : 'Conectar';
   const connectClass =
     status === 'connected'
@@ -6859,20 +6907,25 @@ function ProfileView({
           )}
         </div>
       )}
-      {panel === 'galeria' && (
+      {(panel === 'galeria' || panel === 'fans' || panel === 'exclusivo') && (
         <div className="relative mt-5 pb-2">
           <div className="mb-3 flex items-end justify-between gap-3">
             <div>
-              <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#e8eef6]">Galería</h2>
-              {galleryTiles.length > 0 && (
-                <p className="mt-1 text-[0.72rem] text-[#e8eef6]/42">
-                  {galleryTiles.length} {galleryTiles.length === 1 ? 'pieza' : 'piezas'}
-                  {galleryTiles.some((tile) => tile.album) ? ' · incluye álbumes' : ''}
-                </p>
-              )}
+              <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#e8eef6]">
+                {panel === 'fans' ? 'Solo fans' : panel === 'exclusivo' ? 'Exclusivo' : 'Galería'}
+              </h2>
+              <p className="mt-1 text-[0.72rem] text-[#e8eef6]/42">
+                {panel === 'fans'
+                  ? 'Solo contenido del Club de fans. Lo público no aparece aquí.'
+                  : panel === 'exclusivo'
+                    ? 'Solo contenido exclusivo con tokens.'
+                    : shownGalleryTiles.length > 0
+                      ? `${shownGalleryTiles.length} ${shownGalleryTiles.length === 1 ? 'pieza' : 'piezas'}${shownGalleryTiles.some((tile) => tile.album) ? ' · incluye álbumes' : ''} · todo lo que puedes ver`
+                      : 'Todo lo que puedes ver: público, privado, fans y exclusivo.'}
+              </p>
             </div>
           </div>
-          {mine && (
+          {mine && panel === 'galeria' && (
             <button
               type="button"
               onClick={() => setGalleryAdd(true)}
@@ -6882,115 +6935,119 @@ function ProfileView({
               Añadir a galería
             </button>
           )}
-          {isModel && galleryTiles.length > 0 && (
-            <div className="mb-3 flex gap-1.5" role="tablist" aria-label="Secciones de la galería">
-              {([
-                ['todas', 'Todas'],
-                ['publicas', 'Públicas'],
-                ['fans', 'Para fans'],
-                ['exclusivos', 'Exclusivos'],
-              ] as const).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={gallerySection === id}
-                  onClick={() => setGallerySection(id)}
-                  className={`sway-chip text-[0.74rem] ${gallerySection === id ? 'sway-chip-on' : ''}`}
-                >
-                  {label}
-                  <span className="ml-1 tabular-nums text-[#e8eef6]/45">{galleryTiles.filter((tile) => gallerySectionOf(tile) === id || id === 'todas').length}</span>
-                </button>
-              ))}
+          {ghostViewer && !mine && (panel === 'fans' || panel === 'exclusivo') ? (
+            <div className="sway-card rounded-[1.2rem] px-4 py-8 text-center">
+              <p className="font-sway text-[1.55rem] text-[#e8eef6]/88">
+                {panel === 'fans' ? 'Club de fans' : 'Contenido exclusivo'}
+              </p>
+              <p className="mt-2 text-sm leading-relaxed text-[#e8eef6]/50">
+                {panel === 'fans'
+                  ? 'Regístrate para ver el contenido del Club de fans.'
+                  : 'Regístrate para ver y desbloquear el contenido exclusivo.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => askGuestAccount()}
+                className="sway-clay mx-auto mt-5 flex h-11 items-center justify-center rounded-2xl px-6 text-sm"
+              >
+                Crear cuenta
+              </button>
             </div>
-          )}
-          {person.galleryOpen || mine ? (
+          ) : person.galleryOpen || mine ? (
             shownGalleryTiles.length > 0 ? (
-              <div className="grid grid-cols-3 gap-1.5 sm:gap-2 md:grid-cols-4 md:gap-3 phl:grid-cols-5 phl:gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5 md:grid-cols-4 md:gap-3 phl:grid-cols-4 phl:gap-2">
                 {shownGalleryTiles.map((tile) => (
-                  <button
-                    key={tile.key}
-                    type="button"
-                    onClick={() => {
-                      if (tile.locked) {
-                        if (viewer?.userLevel === 'fantasma') {
-                          askGuestAccount();
+                  <figure key={tile.key} className="min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (tile.locked) {
+                          if (ghostViewer) {
+                            askGuestAccount();
+                            return;
+                          }
+                          if (tile.exclusive && tile.postId) {
+                            const found = data.posts.find((p) => p.id === tile.postId);
+                            if (found) setExclusivePost(found);
+                            return;
+                          }
+                          if (!mine) setFanModalOpen(true);
                           return;
                         }
-                        if (tile.exclusive && tile.postId) {
-                          const found = data.posts.find((p) => p.id === tile.postId);
-                          if (found) setExclusivePost(found);
-                          return;
-                        }
-                        if (!mine) setFanModalOpen(true);
-                        return;
-                      }
-                      setLightbox(tile);
-                    }}
-                    className="group relative aspect-square overflow-hidden rounded-[0.85rem] bg-[#132b4d] shadow-[0_10px_24px_rgba(0,0,0,0.28)] ring-1 ring-[#C17A4A]/16 transition-[transform,box-shadow] duration-300 hover:ring-[#C17A4A]/35"
-                  >
-                    {tile.locked ? (
-                      <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden px-2 text-center">
-                        {tile.previewUrl && (
-                          <img
-                            src={tile.previewUrl}
-                            alt=""
-                            className="absolute inset-0 h-full w-full scale-115 object-cover blur-[12px] brightness-95"
-                          />
-                        )}
-                        <span className="absolute inset-0 bg-[#0c0c0c]/25" />
-                        <span className="relative flex flex-col items-center">
-                          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0c0c0c]/55 text-[#e8eef6] backdrop-blur-sm">
-                            <Lock className="h-3.5 w-3.5" strokeWidth={1.9} />
+                        setLightbox(tile);
+                      }}
+                      className="group relative aspect-square w-full overflow-hidden rounded-[0.85rem] bg-[#16120f] shadow-[0_10px_24px_rgba(0,0,0,0.28)] ring-1 ring-[#C17A4A]/16 transition-[transform,box-shadow] duration-300 hover:ring-[#C17A4A]/35"
+                    >
+                      {tile.locked ? (
+                        <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden px-2 text-center">
+                          {tile.previewUrl && (
+                            <img
+                              src={tile.previewUrl}
+                              alt=""
+                              className="absolute inset-0 h-full w-full scale-115 object-cover blur-[12px] brightness-95"
+                            />
+                          )}
+                          <span className="absolute inset-0 bg-[#0c0c0c]/35" />
+                          <span className="relative flex flex-col items-center">
+                            <span className="flex h-8 w-8 items-center justify-center rounded-[0.4rem] border border-[#C17A4A]/45 bg-[#0c0c0c]/65 text-[#f0c9a6] backdrop-blur-sm">
+                              <Lock className="h-3.5 w-3.5" strokeWidth={1.9} />
+                            </span>
+                            <span className="mt-1.5 rounded-[0.3rem] border border-[#C17A4A]/40 bg-[#0c0c0c]/70 px-1.5 py-0.5 text-[0.54rem] font-medium tracking-[0.1em] text-[#f6dcc4]">
+                              {tile.exclusive ? 'EXCLUSIVO' : 'SOLO FANS'}
+                            </span>
+                            <span className="mt-0.5 text-[0.58rem] font-medium text-[#f6dcc4] drop-shadow">
+                              {tile.exclusive ? `${tile.priceTokens || 50}t` : `${person.fanClubPrice || 150}t`}
+                            </span>
                           </span>
-                          <span className="mt-1 rounded bg-[#0c0c0c]/55 px-1.5 py-0.5 text-[0.54rem] font-medium tracking-[0.1em] text-[#e8eef6]">
-                            {tile.exclusive ? 'EXCLUSIVO' : 'SOLO FANS'}
+                        </div>
+                      ) : tile.kind === 'video' ? (
+                        <>
+                          <video src={tile.url} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+                          <span className="absolute inset-0 flex items-center justify-center bg-[#0c0c0c]/32">
+                            <span className="rounded-full border border-[#C17A4A]/45 bg-[#0c0c0c]/6 p-2 text-[#C17A4A] shadow-[0_8px_18px_rgba(0,0,0,0.35)]">
+                              <Play className="h-3.5 w-3.5" fill="currentColor" strokeWidth={1.2} />
+                            </span>
                           </span>
-                          <span className="mt-0.5 text-[0.54rem] font-medium text-white drop-shadow">
-                            {tile.exclusive ? `${tile.priceTokens || 50}t` : `${person.fanClubPrice || 150}t`}
-                          </span>
+                        </>
+                      ) : (
+                        <img src={tile.url} alt={tile.body || ''} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
+                      )}
+                      {(tile.fans || tile.exclusive) && !tile.locked && (
+                        <span className="absolute right-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-[0.3rem] border border-[#C17A4A]/50 bg-[#16120f]/88 px-1.5 py-0.5 text-[0.5rem] tracking-[0.1em] text-[#e0b08a]">
+                          <Crown className="h-2.5 w-2.5" strokeWidth={1.8} />
+                          {tile.exclusive ? 'EXCL.' : 'FANS'}
                         </span>
-                      </div>
-                    ) : tile.kind === 'video' ? (
-                      <>
-                        <video src={tile.url} muted playsInline preload="metadata" className="h-full w-full object-cover" />
-                        <span className="absolute inset-0 flex items-center justify-center bg-[#0c0c0c]/32">
-                          <span className="rounded-full border border-[#C17A4A]/45 bg-[#0c0c0c]/6 p-2 text-[#C17A4A] shadow-[0_8px_18px_rgba(0,0,0,0.35)]">
-                            <Play className="h-3.5 w-3.5" fill="currentColor" strokeWidth={1.2} />
-                          </span>
+                      )}
+                      {tile.album && !tile.locked && (
+                        <span className="absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 rounded-[0.3rem] border border-[#C17A4A]/35 bg-[#0c0c0c]/82 px-1.5 py-0.5 text-[0.58rem] tracking-[0.08em] text-[#C17A4A] shadow-[0_6px_14px_rgba(0,0,0,0.35)]">
+                          <Images className="h-3 w-3" strokeWidth={1.7} />
+                          {tile.items?.length || 2}
                         </span>
-                      </>
-                    ) : (
-                      <img src={tile.url} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
+                      )}
+                      {tile.pinned && !tile.locked && (
+                        <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-[0.3rem] bg-[#0c0c0c]/78 px-1.5 py-0.5 text-[0.52rem] tracking-[0.14em] text-[#C17A4A]">
+                          <Pin className="h-2.5 w-2.5" strokeWidth={1.6} />
+                          FIJADO
+                        </span>
+                      )}
+                      <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0c0c0c]/35 via-transparent to-transparent opacity-80" />
+                    </button>
+                    {tile.body && !tile.locked && (
+                      <figcaption className="mt-1.5 line-clamp-2 px-0.5 text-[0.68rem] leading-snug text-[#e8eef6]/62">{tile.body}</figcaption>
                     )}
-                    {(tile.fans || tile.exclusive) && !tile.locked && (
-                      <span className="absolute right-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-md border border-[#C17A4A]/50 bg-[#0a182e]/85 px-1.5 py-0.5 text-[0.5rem] tracking-[0.1em] text-[#e0b08a]">
-                        <Crown className="h-2.5 w-2.5" strokeWidth={1.8} />
-                        {tile.exclusive ? 'EXCL.' : 'FANS'}
-                      </span>
-                    )}
-                    {tile.album && !tile.locked && (
-                      <span className="absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 rounded-md border border-[#C17A4A]/35 bg-[#0c0c0c]/82 px-1.5 py-0.5 text-[0.58rem] tracking-[0.08em] text-[#C17A4A] shadow-[0_6px_14px_rgba(0,0,0,0.35)]">
-                        <Images className="h-3 w-3" strokeWidth={1.7} />
-                        {tile.items?.length || 2}
-                      </span>
-                    )}
-                    {tile.pinned && !tile.locked && (
-                      <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-md bg-[#0c0c0c]/78 px-1.5 py-0.5 text-[0.52rem] tracking-[0.14em] text-[#C17A4A]">
-                        <Pin className="h-2.5 w-2.5" strokeWidth={1.6} />
-                        FIJADO
-                      </span>
-                    )}
-                    <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0c0c0c]/35 via-transparent to-transparent opacity-80" />
-                  </button>
+                  </figure>
                 ))}
               </div>
-            ) : galleryTiles.length > 0 ? (
-              <p className="rounded-[0.8rem] border border-[#b0947a]/15 px-4 py-6 text-center text-[0.82rem] text-[#e8eef6]/45">Nada en esta sección todavía.</p>
             ) : (
               <EmptyPublish
-                title="La galería está vacía"
-                hint={mine ? 'Sube fotos o un vídeo. Con 2 fotos puedes marcar Álbum para que queden juntas.' : 'Aún no hay medios abiertos.'}
+                title={panel === 'fans' ? 'Sin contenido de fans' : panel === 'exclusivo' ? 'Sin contenido exclusivo' : 'La galería está vacía'}
+                hint={
+                  panel === 'fans'
+                    ? (mine ? 'Publica fotos o vídeos para tu Club de fans.' : 'Cuando publique para el club, aparece aquí.')
+                    : panel === 'exclusivo'
+                      ? (mine ? 'Publica contenido exclusivo con tokens.' : 'Cuando publique contenido exclusivo, aparece aquí.')
+                      : (mine ? 'Sube fotos o un vídeo. Con 2 fotos puedes marcar Álbum para que queden juntas.' : 'Aún no hay medios abiertos.')
+                }
                 cta={mine ? 'Añadir a galería' : undefined}
                 onCta={mine ? () => setGalleryAdd(true) : undefined}
                 foot={mine ? 'Máx. 2 fotos o 1 vídeo ≤15 s' : ''}
@@ -7146,7 +7203,7 @@ function ProfileView({
       {lightbox && (
         <GalleryLightbox
           tile={lightbox}
-          tiles={galleryTiles.filter((t) => !t.locked)}
+          tiles={shownGalleryTiles.filter((t) => !t.locked)}
           onSelectTile={setLightbox}
           mine={mine}
           onClose={() => setLightbox(null)}
@@ -7535,12 +7592,6 @@ type GalleryTile = {
   locked?: boolean;
 };
 
-type GallerySection = 'publicas' | 'fans' | 'exclusivos';
-
-function gallerySectionOf(tile: GalleryTile): GallerySection {
-  return tile.exclusive ? 'exclusivos' : tile.fans ? 'fans' : 'publicas';
-}
-
 function galleryTilesFrom(person: SwayPerson, posts: SwayPost[]): GalleryTile[] {
   const tiles: GalleryTile[] = [];
   const seen = new Set<string>();
@@ -7577,7 +7628,7 @@ function galleryTilesFrom(person: SwayPerson, posts: SwayPost[]): GalleryTile[] 
     const list = postMediaList(post);
     const hasVideo = list.some((item) => item.kind === 'video');
     const images = list.filter((item) => item.kind === 'image').slice(0, 2);
-    const caption = (post.body || '').trim();
+    const caption = (post.caption || post.body || '').trim();
     if (!hasVideo && Boolean(post.album) && images.length >= 2) {
       push({
         key: `album-${post.id}`,
@@ -7613,7 +7664,8 @@ function galleryTilesFrom(person: SwayPerson, posts: SwayPost[]): GalleryTile[] 
     }
   }
   for (const item of person.gallery || []) {
-    push({ key: `gal-${item.id}`, url: item.url, kind: 'image', pinned: false, items: [{ url: item.url, kind: 'image' }] });
+    const caption = (item.caption || '').trim();
+    push({ key: `gal-${item.id}`, url: item.url, kind: 'image', pinned: false, items: [{ url: item.url, kind: 'image' }], body: caption || undefined });
   }
   tiles.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
   return tiles;
@@ -8105,6 +8157,7 @@ function GalleryAddSheet({
     try {
       await swayApi.post({
         body: text.slice(0, POST_BODY_MAX),
+        caption: text.slice(0, POST_BODY_MAX),
         media,
         visibility,
         priceTokens: visibility === 'exclusive' ? priceTokens : undefined,
@@ -8155,13 +8208,13 @@ function GalleryAddSheet({
 
           <div>
             <div className="mb-2 flex items-center justify-between gap-3">
-              <p className="text-[0.68rem] tracking-[0.14em] text-[#e8eef6]/45">TEXTO · OPCIONAL</p>
+              <p className="text-[0.68rem] tracking-[0.14em] text-[#e8eef6]/45">LEYENDA · OPCIONAL</p>
               <span className="tabular-nums text-[0.7rem] text-[#e8eef6]/40">{body.length}/{POST_BODY_MAX}</span>
             </div>
             <textarea
               className="sway-field h-20 py-3"
               maxLength={POST_BODY_MAX}
-              placeholder={hasVideo ? 'Una línea con el vídeo' : 'Una línea con la foto'}
+              placeholder={hasVideo ? 'Leyenda corta del vídeo' : 'Leyenda corta de la foto'}
               value={body}
               onChange={(event) => setBody(event.target.value.slice(0, POST_BODY_MAX))}
             />
