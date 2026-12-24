@@ -2487,6 +2487,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     soloConversar: parseProfileKind(row.profile_kind) === 'acompanante' && isSoloConversar(row.solo_conversar, row.services),
     servicesExtra: parseProfileKind(row.profile_kind) === 'acompanante' && !isSoloConversar(row.solo_conversar, row.services) ? normalizeExtraServices(row.services_extra, parseServices(row.services)) : [],
     languages: parseProfileKind(row.profile_kind) === 'acompanante' ? parseModelLanguages(row.languages) : [],
+    memberSince: String((db().prepare('SELECT created_at FROM users WHERE id = ?').get(row.id) as { created_at?: string } | undefined)?.created_at || ''),
     ...placeAndAttributesOf(row),
     schedule: parseProfileKind(row.profile_kind) === 'acompanante' ? scheduleOf(row.schedule) : null,
     userLevel: userLevelOf(row),
@@ -2929,6 +2930,7 @@ function limitedProfileView(profile: ReturnType<typeof publicProfile>, mine: boo
     because: '',
     bars: [],
     city: profile.city || '',
+    memberSince: profile.memberSince || '',
     membershipActive: Boolean(profile.membershipActive),
     memberBadge: null,
     tokenBalance: 0,
@@ -3178,7 +3180,7 @@ function superMode(req: Request, res: Response, next: NextFunction) {
 
 export function mountSway(app: Express) {
   db();
-  app.get('/api/sway/health', (_req, res) => res.json({ ok: true, build: 'sway-235' }));
+  app.get('/api/sway/health', (_req, res) => res.json({ ok: true, build: 'sway-236' }));
 
   app.get('/api/sway/nick', (req, res) => {
     const rl = checkRateLimit('lookup', hashClientIp(req), 45, 60_000);
@@ -3871,6 +3873,7 @@ export function mountSway(app: Express) {
     const wantedTypes = tipoQuery && tipoQuery !== 'todas' && tipoList.length > 0 && tipoList.length < MODEL_TYPES.length ? new Set(tipoList) : null;
     const wantedPlaces = parseServicePlaces(String(req.query.lugar || ''));
     const wantedAudiences = parseServiceAudiences(String(req.query.audiencia || req.query.audiences || ''));
+    const wantedLanguages = parseModelLanguages(String(req.query.idiomas || req.query.languages || ''));
     // Apariencia: varias opciones por atributo (cualquiera vale); entre atributos deben cumplirse todos.
     const wantedAttributes = ATTRIBUTE_KEYS
       .map((key) => [key, parseAttributeFilter(String(req.query[key] || ''), key)] as const)
@@ -3921,6 +3924,10 @@ export function mountSway(app: Express) {
         if (wantedAudiences.length > 0) {
           const serves = parseServiceAudiences(row.serves_audiences);
           if (!wantedAudiences.some((item) => serves.includes(item))) return false;
+        }
+        if (wantedLanguages.length > 0) {
+          const langs = parseModelLanguages(row.languages);
+          if (!wantedLanguages.some((item) => langs.includes(item))) return false;
         }
         if (wantedAttributes.length > 0) {
           const attributes = attributesOf(row.attributes);

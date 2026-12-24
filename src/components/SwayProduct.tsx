@@ -21,7 +21,7 @@ import { validatePassword } from '../sway/passwordRules';
 import { LEGAL_DOCUMENTS, getLegalDocument, type LegalDocId } from '../sway/legalDocs';
 import { SexosferaHeaderBrand } from './SexosferaBrand';
 import { QuitSignupControl } from './QuitSignupControl';
-import { BOOST_DURATION_HOURS, CREATOR_USD_PER_TOKEN, DAILY_RECHARGE_LIMIT_TOKENS, DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, MAX_SERVICE_TAGS, MIN_WITHDRAWAL_TOKENS, MIN_WITHDRAWAL_USD, MODEL_TYPES, MODEL_TYPE_LABELS, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, PAYOUT_CUTOFF_MESSAGE_LINES, PAYOUT_ETA_LABEL, PAYOUT_HOLD_DAYS, SERVICE_AUDIENCES, SERVICE_AUDIENCE_LABELS, SERVICE_PLACES, SERVICE_PLACE_LABELS, NOVIA_POR_UN_DIA_LABEL, TOKEN_CUSTOM_MAX, TOKEN_CUSTOM_MIN, TOKEN_PACKS, TOKEN_PRICE_USD, USER_USD_PER_TOKEN, WEEKLY_RECHARGE_LIMIT_TOKENS, attributeChipLabel, attributeGender, attributeOptionLabel, attributeOptionsFor, boostCostForCity, boostRemainingLabel, getCurrentCutoffWindow, isSoloConversar, languagesTagLabel, normalizeFeaturedAttrs, noviaOfferReady, noviaPriceLabel, serviceAudiencesLabel, suggestedInfoMessageFor, tokenPriceUsd, type AttributeKey, type ModelAttributes, type ModelLanguage, type ServiceAudience, type ServicePlace, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_UNLOCK_DISCOUNT, membershipPlanMeta, nextMemberTier, isMemberTier, memberPrice, GUEST_SIGNUP_MESSAGE, GUEST_PAID_SIGNUP_MESSAGE, WHATSAPP_GUEST_PREFILL, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type MembershipPlan, type ModelSchedule } from '../sway/services';
+import { BOOST_DURATION_HOURS, CREATOR_USD_PER_TOKEN, DAILY_RECHARGE_LIMIT_TOKENS, DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, MAX_SERVICE_TAGS, MIN_WITHDRAWAL_TOKENS, MIN_WITHDRAWAL_USD, MODEL_LANGUAGES, MODEL_TYPES, MODEL_TYPE_LABELS, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, PAYOUT_CUTOFF_MESSAGE_LINES, PAYOUT_ETA_LABEL, PAYOUT_HOLD_DAYS, SERVICE_AUDIENCES, SERVICE_AUDIENCE_LABELS, SERVICE_PLACES, SERVICE_PLACE_LABELS, NOVIA_POR_UN_DIA_LABEL, TOKEN_CUSTOM_MAX, TOKEN_CUSTOM_MIN, TOKEN_PACKS, TOKEN_PRICE_USD, USER_USD_PER_TOKEN, WEEKLY_RECHARGE_LIMIT_TOKENS, attributeChipLabel, attributeGender, attributeOptionLabel, attributeOptionsFor, boostCostForCity, boostRemainingLabel, getCurrentCutoffWindow, isSoloConversar, languagesTagLabel, memberSinceLabel, normalizeFeaturedAttrs, noviaOfferReady, noviaPriceLabel, serviceAudiencesLabel, suggestedInfoMessageFor, tokenPriceUsd, type AttributeKey, type ModelAttributes, type ModelLanguage, type ServiceAudience, type ServicePlace, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_UNLOCK_DISCOUNT, membershipPlanMeta, nextMemberTier, isMemberTier, memberPrice, GUEST_SIGNUP_MESSAGE, GUEST_PAID_SIGNUP_MESSAGE, WHATSAPP_GUEST_PREFILL, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type MembershipPlan, type ModelSchedule } from '../sway/services';
 import { RASCA_LABEL } from '../sway/rasca';
 import { LanguagesPicker, ModelAttributesFields, ModelExtraServicesPicker, ModelListingFields, ModelServicesPicker, NoviaPorUnDiaFields, ScheduleFields, ServiceAudiencesPicker, ServicePlacesPicker, SoloConversarToggle, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
 import { RascaBadge, RascaCreatorEditor, RascaOfferBox, RascaOfferButton, RascaReviewQueue, rascaCreatorHint } from './RascaEspalda';
@@ -2308,6 +2308,7 @@ function Explore({
   const [services, setServices] = useState<string[]>([]);
   const [lugar, setLugar] = useState<ServicePlace[]>([]);
   const [audiencias, setAudiencias] = useState<ServiceAudience[]>([]);
+  const [idiomas, setIdiomas] = useState<ModelLanguage[]>([]);
   const [othersOpen, setOthersOpen] = useState(false);
   // «Más filtros · Apariencia»: varias opciones por atributo; aparte para no cargar los filtros principales.
   const [attrs, setAttrs] = useState<Partial<Record<AttributeKey, string[]>>>({});
@@ -2452,6 +2453,7 @@ function Explore({
           soloConversar: soloTalkOnly,
           lugar,
           audiencias,
+          idiomas,
           attrs,
           ageMin,
           ageMax: ageMax >= EXPLORE_AGE_CEIL ? 99 : ageMax,
@@ -2466,7 +2468,7 @@ function Explore({
       window.clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [picked, sector, tipos, services, soloTalkOnly, lugar, audiencias, attrsKey, ageMin, ageMax, mode]);
+  }, [picked, sector, tipos, services, soloTalkOnly, lugar, audiencias, idiomas, attrsKey, ageMin, ageMax, mode]);
   const toggleService = (service: string) =>
     setServices((list) => (list.includes(service) ? list.filter((item) => item !== service) : [...list, service]));
   const otherPicked = services.filter((service) => (EXPLORE_OTHER_SERVICES as readonly string[]).includes(service));
@@ -2481,7 +2483,7 @@ function Explore({
   const noviaCount = fetched.filter((person) => person.noviaPorUnDia).length;
   const rascaCount = fetched.filter((person) => person.rascaApproved).length;
   const statusActive = onlineOnly || availableOnly || featuredOnly || verifiedOnly || sellsOnly || noviaOnly || rascaOnly || soloTalkOnly;
-  const anyFilter = tipos.length > 0 || services.length > 0 || lugar.length > 0 || audiencias.length > 0 || attrsPicked > 0 || ageMin > EXPLORE_AGE_FLOOR || ageMax < EXPLORE_AGE_CEIL || statusActive || Boolean(sector);
+  const anyFilter = tipos.length > 0 || services.length > 0 || lugar.length > 0 || audiencias.length > 0 || idiomas.length > 0 || attrsPicked > 0 || ageMin > EXPLORE_AGE_FLOOR || ageMax < EXPLORE_AGE_CEIL || statusActive || Boolean(sector);
   const tightFilter = !loading && people.length === 0
     ? tightestExploreFilter({
         sector,
@@ -2511,6 +2513,7 @@ function Explore({
     setServices([]);
     setLugar([]);
     setAudiencias([]);
+    setIdiomas([]);
     setAttrs({});
     setAgeMin(EXPLORE_AGE_FLOOR);
     setAgeMax(EXPLORE_AGE_CEIL);
@@ -2799,6 +2802,20 @@ function Explore({
                 className={`sway-chip sway-chip-sm shrink-0 ${audiencias.includes(aud) ? 'sway-chip-on' : ''}`}
               >
                 {SERVICE_AUDIENCE_LABELS[aud]}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">IDIOMAS (BILINGÜE)</p>
+          <div className="scrollbar-none mt-1 flex gap-1.5 overflow-x-auto md:flex-wrap md:overflow-visible">
+            {MODEL_LANGUAGES.map((lang) => (
+              <button
+                key={lang}
+                type="button"
+                aria-pressed={idiomas.includes(lang)}
+                onClick={() => setIdiomas((list) => (list.includes(lang) ? list.filter((item) => item !== lang) : [...list, lang]))}
+                className={`sway-chip sway-chip-sm shrink-0 ${idiomas.includes(lang) ? 'sway-chip-on' : ''}`}
+              >
+                {lang}
               </button>
             ))}
           </div>
@@ -8142,6 +8159,11 @@ function ClientProfile({
               <p className="mt-2 inline-flex items-center justify-center gap-1.5 text-[0.86rem] text-[#f3ebe3]/75">
                 <MapPin className="h-3.5 w-3.5 text-[#C17A4A]" strokeWidth={1.8} aria-hidden />
                 {person.city}
+              </p>
+            )}
+            {memberSinceLabel(person.memberSince) && (
+              <p className="mt-1.5 text-[0.78rem] text-[#f3ebe3]/60">
+                {memberSinceLabel(person.memberSince)}
               </p>
             )}
             {person.membershipActive && (

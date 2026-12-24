@@ -26,6 +26,8 @@ export interface SwayPerson {
   servesAudiences?: ServiceAudience[];
   /** Idiomas adicionales que habla la acompañante (máx. 2). */
   languages?: ModelLanguage[];
+  /** Fecha de creación de la cuenta (para mostrar antigüedad). */
+  memberSince?: string;
   /** Atributos físicos, una opción por atributo. */
   attributes?: ModelAttributes;
   /** Hasta 2 atributos destacados en la tarjeta de Explorar. */
@@ -751,7 +753,7 @@ export const swayApi = {
     seekAgeMax: number;
   }) =>
     call<{ profile: SwayPerson }>('/api/sway/prefs', { method: 'POST', body: JSON.stringify(body) }),
-  people: (query: { city?: string; role?: string; sector?: string; verified?: boolean; style?: string; band?: string; usePrefs?: boolean; kind?: SwayProfileKind | 'all'; services?: string[]; soloConversar?: boolean; lugar?: string[]; audiencias?: ServiceAudience[]; attrs?: Partial<Record<AttributeKey, string[]>>; ageMin?: number; ageMax?: number; explore?: boolean; tipo?: SwayModelType | ''; tipos?: SwayModelType[] }, mode?: 'user' | 'super') => {
+  people: (query: { city?: string; role?: string; sector?: string; verified?: boolean; style?: string; band?: string; usePrefs?: boolean; kind?: SwayProfileKind | 'all'; services?: string[]; soloConversar?: boolean; lugar?: string[]; audiencias?: ServiceAudience[]; idiomas?: ModelLanguage[]; attrs?: Partial<Record<AttributeKey, string[]>>; ageMin?: number; ageMax?: number; explore?: boolean; tipo?: SwayModelType | ''; tipos?: SwayModelType[] }, mode?: 'user' | 'super') => {
     const params = new URLSearchParams();
     if (query.city) params.set('city', query.city);
     if (query.role) params.set('role', query.role);
@@ -771,6 +773,7 @@ export const swayApi = {
     else if (query.tipo) params.set('tipo', query.tipo);
     if (query.lugar?.length) params.set('lugar', query.lugar.join(','));
     if (query.audiencias?.length) params.set('audiencia', query.audiencias.join(','));
+    if (query.idiomas?.length) params.set('idiomas', query.idiomas.join(','));
     for (const [key, ids] of Object.entries(query.attrs || {})) {
       if (ids?.length) params.set(key, ids.join(','));
     }

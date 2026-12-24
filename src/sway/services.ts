@@ -168,6 +168,23 @@ export function languagesTagLabel(languages: readonly ModelLanguage[]): string {
   return `${languages[0]} · ${languages[1]}`;
 }
 
+/** Antigüedad aproximada de la cuenta para la vista limitada del perfil de usuario. */
+export function memberSinceLabel(iso?: string): string {
+  if (!iso) return '';
+  const clean = iso.includes('T') ? iso : `${iso.replace(' ', 'T')}Z`;
+  const ts = Date.parse(clean);
+  if (!Number.isFinite(ts)) return '';
+  const diffDays = Math.max(0, Math.floor((Date.now() - ts) / 86_400_000));
+  if (diffDays === 0) return 'Miembro desde hoy';
+  if (diffDays === 1) return 'Miembro desde hace 1 día';
+  if (diffDays < 30) return `Miembro desde hace ${diffDays} días`;
+  const months = Math.floor(diffDays / 30);
+  if (months === 1) return 'Miembro desde hace 1 mes';
+  if (months < 12) return `Miembro desde hace ${months} meses`;
+  const years = Math.floor(months / 12);
+  return years === 1 ? 'Miembro desde hace 1 año' : `Miembro desde hace ${years} años`;
+}
+
 export function demoAudiencesFor(id: number, modelType?: unknown): ServiceAudience[] {
   if (modelType === 'pareja') {
     const couplePicks: ServiceAudience[][] = [
