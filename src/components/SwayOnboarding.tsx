@@ -892,6 +892,7 @@ export interface CreatorOnboardingState {
   services: string[];
   soloTalk: boolean;
   placeChoice: (typeof PLACE_OPTIONS)[number]['id'] | '';
+  specialOptionsRead: boolean;
   contentOffer: (typeof CONTENT_OPTIONS)[number]['id'] | '';
   termsAccepted: boolean;
 }
@@ -914,6 +915,7 @@ interface CreatorDraft {
   services?: string[];
   soloTalk?: boolean;
   placeChoice?: (typeof PLACE_OPTIONS)[number]['id'] | '';
+  specialOptionsRead?: boolean;
   contentOffer?: (typeof CONTENT_OPTIONS)[number]['id'] | '';
   fanClubEnabled?: boolean;
   contentSaleEnabled?: boolean;
@@ -1029,7 +1031,9 @@ export function validateCreatorStep(
       errors.push('Selecciona al menos un lugar de atención');
     }
   } else if (stepIndex === 7) {
-    // Paso de opciones especiales (Solo conversar). Si se desactiva sin servicios, el guardia vuelve al paso 5.
+    if (!state.specialOptionsRead) {
+      errors.push('Lee la sección de Opciones Especiales y presiona «Ya leíste? Continuar» para avanzar');
+    }
   } else if (stepIndex === 8) {
     if (!state.contentOffer || !CONTENT_OPTIONS.some((item) => item.id === state.contentOffer)) {
       errors.push('Indica si ofreces contenido (Sí, No o Más adelante) para continuar');
@@ -1201,6 +1205,8 @@ export function CreatorOnboarding({
     initialDraft.tipsEnabled === undefined ? true : Boolean(initialDraft.tipsEnabled)
   );
   const [termsAccepted, setTermsAccepted] = useState(() => Boolean(initialDraft.termsAccepted));
+  const [specialOptionsRead, setSpecialOptionsRead] = useState(() => Boolean(initialDraft.specialOptionsRead));
+  const [specialOptionsSeen, setSpecialOptionsSeen] = useState(() => Boolean(initialDraft.specialOptionsRead));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [step0Tried, setStep0Tried] = useState(false);
@@ -1239,6 +1245,7 @@ export function CreatorOnboarding({
       services,
       soloTalk,
       placeChoice,
+      specialOptionsRead,
       contentOffer,
       termsAccepted,
     }),
@@ -1259,10 +1266,17 @@ export function CreatorOnboarding({
       services,
       soloTalk,
       placeChoice,
+      specialOptionsRead,
       contentOffer,
       termsAccepted,
     ],
   );
+
+  useEffect(() => {
+    if (step !== 7 || specialOptionsSeen) return;
+    const timer = window.setTimeout(() => setSpecialOptionsSeen(true), 1200);
+    return () => window.clearTimeout(timer);
+  }, [step, specialOptionsSeen]);
 
   const currentStepValidation = useMemo(
     () => validateCreatorStep(step, creatorState, nickStatus),
@@ -1297,6 +1311,7 @@ export function CreatorOnboarding({
         services,
         soloTalk,
         placeChoice,
+        specialOptionsRead,
         contentOffer,
         fanClubEnabled,
         contentSaleEnabled,
@@ -1756,46 +1771,73 @@ export function CreatorOnboarding({
     );
   }
   if (step === 7) {
+    const canContinueSpecial = specialOptionsSeen && !priorInvalid && !busy;
+    const confirmSpecialOptions = () => {
+      if (!canContinueSpecial) return;
+      setSpecialOptionsRead(true);
+      setError('');
+      setStep(8);
+    };
+    const specialCards = [
+      {
+        title: 'Novia por un día',
+        description:
+          'Una experiencia completa y exclusiva donde acompañas al usuario durante un día especial (citas, cenas, planes o eventos) con tu propia tarifa y condiciones.',
+      },
+      {
+        title: 'Ráscame la espalda',
+        description:
+          'Un servicio relajante, cercano y diferente pensado para quienes buscan un momento de descanso y bienestar sin complicaciones.',
+      },
+      {
+        title: 'Solo conversar',
+        description:
+          'Ideal si prefieres ofrecer compañía únicamente para charlar, escuchar o compartir un buen rato, sin servicios adicionales.',
+      },
+    ];
     return (
       <>
         <Shell
           kicker="TU PERFIL"
-          title="Opciones especiales"
-          hint="Configura si tu perfil será solo conversación."
+          title="Opciones Especiales"
+          hint="Conoce estas tres opciones informativas antes de continuar. Ninguna se activa ahora."
           onBack={() => { setError(''); setStep(6); }}
           onExit={confirmExit}
           onRequestExit={requestExit}
-          footer={testFooter(() => advanceTo(8))}
+          footer={(
+            <button
+              type="button"
+              onClick={confirmSpecialOptions}
+              disabled={!canContinueSpecial}
+              className="sway-btn sway-btn-primary h-[3.25rem] w-full text-base font-medium disabled:opacity-40"
+            >
+              Ya leíste? Continuar
+            </button>
+          )}
         >
-          <div className="space-y-3" role="group" aria-label="Opciones especiales">
-            <SpecialOptionCheckbox
-              checked={soloOn}
-              title="Solo conversar"
-              description="Si la activas, se bloquean y desactivan los demás servicios. Tu perfil queda en modo conversación."
-              onToggle={() => {
-                const next = !soloOn;
-                setSoloTalk(next);
-                setError('');
-                if (next) {
-                  setServices([]);
-                } else if (who === 'pareja') {
-                  setServices(['Parejas']);
-                }
-              }}
-            />
+          <div className="space-y-3" role="region" aria-label="Opciones Especiales">
+            {specialCards.map((item) => (
+              <div
+                key={item.title}
+                className="rounded-[0.8rem] border border-[#b0947a]/22 bg-[#16120f]/90 px-4 py-3.5 text-left"
+              >
+                <p className="font-sway text-[1.15rem] leading-snug text-[#f6dcc4]">{item.title}</p>
+                <p className="mt-1.5 text-[0.92rem] leading-relaxed text-[#f3ebe3]/78">{item.description}</p>
+              </div>
+            ))}
             <div
               role="note"
-              className="flex items-start gap-3 rounded-[0.75rem] border border-[#C17A4A]/35 bg-[#16120f]/80 px-4 py-3.5 text-left"
+              className="flex items-start gap-3 rounded-[0.8rem] border border-[#C17A4A]/40 bg-[#C17A4A]/10 px-4 py-3.5 text-left"
             >
-              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[0.55rem] border border-[#C17A4A]/40 bg-[#C17A4A]/14 text-[#C17A4A]">
+              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[0.55rem] border border-[#C17A4A]/40 bg-[#C17A4A]/16 text-[#C17A4A]">
                 <Info className="h-4 w-4" strokeWidth={1.9} aria-hidden />
               </span>
-              <p className="text-[0.92rem] leading-relaxed text-[#f3ebe3]/82">
-                Más adelante, si te interesa, podrás activar opciones como <span className="text-[#f6dcc4]">Novia por un día</span> o <span className="text-[#f6dcc4]">Ráscame la espalda</span> desde tu perfil.
+              <p className="text-[0.94rem] font-medium leading-relaxed text-[#f6dcc4]">
+                Más adelante, desde tu perfil, podrás editar y activar estos servicios cuando quieras.
               </p>
             </div>
           </div>
-          {stepFeedback}
+          {error && <StepErrorBanner message={error} />}
         </Shell>
         {exitModal}
       </>

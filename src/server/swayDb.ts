@@ -3801,7 +3801,7 @@ export function mountSway(app: Express) {
   app.get('/api/sway/health', (_req, res) =>
     res.json({
       ok: true,
-      build: 'sway-239',
+      build: 'sway-240',
       payment: paymentGatewaySummary(),
       mail: getMailStatus(),
       whatsappProvider: activeWhatsappProvider(),
