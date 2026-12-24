@@ -10,7 +10,7 @@ import { cityName, sameCity } from '../sway/cityName';
 import { cityCentroid, cityHasSectors, demoSectorFor, parseSector, sectorCentroid } from '../sway/sectors';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
-import { DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MODEL_TYPES, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, TOKEN_CUSTOM_MAX, TOKEN_CUSTOM_MIN, TOKEN_PACKS, TOKEN_PRICE_USD, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, NOVIA_DESC_MAX, NOVIA_DESC_MIN, attributesOf, defaultServicesFor, demoAttributesFor, demoAudiencesFor, demoPlacesFor, hasLegacyServiceTags, isSecondaryService, isSoloConversar, memberBadgeFor, memberPrice, membershipPlanMeta, normalizeFeaturedAttrs, noviaOfferReady, parseAttributeFilter, parseAttributes, parseMembershipPlan, parseNoviaDescription, parseNoviaEnabled, parseNoviaPrice, parseServiceAudiences, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, tokenPriceUsd, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type MembershipPlan, type ModelAttributes, type ModelService, type ModelType, type ProfileKind, type ServiceAudience, type ServicePlace, type UserLevel } from '../sway/services';
+import { BOOST_DURATION_HOURS, DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MODEL_TYPES, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, TOKEN_CUSTOM_MAX, TOKEN_CUSTOM_MIN, TOKEN_PACKS, TOKEN_PRICE_USD, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, NOVIA_DESC_MAX, NOVIA_DESC_MIN, attributesOf, boostCostForCity, boostHoursLeft, defaultServicesFor, demoAttributesFor, demoAudiencesFor, demoPlacesFor, hasLegacyServiceTags, isSecondaryService, isSoloConversar, memberBadgeFor, memberPrice, membershipPlanMeta, normalizeFeaturedAttrs, noviaOfferReady, parseAttributeFilter, parseAttributes, parseMembershipPlan, parseNoviaDescription, parseNoviaEnabled, parseNoviaPrice, parseServiceAudiences, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, tokenPriceUsd, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type MembershipPlan, type ModelAttributes, type ModelService, type ModelType, type ProfileKind, type ServiceAudience, type ServicePlace, type UserLevel } from '../sway/services';
 import { RASCA_DESC_MIN, RASCA_PHOTOS_MAX, RASCA_PHOTOS_MIN, RASCA_VIDEO_MAX_MB, gradeRascaKnowledge, parseRascaDescription, parseRascaPrice, parseRascaStatus, rascaApproved, rascaDescriptionReady } from '../sway/rasca';
 import { enrichTestAccount, furnishDemoProfiles } from './demoSeed';
 import { sendRecoveryEmail } from './swayMail';
@@ -103,6 +103,7 @@ interface ProfileRow {
   rate_max?: number;
   rate_on_request?: number;
   featured?: number;
+  boost_until?: string;
   whatsapp?: string;
   auto_reply?: string;
   want_types?: string;
@@ -907,6 +908,7 @@ function migrate() {
   add('whatsapp', "whatsapp TEXT NOT NULL DEFAULT ''");
   add('auto_reply', "auto_reply TEXT NOT NULL DEFAULT ''");
   add('want_types', "want_types TEXT NOT NULL DEFAULT '[]'");
+  add('boost_until', "boost_until TEXT NOT NULL DEFAULT ''");
   // Estados que la modelo controla: «En línea» (manual, se combina con actividad real) y «Disponible».
   const statusIsNew = !names.has('available');
   add('online_toggle', 'online_toggle INTEGER NOT NULL DEFAULT 1');
@@ -2338,6 +2340,9 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     membershipPlan: mine && membershipActive(row) ? membershipPlanOf(row) : '',
     nickTone: nickToneOf(row),
     ...listingFieldsOf(row),
+    boostUntil: isModel && isBoostActive(row) ? String(row.boost_until || '') : '',
+    boostActive: isModel && isBoostActive(row),
+    boostHoursLeft: isModel && isBoostActive(row) ? boostHoursLeft(row.boost_until) : 0,
     profileType: (row.profile_type || '') as ProfileType,
     coupleComposition: (row.couple_composition || '') as '' | 'hombre_mujer' | 'dos_mujeres' | 'dos_hombres',
     quizDone: row.taste_version >= 2 || (db().prepare('SELECT COUNT(*) AS n FROM affinity_answers WHERE user_id = ? AND block = ?').get(row.id, QUIZ_BLOCK) as { n: number }).n >= 8,
@@ -2471,6 +2476,13 @@ function stampApproxPoint(id: number, city: string, sector: string) {
 function membershipActive(row: Pick<ProfileRow, 'membership_until' | 'user_level' | 'profile_kind'> | undefined | null): boolean {
   if (!row || parseProfileKind(row.profile_kind) === 'acompanante' || isGhost(row)) return false;
   const until = Date.parse(String(row.membership_until || ''));
+  return Number.isFinite(until) && until > Date.now();
+}
+
+/** Impulso de acompañante vigente (24 horas). */
+function isBoostActive(row: Pick<ProfileRow, 'boost_until' | 'profile_kind'> | undefined | null): boolean {
+  if (!row || parseProfileKind(row.profile_kind) !== 'acompanante') return false;
+  const until = Date.parse(String(row.boost_until || ''));
   return Number.isFinite(until) && until > Date.now();
 }
 
@@ -2993,7 +3005,7 @@ function superMode(req: Request, res: Response, next: NextFunction) {
 
 export function mountSway(app: Express) {
   db();
-  app.get('/api/sway/health', (_req, res) => res.json({ ok: true, build: 'sway-230' }));
+  app.get('/api/sway/health', (_req, res) => res.json({ ok: true, build: 'sway-231' }));
 
   app.get('/api/sway/nick', (req, res) => {
     const rl = checkRateLimit('lookup', hashClientIp(req), 45, 60_000);
@@ -3516,17 +3528,18 @@ export function mountSway(app: Express) {
     res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
   });
 
-  /** «Qué quiero ver»: tipos de modelo que el visitante quiere en Inicio (feed y carrusel). */
-  app.post('/api/sway/preferences', auth, (req, res) => {
+  /** «Qué quiero ver»: tipos de modelo que el visitante (registrado o fantasma) quiere en Explorar e Inicio. */
+  const saveWantHandler = (req: Request, res: Response) => {
     const me = viewer(req);
-    if (isGhost(me)) return ghostBlock(res);
     const wantTypes = parseWantTypes(req.body?.wantTypes);
     if (wantTypes.length === 0) {
       return res.status(400).json({ error: 'Elige al menos una opción.', field: 'wantTypes' });
     }
     db().prepare('UPDATE profiles SET want_types = ? WHERE id = ?').run(JSON.stringify(wantTypes), me.id);
     res.json({ profile: publicProfile(rowById(me.id)!, me.id) });
-  });
+  };
+  app.post('/api/sway/preferences', auth, saveWantHandler);
+  app.post('/api/sway/me/want', auth, saveWantHandler);
 
   /** Modelos que sigo (feed follows). Solo para la propia cuenta. */
   app.get('/api/sway/following', auth, (req, res) => {
@@ -3749,7 +3762,9 @@ export function mountSway(app: Express) {
       .map((row) => publicProfile(row, me.id))
       .sort((a, b) => {
         if (explore) {
-          // Destacadas (visibilidad pagada) → En línea y Disponible → En línea o Disponible → resto.
+          // Impulsadas (24h) → Destacadas (visibilidad pagada) → En línea y Disponible → En línea o Disponible → resto.
+          const boosted = Number(Boolean(b.boostActive)) - Number(Boolean(a.boostActive));
+          if (boosted) return boosted;
           const featured = Number(b.featured) - Number(a.featured);
           if (featured) return featured;
           const statusDiff = exploreStatusRank(b) - exploreStatusRank(a);
@@ -3765,6 +3780,8 @@ export function mountSway(app: Express) {
           if (aCity !== bCity) return bCity - aCity;
           return Number(b.verifiedApp) - Number(a.verifiedApp) || b.id - a.id;
         }
+        const boosted = Number(Boolean(b.boostActive)) - Number(Boolean(a.boostActive));
+        if (boosted) return boosted;
         const aff = b.affinity - a.affinity;
         // Within similar affinity (±3), prefer same city as the viewer.
         if (Math.abs(aff) <= 3) {
@@ -4774,6 +4791,7 @@ export function mountSway(app: Express) {
     const blockedIds = blockedIdsBothWays(me.id);
     const wanted = wantedTypesOf(me);
     const featuredAuthor = new Map<number, boolean>();
+    const boostedAuthor = new Map<number, boolean>();
     const officialTab = tab === 'importante';
     // Feed is public model posts only: no Solo Fans / exclusive / private here.
     const visible = rows.filter((post) => {
@@ -4788,6 +4806,7 @@ export function mountSway(app: Express) {
       // Clientes solo aparecen con posts pagados en "Para ti". La cuenta oficial siempre entra al Inicio.
       if (!official && !authorIsModel && (followingTab || tab === 'top')) return false;
       featuredAuthor.set(author.id, Boolean(author.featured) || official);
+      boostedAuthor.set(author.id, isBoostActive(author));
       if (official) return true;
       if (post.author_id === me.id) return !followingTab;
       // «Qué quiero ver»: solo modelos de los tipos elegidos. Los posts de usuarios no tienen tipo y siguen en Para ti.
@@ -4799,7 +4818,8 @@ export function mountSway(app: Express) {
       const likeCount = db().prepare("SELECT COUNT(*) AS n FROM reactions WHERE post_id = ? AND kind = 'like'");
       const score = new Map(visible.map((post) => [post.id, (likeCount.get(post.id) as { n: number }).n]));
       visible.sort((a, b) =>
-        Number(featuredAuthor.get(b.author_id)) - Number(featuredAuthor.get(a.author_id))
+        Number(boostedAuthor.get(b.author_id)) - Number(boostedAuthor.get(a.author_id))
+        || Number(featuredAuthor.get(b.author_id)) - Number(featuredAuthor.get(a.author_id))
         || (score.get(b.id) || 0) - (score.get(a.id) || 0)
         || String(b.created_at).localeCompare(String(a.created_at))
       );
@@ -4809,6 +4829,8 @@ export function mountSway(app: Express) {
         const bAuthor = rowById(b.author_id);
         const officialDiff = Number(isOfficial(bAuthor)) - Number(isOfficial(aAuthor));
         if (officialDiff) return officialDiff;
+        const boostDiff = Number(isBoostActive(bAuthor)) - Number(isBoostActive(aAuthor));
+        if (boostDiff) return boostDiff;
         if (aAuthor && bAuthor) {
           const pref = (companyPrefScore(me, bAuthor) + agePrefScore(me, bAuthor) + Number(matchesWantedType(bAuthor, wanted)))
             - (companyPrefScore(me, aAuthor) + agePrefScore(me, aAuthor) + Number(matchesWantedType(aAuthor, wanted)));
@@ -5290,7 +5312,7 @@ export function mountSway(app: Express) {
     db().prepare("UPDATE token_wallets SET balance = balance + ?, updated_at = datetime('now') WHERE user_id = ?").run(pack.tokens, me.id);
     db().prepare(
       "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, note) VALUES (?, 'buy', ?, ?, ?)"
-    ).run(me.id, pack.tokens, pack.priceUsd, `Compra de ${pack.tokens} tokens ($${pack.priceUsd.toFixed(2)} USD)`);
+    ).run(me.id, pack.tokens, pack.priceUsd, `Recarga de ${pack.tokens} tokens ($${pack.priceUsd.toFixed(2)} USD)`);
     const fresh = rowById(me.id);
     const member = membershipActive(fresh);
     const until = member ? String(fresh?.membership_until || '') : '';
@@ -5305,6 +5327,48 @@ export function mountSway(app: Express) {
       membershipNote: member
         ? `Tu membresía sigue activa hasta el ${new Date(until).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })}. Esta compra es solo de tokens.`
         : '',
+    });
+  });
+
+  /** Impulsar perfil de acompañante por 24 horas (50 tokens por defecto; preparado para precio por ciudad). */
+  app.post('/api/sway/boost', auth, (req, res) => {
+    const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res, true);
+    if (parseProfileKind(me.profile_kind) !== 'acompanante') {
+      return res.status(403).json({ error: 'Solo las acompañantes pueden impulsar su perfil.' });
+    }
+    const cost = boostCostForCity(me.city);
+    const outcome = withTx(db(), () => {
+      ensureWallet(me.id);
+      const balance = tokenBalanceOf(me.id);
+      if (balance < cost) {
+        return { ok: false as const, balance };
+      }
+      const fresh = rowById(me.id);
+      const now = Date.now();
+      const currentUntil = Date.parse(String(fresh?.boost_until || ''));
+      const baseMs = Number.isFinite(currentUntil) && currentUntil > now ? currentUntil : now;
+      const nextUntil = new Date(baseMs + BOOST_DURATION_HOURS * 3_600_000).toISOString();
+      db().prepare("UPDATE token_wallets SET balance = balance - ?, updated_at = datetime('now') WHERE user_id = ?").run(cost, me.id);
+      db().prepare(
+        "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, note) VALUES (?, 'boost', ?, ?, ?)"
+      ).run(me.id, -cost, tokenPriceUsd(cost), `Impulso de perfil (${BOOST_DURATION_HOURS} horas)`);
+      db().prepare('UPDATE profiles SET boost_until = ? WHERE id = ?').run(nextUntil, me.id);
+      return { ok: true as const, boostUntil: nextUntil, wallet: walletOf(me.id) };
+    });
+    if (!outcome.ok) {
+      return res.status(400).json({
+        error: `Necesitas ${cost} tokens para impulsar tu perfil (tienes ${outcome.balance}).`,
+        needTokens: cost,
+        balance: outcome.balance,
+      });
+    }
+    res.json({
+      ok: true,
+      boostUntil: outcome.boostUntil,
+      cost,
+      wallet: outcome.wallet,
+      profile: publicProfile(rowById(me.id)!, me.id),
     });
   });
 
@@ -6485,7 +6549,7 @@ export function mountSway(app: Express) {
     const threads: {
       id: number; alias: string; photo: string; preview: string; at: string; unread: boolean; unreadCount: number; muted: boolean;
       pinned: boolean; online: boolean; affinity: number | null; lastFromMe: boolean; lastDelivery: string; infoRequest: boolean;
-      peerGhost: boolean; peerKind: string; lastId: number;
+      peerGhost: boolean; peerKind: string; peerBoosted: boolean; lastId: number;
     }[] = [];
     for (const item of latest) {
       const peerId = item.peer;
@@ -6523,12 +6587,30 @@ export function mountSway(app: Express) {
         infoRequest: infoPeers.has(peerId),
         peerGhost: isGhost(peer),
         peerKind: parseProfileKind(peer.profile_kind),
+        peerBoosted: isBoostActive(peer),
         lastId: row.id,
       });
       if (threads.length >= 60) break;
     }
-    threads.sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.lastId - a.lastId);
-    res.json({ threads: threads.map(({ lastId: _lastId, ...rest }) => rest), ghost: ghostViewer });
+    threads.sort((a, b) => Number(b.pinned) - Number(a.pinned) || Number(b.peerBoosted) - Number(a.peerBoosted) || b.lastId - a.lastId);
+    const wanted = wantedTypesOf(me);
+    const boostedRows = db().prepare(
+      `SELECT u.email, u.is_super, u.suspended, p.* FROM profiles p JOIN users u ON u.id = p.id
+       WHERE p.id != ? AND u.suspended = 0 AND p.active = 1 AND p.boost_until != ''`
+    ).all(me.id) as ProfileRow[];
+    const boosted = boostedRows
+      .filter((row) => !blocked.has(row.id) && !isOfficial(row) && isBoostActive(row) && matchesWantedType(row, wanted))
+      .sort((a, b) => String(b.boost_until || '').localeCompare(String(a.boost_until || '')) || b.id - a.id)
+      .slice(0, 12)
+      .map((row) => ({
+        id: row.id,
+        alias: row.alias,
+        photo: row.photo,
+        city: cityName(row.city),
+        online: isOnlineNow(row),
+        boostHoursLeft: boostHoursLeft(row.boost_until),
+      }));
+    res.json({ threads: threads.map(({ lastId: _lastId, ...rest }) => rest), boosted, ghost: ghostViewer });
   });
 
   app.get('/api/sway/strip', auth, (req, res) => {
@@ -6536,19 +6618,20 @@ export function mountSway(app: Express) {
     const rows = db().prepare(`SELECT u.email, u.is_super, p.* FROM profiles p JOIN users u ON u.id = p.id WHERE p.id != ? AND p.active = 1`).all(me.id) as ProfileRow[];
     const blockedSet = blockedIdsBothWays(me.id);
     const wanted = wantedTypesOf(me);
-    // Carrusel: Destacadas (visibilidad pagada) y modelos activas, solo de los tipos de «Qué quiero ver». Sin afinidad.
+    // Carrusel: Impulsadas, Destacadas (visibilidad pagada) y modelos activas, solo de los tipos de «Qué quiero ver». Sin afinidad.
     const listed = rows
       .filter((row) => !blockedSet.has(row.id) && !isOfficial(row) && parseProfileKind(row.profile_kind) === 'acompanante' && matchesWantedType(row, wanted))
       .map((row) => publicProfile(row, me.id));
-    const featured = listed.filter((person) => person.featured).sort((a, b) => b.id - a.id).slice(0, 8);
+    const boosted = listed.filter((person) => person.boostActive).sort((a, b) => b.id - a.id);
+    const featured = listed.filter((person) => !person.boostActive && person.featured).sort((a, b) => b.id - a.id).slice(0, 8);
     const active = listed
-      .filter((person) => !person.featured && isListedActive(person))
+      .filter((person) => !person.boostActive && !person.featured && isListedActive(person))
       .sort((a, b) =>
         Number(Boolean(b.online)) - Number(Boolean(a.online))
         || Number(Boolean(b.available)) - Number(Boolean(a.available))
         || b.id - a.id
       );
-    const people = [...featured, ...active].slice(0, 16);
+    const people = [...boosted, ...featured, ...active].slice(0, 16);
     res.json({ people });
   });
 }

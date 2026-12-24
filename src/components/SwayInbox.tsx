@@ -25,7 +25,7 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import { swayApi, type SwayInboxThread, type SwayNotice, type SwayNoticeCategory } from '../sway/client';
+import { swayApi, type SwayBoostedCompanion, type SwayInboxThread, type SwayNotice, type SwayNoticeCategory } from '../sway/client';
 
 /* ───────────────────────── tiempo ───────────────────────── */
 
@@ -522,6 +522,7 @@ export function Inbox({
   viewerKind?: 'acompanante' | 'cliente';
 }) {
   const [threads, setThreads] = useState<SwayInboxThread[]>([]);
+  const [boosted, setBoosted] = useState<SwayBoostedCompanion[]>([]);
   const [ghost, setGhost] = useState(false);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -534,6 +535,7 @@ export function Inbox({
     return swayApi.inbox()
       .then((data) => {
         setThreads(data.threads || []);
+        setBoosted(data.boosted || []);
         setGhost(Boolean(data.ghost));
         setFailed(false);
       })
@@ -572,7 +574,9 @@ export function Inbox({
       if (needle && !normalize(item.alias).includes(needle) && !normalize(item.preview).includes(needle)) return false;
       return true;
     });
-    return [...list].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+    return [...list].sort(
+      (a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || Number(Boolean(b.peerBoosted)) - Number(Boolean(a.peerBoosted))
+    );
   }, [threads, query, filter]);
 
   const menuItems = (thread: SwayInboxThread): SheetItem[] => {
@@ -657,6 +661,35 @@ export function Inbox({
       {ghost && (
         <div className="mt-4 rounded-[0.9rem] border border-[#C17A4A]/30 bg-[#C17A4A]/8 px-4 py-3 text-[0.8rem] leading-relaxed text-[#f0d6c2]/85 phl:mt-2 phl:py-2 phl:text-[0.72rem]">
           Estás explorando sin cuenta. Aquí solo ves las respuestas a «Pedir información». Crea tu cuenta para chatear.
+        </div>
+      )}
+
+      {boosted.length > 0 && (
+        <div className="mt-4 rounded-[0.95rem] border border-[#C17A4A]/28 bg-[#181310]/85 px-3.5 py-3 phl:mt-2 phl:py-2">
+          <div className="flex items-center justify-between gap-2">
+            <p className="inline-flex items-center gap-1.5 text-[0.66rem] font-medium uppercase tracking-[0.14em] text-[#C17A4A]">
+              <Sparkles className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden />
+              Destacadas ahora
+            </p>
+          </div>
+          <div className="-mx-1 mt-2.5 flex gap-3 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]">
+            {boosted.map((person) => (
+              <button
+                key={person.id}
+                type="button"
+                onClick={() => (onProfile ? onProfile(person.id) : onOpen(person.id))}
+                className="flex w-[4.4rem] shrink-0 flex-col items-center text-center"
+              >
+                <span className="relative inline-flex rounded-full p-[2px] ring-1 ring-[#C17A4A]/70">
+                  <Avatar alias={person.alias} photo={person.photo} size="h-12 w-12" online={person.online} />
+                </span>
+                <span className="mt-1.5 w-full truncate text-[0.72rem] font-medium text-[#f3ebe3]">{person.alias}</span>
+                {person.city && (
+                  <span className="w-full truncate text-[0.62rem] text-[#f3ebe3]/48">{person.city}</span>
+                )}
+              </button>
+            ))}
+          </div>
         </div>
       )}
 

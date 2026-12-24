@@ -21,7 +21,7 @@ import { validatePassword } from '../sway/passwordRules';
 import { LEGAL_DOCUMENTS, getLegalDocument, type LegalDocId } from '../sway/legalDocs';
 import { SexosferaHeaderBrand } from './SexosferaBrand';
 import { QuitSignupControl } from './QuitSignupControl';
-import { DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, MAX_SERVICE_TAGS, MODEL_TYPES, MODEL_TYPE_LABELS, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, SERVICE_AUDIENCES, SERVICE_AUDIENCE_LABELS, SERVICE_PLACES, SERVICE_PLACE_LABELS, NOVIA_POR_UN_DIA_LABEL, TOKEN_CUSTOM_MAX, TOKEN_CUSTOM_MIN, TOKEN_PACKS, TOKEN_PRICE_USD, attributeChipLabel, attributeGender, attributeOptionLabel, attributeOptionsFor, isSoloConversar, normalizeFeaturedAttrs, noviaOfferReady, noviaPriceLabel, serviceAudiencesLabel, suggestedInfoMessageFor, tokenPriceUsd, type AttributeKey, type ModelAttributes, type ServiceAudience, type ServicePlace, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_UNLOCK_DISCOUNT, membershipPlanMeta, nextMemberTier, isMemberTier, memberPrice, GUEST_SIGNUP_MESSAGE, GUEST_PAID_SIGNUP_MESSAGE, WHATSAPP_GUEST_PREFILL, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type MembershipPlan, type ModelSchedule } from '../sway/services';
+import { BOOST_DURATION_HOURS, DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, MAX_SERVICE_TAGS, MODEL_TYPES, MODEL_TYPE_LABELS, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, SERVICE_AUDIENCES, SERVICE_AUDIENCE_LABELS, SERVICE_PLACES, SERVICE_PLACE_LABELS, NOVIA_POR_UN_DIA_LABEL, TOKEN_CUSTOM_MAX, TOKEN_CUSTOM_MIN, TOKEN_PACKS, TOKEN_PRICE_USD, attributeChipLabel, attributeGender, attributeOptionLabel, attributeOptionsFor, boostCostForCity, boostRemainingLabel, isSoloConversar, normalizeFeaturedAttrs, noviaOfferReady, noviaPriceLabel, serviceAudiencesLabel, suggestedInfoMessageFor, tokenPriceUsd, type AttributeKey, type ModelAttributes, type ServiceAudience, type ServicePlace, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_UNLOCK_DISCOUNT, membershipPlanMeta, nextMemberTier, isMemberTier, memberPrice, GUEST_SIGNUP_MESSAGE, GUEST_PAID_SIGNUP_MESSAGE, WHATSAPP_GUEST_PREFILL, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type MembershipPlan, type ModelSchedule } from '../sway/services';
 import { RASCA_LABEL } from '../sway/rasca';
 import { ModelAttributesFields, ModelExtraServicesPicker, ModelListingFields, ModelServicesPicker, NoviaPorUnDiaFields, ScheduleFields, ServiceAudiencesPicker, ServicePlacesPicker, SoloConversarToggle, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
 import { RascaBadge, RascaCreatorEditor, RascaOfferBox, RascaOfferButton, RascaReviewQueue, rascaCreatorHint } from './RascaEspalda';
@@ -997,10 +997,6 @@ export const SwayProduct: React.FC = () => {
                 setSettings(true);
               }}
               onWantPrefs={me.profileKind === 'cliente' ? () => {
-                if (me.userLevel === 'fantasma') {
-                  askGuestAccount();
-                  return;
-                }
                 setSettingsStart('want');
                 setSettings(true);
               } : undefined}
@@ -2365,7 +2361,13 @@ function Explore({
         return { person, km };
       })
       .filter((item) => limit <= 0 || item.km <= limit)
-      .sort((a, b) => a.km - b.km || Number(b.person.featured) - Number(a.person.featured) || b.person.id - a.person.id);
+      .sort(
+        (a, b) =>
+          a.km - b.km ||
+          Number(Boolean(b.person.boostActive)) - Number(Boolean(a.person.boostActive)) ||
+          Number(b.person.featured) - Number(a.person.featured) ||
+          b.person.id - a.person.id
+      );
     return ranked.map((item, index) => ({
       ...item.person,
       nearYou: item.km <= 5 || index < 3,
@@ -4383,6 +4385,63 @@ function LegalConsentScreen({
   );
 }
 
+/** Aviso de facturación previo a cualquier compra de membresía o tokens. */
+function BillingNoticeModal({
+  open,
+  busy = false,
+  onConfirm,
+  onCancel,
+}: {
+  open: boolean;
+  busy?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  if (!open) return null;
+  const dialog = (
+    <div
+      className="sway-dialog-overlay fixed inset-0 z-[160] flex items-center justify-center px-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="billing-notice-title"
+      onClick={() => { if (!busy) onCancel(); }}
+    >
+      <div
+        className="sway-dialog w-full max-w-sm rounded-[1.15rem] px-5 py-5 text-[#f3ebe3]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 id="billing-notice-title" className="font-sway text-[1.45rem] leading-tight text-[#f3ebe3]">
+          Aviso de facturación
+        </h2>
+        <div className="mt-3 space-y-2 text-[0.86rem] leading-relaxed text-[#f3ebe3]/78">
+          <p>La factura electrónica se genera por la compra de servicios digitales dentro de la app.</p>
+          <p>La descripción es genérica y discreta.</p>
+          <p className="font-medium text-[#f3ebe3]">¿Deseas continuar?</p>
+        </div>
+        <div className="mt-5 flex gap-2.5">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onCancel}
+            className="h-11 flex-1 rounded-[0.75rem] border border-[#b0947a]/30 bg-[#16120f]/90 text-[0.86rem] font-medium text-[#f3ebe3]/82 disabled:opacity-50"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onConfirm}
+            className="h-11 flex-1 rounded-[0.75rem] bg-[#C17A4A] text-[0.86rem] font-medium text-[#16110d] disabled:opacity-50"
+          >
+            {busy ? 'Procesando…' : 'Continuar'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+  return typeof document !== 'undefined' ? createPortal(dialog, document.body) : dialog;
+}
+
 function TokenWalletModal({
   onClose,
   onUpdated,
@@ -4392,6 +4451,7 @@ function TokenWalletModal({
 }) {
   const [wallet, setWallet] = useState<SwayWallet | null>(null);
   const [busyPack, setBusyPack] = useState<string>('');
+  const [pendingBuy, setPendingBuy] = useState<string | { tokens: number } | null>(null);
   const [payoutBusy, setPayoutBusy] = useState(false);
   const [customQty, setCustomQty] = useState('');
   const [note, setNote] = useState('');
@@ -4478,19 +4538,19 @@ function TokenWalletModal({
           <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/65">1 token = ${TOKEN_PRICE_USD.toFixed(2)} USD</p>
           {wallet?.membershipActive && wallet.membershipUntil ? (
             <p className="mt-1.5 text-[0.76rem] leading-snug text-[#e0b08a]">
-              Tu membresía sigue activa hasta el {membershipDate(wallet.membershipUntil)}. Comprar tokens no la renueva ni la vuelve a cobrar.
+              Tu membresía sigue activa hasta el {membershipDate(wallet.membershipUntil)}. Recargar tokens no la renueva ni la vuelve a cobrar.
             </p>
           ) : (
             <p className="mt-1.5 text-[0.76rem] leading-snug text-[#f3ebe3]/62">
-              Compra tokens para Club de fans, propinas y desbloquear contenido.
+              Recarga tokens para Club de fans, propinas y desbloquear contenido.
             </p>
           )}
         </div>
 
         <div className="mt-4">
-          <p className="text-[0.7rem] uppercase tracking-[0.14em] text-[#C17A4A]/80">Comprar tokens</p>
+          <p className="text-[0.7rem] uppercase tracking-[0.14em] text-[#C17A4A]/80">Recargar tokens</p>
           <p className="mt-1 text-[0.74rem] leading-snug text-[#f3ebe3]/62">
-            Compra tokens para Club de fans, propinas y desbloquear contenido.
+            Recarga tokens para Club de fans, propinas y desbloquear contenido.
           </p>
           <div className="mt-2.5 grid grid-cols-2 gap-2">
             {packs.map((pack) => (
@@ -4498,7 +4558,7 @@ function TokenWalletModal({
                 key={pack.id}
                 type="button"
                 disabled={Boolean(busyPack)}
-                onClick={() => void buy(pack.id)}
+                onClick={() => setPendingBuy(pack.id)}
                 className="flex flex-col items-start justify-between rounded-[0.8rem] border border-[#C17A4A]/32 bg-[#1c1510] px-3 py-3 text-left transition-colors hover:border-[#C17A4A]/65 disabled:opacity-50"
               >
                 <span className="font-sway text-[1.15rem] leading-none text-[#f3ebe3]">{pack.tokens} tokens</span>
@@ -4525,10 +4585,10 @@ function TokenWalletModal({
               <button
                 type="button"
                 disabled={!customValid || Boolean(busyPack)}
-                onClick={() => void buy({ tokens: parsedCustom })}
+                onClick={() => setPendingBuy({ tokens: parsedCustom })}
                 className="h-10 shrink-0 rounded-[0.55rem] bg-[#C17A4A] px-3.5 text-[0.8rem] font-medium text-[#16110d] disabled:opacity-40"
               >
-                {busyPack === 'custom' ? '…' : 'Comprar'}
+                {busyPack === 'custom' ? '…' : 'Recargar'}
               </button>
             </div>
             <p className="mt-1.5 text-[0.74rem] text-[#f0c9a6]">
@@ -4569,7 +4629,223 @@ function TokenWalletModal({
       </div>
     </div>
   );
-  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
+  return (
+    <>
+      {typeof document !== 'undefined' ? createPortal(modal, document.body) : modal}
+      <BillingNoticeModal
+        open={pendingBuy !== null}
+        busy={Boolean(busyPack)}
+        onCancel={() => setPendingBuy(null)}
+        onConfirm={() => {
+          const next = pendingBuy;
+          setPendingBuy(null);
+          if (next !== null) void buy(next);
+        }}
+      />
+    </>
+  );
+}
+
+/** Modal «Impulsar» en el perfil de la acompañante (50 tokens / 24 horas). */
+function BoostProfileModal({
+  person,
+  onClose,
+  onBoosted,
+}: {
+  person: SwayPerson;
+  onClose: () => void;
+  onBoosted: (profile: SwayPerson) => void;
+}) {
+  const cost = boostCostForCity(person.city);
+  const [balance, setBalance] = useState<number>(person.tokenBalance ?? 0);
+  const [loadingWallet, setLoadingWallet] = useState(true);
+  const [boostBusy, setBoostBusy] = useState(false);
+  const [buyBusy, setBuyBusy] = useState('');
+  const [customQty, setCustomQty] = useState('');
+  const [pendingBuy, setPendingBuy] = useState<{ tokens: number } | null>(null);
+  const [note, setNote] = useState('');
+  const [errorNote, setErrorNote] = useState('');
+
+  useEffect(() => {
+    swayApi.wallet()
+      .then((w) => setBalance(w.balance))
+      .catch(() => undefined)
+      .finally(() => setLoadingWallet(false));
+  }, []);
+
+  const hasEnough = balance >= cost;
+  const missing = Math.max(0, cost - balance);
+  const activeLabel = person.boostActive ? boostRemainingLabel(person.boostUntil) : '';
+  const quickPacks = [
+    { id: 'b50', tokens: 50, priceUsd: tokenPriceUsd(50) },
+    { id: 'b100', tokens: 100, priceUsd: tokenPriceUsd(100) },
+    { id: 'b250', tokens: 250, priceUsd: tokenPriceUsd(250) },
+  ];
+  const parsedCustom = Number(customQty.replace(/\D/g, '')) || 0;
+  const customValid = Number.isInteger(parsedCustom) && parsedCustom >= TOKEN_CUSTOM_MIN && parsedCustom <= TOKEN_CUSTOM_MAX;
+  const customUsd = customValid ? tokenPriceUsd(parsedCustom) : 0;
+
+  const activateBoost = async () => {
+    if (boostBusy || !hasEnough) return;
+    setBoostBusy(true);
+    setErrorNote('');
+    setNote('');
+    try {
+      const res = await swayApi.boostProfile();
+      setBalance(res.wallet.balance);
+      onBoosted(res.profile);
+      setNote(`¡Perfil impulsado por ${BOOST_DURATION_HOURS} horas!`);
+    } catch (err) {
+      setErrorNote(err instanceof Error ? err.message : 'No se pudo activar el impulso.');
+    } finally {
+      setBoostBusy(false);
+    }
+  };
+
+  const executeBuyTokens = async (tokens: number) => {
+    if (buyBusy) return;
+    setBuyBusy(String(tokens));
+    setErrorNote('');
+    setNote('');
+    try {
+      const res = await swayApi.buyTokens({ tokens });
+      setBalance(res.wallet.balance);
+      setCustomQty('');
+      onBoosted({ ...person, tokenBalance: res.wallet.balance });
+      setNote(`+${res.pack.tokens} tokens acreditados ($${res.pack.priceUsd.toFixed(2)} USD). Ya puedes impulsar tu perfil.`);
+    } catch (err) {
+      setErrorNote(err instanceof Error ? err.message : 'No se pudo completar la recarga de tokens.');
+    } finally {
+      setBuyBusy('');
+    }
+  };
+
+  const modal = (
+    <div
+      className="sway-dialog-overlay fixed inset-0 z-[125] flex items-center justify-center px-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="boost-profile-title"
+      onClick={onClose}
+    >
+      <div
+        className="sway-dialog max-h-[88dvh] w-full max-w-sm overflow-y-auto rounded-[1.15rem] px-5 py-5 text-[#f3ebe3]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-5 w-5 text-[#C17A4A]" strokeWidth={1.8} />
+            <h2 id="boost-profile-title" className="font-sway text-[1.45rem] leading-none">Impulsar perfil</h2>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-[0.5rem] border border-[#b0947a]/25 p-1.5 text-[#f3ebe3]/70">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="mt-4 space-y-2 rounded-[0.85rem] border border-[#C17A4A]/28 bg-[#1c1510]/90 px-4 py-3.5 text-[0.84rem] leading-relaxed text-[#f3ebe3]/85">
+          <p className="font-medium text-[#f3ebe3]">Impulsa tu perfil por {BOOST_DURATION_HOURS} horas.</p>
+          <p>Aparecerás más en el feed, en mensajes y en recomendaciones.</p>
+          <p>Aumenta tus posibilidades de ser contactada o de vender contenido.</p>
+          <p className="pt-1 font-medium text-[#f0c9a6]">Costo: {cost} tokens.</p>
+        </div>
+
+        {activeLabel && (
+          <div className="mt-3 rounded-[0.8rem] border border-[#C17A4A]/45 bg-[#C17A4A]/14 px-3.5 py-2.5 text-[0.78rem] text-[#f0c9a6]">
+            <p className="font-medium">{activeLabel}</p>
+            <p className="mt-0.5 text-[0.72rem] text-[#f3ebe3]/70">
+              Si impulsas de nuevo, se suman {BOOST_DURATION_HOURS} horas adicionales.
+            </p>
+          </div>
+        )}
+
+        <div className="mt-3 flex items-center justify-between rounded-[0.8rem] border border-[#b0947a]/22 bg-[#16120f]/90 px-3.5 py-2.5">
+          <span className="text-[0.78rem] text-[#f3ebe3]/68">Tu saldo actual</span>
+          <span className="inline-flex items-center gap-1 font-sway text-[1.15rem] text-[#f3ebe3]">
+            <Coins className="h-3.5 w-3.5 text-[#C17A4A]" strokeWidth={1.8} />
+            {loadingWallet ? '…' : `${balance} tokens`}
+          </span>
+        </div>
+
+        {hasEnough ? (
+          <button
+            type="button"
+            disabled={boostBusy || loadingWallet}
+            onClick={() => void activateBoost()}
+            className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-[0.8rem] bg-[#C17A4A] text-[0.9rem] font-medium text-[#16110d] disabled:opacity-50"
+          >
+            <Sparkles className="h-4 w-4" strokeWidth={1.9} />
+            {boostBusy ? 'Activando impulso…' : `Impulsar por ${cost} tokens`}
+          </button>
+        ) : (
+          <div className="mt-4 rounded-[0.9rem] border border-[#C17A4A]/30 bg-[#16120f]/95 p-3.5">
+            <p className="text-[0.78rem] font-medium text-[#f0c9a6]">
+              Te faltan {missing} tokens para impulsar tu perfil.
+            </p>
+            <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/62">
+              Recarga tokens aquí mismo y activa tu impulso al instante (1 token = ${TOKEN_PRICE_USD.toFixed(2)} USD).
+            </p>
+            <div className="mt-2.5 grid grid-cols-3 gap-2">
+              {quickPacks.map((pack) => (
+                <button
+                  key={pack.id}
+                  type="button"
+                  disabled={Boolean(buyBusy)}
+                  onClick={() => setPendingBuy({ tokens: pack.tokens })}
+                  className="flex flex-col items-center justify-center rounded-[0.7rem] border border-[#C17A4A]/35 bg-[#1c1510] px-2 py-2.5 text-center transition-colors hover:border-[#C17A4A]/70 disabled:opacity-50"
+                >
+                  <span className="font-sway text-[1rem] leading-none text-[#f3ebe3]">{pack.tokens}t</span>
+                  <span className="mt-1 text-[0.7rem] font-medium text-[#C17A4A]">
+                    {buyBusy === String(pack.tokens) ? '…' : `$${pack.priceUsd} USD`}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <div className="mt-2.5 flex items-center gap-2">
+              <input
+                inputMode="numeric"
+                value={customQty}
+                onChange={(e) => setCustomQty(e.target.value.replace(/\D/g, '').slice(0, 5))}
+                placeholder={`Otra cantidad (ej. ${Math.max(50, missing)})`}
+                className="sway-field h-10 min-w-0 flex-1 rounded-[0.45rem] px-3 text-xs text-[#f3ebe3] outline-none placeholder:text-[#f3ebe3]/35"
+              />
+              <button
+                type="button"
+                disabled={!customValid || Boolean(buyBusy)}
+                onClick={() => setPendingBuy({ tokens: parsedCustom })}
+                className="h-10 shrink-0 rounded-[0.55rem] bg-[#C17A4A] px-3 text-[0.78rem] font-medium text-[#16110d] disabled:opacity-40"
+              >
+                {buyBusy && customValid && buyBusy === String(parsedCustom) ? '…' : 'Recargar tokens'}
+              </button>
+            </div>
+            {customValid && (
+              <p className="mt-1.5 text-[0.72rem] text-[#f0c9a6]">
+                {parsedCustom} tokens = ${customUsd.toFixed(2)} USD
+              </p>
+            )}
+          </div>
+        )}
+
+        {note && <p className="mt-3 text-center text-[0.8rem] text-[#a8d4b4]">{note}</p>}
+        {errorNote && <p className="mt-3 text-center text-[0.8rem] text-[#e0b08a]">{errorNote}</p>}
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      {typeof document !== 'undefined' ? createPortal(modal, document.body) : modal}
+      <BillingNoticeModal
+        open={pendingBuy !== null}
+        busy={Boolean(buyBusy)}
+        onCancel={() => setPendingBuy(null)}
+        onConfirm={() => {
+          const next = pendingBuy;
+          setPendingBuy(null);
+          if (next) void executeBuyTokens(next.tokens);
+        }}
+      />
+    </>
+  );
 }
 
 function ExclusiveUnlockModal({
@@ -4650,7 +4926,7 @@ function ExclusiveUnlockModal({
               onClick={onBuyTokens}
               className="sway-btn sway-btn-primary h-11 w-full text-[0.95rem]"
             >
-              Comprar tokens
+              Recargar tokens
             </button>
           )}
           <button
@@ -5121,7 +5397,7 @@ function TipTokensModal({
               onClick={onBuyTokens}
               className="flex h-11 w-full items-center justify-center rounded-xl bg-[#C17A4A] text-sm font-medium text-white"
             >
-              Comprar tokens
+              Recargar tokens
             </button>
           ) : (
             <button
@@ -5231,7 +5507,7 @@ function FanSubscribeModal({
               onClick={onBuyTokens}
               className="flex h-11 w-full items-center justify-center rounded-[0.75rem] bg-[#C17A4A] text-[0.95rem] font-medium text-[#16110d]"
             >
-              Comprar tokens
+              Recargar tokens
             </button>
           )}
           <button
@@ -6965,6 +7241,7 @@ function MembershipCard({
   onBuyTokens?: () => void;
 }) {
   const [busyPlan, setBusyPlan] = useState<MembershipPlan | ''>('');
+  const [pendingPlan, setPendingPlan] = useState<MembershipPlan | null>(null);
   const [renewOpen, setRenewOpen] = useState(false);
   const [renewPlan, setRenewPlan] = useState<MembershipPlan>(() =>
     person.membershipPlan === 'monthly' ? 'monthly' : 'semester'
@@ -7036,7 +7313,7 @@ function MembershipCard({
                 onClick={onBuyTokens}
                 className="sway-btn sway-btn-primary h-11 text-[0.84rem]"
               >
-                Comprar tokens
+                Recargar tokens
               </button>
             )}
           </div>
@@ -7075,7 +7352,7 @@ function MembershipCard({
               <button
                 type="button"
                 disabled={Boolean(busyPlan)}
-                onClick={() => void buy(renewPlan)}
+                onClick={() => setPendingPlan(renewPlan)}
                 className="sway-btn sway-btn-primary h-10 w-full text-[0.86rem] disabled:opacity-50"
               >
                 {busyPlan ? 'Renovando…' : `Confirmar renovación (${renewPlan === 'monthly' ? '1 mes' : '6 meses'})`}
@@ -7085,6 +7362,16 @@ function MembershipCard({
 
           {note && <p className="mt-2.5 text-center text-[0.74rem] text-[#e0b08a]">{note}</p>}
         </div>
+        <BillingNoticeModal
+          open={pendingPlan !== null}
+          busy={Boolean(busyPlan)}
+          onCancel={() => setPendingPlan(null)}
+          onConfirm={() => {
+            const next = pendingPlan;
+            setPendingPlan(null);
+            if (next) void buy(next);
+          }}
+        />
       </div>
     );
   }
@@ -7116,7 +7403,7 @@ function MembershipCard({
               key={plan.plan}
               type="button"
               disabled={Boolean(busyPlan)}
-              onClick={() => void buy(plan.plan)}
+              onClick={() => setPendingPlan(plan.plan)}
               className={`flex w-full items-center justify-between rounded-[0.75rem] border px-3.5 py-3 text-left disabled:opacity-50 ${
                 plan.plan === 'semester'
                   ? 'border-[#C17A4A]/55 bg-[#C17A4A]/14'
@@ -7140,10 +7427,20 @@ function MembershipCard({
         </div>
         <div className="mt-3 space-y-1 text-[0.74rem] leading-relaxed text-[#f3ebe3]/60">
           <p>El {MEMBERSHIP_DISCOUNT_PCT}% de descuento se aplica cuando desbloqueas contenido con tus tokens.</p>
-          <p>Puedes comprar tokens cuando quieras.</p>
+          <p>Puedes recargar tokens cuando quieras.</p>
         </div>
         {note && <p className="mt-2 text-center text-[0.74rem] text-[#e0b08a]">{note}</p>}
       </div>
+      <BillingNoticeModal
+        open={pendingPlan !== null}
+        busy={Boolean(busyPlan)}
+        onCancel={() => setPendingPlan(null)}
+        onConfirm={() => {
+          const next = pendingPlan;
+          setPendingPlan(null);
+          if (next) void buy(next);
+        }}
+      />
     </div>
   );
 }
@@ -7186,10 +7483,36 @@ function ClientProfile({
   const [walletOpen, setWalletOpen] = useState(false);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [ghostWant, setGhostWant] = useState<SwayModelType[]>(() =>
+    person.wantTypes?.length ? person.wantTypes : [...MODEL_TYPES]
+  );
+  const [ghostWantBusy, setGhostWantBusy] = useState(false);
+  const [ghostWantNote, setGhostWantNote] = useState('');
   const [section, setSection] = useState<'siguiendo' | 'guardados' | 'compras'>('siguiendo');
   const [following, setFollowing] = useState<SwayFollowedPerson[] | null>(null);
   const [purchases, setPurchases] = useState<SwayPurchase[] | null>(null);
   const [fanClubs, setFanClubs] = useState<SwayFanClubEntry[] | null>(null);
+  useEffect(() => {
+    setGhostWant(person.wantTypes?.length ? person.wantTypes : [...MODEL_TYPES]);
+  }, [person.wantTypes?.join(',')]);
+  const updateGhostWant = async (next: SwayModelType[]) => {
+    setGhostWant(next);
+    if (next.length === 0) {
+      setGhostWantNote('Elige al menos una opción.');
+      return;
+    }
+    setGhostWantBusy(true);
+    setGhostWantNote('');
+    try {
+      const res = await swayApi.savePreferences(next);
+      onSelf(res.profile);
+      setGhostWantNote('Preferencias actualizadas en Explorar.');
+    } catch (err) {
+      setGhostWantNote(err instanceof Error ? err.message : 'No se pudo guardar.');
+    } finally {
+      setGhostWantBusy(false);
+    }
+  };
   useEffect(() => {
     if (!mine) return;
     swayApi.following().then((data) => setFollowing(data.people)).catch(() => setFollowing([]));
@@ -7279,20 +7602,36 @@ function ClientProfile({
             </p>
           </div>
           {level === 'fantasma' ? (
-            <GhostRegisterCard />
+            <>
+              <GhostRegisterCard />
+              <div className="rounded-[0.85rem] border border-[#C17A4A]/28 bg-[#16120f]/90 px-4 py-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[0.66rem] uppercase tracking-[0.14em] text-[#C17A4A]">QUÉ QUIERO VER</p>
+                  <span className="text-[0.68rem] text-[#f0c9a6]">{wantTypesSummary(ghostWant)}</span>
+                </div>
+                <p className="mt-1.5 text-[0.78rem] leading-relaxed text-[#f3ebe3]/68">
+                  Elige lo que quieres ver en Explorar. Puedes cambiarlo cuando quieras.
+                </p>
+                <div className="mt-3">
+                  <WantTypesPicker value={ghostWant} onChange={(next) => void updateGhostWant(next)} />
+                </div>
+                {ghostWantBusy && <p className="mt-2 text-[0.72rem] text-[#f3ebe3]/55">Guardando…</p>}
+                {!ghostWantBusy && ghostWantNote && <p className="mt-2 text-[0.74rem] text-[#e0b08a]">{ghostWantNote}</p>}
+              </div>
+            </>
           ) : (
             <>
               <div className="rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-4 py-3.5">
                 <p className="text-[0.66rem] tracking-[0.14em] text-[#C17A4A]">TUS TOKENS</p>
                 <p className="mt-1 font-sway text-[1.45rem] leading-none text-[#f3ebe3]">{person.tokenBalance ?? 0}</p>
                 <p className="mt-1.5 text-[0.78rem] leading-relaxed text-[#f3ebe3]/68">
-                  Compra tokens para Club de fans, propinas y desbloquear contenido.
+                  Recarga tokens para Club de fans, propinas y desbloquear contenido.
                 </p>
               </div>
               <MembershipCard person={person} onSelf={onSelf} onBuyTokens={() => setWalletOpen(true)} />
               {!person.membershipActive && (
                 <button type="button" onClick={() => setWalletOpen(true)} className="sway-btn sway-btn-secondary h-11 w-full text-sm text-[#f0c9a6]">
-                  {`Tokens: ${person.tokenBalance ?? 0} · Comprar tokens`}
+                  {`Tokens: ${person.tokenBalance ?? 0} · Recargar tokens`}
                 </button>
               )}
               <div className="rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-4 py-3.5">
@@ -7323,7 +7662,7 @@ function ClientProfile({
             {onWantPrefs && (
               <button
                 type="button"
-                onClick={() => { if (person.userLevel === 'fantasma') askGuestAccount(); else onWantPrefs(); }}
+                onClick={() => onWantPrefs()}
                 className="flex h-auto min-h-11 flex-col items-start justify-center rounded-[0.8rem] border border-[#b0947a]/25 bg-[#16120f]/90 px-3 py-2 text-left"
               >
                 <span className="text-[0.82rem] text-[#f3ebe3]/85">Qué quiero ver</span>
@@ -7432,7 +7771,12 @@ function ClientProfile({
         </div>
       )}
       {note && <p className="mt-3 text-center text-[0.74rem] text-[#e0b08a]">{note}</p>}
-      {walletOpen && <TokenWalletModal onClose={() => setWalletOpen(false)} />}
+      {walletOpen && (
+        <TokenWalletModal
+          onClose={() => setWalletOpen(false)}
+          onUpdated={(w) => onSelf({ ...person, tokenBalance: w.balance })}
+        />
+      )}
     </div>
   );
 }
@@ -7503,6 +7847,7 @@ function ProfileView({
   const [safetyBusy, setSafetyBusy] = useState(false);
   const [profileMuted, setProfileMuted] = useState(false);
   const [walletOpen, setWalletOpen] = useState(false);
+  const [boostOpen, setBoostOpen] = useState(false);
   const [fanModalOpen, setFanModalOpen] = useState(false);
   const [myFansOpen, setMyFansOpen] = useState(false);
   const [fanPriceEditing, setFanPriceEditing] = useState(false);
@@ -7921,14 +8266,33 @@ function ProfileView({
       )}
 
       {isModel && mine && !previewAsUser && (
-        <button
-          type="button"
-          onClick={() => setUserPreviewOpen(true)}
-          className="relative z-10 mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-[0.7rem] border border-[#C17A4A]/50 bg-[#C17A4A]/14 text-[0.84rem] font-medium text-[#f0c9a6] transition-colors hover:border-[#C17A4A] hover:bg-[#C17A4A]/22"
-        >
-          <Eye className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.9} aria-hidden />
-          Ver cómo me ven los usuarios
-        </button>
+        <div className="relative z-10 mt-3 space-y-2">
+          <button
+            type="button"
+            onClick={() => setBoostOpen(true)}
+            className={`flex w-full items-center justify-between gap-2 rounded-[0.75rem] px-3.5 py-2.5 text-left transition-colors ${
+              person.boostActive
+                ? 'border border-[#C17A4A] bg-[#C17A4A]/22 text-[#f6dcc4]'
+                : 'bg-[#C17A4A] text-[#16110d] shadow-[0_6px_18px_rgba(193,122,74,0.28)]'
+            }`}
+          >
+            <span className="inline-flex items-center gap-2 text-[0.88rem] font-semibold">
+              <Sparkles className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
+              Impulsar
+            </span>
+            <span className={`text-[0.74rem] font-medium ${person.boostActive ? 'text-[#f0c9a6]' : 'text-[#16110d]/85'}`}>
+              {person.boostActive ? boostRemainingLabel(person.boostUntil) : `${boostCostForCity(person.city)} tokens · ${BOOST_DURATION_HOURS}h`}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setUserPreviewOpen(true)}
+            className="flex h-10 w-full items-center justify-center gap-2 rounded-[0.7rem] border border-[#C17A4A]/50 bg-[#C17A4A]/14 text-[0.84rem] font-medium text-[#f0c9a6] transition-colors hover:border-[#C17A4A] hover:bg-[#C17A4A]/22"
+          >
+            <Eye className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.9} aria-hidden />
+            Ver cómo me ven los usuarios
+          </button>
+        </div>
       )}
       {isModel && mine && (
         <div className="relative z-10 mt-4">
@@ -8019,7 +8383,7 @@ function ProfileView({
                 onClick={() => setWalletOpen(true)}
                 className="shrink-0 rounded-xl bg-[#C17A4A] px-3 py-1.5 text-xs font-medium text-white"
               >
-                Comprar
+                Recargar
               </button>
             </div>
           </div>
@@ -9226,6 +9590,16 @@ function ProfileView({
           onClose={() => setWalletOpen(false)}
           onUpdated={() => {
             void load();
+          }}
+        />
+      )}
+      {boostOpen && isModel && mine && (
+        <BoostProfileModal
+          person={person}
+          onClose={() => setBoostOpen(false)}
+          onBoosted={(updated) => {
+            setData({ ...data, profile: updated });
+            onSelf?.(updated);
           }}
         />
       )}
@@ -13291,6 +13665,9 @@ function SettingsScreen({
   const [wantTypes, setWantTypes] = useState<SwayModelType[]>(() =>
     person.wantTypes?.length ? person.wantTypes : [...MODEL_TYPES]
   );
+  useEffect(() => {
+    setWantTypes(person.wantTypes?.length ? person.wantTypes : [...MODEL_TYPES]);
+  }, [person.wantTypes?.join(',')]);
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -13326,7 +13703,7 @@ function SettingsScreen({
   const citySuggestions = useMemo(() => searchColombiaPlaces(cityQuery, 8), [cityQuery]);
 
   const openPanel = (next: SettingsPanel) => {
-    if (person.userLevel === 'fantasma') {
+    if (person.userLevel === 'fantasma' && next !== 'want') {
       askGuestAccount();
       return;
     }
@@ -13806,7 +14183,7 @@ function SettingsScreen({
           <div className="space-y-3">
             <Back title="Qué quiero ver" />
             <p className="text-[0.82rem] leading-relaxed text-[#f3ebe3]/55">
-              Elige qué perfiles aparecen en tu Inicio: posts de Para ti, Siguiendo y Top, y el carrusel de Destacadas y Activas.
+              Elige lo que quieres ver en Explorar e Inicio. Puedes cambiarlo cuando quieras.
             </p>
             <WantTypesPicker value={wantTypes} onChange={setWantTypes} />
             {note && <p className="text-[0.82rem] text-[#e0b08a]">{note}</p>}

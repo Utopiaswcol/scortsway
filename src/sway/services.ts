@@ -505,6 +505,32 @@ export function tokenPriceUsd(tokens: number): number {
   return Number((n * TOKEN_PRICE_USD).toFixed(2));
 }
 
+/** Impulso de perfil (acompañante): 50 tokens por 24 horas. Preparado para precios por ciudad. */
+export const BOOST_DEFAULT_COST_TOKENS = 50;
+export const BOOST_DURATION_HOURS = 24;
+export const BOOST_CITY_COSTS: Record<string, number> = {};
+
+export function boostCostForCity(city?: string | null): number {
+  const key = String(city || '').trim().toLowerCase();
+  if (key && key in BOOST_CITY_COSTS) return BOOST_CITY_COSTS[key];
+  return BOOST_DEFAULT_COST_TOKENS;
+}
+
+export function boostHoursLeft(boostUntil?: string | null, nowMs = Date.now()): number {
+  const untilMs = Date.parse(String(boostUntil || ''));
+  if (!Number.isFinite(untilMs) || untilMs <= nowMs) return 0;
+  return Math.max(0, Math.ceil((untilMs - nowMs) / 3_600_000));
+}
+
+export function boostRemainingLabel(boostUntil?: string | null, nowMs = Date.now()): string {
+  const untilMs = Date.parse(String(boostUntil || ''));
+  if (!Number.isFinite(untilMs) || untilMs <= nowMs) return '';
+  const diffMs = untilMs - nowMs;
+  if (diffMs < 3_600_000) return 'Impulso activo · < 1 hora restante';
+  const hours = Math.ceil(diffMs / 3_600_000);
+  return `Impulso activo · ${hours} ${hours === 1 ? 'hora restante' : 'horas restantes'}`;
+}
+
 /** Membresía Caballero: mensual o 6 meses. Opcional; no bloquea contenido. */
 export type MembershipPlan = 'monthly' | 'semester';
 

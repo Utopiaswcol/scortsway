@@ -46,6 +46,10 @@ export interface SwayPerson {
   rateOnRequest?: boolean;
   /** Paid visibility: listed first in Explorar and in the Inicio carousel. */
   featured?: boolean;
+  /** Temporary 24h companion boost (50 tokens). */
+  boostUntil?: string;
+  boostActive?: boolean;
+  boostHoursLeft?: number;
   /** Modelo: public follower count (feed follows). Null for clientes. */
   followerCount?: number | null;
   followedByMe?: boolean;
@@ -410,6 +414,16 @@ export interface SwayInboxThread {
   infoRequest?: boolean;
   peerGhost?: boolean;
   peerKind?: SwayProfileKind;
+  peerBoosted?: boolean;
+}
+
+export interface SwayBoostedCompanion {
+  id: number;
+  alias: string;
+  photo: string;
+  city: string;
+  online: boolean;
+  boostHoursLeft: number;
 }
 
 export type SwayNoticeCategory = 'likes' | 'comments' | 'followers' | 'fans' | 'money' | 'verification' | 'info' | 'system' | 'message';
@@ -730,7 +744,12 @@ export const swayApi = {
       `/api/sway/events/${id}/ask`,
       { method: 'POST' }
     ),
-  inbox: () => call<{ threads: SwayInboxThread[]; ghost?: boolean }>('/api/sway/inbox'),
+  inbox: () => call<{ threads: SwayInboxThread[]; boosted?: SwayBoostedCompanion[]; ghost?: boolean }>('/api/sway/inbox'),
+  boostProfile: () =>
+    call<{ ok: boolean; boostUntil: string; cost: number; wallet: SwayWallet; profile: SwayPerson }>('/api/sway/boost', {
+      method: 'POST',
+      body: '{}',
+    }),
   post: (body: {
     body?: string;
     caption?: string;
