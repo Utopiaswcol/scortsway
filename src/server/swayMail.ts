@@ -115,3 +115,74 @@ export async function sendRecoveryEmail(to: string, code: string): Promise<{ ok:
   }
   return sendEmail({ to, subject, text });
 }
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Sends the automatic account-created confirmation + 6-digit verification email.
+ * NEVER includes the user's plain-text password.
+ */
+export async function sendAccountCreatedVerificationEmail({
+  to,
+  nick,
+  code,
+}: {
+  to: string;
+  nick: string;
+  code: string;
+}): Promise<{ ok: boolean; reason?: string }> {
+  const cleanNick = String(nick || '').trim() || 'Usuario';
+  const cleanTo = String(to || '').trim().toLowerCase();
+  const cleanCode = String(code || '').trim();
+  const subject = 'Tu cuenta en Scortsway fue creada';
+  const text = [
+    `Hola ${cleanNick},`,
+    '',
+    'Tu cuenta en Scortsway fue creada correctamente.',
+    '',
+    'Datos de acceso:',
+    `Nick: ${cleanNick}`,
+    `Correo: ${cleanTo}`,
+    'Contraseña: La que definiste en la app',
+    '',
+    'Para verificar tu correo, usa este código:',
+    cleanCode,
+    '',
+    'El código expira en 30 minutos.',
+  ].join('\n');
+
+  const html = `<!doctype html>
+<html lang="es">
+  <body style="margin:0;padding:24px;background:#0e0c0a;color:#f3ebe3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+    <div style="max-width:480px;margin:0 auto;background:#16120f;border:1px solid rgba(193,122,74,0.35);border-radius:12px;padding:28px;">
+      <p style="margin:0 0 16px;font-size:18px;font-weight:600;color:#f6dcc4;">Hola ${escapeHtml(cleanNick)},</p>
+      <p style="margin:0 0 18px;font-size:15px;line-height:1.5;color:#f3ebe3;">Tu cuenta en Scortsway fue creada correctamente.</p>
+      <div style="margin:0 0 20px;padding:14px 16px;background:#1d1713;border:1px solid rgba(176,148,122,0.22);border-radius:8px;font-size:14px;line-height:1.6;color:#e8d8c8;">
+        <div style="font-weight:600;color:#f0c9a6;margin-bottom:6px;">Datos de acceso:</div>
+        <div><strong>Nick:</strong> ${escapeHtml(cleanNick)}</div>
+        <div><strong>Correo:</strong> ${escapeHtml(cleanTo)}</div>
+        <div><strong>Contraseña:</strong> La que definiste en la app</div>
+      </div>
+      <p style="margin:0 0 10px;font-size:15px;color:#f3ebe3;">Para verificar tu correo, usa este código:</p>
+      <div style="margin:0 0 16px;padding:14px;text-align:center;background:#0e0c0a;border:1px solid rgba(193,122,74,0.55);border-radius:8px;font-size:28px;font-weight:700;letter-spacing:8px;color:#f6dcc4;">
+        ${escapeHtml(cleanCode)}
+      </div>
+      <p style="margin:0;font-size:13px;color:#cbb8a3;">El código expira en 30 minutos.</p>
+    </div>
+  </body>
+</html>`;
+
+  const status = getMailStatus();
+  if (!status.configured && process.env.NODE_ENV !== 'production') {
+    console.warn(`[sway-mail] [DEV] Verificación de cuenta para ${cleanTo} (${cleanNick}): código ${cleanCode}`);
+    return { ok: true };
+  }
+  return sendEmail({ to: cleanTo, subject, text, html });
+}

@@ -107,6 +107,7 @@ export const SECURITY_EVENT_LABELS: Record<string, string> = {
   login_fail: 'Intento fallido de acceso',
   login_locked: 'Bloqueo temporal por intentos fallidos',
   signup: 'Creación de cuenta',
+  email_verified: 'Correo verificado',
   password_change: 'Cambio de contraseña',
   recover_request: 'Solicitud de recuperación de clave',
   recover_ok: 'Recuperación de clave completada',

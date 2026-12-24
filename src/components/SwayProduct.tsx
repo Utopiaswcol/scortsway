@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BadgeCheck, BarChart3, Bell, Bookmark, Calculator, Check, CheckCheck, ChevronLeft, ChevronRight, Coins, Crown, Eye, Gift, Globe, Hand, Heart, Images, LocateFixed, Lock, MapPin, Maximize2, MessagesSquare, Video, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ShieldCheck, SlidersHorizontal, Smile, Sparkles, ThumbsDown, ThumbsUp, Trash2, UserCheck, UserPlus, UserRound, Users, X } from 'lucide-react';
+import { BadgeCheck, BarChart3, Bell, Bookmark, Calculator, Check, CheckCheck, ChevronLeft, ChevronRight, Coins, Crown, Eye, Gift, Globe, Hand, Heart, Images, LocateFixed, Lock, Mail, MapPin, Maximize2, MessagesSquare, Video, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ShieldCheck, SlidersHorizontal, Smile, Sparkles, ThumbsDown, ThumbsUp, Trash2, UserCheck, UserPlus, UserRound, Users, X } from 'lucide-react';
 import { BottomNav, type MainAppTab, type NavAudience } from './BottomNav';
 import { SwayDesktopNav } from './SwayDesktopNav';
 import { SwayGateFrame } from './SwayGateFrame';
@@ -177,6 +177,8 @@ export const SwayProduct: React.FC = () => {
   /** Soft Explore peek ended: force Completar perfil before more navigation. */
   const [mustComplete, setMustComplete] = useState(false);
   const [photoPromptDismissed, setPhotoPromptDismissed] = useState(false);
+  const [emailVerifyOpen, setEmailVerifyOpen] = useState(false);
+  const [emailVerifyResendsLeft, setEmailVerifyResendsLeft] = useState(3);
 
   type NavSnapshot = {
     gate: Gate;
@@ -567,6 +569,8 @@ export const SwayProduct: React.FC = () => {
             setDraftType('');
             setDraftAnswers([]);
             setDraftKind('');
+            setEmailVerifyResendsLeft(session.emailVerification?.resendsLeft ?? 3);
+            setEmailVerifyOpen(Boolean(session.emailVerification?.required || session.profile.emailVerified === false));
             setTab('dual_profile');
             setGate(session.canSuper ? 'choose' : 'app');
           }}
@@ -585,6 +589,8 @@ export const SwayProduct: React.FC = () => {
             setDraftType('');
             setDraftAnswers([]);
             setDraftKind('');
+            setEmailVerifyResendsLeft(session.emailVerification?.resendsLeft ?? 3);
+            setEmailVerifyOpen(Boolean(session.emailVerification?.required || session.profile.emailVerified === false));
             setTab('explore');
             setGate(session.canSuper ? 'choose' : 'app');
           }}
@@ -624,6 +630,8 @@ export const SwayProduct: React.FC = () => {
             setDraftType('');
             setDraftAnswers([]);
             setDraftKind('');
+            setEmailVerifyResendsLeft(session.emailVerification?.resendsLeft ?? 3);
+            setEmailVerifyOpen(Boolean(session.emailVerification?.required || session.profile.emailVerified === false));
             setTab('explore');
             setGate(session.canSuper ? 'choose' : 'app');
           }}
@@ -768,11 +776,19 @@ export const SwayProduct: React.FC = () => {
       me &&
       !me.photo &&
       !photoPromptDismissed &&
+      !emailVerifyOpen &&
       (onOwnProfile || settings) &&
       !hardLocked &&
       !notices &&
       !sheet &&
       !adaptiveOn
+  );
+  const needsEmailVerify = Boolean(
+    gate === 'app' &&
+      registeredAccount &&
+      me &&
+      me.emailVerified === false &&
+      !hardLocked
   );
   const goTab = (requested: MainAppTab) => {
     const next = tabFor(requested);
@@ -867,6 +883,26 @@ export const SwayProduct: React.FC = () => {
         />
       )}
       <main className={`relative h-full min-w-0 flex-1 overflow-y-auto scroll-smooth ${hardLocked ? 'pointer-events-none select-none blur-[2px]' : ''}`}>
+        {needsEmailVerify && (
+          <div
+            role="status"
+            className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-[#C17A4A]/45 bg-[#1b1410]/95 px-4 py-2.5 backdrop-blur-md"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <Mail className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.9} aria-hidden />
+              <p className="truncate text-[0.84rem] font-medium text-[#f6dcc4]">
+                Verifica tu correo para asegurar tu cuenta
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setEmailVerifyOpen(true)}
+              className="shrink-0 rounded-[0.45rem] border border-[#C17A4A] bg-[#C17A4A]/20 px-3 py-1.5 text-xs font-semibold text-[#f6dcc4] transition-colors hover:bg-[#C17A4A]/32"
+            >
+              Verificar ahora
+            </button>
+          </div>
+        )}
         {messagesSplit ? (
           <div className="flex h-full">
             <div className="h-full w-[22rem] shrink-0 overflow-y-auto border-r border-[#b0947a]/14 bg-[#0e0c0b]/35 xl:w-[25rem] phl:w-[40%] phl:max-w-[19rem]">
@@ -1121,6 +1157,19 @@ export const SwayProduct: React.FC = () => {
               setTab('feed');
             }
           }}
+        />
+      )}
+      {emailVerifyOpen && needsEmailVerify && me && (
+        <EmailVerificationModal
+          email={me.email || ''}
+          initialResendsLeft={emailVerifyResendsLeft}
+          onResendsChange={setEmailVerifyResendsLeft}
+          onVerified={(next) => {
+            setMe(next);
+            setProfileRev((value) => value + 1);
+            setEmailVerifyOpen(false);
+          }}
+          onLater={() => setEmailVerifyOpen(false)}
         />
       )}
       {showPhotoPrompt && me && (
@@ -6232,6 +6281,157 @@ function FanSubscribeModal({
     </div>
   );
   return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
+}
+
+function EmailVerificationModal({
+  email,
+  initialResendsLeft,
+  onResendsChange,
+  onVerified,
+  onLater,
+}: {
+  email: string;
+  initialResendsLeft: number;
+  onResendsChange: (left: number) => void;
+  onVerified: (profile: SwayPerson) => void;
+  onLater: () => void;
+}) {
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendsLeft, setResendsLeft] = useState(Math.max(0, Math.min(3, initialResendsLeft)));
+  const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
+
+  const handleVerify = async () => {
+    const clean = code.replace(/\D/g, '').slice(0, 6);
+    if (clean.length !== 6) {
+      setError('Ingresa un código válido de 6 dígitos.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    setInfo('');
+    try {
+      const result = await swayApi.verifyEmail(clean);
+      onVerified(result.profile);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Código incorrecto. Revisa tu correo e intenta de nuevo.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResend = async () => {
+    if (resending || resendsLeft <= 0) return;
+    setResending(true);
+    setError('');
+    setInfo('');
+    try {
+      const result = await swayApi.resendEmailCode();
+      const left = Math.max(0, Number(result.resendsLeft ?? 0));
+      setResendsLeft(left);
+      onResendsChange(left);
+      setInfo('Te enviamos un nuevo código a tu correo.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'No se pudo reenviar el código.';
+      if (msg.includes('máximo de 3')) {
+        setResendsLeft(0);
+        onResendsChange(0);
+      }
+      setError(msg);
+    } finally {
+      setResending(false);
+    }
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="email-verify-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-4 backdrop-blur-sm"
+    >
+      <div className="w-full max-w-sm rounded-[1rem] border border-[#C17A4A]/40 bg-[#16120f] p-6 text-center shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#C17A4A]/45 bg-[#C17A4A]/14 text-[#C17A4A]">
+          <Mail className="h-5 w-5" strokeWidth={1.85} aria-hidden />
+        </div>
+        <h2 id="email-verify-title" className="mt-4 font-sway text-[1.45rem] font-medium leading-snug text-[#f3ebe3]">
+          Te enviamos un código a tu correo para verificarlo
+        </h2>
+        {email && (
+          <p className="mt-1.5 break-all text-sm font-medium text-[#f0c9a6]">{email}</p>
+        )}
+        <p className="mt-2 text-xs leading-relaxed text-[#f3ebe3]/68">
+          Ingresa el código de 6 dígitos que enviamos a tu correo. Expira en 30 minutos.
+        </p>
+
+        <div className="mt-5">
+          <input
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            value={code}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/\D/g, '').slice(0, 6);
+              setCode(digits);
+              setError('');
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && code.length === 6 && !busy) {
+                void handleVerify();
+              }
+            }}
+            placeholder="000000"
+            aria-label="Código de 6 dígitos"
+            className="w-full rounded-[0.65rem] border border-[#b0947a]/35 bg-[#0e0c0a] px-4 py-3.5 text-center font-mono text-[1.85rem] font-semibold tracking-[0.42em] text-[#f6dcc4] placeholder:text-[#f3ebe3]/20 focus:border-[#C17A4A] focus:outline-none"
+          />
+        </div>
+
+        {error && (
+          <p role="alert" className="mt-3 rounded-[0.55rem] border border-[#e08b78]/45 bg-[#2b1714]/90 px-3 py-2 text-xs text-[#f5c4b8]">
+            {error}
+          </p>
+        )}
+        {info && !error && (
+          <p role="status" className="mt-3 rounded-[0.55rem] border border-[#6cb88a]/40 bg-[#14261c]/85 px-3 py-2 text-xs text-[#b7e8c9]">
+            {info}
+          </p>
+        )}
+
+        <button
+          type="button"
+          disabled={busy || code.length !== 6}
+          onClick={() => void handleVerify()}
+          className="sway-btn sway-btn-primary mt-5 h-12 w-full text-base font-medium disabled:opacity-40"
+        >
+          {busy ? 'Verificando…' : 'Verificar'}
+        </button>
+
+        <button
+          type="button"
+          disabled={resending || resendsLeft <= 0}
+          onClick={() => void handleResend()}
+          className="mt-3 flex h-10 w-full items-center justify-center rounded-[0.55rem] border border-[#b0947a]/28 bg-[#1d1713] px-3 text-sm text-[#f0c9a6] transition-colors hover:border-[#C17A4A]/55 disabled:opacity-40"
+        >
+          {resending
+            ? 'Reenviando…'
+            : resendsLeft > 0
+              ? `Reenviar código (${resendsLeft}/3)`
+              : 'Sin reenvíos disponibles'}
+        </button>
+
+        <button
+          type="button"
+          onClick={onLater}
+          className="mt-3 text-xs text-[#f3ebe3]/52 underline-offset-4 hover:text-[#f3ebe3]/80 hover:underline"
+        >
+          Verificar después
+        </button>
+      </div>
+    </div>
+  );
 }
 
 function ProfilePhotoPromptModal({

@@ -1337,6 +1337,7 @@ export function CreatorOnboarding({
     services,
     soloTalk,
     placeChoice,
+    specialOptionsRead,
     contentOffer,
     fanClubEnabled,
     contentSaleEnabled,
@@ -1435,6 +1436,7 @@ export function CreatorOnboarding({
       const coupleExtras = who === 'pareja' && !soloOn
         ? PAREJA_EXTRA_SERVICES.filter((tag) => !cleanServices.includes(tag))
         : [];
+      const resolvedPlaces = placesFromChoice(placeChoice);
       const session = await swayApi.signup({
         email: email.trim().toLowerCase(),
         password,
@@ -1452,7 +1454,8 @@ export function CreatorOnboarding({
         services: cleanServices,
         servicesExtra: coupleExtras,
         soloConversar: soloOn,
-        places: placesFromChoice(placeChoice),
+        places: resolvedPlaces,
+        servicePlaces: resolvedPlaces,
         noviaPorUnDia: false,
         noviaPrice: 0,
         noviaDescription: '',
@@ -1461,8 +1464,11 @@ export function CreatorOnboarding({
         fanClubEnabled,
         contentSaleEnabled,
         tipsEnabled,
-        termsAccepted,
+        termsAccepted: Boolean(termsAccepted),
       });
+      if (!session?.token || !session?.profile?.id) {
+        throw new Error('No se pudo completar el registro. Intenta nuevamente.');
+      }
       clearCreatorDraft();
       onDone(session, { rascaInterest: false });
     } catch (err) {

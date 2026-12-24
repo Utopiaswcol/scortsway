@@ -13,6 +13,10 @@ export type SwayModelType = 'chica' | 'hombre' | 'pareja' | 'trans';
 export interface SwayPerson {
   id: number;
   alias: string;
+  /** Owner-only account email. */
+  email?: string;
+  /** Owner-only email verification state. */
+  emailVerified?: boolean;
   role: 'solo_male' | 'solo_female' | 'couple';
   profileKind: SwayProfileKind;
   services: string[];
@@ -586,10 +590,19 @@ export interface SwayNotice {
   read: boolean;
 }
 
+export interface SwayEmailVerificationInfo {
+  required: boolean;
+  email: string;
+  sent: boolean;
+  maxResends: number;
+  resendsLeft: number;
+}
+
 export interface SwaySession {
   token: string;
   profile: SwayPerson;
   canSuper: boolean;
+  emailVerification?: SwayEmailVerificationInfo;
 }
 
 export type SwayDelivery = 'sent' | 'delivered' | 'seen';
@@ -663,6 +676,16 @@ export const swayApi = {
     call<{ available: boolean; reason?: string; message?: string }>(`/api/sway/email?q=${encodeURIComponent(email)}`),
   signup: (body: Record<string, unknown>) =>
     call<SwaySession>('/api/sway/signup', { method: 'POST', body: JSON.stringify(body) }),
+  verifyEmail: (code: string) =>
+    call<{ ok: boolean; profile: SwayPerson }>('/api/sway/email/verify', {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    }),
+  resendEmailCode: () =>
+    call<{ ok: boolean; sent?: boolean; resendsUsed: number; resendsLeft: number; maxResends?: number }>(
+      '/api/sway/email/resend',
+      { method: 'POST', body: JSON.stringify({}) },
+    ),
   setProfileType: (profileType: Exclude<SwayProfileType, ''>) =>
     call<{ profile: SwayPerson }>('/api/sway/profile-type', { method: 'POST', body: JSON.stringify({ profileType }) }),
   saveTaste: (body: Record<string, unknown>) =>

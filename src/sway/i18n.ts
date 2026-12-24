@@ -1202,6 +1202,27 @@ export const ES_TO_EN: Record<string, string> = {
   'desde tu perfil.': 'from your profile.',
   'Scortsway · Inicio': 'Scortsway · Feed',
   'Miembro desde hoy': 'Member since today',
+  'Te enviamos un código a tu correo para verificarlo': 'We sent a code to your email to verify it',
+  'Ingresa el código de 6 dígitos que enviamos a tu correo. Expira en 30 minutos.':
+    'Enter the 6-digit code we sent to your email. It expires in 30 minutes.',
+  'Código de 6 dígitos': '6-digit code',
+  'Verificar': 'Verify',
+  'Verificando…': 'Verifying…',
+  'Reenviar código': 'Resend code',
+  'Reenviando…': 'Resending…',
+  'Sin reenvíos disponibles': 'No resends remaining',
+  'Verificar después': 'Verify later',
+  'Verifica tu correo para asegurar tu cuenta': 'Verify your email to secure your account',
+  'Verificar ahora': 'Verify now',
+  'Te enviamos un nuevo código a tu correo.': 'We sent a new code to your email.',
+  'Correo verificado correctamente.': 'Email verified successfully.',
+  'Ingresa un código válido de 6 dígitos.': 'Enter a valid 6-digit code.',
+  'Ya alcanzaste el máximo de 3 reenvíos. Revisa tu correo o carpeta de spam.':
+    'You reached the maximum of 3 resends. Check your inbox or spam folder.',
+  'Código incorrecto. Revisa tu correo e intenta de nuevo.':
+    'Incorrect code. Check your email and try again.',
+  'El código expiró. Solicita uno nuevo.': 'The code expired. Request a new one.',
+  'No hay un código activo. Solicita uno nuevo.': 'There is no active code. Request a new one.',
 };
 
 /* ============================================================================

@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -10,7 +10,7 @@ import { cityName, sameCity } from '../sway/cityName';
 import { cityCentroid, cityHasSectors, demoSectorFor, parseSector, sectorCentroid } from '../sway/sectors';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
-import { BOOST_DURATION_HOURS, CREATOR_USD_PER_TOKEN, DAILY_RECHARGE_LIMIT_TOKENS, DAILY_RECHARGE_LIMIT_USD, DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MIN_WITHDRAWAL_TOKENS, MIN_WITHDRAWAL_USD, MODEL_TYPES, PAYOUT_ETA_LABEL, PAYOUT_HOLD_DAYS, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, TOKEN_CUSTOM_MAX, TOKEN_CUSTOM_MIN, TOKEN_LEDGER_LABELS, TOKEN_PACKS, TOKEN_PRICE_USD, USER_USD_PER_TOKEN, WEEKLY_RECHARGE_LIMIT_TOKENS, WEEKLY_RECHARGE_LIMIT_USD, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, NOVIA_DESC_MAX, NOVIA_DESC_MIN, attributesOf, boostCostForCity, boostHoursLeft, defaultServicesFor, demoAttributesFor, demoAudiencesFor, demoPlacesFor, getCurrentCutoffWindow, hasLegacyServiceTags, isCutoffDay, isSecondaryService, isSoloConversar, memberBadgeFor, memberPrice, membershipPlanMeta, normalizeFeaturedAttrs, noviaOfferReady, parseAttributeFilter, parseAttributes, parseMembershipPlan, parseModelLanguages, parseNoviaDescription, parseNoviaEnabled, parseNoviaPrice, parseServiceAudiences, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, tokenPriceUsd, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type MembershipPlan, type ModelAttributes, type ModelLanguage, type ModelService, type ModelType, type ProfileKind, type ServiceAudience, type ServicePlace, type TokenLedgerKind, type UserLevel } from '../sway/services';
+import { BOOST_DURATION_HOURS, CREATOR_USD_PER_TOKEN, DAILY_RECHARGE_LIMIT_TOKENS, DAILY_RECHARGE_LIMIT_USD, DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MIN_WITHDRAWAL_TOKENS, MIN_WITHDRAWAL_USD, MODEL_TYPES, PAYOUT_ETA_LABEL, PAYOUT_HOLD_DAYS, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, TOKEN_CUSTOM_MAX, TOKEN_CUSTOM_MIN, TOKEN_LEDGER_LABELS, TOKEN_PACKS, TOKEN_PRICE_USD, USER_USD_PER_TOKEN, WEEKLY_RECHARGE_LIMIT_TOKENS, WEEKLY_RECHARGE_LIMIT_USD, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, NOVIA_DESC_MAX, NOVIA_DESC_MIN, attributesOf, boostCostForCity, boostHoursLeft, defaultServicesFor, demoAttributesFor, demoAudiencesFor, demoPlacesFor, getCurrentCutoffWindow, hasLegacyServiceTags, isCutoffDay, isSecondaryService, isSoloConversar, mainServicesReady, memberBadgeFor, memberPrice, membershipPlanMeta, normalizeFeaturedAttrs, noviaOfferReady, parseAttributeFilter, parseAttributes, parseMembershipPlan, parseModelLanguages, parseNoviaDescription, parseNoviaEnabled, parseNoviaPrice, parseServiceAudiences, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, tokenPriceUsd, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type MembershipPlan, type ModelAttributes, type ModelLanguage, type ModelService, type ModelType, type ProfileKind, type ServiceAudience, type ServicePlace, type TokenLedgerKind, type UserLevel } from '../sway/services';
 import { RASCA_DESC_MIN, RASCA_PHOTOS_MAX, RASCA_PHOTOS_MIN, RASCA_VIDEO_MAX_MB, gradeRascaKnowledge, parseRascaDescription, parseRascaPrice, parseRascaStatus, rascaApproved, rascaDescriptionReady } from '../sway/rasca';
 import { enrichTestAccount, furnishDemoProfiles } from './demoSeed';
 import {
@@ -41,7 +41,7 @@ import {
   storeDataUrlIfNeeded,
   type MediaFolder,
 } from './mediaStorage';
-import { getMailStatus, sendRecoveryEmail } from './swayMail';
+import { getMailStatus, sendAccountCreatedVerificationEmail, sendRecoveryEmail } from './swayMail';
 import { activeWhatsappProvider, sendWhatsappVerificationCode } from './whatsappProvider';
 import {
   SECURITY_EVENT_LABELS,
@@ -60,6 +60,8 @@ type SeekGender = 'hombres' | 'mujeres' | 'parejas';
 interface ProfileRow {
   id: number;
   email: string;
+  email_verified?: number;
+  email_verified_at?: string;
   is_super: number;
   token_version?: number;
   suspended?: number;
@@ -1364,6 +1366,27 @@ function migrate() {
   if (!userCols.has('suspended_reason')) {
     db().exec("ALTER TABLE users ADD COLUMN suspended_reason TEXT NOT NULL DEFAULT ''");
   }
+  if (!userCols.has('email_verified')) {
+    db().exec('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0');
+    // Mantener compatibilidad con cuentas previas, demo y super admin existentes.
+    db().exec("UPDATE users SET email_verified = 1 WHERE email_verified = 0");
+  }
+  if (!userCols.has('email_verified_at')) {
+    db().exec("ALTER TABLE users ADD COLUMN email_verified_at TEXT NOT NULL DEFAULT ''");
+  }
+  db().exec(`
+    CREATE TABLE IF NOT EXISTS email_verification_codes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      email TEXT NOT NULL,
+      code_hash TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      used_at TEXT NOT NULL DEFAULT '',
+      resend_count INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS email_verification_codes_user_idx ON email_verification_codes (user_id, id DESC);
+  `);
   add('partner_alias', "partner_alias TEXT NOT NULL DEFAULT ''");
   add('partner_email', "partner_email TEXT NOT NULL DEFAULT ''");
   add('age_band', "age_band TEXT NOT NULL DEFAULT ''");
@@ -2047,9 +2070,20 @@ function checkReportRiskThreshold(subjectId: number, req: Request) {
   }
 }
 
-function insertUser(email: string, passwordHash: string, isSuper: number, profile: Omit<ProfileRow, 'id' | 'email' | 'is_super'>, demoSeed = 0) {
+function insertUser(
+  email: string,
+  passwordHash: string,
+  isSuper: number,
+  profile: Omit<ProfileRow, 'id' | 'email' | 'is_super'>,
+  demoSeed = 0,
+  emailVerified = 1,
+) {
   const handle = db();
-  const user = handle.prepare('INSERT INTO users (email, password_hash, is_super, demo_seed) VALUES (?, ?, ?, ?)').run(email, passwordHash, isSuper, demoSeed);
+  const initialVerified = isSuper || demoSeed || emailVerified ? 1 : 0;
+  const user = handle.prepare(
+    `INSERT INTO users (email, password_hash, is_super, demo_seed, email_verified, email_verified_at)
+     VALUES (?, ?, ?, ?, ?, CASE WHEN ? = 1 THEN datetime('now') ELSE '' END)`
+  ).run(email, passwordHash, isSuper, demoSeed, initialVerified, initialVerified);
   const id = Number(user.lastInsertRowid);
   handle.prepare(`INSERT INTO profiles
     (id, alias, role, profile_type, city, age_min, age_max, seeks, seek_genders, visible_to, seek_age_min, seek_age_max, prefs_done, styles, bio, photo, affinity, axes, bond, limits, interests, taste_version, verified_app, verified_users, active)
@@ -3034,7 +3068,7 @@ function readEmail(value: unknown) {
 }
 
 function rowById(id: number) {
-  return db().prepare(`SELECT u.email, u.is_super, u.token_version, u.suspended, u.suspended_reason, u.created_at, p.* FROM profiles p JOIN users u ON u.id = p.id WHERE p.id = ?`).get(id) as ProfileRow | undefined;
+  return db().prepare(`SELECT u.email, u.email_verified, u.email_verified_at, u.is_super, u.token_version, u.suspended, u.suspended_reason, u.created_at, p.* FROM profiles p JOIN users u ON u.id = p.id WHERE p.id = ?`).get(id) as ProfileRow | undefined;
 }
 
 function publicProfile(row: ProfileRow, viewerId?: number, viewerRow?: ProfileRow) {
@@ -3097,6 +3131,8 @@ function publicProfile(row: ProfileRow, viewerId?: number, viewerRow?: ProfileRo
   return {
     id: row.id,
     alias: row.alias,
+    email: mine ? String(row.email || '') : '',
+    emailVerified: mine ? Boolean(row.email_verified) : undefined,
     role: row.role,
     profileKind: parseProfileKind(row.profile_kind),
     services: parseProfileKind(row.profile_kind) === 'acompanante' && !isSoloConversar(row.solo_conversar, row.services) ? normalizeModelServices(row.services) : [],
@@ -3801,7 +3837,7 @@ export function mountSway(app: Express) {
   app.get('/api/sway/health', (_req, res) =>
     res.json({
       ok: true,
-      build: 'sway-240',
+      build: 'sway-241',
       payment: paymentGatewaySummary(),
       mail: getMailStatus(),
       whatsappProvider: activeWhatsappProvider(),
@@ -3890,7 +3926,41 @@ export function mountSway(app: Express) {
     }
   });
 
-  app.post('/api/sway/signup', (req, res) => {
+const EMAIL_VERIFY_TTL_MS = 30 * 60 * 1000;
+const EMAIL_VERIFY_MAX_RESENDS = 3;
+
+function hashEmailVerificationCode(code: string): string {
+  return createHash('sha256').update(String(code).trim()).digest('hex');
+}
+
+function createEmailVerificationCode(userId: number, email: string, resendCount = 0): {
+  code: string;
+  expiresAt: string;
+  resendCount: number;
+} {
+  const code = String(randomInt(100000, 1000000));
+  const codeHash = hashEmailVerificationCode(code);
+  const expiresAt = new Date(Date.now() + EMAIL_VERIFY_TTL_MS).toISOString();
+  withTx(db(), () => {
+    db().prepare(`UPDATE email_verification_codes SET used_at = datetime('now') WHERE user_id = ? AND used_at = ''`).run(userId);
+    db().prepare(
+      `INSERT INTO email_verification_codes (user_id, email, code_hash, expires_at, used_at, resend_count)
+       VALUES (?, ?, ?, ?, '', ?)`
+    ).run(userId, email, codeHash, expiresAt, resendCount);
+  });
+  return { code, expiresAt, resendCount };
+}
+
+function isUniqueEmailError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err || '');
+  return msg.includes('UNIQUE constraint failed') && msg.includes('users.email');
+}
+
+function signupBodyBool(value: unknown): boolean {
+  return value === true || value === 'true' || value === 1 || value === '1';
+}
+
+  app.post('/api/sway/signup', async (req, res) => {
     const ipHash = hashClientIp(req);
     const rl = checkRateLimit('signup', ipHash, 8, 60 * 60 * 1000);
     if (!rl.allowed) {
@@ -3912,62 +3982,87 @@ export function mountSway(app: Express) {
     const profileKind: ProfileKind = parseProfileKind(body.profileKind);
     if (profileKind === 'cliente') {
       try {
-        const id = insertUser(email.email!, hashPassword(password), 0, {
-          alias: nick,
-          role: 'solo_male',
-          profile_type: '',
-          city: '',
-          age_min: 18,
-          age_max: 70,
-          seeks: '[]',
-          seek_genders: '[]',
-          visible_to: '[]',
-          seek_age_min: 18,
-          seek_age_max: 70,
-          prefs_done: 1,
-          styles: '[]',
-          bio: '',
-          photo: '',
-          affinity: 0,
-          axes: '[]',
-          bond: 'social',
-          limits: '[]',
-          interests: '[]',
-          taste_version: 2,
-          verified_app: 0,
-          verified_users: 0,
-          active: 1,
-          adaptive_answers: '',
-          style_phrases: '[]',
-          preview_profile_seen: 1,
-          preview_used: 1,
-          preview_profile_id: 0,
-          preview_ids: '[]',
-          adaptive_done: 1,
-          plan_seeking: '',
-          plan_until: ''
-        });
-        db().prepare(`UPDATE profiles SET profile_kind = 'cliente', services = '[]', user_level = 'registrado' WHERE id = ?`).run(id);
         const wantTypes = parseWantTypes(body.wantTypes);
         const seekAgeMin = Math.max(18, Math.min(70, Number(body.seekAgeMin) || 18));
         const seekAgeMax = Math.max(seekAgeMin, Math.min(70, Number(body.seekAgeMax) || 70));
         const companyPref = parseCompanyPref(body.companyPref);
-        db().prepare('UPDATE profiles SET want_types = ?, seek_age_min = ?, seek_age_max = ?, company_pref = ?, prefs_done = 1, onboarding_test = ? WHERE id = ?').run(
-          JSON.stringify(wantTypes),
-          seekAgeMin,
-          seekAgeMax,
-          companyPref,
-          JSON.stringify({ wantTypes, seekAgeMin, seekAgeMax, companyPref }),
-          id
-        );
+        const id = withTx(db(), () => {
+          const createdId = insertUser(email.email!, hashPassword(password), 0, {
+            alias: nick,
+            role: 'solo_male',
+            profile_type: '',
+            city: '',
+            age_min: 18,
+            age_max: 70,
+            seeks: '[]',
+            seek_genders: '[]',
+            visible_to: '[]',
+            seek_age_min: 18,
+            seek_age_max: 70,
+            prefs_done: 1,
+            styles: '[]',
+            bio: '',
+            photo: '',
+            affinity: 0,
+            axes: '[]',
+            bond: 'social',
+            limits: '[]',
+            interests: '[]',
+            taste_version: 2,
+            verified_app: 0,
+            verified_users: 0,
+            active: 1,
+            adaptive_answers: '',
+            style_phrases: '[]',
+            preview_profile_seen: 1,
+            preview_used: 1,
+            preview_profile_id: 0,
+            preview_ids: '[]',
+            adaptive_done: 1,
+            plan_seeking: '',
+            plan_until: ''
+          }, 0, 0);
+          db().prepare(`UPDATE profiles SET profile_kind = 'cliente', services = '[]', user_level = 'registrado' WHERE id = ?`).run(createdId);
+          db().prepare('UPDATE profiles SET want_types = ?, seek_age_min = ?, seek_age_max = ?, company_pref = ?, prefs_done = 1, onboarding_test = ? WHERE id = ?').run(
+            JSON.stringify(wantTypes),
+            seekAgeMin,
+            seekAgeMax,
+            companyPref,
+            JSON.stringify({ wantTypes, seekAgeMin, seekAgeMax, companyPref }),
+            createdId
+          );
+          return createdId;
+        });
         const row = rowById(id)!;
         logSecurityEvent(id, 'signup', req);
-        return res.json({ token: sign(id, row.token_version), profile: publicProfile(row, id), canSuper: false });
-      } catch {
-        return res.status(400).json({ error: 'Este correo ya está en uso', field: 'email' });
+        const { code } = createEmailVerificationCode(id, email.email!, 0);
+        let sent = false;
+        try {
+          const mail = await sendAccountCreatedVerificationEmail({ to: email.email!, nick, code });
+          sent = Boolean(mail.ok);
+        } catch (mailErr) {
+          console.error('[sway-signup] email verification send failed:', mailErr);
+        }
+        return res.json({
+          token: sign(id, row.token_version),
+          profile: publicProfile(row, id),
+          canSuper: false,
+          emailVerification: {
+            required: true,
+            email: email.email!,
+            sent,
+            maxResends: EMAIL_VERIFY_MAX_RESENDS,
+            resendsLeft: EMAIL_VERIFY_MAX_RESENDS,
+          },
+        });
+      } catch (err) {
+        console.error('[sway-signup] cliente failed:', err);
+        if (isUniqueEmailError(err)) {
+          return res.status(400).json({ error: 'Este correo ya está en uso', field: 'email' });
+        }
+        return res.status(500).json({ error: 'No se pudo completar el registro. Intenta nuevamente.' });
       }
     }
-    const partnerNick = String(body.partnerNick || '').trim();
     const type = String(body.profileType || '').trim().toLowerCase();
     if (!PROFILE_TYPES.includes(type as (typeof PROFILE_TYPES)[number])) {
       return res.status(400).json({ error: 'Selecciona el tipo de perfil para continuar', field: 'profileType' });
@@ -4053,135 +4148,235 @@ export function mountSway(app: Express) {
       return res.status(400).json({ error: `Para activar Novia por un día escribe qué incluye (mín. ${NOVIA_DESC_MIN} caracteres, máx. ${NOVIA_DESC_MAX}).`, field: 'noviaDescription' });
     }
     const soloConversarWanted = isSoloConversar(body.soloConversar, body.services);
-    if (onboarding && !mainServicesReady(body.services, soloConversarWanted)) {
+    const normalizedMainServices = normalizeModelServices(body.services);
+    if (onboarding && !mainServicesReady(normalizedMainServices, soloConversarWanted)) {
       return res.status(400).json({ error: 'Selecciona tus servicios principales para continuar', field: 'services' });
     }
-    if (onboarding && parseServicePlaces(body.places).length === 0) {
+    const signupPlaces = parseServicePlaces(body.places ?? body.servicePlaces);
+    if (onboarding && signupPlaces.length === 0) {
       return res.status(400).json({ error: 'Selecciona al menos un lugar de atención', field: 'places' });
     }
-    const rawContentOffer = String(body.contentOffer || '').trim().toLowerCase();
-    if (onboarding && !['si', 'no', 'luego'].includes(rawContentOffer)) {
+    const rawContentOfferInput = String(body.contentOffer || (signupBodyBool(body.contentSaleEnabled) ? 'si' : '')).trim().toLowerCase();
+    if (onboarding && !['si', 'no', 'luego'].includes(rawContentOfferInput)) {
       return res.status(400).json({ error: 'Indica si ofreces contenido (Sí, No o Más adelante) para continuar', field: 'contentOffer' });
     }
-    if (onboarding && body.termsAccepted !== true) {
+    if (onboarding && !signupBodyBool(body.termsAccepted)) {
       return res.status(400).json({ error: 'Debes aceptar los términos y condiciones para continuar', field: 'termsAccepted' });
     }
     try {
-      const id = insertUser(email.email!, hashPassword(password), 0, {
-        alias,
-        role: taste.role,
-        profile_type: type as ProfileType,
-        city: placeLabel,
-        age_min: ageMin,
-        age_max: ageMax,
-        seeks: JSON.stringify(taste.seeks),
-        seek_genders: '[]',
-        visible_to: '[]',
-        seek_age_min: 0,
-        seek_age_max: 0,
-        prefs_done: onboarding ? 1 : 0,
-        styles: JSON.stringify(taste.styles),
-        bio: `En ${placeLabel}.`,
-        photo: '',
-        affinity: 0,
-        axes: '[]',
-        bond: taste.bond,
-        limits: JSON.stringify(taste.limits),
-        interests: JSON.stringify(taste.interests),
-        taste_version: 2,
-        verified_app: 0,
-        verified_users: 0,
-        active: 1,
-        adaptive_answers: '',
-        style_phrases: '[]',
-        preview_profile_seen: 0,
-        preview_used: 0,
-        preview_profile_id: 0,
-        preview_ids: '[]',
-        adaptive_done: 1
-      });
-      db().prepare(`UPDATE profiles SET partner_alias = ?, partner_email = ?, age_band = ?, department = ?, couple_composition = ? WHERE id = ?`).run(
-        '',
-        type === 'pareja' ? partnerEmail : '',
-        ageBandLabel,
-        department,
-        type === 'pareja' ? coupleComposition : '',
-        id
-      );
-      const soloConversar = isSoloConversar(body.soloConversar, body.services);
-      const picked = normalizeModelServices(body.services);
-      const services = soloConversar ? [] : (picked.length > 0 ? picked : defaultServicesFor(id));
-      const rate = parseRate(body.rateMin, body.rateMax, body.rateOnRequest);
-      db().prepare(`UPDATE profiles SET profile_kind = 'acompanante', services = ?, services_extra = ?, solo_conversar = ?, user_level = 'registrado',
-        model_type = ?, rate_min = ?, rate_max = ?, rate_on_request = ?, featured = 0, auto_reply = ? WHERE id = ?`).run(
-        JSON.stringify(services),
-        JSON.stringify(normalizeExtraServices(body.servicesExtra, services, soloConversar)),
-        soloConversar ? 1 : 0,
-        parseModelType(body.modelType, type),
-        rate.rateMin,
-        rate.rateMax,
-        rate.rateOnRequest ? 1 : 0,
-        DEFAULT_INFO_MESSAGE,
-        id
-      );
-      // Paso opcional del registro: lo que no esté en la lista se descarta sin frenar la cuenta.
-      const signupAttributes = attributesOf(body.attributes);
-      db().prepare('UPDATE profiles SET service_places = ?, serves_audiences = ?, attributes = ?, featured_attrs = ? WHERE id = ?').run(
-        JSON.stringify(parseServicePlaces(body.places)),
-        JSON.stringify(signupAudiences),
-        JSON.stringify(signupAttributes),
-        JSON.stringify(normalizeFeaturedAttrs(body.featuredAttrs, signupAttributes)),
-        id
-      );
-      db().prepare('UPDATE profiles SET novia_por_un_dia = ?, novia_price = ?, novia_description = ? WHERE id = ?').run(
-        noviaPorUnDia ? 1 : 0,
-        noviaPrice,
-        noviaDescription,
-        id
-      );
-      const rawContentOffer = parseContentOffer(body.contentOffer);
-      const fanClubEnabled = body.fanClubEnabled === undefined ? true : Boolean(body.fanClubEnabled);
-      const contentSaleEnabled = body.contentSaleEnabled === undefined ? rawContentOffer === 'si' : Boolean(body.contentSaleEnabled);
-      const tipsEnabled = body.tipsEnabled === undefined ? true : Boolean(body.tipsEnabled);
-      const contentOffer = contentSaleEnabled ? 'si' : (rawContentOffer === 'si' ? 'luego' : rawContentOffer);
-      const rascaInterest = Boolean(body.rascaInterest) && !soloConversar;
-      db().prepare(
-        'UPDATE profiles SET content_offer = ?, content_sale_enabled = ?, fan_club_enabled = ?, tips_enabled = ?, rasca_interest = ?, onboarding_test = ?, model_type = ? WHERE id = ?'
-      ).run(
-        contentOffer,
-        contentSaleEnabled ? 1 : 0,
-        fanClubEnabled ? 1 : 0,
-        tipsEnabled ? 1 : 0,
-        rascaInterest ? 1 : 0,
-        JSON.stringify({
-          ageBand: ageBandLabel,
-          services,
-          soloConversar,
-          places: parseServicePlaces(body.places),
-          servesAudiences: signupAudiences,
-          noviaPorUnDia,
-          rascaInterest,
+      const id = withTx(db(), () => {
+        const createdId = insertUser(email.email!, hashPassword(password), 0, {
+          alias,
+          role: taste.role,
+          profile_type: type as ProfileType,
+          city: placeLabel,
+          age_min: ageMin,
+          age_max: ageMax,
+          seeks: JSON.stringify(taste.seeks),
+          seek_genders: '[]',
+          visible_to: '[]',
+          seek_age_min: 0,
+          seek_age_max: 0,
+          prefs_done: onboarding ? 1 : 0,
+          styles: JSON.stringify(taste.styles),
+          bio: `En ${placeLabel}.`,
+          photo: '',
+          affinity: 0,
+          axes: '[]',
+          bond: taste.bond,
+          limits: JSON.stringify(taste.limits),
+          interests: JSON.stringify(taste.interests),
+          taste_version: 2,
+          verified_app: 0,
+          verified_users: 0,
+          active: 1,
+          adaptive_answers: '',
+          style_phrases: '[]',
+          preview_profile_seen: 0,
+          preview_used: 0,
+          preview_profile_id: 0,
+          preview_ids: '[]',
+          adaptive_done: 1,
+          plan_seeking: '',
+          plan_until: '',
+        }, 0, 0);
+        db().prepare(`UPDATE profiles SET partner_alias = ?, partner_email = ?, age_band = ?, department = ?, couple_composition = ? WHERE id = ?`).run(
+          '',
+          type === 'pareja' ? partnerEmail : '',
+          ageBandLabel,
+          department,
+          type === 'pareja' ? coupleComposition : '',
+          createdId
+        );
+        const soloConversar = soloConversarWanted;
+        const services = soloConversar ? [] : (normalizedMainServices.length > 0 ? normalizedMainServices : defaultServicesFor(createdId));
+        const rate = parseRate(body.rateMin, body.rateMax, body.rateOnRequest);
+        db().prepare(`UPDATE profiles SET profile_kind = 'acompanante', services = ?, services_extra = ?, solo_conversar = ?, user_level = 'registrado',
+          model_type = ?, rate_min = ?, rate_max = ?, rate_on_request = ?, featured = 0, auto_reply = ? WHERE id = ?`).run(
+          JSON.stringify(services),
+          JSON.stringify(normalizeExtraServices(body.servicesExtra, services, soloConversar)),
+          soloConversar ? 1 : 0,
+          parseModelType(body.modelType, type),
+          rate.rateMin,
+          rate.rateMax,
+          rate.rateOnRequest ? 1 : 0,
+          DEFAULT_INFO_MESSAGE,
+          createdId
+        );
+        // Paso opcional del registro: lo que no esté en la lista se descarta sin frenar la cuenta.
+        const signupAttributes = attributesOf(body.attributes);
+        db().prepare('UPDATE profiles SET service_places = ?, serves_audiences = ?, attributes = ?, featured_attrs = ? WHERE id = ?').run(
+          JSON.stringify(signupPlaces),
+          JSON.stringify(signupAudiences),
+          JSON.stringify(signupAttributes),
+          JSON.stringify(normalizeFeaturedAttrs(body.featuredAttrs, signupAttributes)),
+          createdId
+        );
+        db().prepare('UPDATE profiles SET novia_por_un_dia = ?, novia_price = ?, novia_description = ? WHERE id = ?').run(
+          noviaPorUnDia ? 1 : 0,
+          noviaPrice,
+          noviaDescription,
+          createdId
+        );
+        const parsedContentOffer = parseContentOffer(rawContentOfferInput);
+        const fanClubEnabled = body.fanClubEnabled === undefined ? true : Boolean(body.fanClubEnabled);
+        const contentSaleEnabled = body.contentSaleEnabled === undefined ? parsedContentOffer === 'si' : Boolean(body.contentSaleEnabled);
+        const tipsEnabled = body.tipsEnabled === undefined ? true : Boolean(body.tipsEnabled);
+        const contentOffer = contentSaleEnabled ? 'si' : (parsedContentOffer === 'si' ? 'luego' : parsedContentOffer);
+        const rascaInterest = Boolean(body.rascaInterest) && !soloConversar;
+        db().prepare(
+          'UPDATE profiles SET content_offer = ?, content_sale_enabled = ?, fan_club_enabled = ?, tips_enabled = ?, rasca_interest = ?, onboarding_test = ?, model_type = ? WHERE id = ?'
+        ).run(
           contentOffer,
-          fanClubEnabled,
-          contentSaleEnabled,
-          tipsEnabled,
-        }),
-        parseModelType(body.modelType, type),
-        id
-      );
-      if (!onboarding) {
-        const save = db().prepare(`INSERT INTO affinity_answers (user_id, block, q_index, question_id, option_index, option_label)
-          VALUES (?, ?, ?, ?, ?, ?)`);
-        questions.forEach((question, index) => {
-          save.run(id, QUIZ_BLOCK, index, question.id, rawAnswers[index], question.options[rawAnswers[index]]);
-        });
-      }
+          contentSaleEnabled ? 1 : 0,
+          fanClubEnabled ? 1 : 0,
+          tipsEnabled ? 1 : 0,
+          rascaInterest ? 1 : 0,
+          JSON.stringify({
+            ageBand: ageBandLabel,
+            services,
+            soloConversar,
+            places: signupPlaces,
+            servesAudiences: signupAudiences,
+            noviaPorUnDia,
+            rascaInterest,
+            contentOffer,
+            fanClubEnabled,
+            contentSaleEnabled,
+            tipsEnabled,
+          }),
+          parseModelType(body.modelType, type),
+          createdId
+        );
+        if (!onboarding) {
+          const save = db().prepare(`INSERT INTO affinity_answers (user_id, block, q_index, question_id, option_index, option_label)
+            VALUES (?, ?, ?, ?, ?, ?)`);
+          questions.forEach((question, index) => {
+            save.run(createdId, QUIZ_BLOCK, index, question.id, rawAnswers[index], question.options[rawAnswers[index]]);
+          });
+        }
+        return createdId;
+      });
       const row = rowById(id)!;
       logSecurityEvent(id, 'signup', req);
-      res.json({ token: sign(id, row.token_version), profile: publicProfile(row, id), canSuper: false });
-    } catch {
-      res.status(400).json({ error: 'Este correo ya está en uso', field: 'email' });
+      const { code } = createEmailVerificationCode(id, email.email!, 0);
+      let sent = false;
+      try {
+        const mail = await sendAccountCreatedVerificationEmail({ to: email.email!, nick, code });
+        sent = Boolean(mail.ok);
+      } catch (mailErr) {
+        console.error('[sway-signup] email verification send failed:', mailErr);
+      }
+      return res.json({
+        token: sign(id, row.token_version),
+        profile: publicProfile(row, id),
+        canSuper: false,
+        emailVerification: {
+          required: true,
+          email: email.email!,
+          sent,
+          maxResends: EMAIL_VERIFY_MAX_RESENDS,
+          resendsLeft: EMAIL_VERIFY_MAX_RESENDS,
+        },
+      });
+    } catch (err) {
+      console.error('[sway-signup] acompanante failed:', err);
+      if (isUniqueEmailError(err)) {
+        return res.status(400).json({ error: 'Este correo ya está en uso', field: 'email' });
+      }
+      return res.status(500).json({ error: 'No se pudo completar el registro. Intenta nuevamente.' });
     }
+  });
+
+  app.post('/api/sway/email/verify', auth, (req, res) => {
+    const me = viewer(req);
+    if (isGhost(me)) {
+      return res.status(403).json({ error: 'Crea una cuenta para verificar tu correo.' });
+    }
+    if (Boolean(me.email_verified)) {
+      return res.json({ ok: true, profile: publicProfile(rowById(me.id)!, me.id) });
+    }
+    const code = String(req.body?.code || '').trim();
+    if (!/^\d{6}$/.test(code)) {
+      return res.status(400).json({ error: 'Ingresa un código válido de 6 dígitos.' });
+    }
+    const active = db().prepare(
+      `SELECT id, code_hash, expires_at FROM email_verification_codes WHERE user_id = ? AND used_at = '' ORDER BY id DESC LIMIT 1`
+    ).get(me.id) as { id: number; code_hash: string; expires_at: string } | undefined;
+    if (!active) {
+      return res.status(400).json({ error: 'No hay un código activo. Solicita uno nuevo.' });
+    }
+    const expiresMs = Date.parse(active.expires_at);
+    if (!Number.isFinite(expiresMs) || expiresMs < Date.now()) {
+      return res.status(400).json({ error: 'El código expiró. Solicita uno nuevo.' });
+    }
+    const expectedBuf = Buffer.from(active.code_hash, 'hex');
+    const actualBuf = Buffer.from(hashEmailVerificationCode(code), 'hex');
+    if (expectedBuf.length !== actualBuf.length || !timingSafeEqual(expectedBuf, actualBuf)) {
+      return res.status(400).json({ error: 'Código incorrecto. Revisa tu correo e intenta de nuevo.' });
+    }
+    withTx(db(), () => {
+      db().prepare(`UPDATE email_verification_codes SET used_at = datetime('now') WHERE user_id = ? AND used_at = ''`).run(me.id);
+      db().prepare(`UPDATE users SET email_verified = 1, email_verified_at = datetime('now') WHERE id = ?`).run(me.id);
+    });
+    logSecurityEvent(me.id, 'email_verified', req);
+    return res.json({ ok: true, profile: publicProfile(rowById(me.id)!, me.id) });
+  });
+
+  app.post('/api/sway/email/resend', auth, async (req, res) => {
+    const me = viewer(req);
+    if (isGhost(me)) {
+      return res.status(403).json({ error: 'Crea una cuenta para verificar tu correo.' });
+    }
+    if (Boolean(me.email_verified)) {
+      return res.status(400).json({ error: 'Tu correo ya está verificado.' });
+    }
+    const stats = db().prepare(
+      `SELECT COALESCE(MAX(resend_count), 0) AS used FROM email_verification_codes WHERE user_id = ?`
+    ).get(me.id) as { used: number } | undefined;
+    const used = Number(stats?.used || 0);
+    if (used >= EMAIL_VERIFY_MAX_RESENDS) {
+      return res.status(429).json({
+        error: 'Ya alcanzaste el máximo de 3 reenvíos. Revisa tu correo o carpeta de spam.',
+      });
+    }
+    const nextResendCount = used + 1;
+    const { code } = createEmailVerificationCode(me.id, me.email, nextResendCount);
+    let sent = false;
+    try {
+      const mail = await sendAccountCreatedVerificationEmail({ to: me.email, nick: me.alias, code });
+      sent = Boolean(mail.ok);
+    } catch (mailErr) {
+      console.error('[sway-email-resend] send failed:', mailErr);
+    }
+    const resendsLeft = Math.max(0, EMAIL_VERIFY_MAX_RESENDS - nextResendCount);
+    return res.json({
+      ok: true,
+      sent,
+      resendsUsed: nextResendCount,
+      resendsLeft,
+      maxResends: EMAIL_VERIFY_MAX_RESENDS,
+    });
   });
 
   app.post('/api/sway/profile-type', auth, (req, res) => {
