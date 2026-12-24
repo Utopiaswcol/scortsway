@@ -362,10 +362,13 @@ function db() {
       id INTEGER PRIMARY KEY,
       user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
       photo TEXT NOT NULL,
+      selfie TEXT NOT NULL DEFAULT '',
+      document_photo TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL CHECK (status IN ('pending','approved','rejected')),
       note TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      reviewed_at TEXT NOT NULL DEFAULT ''
+      reviewed_at TEXT NOT NULL DEFAULT '',
+      reviewed_by INTEGER NOT NULL DEFAULT 0
     );
     CREATE INDEX IF NOT EXISTS verification_requests_user_idx ON verification_requests (user_id, created_at DESC);
     CREATE TABLE IF NOT EXISTS notice_reads (
@@ -401,6 +404,7 @@ function db() {
   `);
   migrate();
   seed();
+  migrateCompanionKind();
   backfillModelTypes();
   topUpDemoTags();
   clearLiveLinks();
@@ -420,9 +424,14 @@ function db() {
  * can be shown working end to end — Destacada, Disponible, mensaje predefinido and content for sale
  * (one Solo Fans post and one Exclusivo post), which makes «Venta de contenido» show on their card.
  */
+/** Convierte el rol antiguo «modelo» y el valor por defecto de bases ya creadas. */
+function migrateCompanionKind() {
+  db().prepare(`UPDATE profiles SET profile_kind = 'acompanante' WHERE profile_kind IS NULL OR profile_kind = '' OR profile_kind = 'modelo'`).run();
+}
+
 /** Runs again after seeding: on a fresh database the demo creators are inserted after migrate() without a type. */
 function backfillModelTypes() {
-  db().prepare(`UPDATE profiles SET model_type = CASE profile_type WHEN 'hombre' THEN 'hombre' WHEN 'pareja' THEN 'pareja' ELSE 'chica' END WHERE model_type = '' AND profile_kind = 'modelo'`).run();
+  db().prepare(`UPDATE profiles SET model_type = CASE profile_type WHEN 'hombre' THEN 'hombre' WHEN 'pareja' THEN 'pareja' ELSE 'chica' END WHERE model_type = '' AND profile_kind = 'acompanante'`).run();
 }
 
 const SHOWCASE_TYPES = ['chica', 'chica', 'trans', 'pareja', 'hombre', 'chica'];
@@ -435,7 +444,7 @@ function seedShowcaseDemo() {
   const pending = db().prepare(`SELECT COUNT(*) AS n FROM profiles WHERE showcase_seeded = 1`).get() as { n: number };
   if (Number(pending.n) > 0) return;
   const pickOne = db().prepare(`SELECT p.id, p.alias, p.auto_reply FROM profiles p JOIN users u ON u.id = p.id
-    WHERE p.profile_kind = 'modelo' AND u.email LIKE '%@sway.demo' AND p.model_type = ? AND p.photo != ''
+    WHERE p.profile_kind = 'acompanante' AND u.email LIKE '%@sway.demo' AND p.model_type = ? AND p.photo != ''
       AND p.showcase_seeded = 0 AND COALESCE(u.suspended, 0) = 0
     ORDER BY p.id LIMIT 1`);
   const stamp = db().prepare(`UPDATE profiles SET showcase_seeded = 1, featured = 1, available = 1, online_toggle = 1,
@@ -471,7 +480,7 @@ const NOVIA_DEMO_OFFERS: { price: number; description: string }[] = [
  */
 function seedNoviaDemo() {
   const pending = db().prepare(`SELECT p.id FROM profiles p JOIN users u ON u.id = p.id
-    WHERE p.profile_kind = 'modelo' AND u.email LIKE '%@sway.demo' AND p.photo != ''
+    WHERE p.profile_kind = 'acompanante' AND u.email LIKE '%@sway.demo' AND p.photo != ''
       AND COALESCE(p.novia_por_un_dia, 0) = 0 AND COALESCE(p.novia_price, 0) = 0
       AND TRIM(COALESCE(p.novia_description, '')) = ''
       AND COALESCE(p.solo_conversar, 0) = 0 AND COALESCE(u.suspended, 0) = 0
@@ -479,7 +488,7 @@ function seedNoviaDemo() {
     LIMIT 6`).all() as { id: number }[];
   if (pending.length === 0) return;
   const already = db().prepare(`SELECT COUNT(*) AS n FROM profiles p JOIN users u ON u.id = p.id
-    WHERE p.profile_kind = 'modelo' AND u.email LIKE '%@sway.demo' AND p.novia_por_un_dia = 1`).get() as { n: number };
+    WHERE p.profile_kind = 'acompanante' AND u.email LIKE '%@sway.demo' AND p.novia_por_un_dia = 1`).get() as { n: number };
   if (Number(already.n) >= 4) return;
   const stamp = db().prepare('UPDATE profiles SET novia_por_un_dia = 1, novia_price = ?, novia_description = ? WHERE id = ?');
   pending.forEach((row, index) => {
@@ -501,10 +510,10 @@ const RASCA_DEMO_OFFERS: { price: number; description: string }[] = [
  */
 function seedRascaDemo() {
   const already = db().prepare(`SELECT COUNT(*) AS n FROM profiles p JOIN users u ON u.id = p.id
-    WHERE p.profile_kind = 'modelo' AND u.email LIKE '%@sway.demo' AND p.rasca_status = 'approved'`).get() as { n: number };
+    WHERE p.profile_kind = 'acompanante' AND u.email LIKE '%@sway.demo' AND p.rasca_status = 'approved'`).get() as { n: number };
   if (Number(already.n) >= 3) return;
   const pending = db().prepare(`SELECT p.id, p.photo FROM profiles p JOIN users u ON u.id = p.id
-    WHERE p.profile_kind = 'modelo' AND u.email LIKE '%@sway.demo' AND p.photo != ''
+    WHERE p.profile_kind = 'acompanante' AND u.email LIKE '%@sway.demo' AND p.photo != ''
       AND TRIM(COALESCE(p.rasca_status, '')) = ''
       AND COALESCE(p.rasca_seeded, 0) = 0
       AND COALESCE(u.suspended, 0) = 0
@@ -576,7 +585,7 @@ function seedEducation() {
  */
 function seedDemoZones() {
   const demos = db().prepare(`SELECT p.id, p.city, p.sector FROM profiles p JOIN users u ON u.id = p.id
-    WHERE p.profile_kind = 'modelo'
+    WHERE p.profile_kind = 'acompanante'
       AND (u.email LIKE '%@sway.demo' OR u.email LIKE '%@sway.local')`).all() as { id: number; city: string; sector: string }[];
   const stamp = db().prepare('UPDATE profiles SET sector = ?, geo_lat = ?, geo_lng = ? WHERE id = ?');
   for (const row of demos) {
@@ -600,7 +609,7 @@ function clearLiveLinks() {
  */
 function seedDemoWhatsapp() {
   const demos = db().prepare(`SELECT p.id, p.whatsapp FROM profiles p JOIN users u ON u.id = p.id
-    WHERE p.profile_kind = 'modelo' AND u.email LIKE '%@sway.demo'`).all() as { id: number; whatsapp: string }[];
+    WHERE p.profile_kind = 'acompanante' AND u.email LIKE '%@sway.demo'`).all() as { id: number; whatsapp: string }[];
   const stamp = db().prepare(`UPDATE profiles SET whatsapp = ?, whatsapp_verified = 1, whatsapp_visibility = ? WHERE id = ?`);
   for (const row of demos) {
     if (String(row.whatsapp || '').trim()) continue;
@@ -651,7 +660,7 @@ function migrateSoloConversar() {
  */
 function seedDemoAttributes() {
   const demos = db().prepare(`SELECT p.id, p.model_type, p.profile_type, p.attributes, p.service_places FROM profiles p JOIN users u ON u.id = p.id
-    WHERE p.profile_kind = 'modelo' AND (${DEMO_CREATOR_EMAILS_SQL} OR u.email = ?) AND p.attributes_seeded = 0`).all(TEST_EMAIL) as { id: number; model_type: string; profile_type: string; attributes: string; service_places: string }[];
+    WHERE p.profile_kind = 'acompanante' AND (${DEMO_CREATOR_EMAILS_SQL} OR u.email = ?) AND p.attributes_seeded = 0`).all(TEST_EMAIL) as { id: number; model_type: string; profile_type: string; attributes: string; service_places: string }[];
   const stamp = db().prepare('UPDATE profiles SET attributes = ?, featured_attrs = ?, service_places = ?, attributes_seeded = 1 WHERE id = ?');
   for (const row of demos) {
     const current = attributesOf(row.attributes);
@@ -676,7 +685,7 @@ const DEMO_CREATOR_EMAILS_SQL = `(u.email LIKE '%@sway.demo' OR u.email LIKE '%@
 
 function topUpDemoTags() {
   const demos = db().prepare(`SELECT p.id, p.services, p.services_extra, p.schedule, p.solo_conversar FROM profiles p JOIN users u ON u.id = p.id
-    WHERE p.profile_kind = 'modelo' AND (${DEMO_CREATOR_EMAILS_SQL} OR (u.email = ? AND p.services IN ('', '[]')))`).all(TEST_EMAIL) as { id: number; services: string; services_extra: string; schedule: string; solo_conversar: number }[];
+    WHERE p.profile_kind = 'acompanante' AND (${DEMO_CREATOR_EMAILS_SQL} OR (u.email = ? AND p.services IN ('', '[]')))`).all(TEST_EMAIL) as { id: number; services: string; services_extra: string; schedule: string; solo_conversar: number }[];
   const pool: string[] = [...PRIMARY_SERVICES];
   const secondaryPool: string[] = [...SECONDARY_SERVICES];
   const schedules = [
@@ -757,7 +766,8 @@ function migrate() {
   add('adaptive_done', 'adaptive_done INTEGER NOT NULL DEFAULT 0');
   add('plan_seeking', "plan_seeking TEXT NOT NULL DEFAULT ''");
   add('plan_until', "plan_until TEXT NOT NULL DEFAULT ''");
-  add('profile_kind', "profile_kind TEXT NOT NULL DEFAULT 'modelo'");
+  add('profile_kind', "profile_kind TEXT NOT NULL DEFAULT 'acompanante'");
+  // El rol visible y guardado pasa de «modelo» a «acompanante». Las filas viejas se convierten aquí.
   add('services', "services TEXT NOT NULL DEFAULT '[]'");
   add('solo_conversar', 'solo_conversar INTEGER NOT NULL DEFAULT 0');
   add('novia_por_un_dia', 'novia_por_un_dia INTEGER NOT NULL DEFAULT 0');
@@ -783,7 +793,7 @@ function migrate() {
     );
   `);
   add('user_level', "user_level TEXT NOT NULL DEFAULT 'registrado'");
-  db().prepare(`UPDATE profiles SET profile_kind = 'modelo' WHERE profile_kind IS NULL OR profile_kind = ''`).run();
+  db().prepare(`UPDATE profiles SET profile_kind = 'acompanante' WHERE profile_kind IS NULL OR profile_kind = '' OR profile_kind = 'modelo'`).run();
   db().prepare(`UPDATE profiles SET user_level = 'registrado' WHERE user_level IS NULL OR user_level = ''`).run();
   // Membresía Caballero: vencimiento en el perfil + historial de compras. El antiguo nivel «vip» pasa a membresía.
   add('membership_until', "membership_until TEXT NOT NULL DEFAULT ''");
@@ -825,7 +835,7 @@ function migrate() {
   const emptyServices = db().prepare(`SELECT id, services, profile_kind, solo_conversar FROM profiles`).all() as { id: number; services: string; profile_kind: string; solo_conversar: number }[];
   const stampServices = db().prepare('UPDATE profiles SET services = ? WHERE id = ?');
   for (const row of emptyServices) {
-    if (parseProfileKind(row.profile_kind) !== 'modelo') continue;
+    if (parseProfileKind(row.profile_kind) !== 'acompanante') continue;
     if (isSoloConversar(row.solo_conversar, row.services)) continue;
     if (parseServices(row.services).length > 0) continue;
     stampServices.run(JSON.stringify(defaultServicesFor(row.id)), row.id);
@@ -842,7 +852,7 @@ function migrate() {
     const stamp = db().prepare('UPDATE profiles SET model_type = ?, rate_min = ?, rate_max = ?, rate_on_request = ?, featured = ? WHERE id = ?');
     const rates: [number, number][] = [[100, 150], [150, 250], [80, 120], [200, 300], [120, 180]];
     for (const row of rows) {
-      if (parseProfileKind(row.profile_kind) !== 'modelo') continue;
+      if (parseProfileKind(row.profile_kind) !== 'acompanante') continue;
       const base = parseModelType('', row.profile_type);
       const type = base !== 'pareja' && row.id % 9 === 0 ? 'trans' : base;
       const ask = row.id % 4 === 0;
@@ -858,7 +868,7 @@ function migrate() {
   add('online_toggle', 'online_toggle INTEGER NOT NULL DEFAULT 1');
   add('available', 'available INTEGER NOT NULL DEFAULT 0');
   if (statusIsNew) {
-    db().prepare(`UPDATE profiles SET available = 1 WHERE profile_kind = 'modelo' AND id % 3 = 1`).run();
+    db().prepare(`UPDATE profiles SET available = 1 WHERE profile_kind = 'acompanante' AND id % 3 = 1`).run();
   }
   // WhatsApp de la modelo: verificación por código y visibilidad.
   const waIsNew = !names.has('whatsapp_verified');
@@ -887,11 +897,19 @@ function migrate() {
   add('company_pref', "company_pref TEXT NOT NULL DEFAULT ''");
   add('onboarding_test', "onboarding_test TEXT NOT NULL DEFAULT ''");
   add('rasca_interest', 'rasca_interest INTEGER NOT NULL DEFAULT 0');
+  const verifyNames = new Set((db().prepare('PRAGMA table_info(verification_requests)').all() as { name: string }[]).map((column) => column.name));
+  const addVerify = (name: string, ddl: string) => {
+    if (!verifyNames.has(name)) db().exec(`ALTER TABLE verification_requests ADD COLUMN ${ddl}`);
+    verifyNames.add(name);
+  };
+  addVerify('selfie', "selfie TEXT NOT NULL DEFAULT ''");
+  addVerify('document_photo', "document_photo TEXT NOT NULL DEFAULT ''");
+  addVerify('reviewed_by', 'reviewed_by INTEGER NOT NULL DEFAULT 0');
   // «Busca plan» se retiró: se limpian los avisos que quedaran guardados.
   db().prepare(`UPDATE profiles SET plan_seeking = '', plan_until = '' WHERE plan_seeking != ''`).run();
   topUpDemoTags();
   // «Pedir información» necesita un mensaje predefinido: las modelos sin mensaje reciben uno base.
-  db().prepare(`UPDATE profiles SET auto_reply = ? WHERE profile_kind = 'modelo' AND TRIM(auto_reply) = ''`).run(DEFAULT_INFO_MESSAGE);
+  db().prepare(`UPDATE profiles SET auto_reply = ? WHERE profile_kind = 'acompanante' AND TRIM(auto_reply) = ''`).run(DEFAULT_INFO_MESSAGE);
   backfillModelTypes();
   db().prepare('UPDATE profiles SET adaptive_done = 1 WHERE adaptive_done = 0').run();
   const commentNames = new Set((db().prepare('PRAGMA table_info(comments)').all() as { name: string }[]).map((column) => column.name));
@@ -985,10 +1003,13 @@ function migrate() {
       id INTEGER PRIMARY KEY,
       user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
       photo TEXT NOT NULL,
+      selfie TEXT NOT NULL DEFAULT '',
+      document_photo TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL CHECK (status IN ('pending','approved','rejected')),
       note TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      reviewed_at TEXT NOT NULL DEFAULT ''
+      reviewed_at TEXT NOT NULL DEFAULT '',
+      reviewed_by INTEGER NOT NULL DEFAULT 0
     );
     CREATE INDEX IF NOT EXISTS verification_requests_user_idx ON verification_requests (user_id, created_at DESC);
     CREATE TABLE IF NOT EXISTS notice_reads (
@@ -1323,6 +1344,7 @@ function insertUser(email: string, passwordHash: string, isSuper: number, profil
     profile.bond, profile.limits, profile.interests, profile.taste_version,
     profile.verified_app, profile.verified_users, profile.active
   );
+  handle.prepare(`UPDATE profiles SET profile_kind = 'acompanante' WHERE id = ?`).run(id);
   return id;
 }
 
@@ -1743,7 +1765,7 @@ function seedOfficialAccount() {
       plan_until: '',
     });
   }
-  db().prepare(`UPDATE profiles SET official_account = 1, profile_kind = 'modelo', user_level = 'registrado', alias = 'Scortsway',
+  db().prepare(`UPDATE profiles SET official_account = 1, profile_kind = 'acompanante', user_level = 'registrado', alias = 'Scortsway',
     bio = CASE WHEN TRIM(bio) = '' THEN 'Cuenta oficial de Scortsway. Avisos, novedades y guías para la comunidad.' ELSE bio END,
     photo = CASE WHEN TRIM(photo) = '' THEN '/brand/sexosfera-mark.png' ELSE photo END,
     verified_app = 1, active = 1, prefs_done = 1, adaptive_done = 1 WHERE id = ?`).run(id);
@@ -2199,7 +2221,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
   const reading = viewer ? readAffinity(tasteOf(viewer), taste) : readSelf();
   const connected = viewerId ? isConnected(viewerId, row.id) : false;
   const link = viewerId && !mine ? connectionState(viewerId, row.id) : 'none';
-  const isModel = parseProfileKind(row.profile_kind) === 'modelo';
+  const isModel = parseProfileKind(row.profile_kind) === 'acompanante';
   const open = connected || mine || isModel;
   const galleryCount = (db().prepare('SELECT COUNT(*) AS n FROM gallery WHERE owner_id = ?').get(row.id) as { n: number }).n;
   const gallery = open
@@ -2219,9 +2241,9 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     && db().prepare(`SELECT 1 AS ok FROM verifications WHERE subject_id = ? AND author_id = ? AND kind = 'user'`).get(row.id, viewerId)
   );
   const note = [
-    row.verified_app ? '✅ Oficial: Scortsway revisó la foto con tu nick escrito junto al rostro.' : '',
-    verificationStatus === 'pending' ? 'Tu pedido de verificación oficial está en revisión.' : '',
-    verificationStatus === 'rejected' ? 'El último pedido de verificación no pasó. Puedes enviar otra foto.' : '',
+    row.verified_app ? '✅ Oficial: Scortsway revisó tu selfie y tu cédula.' : '',
+    verificationStatus === 'pending' ? 'Tu solicitud de verificación está pendiente de revisión.' : '',
+    verificationStatus === 'rejected' ? 'La última solicitud fue rechazada. Puedes enviar otra selfie y cédula.' : '',
     voices.length > 0 || row.verified_users
       ? 'Verificada por la comunidad'
       : ''
@@ -2251,11 +2273,11 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     alias: row.alias,
     role: row.role,
     profileKind: parseProfileKind(row.profile_kind),
-    services: parseProfileKind(row.profile_kind) === 'modelo' && !isSoloConversar(row.solo_conversar, row.services) ? normalizeModelServices(row.services) : [],
-    soloConversar: parseProfileKind(row.profile_kind) === 'modelo' && isSoloConversar(row.solo_conversar, row.services),
-    servicesExtra: parseProfileKind(row.profile_kind) === 'modelo' && !isSoloConversar(row.solo_conversar, row.services) ? normalizeExtraServices(row.services_extra, parseServices(row.services)) : [],
+    services: parseProfileKind(row.profile_kind) === 'acompanante' && !isSoloConversar(row.solo_conversar, row.services) ? normalizeModelServices(row.services) : [],
+    soloConversar: parseProfileKind(row.profile_kind) === 'acompanante' && isSoloConversar(row.solo_conversar, row.services),
+    servicesExtra: parseProfileKind(row.profile_kind) === 'acompanante' && !isSoloConversar(row.solo_conversar, row.services) ? normalizeExtraServices(row.services_extra, parseServices(row.services)) : [],
     ...placeAndAttributesOf(row),
-    schedule: parseProfileKind(row.profile_kind) === 'modelo' ? scheduleOf(row.schedule) : null,
+    schedule: parseProfileKind(row.profile_kind) === 'acompanante' ? scheduleOf(row.schedule) : null,
     userLevel: userLevelOf(row),
     memberBadge: memberBadgeOf(row),
     membershipActive: membershipActive(row),
@@ -2266,7 +2288,9 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     profileType: (row.profile_type || '') as ProfileType,
     coupleComposition: (row.couple_composition || '') as '' | 'hombre_mujer' | 'dos_mujeres' | 'dos_hombres',
     quizDone: row.taste_version >= 2 || (db().prepare('SELECT COUNT(*) AS n FROM affinity_answers WHERE user_id = ? AND block = ?').get(row.id, QUIZ_BLOCK) as { n: number }).n >= 8,
-    prefsDone: Boolean(row.prefs_done) && seekGenders.length > 0,
+    prefsDone: parseProfileKind(row.profile_kind) === 'acompanante'
+      ? Boolean(row.prefs_done) || Boolean(row.profile_type)
+      : Boolean(row.prefs_done) && seekGenders.length > 0,
     // Scortsway no usa el cuestionario de afinidad: nadie queda limitado a «un perfil y completa tu perfil».
     adaptiveDone: true,
     previewUsed: Boolean(row.preview_used || row.preview_profile_seen) || previewIdsOf(row).length > 0,
@@ -2275,7 +2299,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     previewMax: PREVIEW_MAX,
     stylePhrases: parseList(row.style_phrases || '[]').slice(0, 3),
     city: cityName(row.city),
-    sector: parseProfileKind(row.profile_kind) === 'modelo' ? parseSector(row.city, row.sector) : '',
+    sector: parseProfileKind(row.profile_kind) === 'acompanante' ? parseSector(row.city, row.sector) : '',
     ageMin: row.age_min,
     ageMax: row.age_max,
     seeks: taste.seeks,
@@ -2357,7 +2381,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
 function userLevelOf(row: Pick<ProfileRow, 'user_level' | 'profile_kind'> | undefined | null): UserLevel {
   const level = parseUserLevel(row?.user_level);
   // Fantasma solo aplica a cuentas de usuario (cliente); una modelo nunca es fantasma.
-  return level === 'fantasma' && parseProfileKind(row?.profile_kind) === 'modelo' ? 'registrado' : level;
+  return level === 'fantasma' && parseProfileKind(row?.profile_kind) === 'acompanante' ? 'registrado' : level;
 }
 
 function whatsappFieldsOf(row: ProfileRow, mine: boolean, isModel: boolean, viewer: ProfileRow | undefined) {
@@ -2387,7 +2411,7 @@ function stampApproxPoint(id: number, city: string, sector: string) {
 
 /** Membresía Caballero vigente (solo clientes con cuenta; el vencimiento manda). */
 function membershipActive(row: Pick<ProfileRow, 'membership_until' | 'user_level' | 'profile_kind'> | undefined | null): boolean {
-  if (!row || parseProfileKind(row.profile_kind) === 'modelo' || isGhost(row)) return false;
+  if (!row || parseProfileKind(row.profile_kind) === 'acompanante' || isGhost(row)) return false;
   const until = Date.parse(String(row.membership_until || ''));
   return Number.isFinite(until) && until > Date.now();
 }
@@ -2436,7 +2460,7 @@ function tokenBalanceOf(userId: number): number {
 
 /** Badge visible del cliente: Fantasma / Registrado / Caballero (Oro, Platino, Diamante según tokens en cuenta). */
 function memberBadgeOf(row: ProfileRow | undefined | null): MemberBadge | null {
-  if (!row || parseProfileKind(row.profile_kind) === 'modelo') return null;
+  if (!row || parseProfileKind(row.profile_kind) === 'acompanante') return null;
   return memberBadgeFor({ ghost: isGhost(row), membershipActive: membershipActive(row), tokens: tokenBalanceOf(row.id) });
 }
 
@@ -2484,7 +2508,7 @@ const GHOST_BLOCKED = 'Crea tu cuenta para continuar. El registro es rápido y p
 const GHOST_PAID_BLOCKED = 'Para enviar propinas, unirte al club de fans o desbloquear contenido, primero crea tu cuenta.';
 
 function nickToneOf(row: ProfileRow): 'plain' | 'tokens' | 'member' {
-  if (parseProfileKind(row.profile_kind) === 'modelo' || isGhost(row)) return 'plain';
+  if (parseProfileKind(row.profile_kind) === 'acompanante' || isGhost(row)) return 'plain';
   if (membershipActive(row)) return 'member';
   if (tokenBalanceOf(row.id) > 0) return 'tokens';
   return 'plain';
@@ -2513,7 +2537,7 @@ function isOnlineNow(row: ProfileRow): boolean {
 
 /** «Disponible» para servicios: interruptor manual. Solo modelos. */
 function isAvailableNow(row: ProfileRow): boolean {
-  if (parseProfileKind(row.profile_kind) !== 'modelo') return false;
+  if (parseProfileKind(row.profile_kind) !== 'acompanante') return false;
   return Boolean(row.available);
 }
 
@@ -2539,7 +2563,7 @@ function exploreStatusRank(person: { online?: boolean; available?: boolean }) {
 
 /** Lugar de servicio, atributos físicos y los (máx. 2) destacados en la tarjeta. Solo modelos. */
 function placeAndAttributesOf(row: ProfileRow) {
-  if (parseProfileKind(row.profile_kind) !== 'modelo') return { places: [] as ServicePlace[], attributes: {} as ModelAttributes, featuredAttrs: [] as AttributeKey[] };
+  if (parseProfileKind(row.profile_kind) !== 'acompanante') return { places: [] as ServicePlace[], attributes: {} as ModelAttributes, featuredAttrs: [] as AttributeKey[] };
   const attributes = attributesOf(row.attributes);
   return {
     places: parseServicePlaces(row.service_places),
@@ -2624,7 +2648,7 @@ function rascaOfferFieldsOf(row: ProfileRow, mine: boolean, isModel: boolean) {
 }
 
 function listingFieldsOf(row: ProfileRow) {
-  if (parseProfileKind(row.profile_kind) !== 'modelo') {
+  if (parseProfileKind(row.profile_kind) !== 'acompanante') {
     return { modelType: null, rateMin: 0, rateMax: 0, rateOnRequest: true, featured: false };
   }
   const rate = parseRate(row.rate_min, row.rate_max, row.rate_on_request);
@@ -2637,7 +2661,7 @@ function listingFieldsOf(row: ProfileRow) {
 
 function limitedProfileView(profile: ReturnType<typeof publicProfile>, mine: boolean) {
   if (mine) return { ...profile, limited: false };
-  if (profile.profileKind === 'modelo') {
+  if (profile.profileKind === 'acompanante') {
     // Perfil de modelo: público completo (las visibilidades se aplican por post).
     return { ...profile, limited: false, bars: [], reason: '', because: '' };
   }
@@ -2675,7 +2699,7 @@ function previewIdsOf(row: Pick<ProfileRow, 'preview_ids' | 'preview_profile_id'
 function canWrite(a: ProfileRow, b: ProfileRow) {
   if (!a.active || !b.active) return false;
   // Scortsway: a las modelos se les escribe directo desde su perfil.
-  if (parseProfileKind(a.profile_kind) === 'modelo' || parseProfileKind(b.profile_kind) === 'modelo') return true;
+  if (parseProfileKind(a.profile_kind) === 'acompanante' || parseProfileKind(b.profile_kind) === 'acompanante') return true;
   // Chat opens with official ✅ on either side, or once both are connected.
   if (a.verified_app || b.verified_app) return true;
   return isConnected(a.id, b.id);
@@ -2900,7 +2924,7 @@ function superMode(req: Request, res: Response, next: NextFunction) {
 
 export function mountSway(app: Express) {
   db();
-  app.get('/api/sway/health', (_req, res) => res.json({ ok: true, build: 'sway-223' }));
+  app.get('/api/sway/health', (_req, res) => res.json({ ok: true, build: 'sway-224' }));
 
   app.get('/api/sway/nick', (req, res) => {
     const rl = checkRateLimit('lookup', hashClientIp(req), 45, 60_000);
@@ -3190,7 +3214,7 @@ export function mountSway(app: Express) {
       const picked = normalizeModelServices(body.services);
       const services = soloConversar ? [] : (picked.length > 0 ? picked : defaultServicesFor(id));
       const rate = parseRate(body.rateMin, body.rateMax, body.rateOnRequest);
-      db().prepare(`UPDATE profiles SET profile_kind = 'modelo', services = ?, services_extra = ?, solo_conversar = ?, user_level = 'registrado',
+      db().prepare(`UPDATE profiles SET profile_kind = 'acompanante', services = ?, services_extra = ?, solo_conversar = ?, user_level = 'registrado',
         model_type = ?, rate_min = ?, rate_max = ?, rate_on_request = ?, featured = 0, auto_reply = ? WHERE id = ?`).run(
         JSON.stringify(services),
         JSON.stringify(normalizeExtraServices(body.servicesExtra, services, soloConversar)),
@@ -3550,8 +3574,8 @@ export function mountSway(app: Express) {
     const verified = req.query.verified === '1';
     const explore = req.query.explore === '1';
     const kindQuery = String(req.query.kind || '').trim().toLowerCase();
-    const forceModelo = explore || kindQuery === 'modelo' || kindQuery === '';
-    const kindFilter: ProfileKind | 'all' = kindQuery === 'all' && !explore ? 'all' : kindQuery === 'cliente' && !explore ? 'cliente' : 'modelo';
+    const forceAcompanante = explore || kindQuery === 'acompanante' || kindQuery === 'modelo' || kindQuery === '';
+    const kindFilter: ProfileKind | 'all' = kindQuery === 'all' && !explore ? 'all' : kindQuery === 'cliente' && !explore ? 'cliente' : 'acompanante';
     const wantedServices = parseServices(String(req.query.services || '')).filter((item) => item !== SOLO_CONVERSAR);
     const wantedSolo = req.query.soloConversar === '1' || parseServices(String(req.query.services || '')).includes(SOLO_CONVERSAR);
     // tipo: uno o varios separados por coma; vacío o «todas» = todos los tipos.
@@ -3589,7 +3613,7 @@ export function mountSway(app: Express) {
         if (blockedSet.has(row.id)) return false;
         if (isOfficial(row)) return false;
         const rowKind = parseProfileKind(row.profile_kind);
-        if (forceModelo && kindFilter !== 'all' && rowKind !== kindFilter) return false;
+        if (forceAcompanante && kindFilter !== 'all' && rowKind !== kindFilter) return false;
         if (city && !sameCity(row.city, city)) return false;
         if (wantedSector && parseSector(row.city, row.sector) !== wantedSector) return false;
         if (style) {
@@ -3666,7 +3690,7 @@ export function mountSway(app: Express) {
     const viewAsId = asUser ? 0 : me.id;
     const profile = limitedProfileView(publicProfile(row, asUser ? 0 : me.id), mine);
     // Modelo: posts según la visibilidad de cada uno. Cliente: sin posts públicos.
-    const posts = mine || parseProfileKind(row.profile_kind) === 'modelo' || isOfficial(row) ? postsOf(row.id, viewAsId) : [];
+    const posts = mine || parseProfileKind(row.profile_kind) === 'acompanante' || isOfficial(row) ? postsOf(row.id, viewAsId) : [];
     res.json({
       profile,
       posts,
@@ -3710,8 +3734,8 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/listing', auth, (req, res) => {
     const me = viewer(req);
-    if (parseProfileKind(me.profile_kind) !== 'modelo') {
-      return res.status(403).json({ error: 'Solo los perfiles de modelo tienen ficha en Explorar.' });
+    if (parseProfileKind(me.profile_kind) !== 'acompanante') {
+      return res.status(403).json({ error: 'Solo los perfiles de acompañante tienen ficha en Explorar.' });
     }
     const body = req.body || {};
     const soloConversar = body.soloConversar === undefined
@@ -3795,8 +3819,8 @@ export function mountSway(app: Express) {
   /** La modelo enciende/apaga «En línea» y «Disponible». Apagar Disponible también apaga un Busca plan vigente. */
   app.post('/api/sway/status', auth, (req, res) => {
     const me = viewer(req);
-    if (parseProfileKind(me.profile_kind) !== 'modelo') {
-      return res.status(403).json({ error: 'Solo los perfiles de modelo marcan En línea / Disponible.' });
+    if (parseProfileKind(me.profile_kind) !== 'acompanante') {
+      return res.status(403).json({ error: 'Solo los perfiles de acompañante marcan En línea / Disponible.' });
     }
     const body = req.body || {};
     if (typeof body.online === 'boolean') {
@@ -3815,7 +3839,7 @@ export function mountSway(app: Express) {
    */
   app.post('/api/sway/whatsapp/start', auth, (req, res) => {
     const me = viewer(req);
-    if (parseProfileKind(me.profile_kind) !== 'modelo') return res.status(403).json({ error: 'Solo para perfiles de modelo.' });
+    if (parseProfileKind(me.profile_kind) !== 'acompanante') return res.status(403).json({ error: 'Solo para perfiles de acompañante.' });
     const rl = checkRateLimit('wa_start', String(me.id), 5, 15 * 60_000);
     if (!rl.allowed) return res.status(429).json({ error: 'Pediste muchos códigos. Espera unos minutos.' });
     const wa = normalizeModelWhatsapp(req.body?.number);
@@ -3832,7 +3856,7 @@ export function mountSway(app: Express) {
   /** WhatsApp paso 2: confirma el código y marca el número como verificado. */
   app.post('/api/sway/whatsapp/confirm', auth, (req, res) => {
     const me = viewer(req);
-    if (parseProfileKind(me.profile_kind) !== 'modelo') return res.status(403).json({ error: 'Solo para perfiles de modelo.' });
+    if (parseProfileKind(me.profile_kind) !== 'acompanante') return res.status(403).json({ error: 'Solo para perfiles de acompañante.' });
     const rl = checkRateLimit('wa_confirm', String(me.id), 8, 15 * 60_000);
     if (!rl.allowed) return res.status(429).json({ error: 'Demasiados intentos. Pide un código nuevo en unos minutos.' });
     const code = String(req.body?.code || '').trim();
@@ -3848,7 +3872,7 @@ export function mountSway(app: Express) {
   /** WhatsApp: quién lo ve (publico | registrados | desactivado) o quitar el número (remove: true). */
   app.post('/api/sway/whatsapp/settings', auth, (req, res) => {
     const me = viewer(req);
-    if (parseProfileKind(me.profile_kind) !== 'modelo') return res.status(403).json({ error: 'Solo para perfiles de modelo.' });
+    if (parseProfileKind(me.profile_kind) !== 'acompanante') return res.status(403).json({ error: 'Solo para perfiles de acompañante.' });
     if (req.body?.remove === true) {
       db().prepare(`UPDATE profiles SET whatsapp = '', whatsapp_verified = 0, whatsapp_code = '', whatsapp_code_expires = '' WHERE id = ?`).run(me.id);
     }
@@ -3866,7 +3890,7 @@ export function mountSway(app: Express) {
   /** Vídeo de presentación de la modelo: data URL (mp4 / webm / mov) o '' para quitarlo. */
   app.post('/api/sway/intro-video', auth, (req, res) => {
     const me = viewer(req);
-    if (parseProfileKind(me.profile_kind) !== 'modelo') return res.status(403).json({ error: 'Solo para perfiles de modelo.' });
+    if (parseProfileKind(me.profile_kind) !== 'acompanante') return res.status(403).json({ error: 'Solo para perfiles de acompañante.' });
     const video = String(req.body?.video || '');
     if (!video) {
       db().prepare('DELETE FROM profile_intro_videos WHERE profile_id = ?').run(me.id);
@@ -3922,7 +3946,7 @@ export function mountSway(app: Express) {
   /** Sector / zona: solo en Bogotá, Medellín, Cali y Barranquilla. Nunca se guarda GPS exacto. */
   app.post('/api/sway/sector', auth, (req, res) => {
     const me = viewer(req);
-    if (parseProfileKind(me.profile_kind) !== 'modelo') return res.status(403).json({ error: 'Solo para perfiles de modelo.' });
+    if (parseProfileKind(me.profile_kind) !== 'acompanante') return res.status(403).json({ error: 'Solo para perfiles de acompañante.' });
     if (!cityHasSectors(me.city)) {
       db().prepare(`UPDATE profiles SET sector = '' WHERE id = ?`).run(me.id);
       stampApproxPoint(me.id, me.city, '');
@@ -3939,7 +3963,7 @@ export function mountSway(app: Express) {
   // Estadísticas privadas de la modelo (solo su propio perfil).
   app.get('/api/sway/stats', auth, (req, res) => {
     const me = viewer(req);
-    if (parseProfileKind(me.profile_kind) !== 'modelo') return res.status(403).json({ error: 'Solo para perfiles de modelo.' });
+    if (parseProfileKind(me.profile_kind) !== 'acompanante') return res.status(403).json({ error: 'Solo para perfiles de acompañante.' });
     const followers = db().prepare(
       `SELECT p.id, p.alias, p.photo, f.created_at AS at FROM feed_follows f JOIN profiles p ON p.id = f.follower_id
        WHERE f.followed_id = ? ORDER BY f.created_at DESC LIMIT 200`
@@ -4024,7 +4048,7 @@ export function mountSway(app: Express) {
         clearMembership(me.id);
       }
     } else {
-      db().prepare(`UPDATE profiles SET profile_kind = 'modelo' WHERE id = ?`).run(me.id);
+      db().prepare(`UPDATE profiles SET profile_kind = 'acompanante' WHERE id = ?`).run(me.id);
       const row = rowById(me.id)!;
       if (!isSoloConversar(row.solo_conversar, row.services) && parseServices(row.services).length === 0) {
         db().prepare('UPDATE profiles SET services = ? WHERE id = ?').run(JSON.stringify(defaultServicesFor(me.id)), me.id);
@@ -4150,32 +4174,24 @@ export function mountSway(app: Express) {
     syncVerifiedFlags(userId);
   }
 
-  /** Auto / assisted review: valid selfie-sized image → approve; otherwise keep pending for super. */
-  function autoReviewVerifyRequest(requestId: number, photo: string) {
-    const okImage = /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(photo) && photo.length > 8_000 && photo.length <= MAX_VERIFY_PHOTO_CHARS;
-    if (!okImage) {
-      db().prepare(
-        `UPDATE verification_requests SET status = 'rejected', note = ?, reviewed_at = datetime('now') WHERE id = ?`
-      ).run('La foto no es válida. Usa JPEG, PNG o WebP donde se vea tu nick escrito junto a tu rostro.', requestId);
-      return 'rejected' as const;
+  function readVerifyImage(value: unknown) {
+    const photo = String(value || '').trim();
+    if (!photo) return { ok: false as const, error: 'Falta la imagen.' };
+    if (!/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(photo)) {
+      return { ok: false as const, error: 'Usa una foto JPEG, PNG o WebP.' };
     }
-    // Assisted heuristic for trial: approve clear uploads; leave tiny ones pending for human review.
-    if (photo.length < 40_000) {
-      db().prepare(
-        `UPDATE verification_requests SET status = 'pending', note = ?, reviewed_at = '' WHERE id = ?`
-      ).run('En revisión asistida. Asegúrate de que el nick se lea bien.', requestId);
-      return 'pending' as const;
+    if (photo.length > MAX_VERIFY_PHOTO_CHARS) {
+      return { ok: false as const, error: 'La foto es demasiado grande. Prueba una más liviana.' };
     }
-    db().prepare(
-      `UPDATE verification_requests SET status = 'approved', note = ?, reviewed_at = datetime('now') WHERE id = ?`
-    ).run('Aprobado: foto con nick legible junto al rostro.', requestId);
-    const row = db().prepare('SELECT user_id FROM verification_requests WHERE id = ?').get(requestId) as { user_id: number };
-    grantOfficialVerify(row.user_id);
-    return 'approved' as const;
+    if (photo.length < 800) return { ok: false as const, error: 'La foto es demasiado pequeña o no es válida.' };
+    return { ok: true as const, photo };
   }
 
   app.post('/api/sway/verify/request', auth, (req, res) => {
     const me = viewer(req);
+    if (parseProfileKind(me.profile_kind) !== 'acompanante') {
+      return res.status(403).json({ error: 'Solo las acompañantes pueden solicitar verificación.' });
+    }
     if (me.verified_app) {
       return res.json({ ok: true, status: 'approved', profile: publicProfile(rowById(me.id)!, me.id) });
     }
@@ -4185,22 +4201,18 @@ export function mountSway(app: Express) {
     if (pending) {
       return res.status(400).json({ error: 'Ya tienes un pedido en revisión.' });
     }
-    const photo = String(req.body?.photo || '').trim();
-    if (!photo) return res.status(400).json({ error: 'Sube una foto con tu nick escrito junto a tu rostro.' });
-    if (!/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(photo)) {
-      return res.status(400).json({ error: 'Usa una foto JPEG, PNG o WebP.' });
-    }
-    if (photo.length > MAX_VERIFY_PHOTO_CHARS) {
-      return res.status(400).json({ error: 'La foto es demasiado grande. Prueba una más liviana.' });
-    }
+    const selfie = readVerifyImage(req.body?.selfie || req.body?.photo);
+    if (!selfie.ok) return res.status(400).json({ error: `Selfie: ${selfie.error}`, field: 'selfie' });
+    const document = readVerifyImage(req.body?.document || req.body?.cedula);
+    if (!document.ok) return res.status(400).json({ error: `Cédula: ${document.error}`, field: 'document' });
     const inserted = db().prepare(
-      `INSERT INTO verification_requests (user_id, photo, status, note) VALUES (?, ?, 'pending', '')`
-    ).run(me.id, photo);
+      `INSERT INTO verification_requests (user_id, photo, selfie, document_photo, status, note) VALUES (?, ?, ?, ?, 'pending', ?)`
+    ).run(me.id, selfie.photo, selfie.photo, document.photo, 'Solicitud en revisión. El distintivo aparece cuando Scortsway la aprueba.');
     const requestId = Number(inserted.lastInsertRowid);
-    const status = autoReviewVerifyRequest(requestId, photo);
+    // Las solicitudes reales quedan pendientes: no se autoaprueban.
     res.json({
       ok: true,
-      status,
+      status: 'pending',
       requestId,
       profile: publicProfile(rowById(me.id)!, me.id),
     });
@@ -4220,9 +4232,23 @@ export function mountSway(app: Express) {
     });
   });
 
+  /** Documentos enviados: solo la acompañante dueña. Nunca salen en el perfil público. */
+  app.get('/api/sway/verify/docs', auth, (req, res) => {
+    const me = viewer(req);
+    const latest = db().prepare(
+      `SELECT selfie, document_photo AS documentPhoto, photo FROM verification_requests WHERE user_id = ? ORDER BY id DESC LIMIT 1`
+    ).get(me.id) as { selfie: string; documentPhoto: string; photo: string } | undefined;
+    res.json({
+      selfie: latest?.selfie || latest?.photo || '',
+      document: latest?.documentPhoto || '',
+    });
+  });
+
   app.get('/api/sway/verify/queue', auth, superMode, (_req, res) => {
     const rows = db().prepare(
-      `SELECT r.id, r.user_id AS userId, r.status, r.note, r.created_at AS at, r.photo, p.alias, p.photo AS profilePhoto
+      `SELECT r.id, r.user_id AS userId, r.status, r.note, r.created_at AS at,
+              COALESCE(NULLIF(r.selfie, ''), r.photo) AS selfie,
+              r.document_photo AS documentPhoto, r.photo, p.alias, p.photo AS profilePhoto
        FROM verification_requests r JOIN profiles p ON p.id = r.user_id
        WHERE r.status = 'pending' ORDER BY r.id ASC LIMIT 40`
     ).all();
@@ -4239,10 +4265,10 @@ export function mountSway(app: Express) {
       return res.status(400).json({ error: 'Decide approved o rejected.' });
     }
     const note = String(req.body?.note || '').trim()
-      || (decision === 'approved' ? 'Aprobado por revisión asistida.' : 'No se pudo confirmar el nick en la foto.');
+      || (decision === 'approved' ? 'Aprobado por revisión de Scortsway.' : 'No se pudo confirmar la identidad con la selfie y la cédula.');
     db().prepare(
-      `UPDATE verification_requests SET status = ?, note = ?, reviewed_at = datetime('now') WHERE id = ?`
-    ).run(decision, note, id);
+      `UPDATE verification_requests SET status = ?, note = ?, reviewed_at = datetime('now'), reviewed_by = ? WHERE id = ?`
+    ).run(decision, note, viewer(req).id, id);
     if (decision === 'approved') grantOfficialVerify(row.user_id);
     else {
       db().prepare(`DELETE FROM verifications WHERE subject_id = ? AND kind = 'app'`).run(row.user_id);
@@ -4318,8 +4344,8 @@ export function mountSway(app: Express) {
   /** Solicitud de la creadora: fotos, vídeo, guía, prueba y descripción. Queda pendiente; no se autoaprueba. */
   app.post('/api/sway/rasca/apply', auth, (req, res) => {
     const me = viewer(req);
-    if (parseProfileKind(me.profile_kind) !== 'modelo') {
-      return res.status(403).json({ error: 'Solo los perfiles de modelo pueden solicitar este servicio.' });
+    if (parseProfileKind(me.profile_kind) !== 'acompanante') {
+      return res.status(403).json({ error: 'Solo los perfiles de acompañante pueden solicitar este servicio.' });
     }
     const status = parseRascaStatus(me.rasca_status);
     if (status === 'pending') return res.status(400).json({ error: 'Ya tienes una solicitud en revisión.' });
@@ -4361,8 +4387,8 @@ export function mountSway(app: Express) {
   /** Tras la aceptación: la creadora edita descripción y precio. */
   app.post('/api/sway/rasca/offer', auth, (req, res) => {
     const me = viewer(req);
-    if (parseProfileKind(me.profile_kind) !== 'modelo') {
-      return res.status(403).json({ error: 'Solo para perfiles de modelo.' });
+    if (parseProfileKind(me.profile_kind) !== 'acompanante') {
+      return res.status(403).json({ error: 'Solo para perfiles de acompañante.' });
     }
     if (!rascaApproved(me.rasca_status)) {
       return res.status(400).json({ error: 'Solo puedes editar la oferta cuando el servicio está aceptado.' });
@@ -4415,7 +4441,7 @@ export function mountSway(app: Express) {
   app.post('/api/sway/rasca/review/:id', auth, superMode, (req, res) => {
     const id = Number(req.params.id);
     const row = rowById(id);
-    if (!row || parseProfileKind(row.profile_kind) !== 'modelo') return res.status(404).json({ error: 'Solicitud no encontrada.' });
+    if (!row || parseProfileKind(row.profile_kind) !== 'acompanante') return res.status(404).json({ error: 'Solicitud no encontrada.' });
     if (parseRascaStatus(row.rasca_status) !== 'pending') {
       return res.status(400).json({ error: 'Esta solicitud ya no está pendiente.' });
     }
@@ -4586,7 +4612,7 @@ export function mountSway(app: Express) {
       if (!author || author.suspended) return false;
       if (officialTab) return isOfficial(author);
       const official = isOfficial(author);
-      const authorIsModel = parseProfileKind(author.profile_kind) === 'modelo';
+      const authorIsModel = parseProfileKind(author.profile_kind) === 'acompanante';
       // Clientes solo aparecen con posts pagados en "Para ti". La cuenta oficial siempre entra al Inicio.
       if (!official && !authorIsModel && (followingTab || tab === 'top')) return false;
       featuredAuthor.set(author.id, Boolean(author.featured) || official);
@@ -4794,8 +4820,8 @@ export function mountSway(app: Express) {
 
   app.post('/api/sway/posts', auth, (req, res) => {
     const me = viewer(req);
-    if (parseProfileKind(me.profile_kind) !== 'modelo' && !isOfficial(me)) {
-      return res.status(403).json({ error: 'Solo las modelos y creadoras pueden publicar.', field: 'kind' });
+    if (parseProfileKind(me.profile_kind) !== 'acompanante' && !isOfficial(me)) {
+      return res.status(403).json({ error: 'Solo las acompañantes y creadoras pueden publicar.', field: 'kind' });
     }
     const rl = checkRateLimit('post', String(me.id), 12, 10 * 60 * 1000);
     if (!rl.allowed) {
@@ -5052,7 +5078,7 @@ export function mountSway(app: Express) {
   app.post('/api/sway/membership/buy', auth, (req, res) => {
     const me = viewer(req);
     if (isGhost(me)) return ghostBlock(res, true);
-    if (parseProfileKind(me.profile_kind) === 'modelo') {
+    if (parseProfileKind(me.profile_kind) === 'acompanante') {
       return res.status(400).json({ error: 'La membresía Caballero es para usuarios.' });
     }
     const requested = parseMembershipPlan(req.body?.plan);
@@ -5082,7 +5108,7 @@ export function mountSway(app: Express) {
   /** Educación: solo creadoras (y el super usuario). */
   app.get('/api/sway/education', auth, (req, res) => {
     const me = viewer(req);
-    if (parseProfileKind(me.profile_kind) !== 'modelo' && !me.is_super) {
+    if (parseProfileKind(me.profile_kind) !== 'acompanante' && !me.is_super) {
       return res.status(403).json({ error: 'Educación es una sección para creadoras.' });
     }
     const rows = db().prepare(
@@ -5596,7 +5622,7 @@ export function mountSway(app: Express) {
   app.post('/api/sway/info-request/:id', auth, (req, res) => {
     const me = viewer(req);
     const other = rowById(Number(req.params.id));
-    if (!other || other.suspended || other.id === me.id || parseProfileKind(other.profile_kind) !== 'modelo') {
+    if (!other || other.suspended || other.id === me.id || parseProfileKind(other.profile_kind) !== 'acompanante') {
       return res.status(404).json({ error: 'No está en la sala.' });
     }
     if (isBlockedEitherWay(me.id, other.id)) return res.status(403).json({ error: 'Este perfil no está disponible.' });
@@ -5660,7 +5686,7 @@ export function mountSway(app: Express) {
     const row = db().prepare(`SELECT id, sender_id, recipient_id, body, created_at, media, delivery_state, media_acceptance FROM messages WHERE id = ?`)
       .get(Number(result.lastInsertRowid)) as MessageRow;
     const autoReply = String(other.auto_reply || '').trim();
-    if (autoReply && parseProfileKind(other.profile_kind) === 'modelo') {
+    if (autoReply && parseProfileKind(other.profile_kind) === 'acompanante') {
       const answered = db().prepare('SELECT 1 AS ok FROM messages WHERE sender_id = ? AND recipient_id = ? LIMIT 1').get(other.id, me.id);
       if (!answered) {
         db().prepare(
@@ -5946,7 +5972,7 @@ export function mountSway(app: Express) {
       push({
         id: `ir${row.mid}`, kind: 'info', category: 'info', fromId: row.id, alias: row.alias, photo: row.photo,
         text: 'pidió información',
-        detail: meKind === 'modelo'
+        detail: meKind === 'acompanante'
           ? ghost ? 'Perfil fantasma · recibió tu mensaje predefinido' : 'Recibió tu mensaje predefinido'
           : '',
         at: row.at, target: { type: 'chat', id: row.id }, action: ghost ? '' : 'write',
@@ -6049,13 +6075,13 @@ export function mountSway(app: Express) {
     if (Number.isFinite(joinedMs) && Date.now() - joinedMs < 14 * 24 * 60 * 60 * 1000) {
       push({
         id: 'sys-welcome', kind: 'system', category: 'system', alias: 'Scortsway', lead: 'Scortsway', text: 'te da la bienvenida',
-        detail: meKind === 'modelo'
+        detail: meKind === 'acompanante'
           ? 'Completa tu perfil y tu mensaje de «Pedir información» para recibir más contactos.'
           : 'Explora perfiles, guarda tus favoritos y escribe siempre con respeto.',
         at: account?.at || '',
       });
     }
-    if (meKind !== 'modelo') {
+    if (meKind !== 'acompanante') {
       const candidates = db().prepare(`SELECT u.email, u.is_super, p.* FROM profiles p JOIN users u ON u.id = p.id WHERE p.id != ? AND p.active = 1`).all(me.id) as ProfileRow[];
       candidates
         .filter((row) => allowed(row.id))
@@ -6230,7 +6256,7 @@ export function mountSway(app: Express) {
     const wanted = wantedTypesOf(me);
     // Carrusel: Destacadas (visibilidad pagada) y modelos activas, solo de los tipos de «Qué quiero ver». Sin afinidad.
     const listed = rows
-      .filter((row) => !blockedSet.has(row.id) && !isOfficial(row) && parseProfileKind(row.profile_kind) === 'modelo' && matchesWantedType(row, wanted))
+      .filter((row) => !blockedSet.has(row.id) && !isOfficial(row) && parseProfileKind(row.profile_kind) === 'acompanante' && matchesWantedType(row, wanted))
       .map((row) => publicProfile(row, me.id));
     const featured = listed.filter((person) => person.featured).sort((a, b) => b.id - a.id).slice(0, 8);
     const active = listed
@@ -6254,7 +6280,7 @@ function canSeePost(post: PostRow, viewerId: number) {
   if (visibility !== 'private') return true;
   // Privado = solo en el perfil de la modelo (nunca en el feed general).
   const author = rowById(post.author_id);
-  if (author && parseProfileKind(author.profile_kind) === 'modelo') return true;
+  if (author && parseProfileKind(author.profile_kind) === 'acompanante') return true;
   return isConnected(viewerId, post.author_id);
 }
 
@@ -6268,7 +6294,7 @@ function canListPostOnProfile(post: PostRow, viewerId: number) {
   const visibility = post.visibility || 'public';
   if (visibility !== 'fans' && visibility !== 'exclusive' && visibility !== 'private') return false;
   const author = rowById(post.author_id);
-  return Boolean(author && parseProfileKind(author.profile_kind) === 'modelo');
+  return Boolean(author && parseProfileKind(author.profile_kind) === 'acompanante');
 }
 
 /**

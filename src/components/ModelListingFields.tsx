@@ -463,10 +463,14 @@ export function ModelListingFields({
   value,
   onChange,
   centered = false,
+  hideType = false,
+  hideRate = false,
 }: {
   value: ModelListingValue;
   onChange: (next: ModelListingValue) => void;
   centered?: boolean;
+  hideType?: boolean;
+  hideRate?: boolean;
 }) {
   const set = (patch: Partial<ModelListingValue>) => onChange({ ...value, ...patch });
   const digits = (raw: string) => raw.replace(/\D/g, '').slice(0, String(RATE_MAX).length);
@@ -478,8 +482,9 @@ export function ModelListingFields({
   const heading = `mb-2 text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75 ${centered ? 'text-center' : ''}`;
   return (
     <div className="w-full space-y-4">
+      {!hideType && (
       <div>
-        <p className={heading}>TIPO DE MODELO</p>
+        <p className={heading}>TIPO DE ACOMPAÑANTE</p>
         <div className={`flex flex-wrap gap-2 ${centered ? 'justify-center' : ''}`}>
           {MODEL_TYPES.map((type) => (
             <button
@@ -493,6 +498,8 @@ export function ModelListingFields({
           ))}
         </div>
       </div>
+      )}
+      {!hideRate && (
       <div>
         <p className={heading}>TARIFA POR HORA</p>
         <RateRangeSlider
@@ -536,6 +543,7 @@ export function ModelListingFields({
           En tu perfil: <span className="text-[#f0c9a6]">{preview}</span>
         </p>
       </div>
+      )}
     </div>
   );
 }

@@ -31,7 +31,7 @@ export function SwayGateFrame({ children }: { children: React.ReactNode }) {
 
         <div className="relative max-w-[30rem]">
           <h2 className="font-sway text-[clamp(2.6rem,4.2vw,3.9rem)] font-medium leading-[1.02] tracking-[0.005em] text-[#f6efe8] phl:text-[clamp(1.35rem,3.2vw,1.85rem)] phl:leading-[1.08]">
-            Modelos y creadoras,
+            Acompañantes y creadoras,
             <span className="block text-[#e0a77c]">con la discreción que mereces.</span>
           </h2>
           <ul className="mt-9 space-y-4 text-[0.95rem] text-[#f3ebe3]/72 phl:hidden">

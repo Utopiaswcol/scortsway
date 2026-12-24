@@ -6,7 +6,7 @@ export type SwayCoupleComposition = 'hombre_mujer' | 'dos_mujeres' | 'dos_hombre
 
 export type SwaySeekGender = 'hombres' | 'mujeres' | 'parejas';
 
-export type SwayProfileKind = 'modelo' | 'cliente';
+export type SwayProfileKind = 'acompanante' | 'cliente';
 
 export type SwayModelType = 'chica' | 'hombre' | 'pareja' | 'trans';
 
@@ -564,10 +564,10 @@ export const swayApi = {
     call<{ profile: SwayPerson; mode: 'user' | 'super'; access: string }>('/api/sway/access', { method: 'POST', body: JSON.stringify({ as, level }) }),
   setPlan: (mode: '' | 'hoy' | 'semana') =>
     call<{ profile: SwayPerson }>('/api/sway/plan', { method: 'POST', body: JSON.stringify({ mode }) }),
-  requestVerify: (photo: string) =>
+  requestVerify: (body: { selfie: string; document: string }) =>
     call<{ ok: boolean; status: string; requestId?: number; profile: SwayPerson }>('/api/sway/verify/request', {
       method: 'POST',
-      body: JSON.stringify({ photo }),
+      body: JSON.stringify(body),
     }),
   verifyStatus: () =>
     call<{
@@ -577,6 +577,7 @@ export const swayApi = {
       request: { id: number; status: string; note: string; at: string; reviewedAt: string } | null;
       profile: SwayPerson;
     }>('/api/sway/verify/status'),
+  verifyDocs: () => call<{ selfie: string; document: string }>('/api/sway/verify/docs'),
   knowPerson: (id: number, affirm: boolean) =>
     call<{ ok: boolean; clause: string; profile: SwayPerson }>(`/api/sway/verify/know/${id}`, {
       method: 'POST',
@@ -598,6 +599,8 @@ export const swayApi = {
         note: string;
         at: string;
         photo: string;
+        selfie?: string;
+        documentPhoto?: string;
         alias: string;
         profilePhoto: string;
       }[];

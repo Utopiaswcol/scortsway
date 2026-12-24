@@ -205,13 +205,13 @@ function AgePicker({
 export function SwayIdentity({
   profileType,
   answers,
-  profileKind = 'modelo',
+  profileKind = 'acompanante',
   onDone,
   onExit,
 }: {
   profileType: ProfilePick;
   answers: number[];
-  profileKind?: 'modelo' | 'cliente';
+  profileKind?: 'acompanante' | 'cliente';
   onDone: (session: SwaySession) => void;
   onExit?: () => void;
 }) {
@@ -376,7 +376,7 @@ export function SwayIdentity({
         city: place!.m,
         department: place!.d,
         profileType,
-        profileKind: 'modelo',
+        profileKind: 'acompanante',
         services: soloConversar ? [] : services,
         soloConversar,
         noviaPorUnDia: noviaOn,

@@ -1,6 +1,6 @@
 # Scortsway
 
-Privado. Discreto. Directorio de modelos.
+Privado. Discreto. Directorio de acompañantes.
 
 ## Correrla en este computador
 

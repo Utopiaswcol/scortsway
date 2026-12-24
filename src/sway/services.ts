@@ -194,10 +194,10 @@ export function toggleExtraService(extra: readonly string[], main: readonly stri
   return normalizeExtraServices([...current, service], main);
 }
 
-export type ProfileKind = 'modelo' | 'cliente';
+export type ProfileKind = 'acompanante' | 'cliente';
 
 export function parseProfileKind(value: unknown): ProfileKind {
-  return String(value || '').trim().toLowerCase() === 'cliente' ? 'cliente' : 'modelo';
+  return String(value || '').trim().toLowerCase() === 'cliente' ? 'cliente' : 'acompanante';
 }
 
 /** Tags válidos sin repetir. Los nombres anteriores se traducen; los lugares (ya no son tags) se descartan. */
@@ -500,7 +500,7 @@ export const GUEST_PAID_SIGNUP_MESSAGE =
 
 /** Texto que abre WhatsApp cuando un fantasma toca un número público. */
 export const WHATSAPP_GUEST_PREFILL =
-  'Hola. Te escribo desde Scortsway. La app solo comparte este dato de contacto y no tiene relación con la modelo ni con ningún acuerdo.';
+  'Hola. Te escribo desde Scortsway. La app solo comparte este dato de contacto y no tiene relación con la acompañante ni con ningún acuerdo.';
 
 /** Nivel visual con membresía activa, según los tokens que el usuario mantiene en su cuenta. */
 export type MemberTier = 'caballero' | 'oro' | 'platino' | 'diamante';

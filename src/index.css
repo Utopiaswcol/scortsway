@@ -358,6 +358,37 @@
     box-shadow: 0 0 0 1px rgba(193, 122, 74, 0.22), inset 0 1px 0 rgba(232, 196, 168, 0.08);
   }
 
+  /* Explorar: Tipo, Servicios, Lugar y Estado un poco más bajos. */
+  .sway-chip-sm {
+    padding: 0.2rem 0.52rem;
+    font-size: 0.72rem;
+    line-height: 1.15;
+    min-height: 1.7rem;
+  }
+
+  .sway-explore-main {
+    border-radius: 0.85rem;
+    border: 1px solid rgba(193, 122, 74, 0.22);
+    background: rgba(26, 21, 18, 0.78);
+    padding: 0.55rem 0.6rem 0.65rem;
+  }
+
+  .sway-explore-sticky {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    margin-left: -1.25rem;
+    margin-right: -1.25rem;
+    padding: 0.15rem 1.25rem 0.55rem;
+    background: linear-gradient(180deg, rgba(20, 16, 14, 0.97) 0%, rgba(18, 16, 14, 0.94) 100%);
+    backdrop-filter: blur(10px);
+  }
+
+  .sway-filter-hint {
+    border-radius: 0.7rem;
+    box-shadow: 0 0 0 1px rgba(193, 122, 74, 0.55);
+  }
+
   /* Badges de usuario: Fantasma / Registrado / Caballero / Oro / Platino / Diamante. */
   .sway-badge {
     display: inline-flex;
@@ -700,6 +731,13 @@
 }
 
 @media (min-width: 768px) {
+  .sway-explore-sticky {
+    margin-left: -2rem;
+    margin-right: -2rem;
+    padding-left: 2rem;
+    padding-right: 2rem;
+  }
+
   /* Sin BottomNav en tablet/escritorio: no hace falta reservar su altura. */
   .pb-sway-nav {
     padding-bottom: 3.5rem;
@@ -738,7 +776,27 @@
   }
 }
 
+@media (min-width: 1024px) {
+  .sway-explore-sticky {
+    position: static;
+    z-index: auto;
+    margin: 0;
+    padding: 0;
+    background: none;
+    backdrop-filter: none;
+  }
+}
+
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) {
+  .sway-explore-sticky {
+    position: static;
+    z-index: auto;
+    margin: 0;
+    padding: 0;
+    background: none;
+    backdrop-filter: none;
+  }
+
   .pb-sway-nav {
     padding-bottom: max(2rem, var(--sab));
   }

@@ -365,7 +365,7 @@ export function RegisteredOnboarding({
   }
   if (step === 1) {
     return (
-      <Shell kicker="PREFERENCIAS" title="¿Qué tipo de modelo buscas?" hint="Usamos esto para mostrarte primero los perfiles que más te interesan." onBack={() => setStep(0)} onExit={onExit}
+      <Shell kicker="PREFERENCIAS" title="¿Qué quiero ver?" hint="Elige qué perfiles quieres en tu Inicio. Puedes marcar varios y cambiarlo cuando quieras en Ajustes." onBack={() => setStep(0)} onExit={onExit}
         footer={<button type="button" disabled={!seek} onClick={() => setStep(2)} className="sway-btn sway-btn-primary mt-6 h-12 w-full disabled:opacity-40">Continuar</button>}
       >
         <div className="grid grid-cols-2 gap-2">
@@ -458,7 +458,7 @@ export function CreatorOnboarding({
         email: email.trim().toLowerCase(),
         password,
         nick: confirmedNick,
-        profileKind: 'modelo',
+        profileKind: 'acompanante',
         profileType,
         modelType: who === 'trans' ? 'trans' : who === 'hombre' ? 'hombre' : who === 'pareja' ? 'pareja' : 'chica',
         coupleComposition: who === 'pareja' ? 'hombre_mujer' : '',

@@ -100,6 +100,8 @@ function routeAfterAuth(profile: SwayPerson, canSuper: boolean): Gate {
   // Cuenta de prueba: elige Creador / Usuario / Super usuario en cada inicio de sesión.
   if (canSuper) return 'choose';
   if (profile.profileKind === 'cliente') return 'app';
+  // Acompañante: el registro ya crea el perfil. No se pregunta «Qué quiero ver» ni preferencias de cliente.
+  if (profile.profileKind === 'acompanante' && profile.profileType) return 'app';
   if (!profile.profileType) return 'who';
   if (!profile.quizDone && !hasTaste(profile)) return 'taste';
   if (!profile.prefsDone) return 'prefs';
@@ -164,7 +166,7 @@ export const SwayProduct: React.FC = () => {
   const [error, setError] = useState('');
   const [draftType, setDraftType] = useState<ProfilePick | ''>('');
   const [draftAnswers, setDraftAnswers] = useState<number[]>([]);
-  const [draftKind, setDraftKind] = useState<'modelo' | 'cliente' | ''>('');
+  const [draftKind, setDraftKind] = useState<'acompanante' | 'cliente' | ''>('');
   const [adaptiveOn, setAdaptiveOn] = useState(false);
   /** Soft Explore peek ended: force Completar perfil before more navigation. */
   const [mustComplete, setMustComplete] = useState(false);
@@ -601,7 +603,7 @@ export const SwayProduct: React.FC = () => {
     if (gate === 'identity' && draftType && draftAnswers.length >= 8) {
       return (
         <SwayIdentity
-          profileKind="modelo"
+          profileKind="acompanante"
           profileType={draftType}
           answers={draftAnswers}
           onExit={abandonSignup}
@@ -691,7 +693,7 @@ export const SwayProduct: React.FC = () => {
   if (preApp) return <SwayGateFrame>{preApp}</SwayGateFrame>;
 
   // Menú por tipo de cuenta: las creadoras no tienen Explorar (tienen Educación); los usuarios sí.
-  const navAudience: NavAudience = me?.profileKind === 'modelo' ? 'creadora' : 'usuario';
+  const navAudience: NavAudience = me?.profileKind === 'acompanante' ? 'creadora' : 'usuario';
   const tabFor = (next: MainAppTab): MainAppTab =>
     navAudience === 'creadora' ? (next === 'explore' ? 'feed' : next) : next === 'education' ? 'feed' : next;
   const viewTab = tabFor(tab);
@@ -741,7 +743,7 @@ export const SwayProduct: React.FC = () => {
   };
   const hideNav = sheet || notices || settings || childOverlay;
   // Publicar es solo de modelos/creadoras: los usuarios no ven compositor ni botón «+».
-  const canPost = me?.profileKind === 'modelo';
+  const canPost = me?.profileKind === 'acompanante';
 
   const logout = () => {
     saveToken('');
@@ -774,7 +776,7 @@ export const SwayProduct: React.FC = () => {
   };
   const chatExtras = {
     onProfile: profileFromChat,
-    creatorReplies: me?.profileKind === 'modelo',
+    creatorReplies: me?.profileKind === 'acompanante',
     infoMessage: me?.autoReply || '',
   };
   const inboxExtras = {
@@ -805,7 +807,7 @@ export const SwayProduct: React.FC = () => {
           onPropose={canPost ? () => openCompose('nav') : undefined}
         />
       )}
-      <main className={`relative h-full min-w-0 flex-1 overflow-y-auto ${hardLocked ? 'pointer-events-none select-none blur-[2px]' : ''}`}>
+      <main className={`relative h-full min-w-0 flex-1 overflow-y-auto scroll-smooth ${hardLocked ? 'pointer-events-none select-none blur-[2px]' : ''}`}>
         {messagesSplit ? (
           <div className="flex h-full">
             <div className="h-full w-[22rem] shrink-0 overflow-y-auto border-r border-[#b0947a]/14 bg-[#0e0c0b]/35 xl:w-[25rem] phl:w-[40%] phl:max-w-[19rem]">
@@ -920,14 +922,14 @@ export const SwayProduct: React.FC = () => {
                 setSettingsStart('home');
                 setSettings(true);
               }}
-              onWantPrefs={() => {
+              onWantPrefs={me.profileKind === 'cliente' ? () => {
                 if (me.userLevel === 'fantasma') {
                   askGuestAccount();
                   return;
                 }
                 setSettingsStart('want');
                 setSettings(true);
-              }}
+              } : undefined}
               onLogout={logout}
             />
           </div>
@@ -1053,7 +1055,7 @@ export const SwayProduct: React.FC = () => {
           }}
         />
       )}
-      {gate === 'app' && me && me.userLevel !== 'fantasma' && !hardLocked && !(me.wantTypes?.length) && (
+      {gate === 'app' && me && me.profileKind === 'cliente' && me.userLevel !== 'fantasma' && !hardLocked && !(me.wantTypes?.length) && (
         <WantTypesGate
           onSaved={(next) => {
             setMe(next);
@@ -1391,9 +1393,9 @@ function AccessChooser({
       <p className="relative mt-1.5 font-sway text-5xl phl:mt-1 phl:text-[2.1rem]">{alias}</p>
       <p className="relative mt-2 text-sm text-white/60 phl:mt-1">Esta cuenta puede entrar de tres maneras.</p>
       <div className="relative mt-6 space-y-2.5 phl:mt-3 phl:space-y-2">
-        {option('creador', 'Entrar como Creador', 'Perfil completo de modelo: publica gratis, ficha en Explorar y estadísticas.')}
+        {option('creador', 'Entrar como Creador', 'Perfil completo de acompañante: publica gratis, ficha en Explorar y estadísticas.')}
         <div>
-          {option('usuario', 'Entrar como Usuario', 'Perfil limitado de cliente: nick y nivel. Explora y escribe a modelos.')}
+          {option('usuario', 'Entrar como Usuario', 'Perfil limitado de cliente: nick y nivel. Explora y escribe a acompañantes.')}
           <div className="mt-1.5 flex items-center gap-2 px-1">
             <span className="text-[0.66rem] tracking-[0.1em] text-[#f3ebe3]/55">NIVEL</span>
             {(['caballero', 'registrado', 'fantasma'] as const).map((id) => (
@@ -1403,7 +1405,7 @@ function AccessChooser({
             ))}
           </div>
         </div>
-        {option('super', 'Entrar como Super usuario', 'Admin: editar cualquier perfil, verificar y destacar modelos.')}
+        {option('super', 'Entrar como Super usuario', 'Admin: editar cualquier perfil, verificar y destacar acompañantes.')}
       </div>
       {note && <p className="relative mt-3 text-sm text-[#e0b08a]">{note}</p>}
       <button type="button" onClick={onLogout} className="relative mt-5 text-center text-[0.78rem] text-[#f3ebe3]/55 phl:mt-3">Salir</button>
@@ -1411,8 +1413,8 @@ function AccessChooser({
   );
 }
 
-function KindPick({ onExit, onPick }: { onExit: () => void; onPick: (kind: 'modelo' | 'cliente') => void }) {
-  const [picked, setPicked] = useState<'modelo' | 'cliente' | ''>('');
+function KindPick({ onExit, onPick }: { onExit: () => void; onPick: (kind: 'acompanante' | 'cliente') => void }) {
+  const [picked, setPicked] = useState<'acompanante' | 'cliente' | ''>('');
   return (
     <div
       className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-hidden px-8 text-[#f3ebe3]"
@@ -1427,11 +1429,11 @@ function KindPick({ onExit, onPick }: { onExit: () => void; onPick: (kind: 'mode
           ¿Cómo entras?
         </h1>
         <p className="mt-3 max-w-[18rem] text-center text-sm text-[#f3ebe3]/62">
-          Las modelos aparecen en Explorar. Los clientes buscan con un perfil mínimo.
+          Las acompañantes aparecen en Explorar. Los clientes buscan con un perfil mínimo.
         </p>
         <div className="mt-12 flex w-full max-w-[18.5rem] flex-col gap-3.5">
           {([
-            { id: 'modelo' as const, label: 'Soy modelo' },
+            { id: 'acompanante' as const, label: 'Soy acompañante' },
             { id: 'cliente' as const, label: 'Busco compañía' },
           ]).map((item) => {
             const on = picked === item.id;
@@ -2023,6 +2025,57 @@ function sharedAffinityTags(viewer: SwayPerson | null | undefined, person: SwayP
   return { tags: pAll.slice(0, 2), line: '' };
 }
 
+function companionCountLabel(count: number) {
+  return `${count} ${count === 1 ? 'acompañante' : 'acompañantes'}`;
+}
+
+type ExploreTightFilter = { key: string; label: string };
+
+/** El filtro extra más estrecho, para sugerir qué quitar cuando no hay resultados. */
+function tightestExploreFilter(input: {
+  sector: string;
+  tipos: SwayModelType[];
+  services: string[];
+  lugar: ServicePlace[];
+  attrsPicked: number;
+  ageMin: number;
+  ageMax: number;
+  onlineOnly: boolean;
+  availableOnly: boolean;
+  featuredOnly: boolean;
+  verifiedOnly: boolean;
+  sellsOnly: boolean;
+  noviaOnly: boolean;
+  rascaOnly: boolean;
+  soloTalkOnly: boolean;
+  near: boolean;
+  margin: NearMarginId;
+}): ExploreTightFilter | null {
+  const items: { key: string; label: string; score: number }[] = [];
+  if (input.near && input.margin === '5') items.push({ key: 'margin', label: '5 km', score: 100 });
+  if (input.sector) items.push({ key: 'sector', label: input.sector, score: 92 });
+  if (input.soloTalkOnly) items.push({ key: 'solo', label: 'Solo conversar', score: 88 });
+  if (input.rascaOnly) items.push({ key: 'rasca', label: RASCA_LABEL, score: 86 });
+  if (input.noviaOnly) items.push({ key: 'novia', label: NOVIA_POR_UN_DIA_LABEL, score: 82 });
+  if (input.sellsOnly) items.push({ key: 'sells', label: 'Creadoras de contenido', score: 80 });
+  if (input.verifiedOnly) items.push({ key: 'verified', label: 'Verificadas', score: 76 });
+  if (input.near && input.margin === '10') items.push({ key: 'margin', label: '10 km', score: 72 });
+  if (input.featuredOnly) items.push({ key: 'featured', label: 'Destacadas', score: 68 });
+  if (input.onlineOnly) items.push({ key: 'online', label: 'En línea', score: 64 });
+  if (input.availableOnly) items.push({ key: 'available', label: 'Disponible', score: 60 });
+  if (input.services.length === 1) items.push({ key: 'services', label: input.services[0], score: 58 });
+  else if (input.services.length > 1) items.push({ key: 'services', label: 'Servicios', score: 60 });
+  if (input.lugar.length === 1) items.push({ key: 'lugar', label: SERVICE_PLACE_LABELS[input.lugar[0]], score: 54 });
+  else if (input.lugar.length > 1) items.push({ key: 'lugar', label: 'Lugar', score: 56 });
+  if (input.tipos.length > 0) items.push({ key: 'tipo', label: input.tipos.map((id) => MODEL_TYPE_LABELS[id]).join(', '), score: 48 });
+  if (input.ageMin > EXPLORE_AGE_FLOOR || input.ageMax < EXPLORE_AGE_CEIL) items.push({ key: 'age', label: 'Edad', score: 46 });
+  if (input.attrsPicked > 0) items.push({ key: 'attrs', label: 'Apariencia', score: 44 });
+  if (input.near && input.margin === '20') items.push({ key: 'margin', label: '20 km', score: 40 });
+  if (items.length === 0) return null;
+  items.sort((a, b) => b.score - a.score);
+  return { key: items[0].key, label: items[0].label };
+}
+
 /** Interruptor principal de Explorar: mismo tamaño y visibilidad en teléfono, tablet y escritorio. */
 function ExploreMainToggle({
   on,
@@ -2042,7 +2095,7 @@ function ExploreMainToggle({
       type="button"
       aria-pressed={on}
       onClick={onToggle}
-      className={`flex h-[3.15rem] w-full items-center gap-2.5 rounded-[0.8rem] border px-3.5 text-left transition-colors ${
+      className={`flex h-[2.9rem] w-full items-center gap-2.5 rounded-[0.7rem] border px-3 text-left transition-colors ${
         on ? 'border-[#C17A4A] bg-[#C17A4A]/20 shadow-[inset_0_1px_0_rgba(232,196,168,0.1)]' : 'border-[#C17A4A]/32 bg-[#16120f]/88 hover:border-[#C17A4A]/50 hover:bg-[#C17A4A]/10'
       }`}
     >
@@ -2289,9 +2342,17 @@ function Explore({
     );
   };
   useEffect(() => {
-    if (!cityHasSectors(picked)) setSector('');
-    else if (sector && !sectorNamesForCity(picked).includes(sector)) setSector('');
-  }, [picked, sector]);
+    if (!cityHasSectors(picked)) {
+      setSector('');
+      return;
+    }
+    if (near) {
+      const closest = closestSector(picked, near);
+      if (closest) setSector(closest.name);
+      return;
+    }
+    if (sector && !sectorNamesForCity(picked).includes(sector)) setSector('');
+  }, [picked, near]);
   useEffect(() => {
     let live = true;
     setLoading(true);
@@ -2301,7 +2362,7 @@ function Explore({
         .people({
           city: picked,
           sector: cityHasSectors(picked) ? sector : '',
-          kind: 'modelo',
+          kind: 'acompanante',
           explore: true,
           tipos,
           services,
@@ -2312,7 +2373,7 @@ function Explore({
           ageMax: ageMax >= EXPLORE_AGE_CEIL ? 99 : ageMax,
           usePrefs: false,
         }, mode)
-        .then((data) => { if (live) setFetched(data.people.filter((person) => person.profileKind === 'modelo')); })
+        .then((data) => { if (live) setFetched(data.people.filter((person) => person.profileKind === 'acompanante')); })
         .catch(() => { if (live) setFetched([]); })
         .finally(() => { if (live) setLoading(false); });
     }, 90);
@@ -2337,6 +2398,27 @@ function Explore({
   const rascaCount = fetched.filter((person) => person.rascaApproved).length;
   const statusActive = onlineOnly || availableOnly || featuredOnly || verifiedOnly || sellsOnly || noviaOnly || rascaOnly || soloTalkOnly;
   const anyFilter = tipos.length > 0 || services.length > 0 || lugar.length > 0 || attrsPicked > 0 || ageMin > EXPLORE_AGE_FLOOR || ageMax < EXPLORE_AGE_CEIL || statusActive || Boolean(sector);
+  const tightFilter = !loading && people.length === 0
+    ? tightestExploreFilter({
+        sector,
+        tipos,
+        services,
+        lugar,
+        attrsPicked,
+        ageMin,
+        ageMax,
+        onlineOnly,
+        availableOnly,
+        featuredOnly,
+        verifiedOnly,
+        sellsOnly,
+        noviaOnly,
+        rascaOnly,
+        soloTalkOnly,
+        near: Boolean(near),
+        margin,
+      })
+    : null;
   // Etiquetas de Apariencia según el tipo filtrado: solo Hombre = masculinas; si hay mezcla, se suman las de ambos.
   const attrGenders: ('f' | 'm')[] = tipos.length === 1 && tipos[0] === 'hombre' ? ['m'] : tipos.length === 0 || tipos.includes('hombre') ? ['f', 'm'] : ['f'];
   const clearFilters = () => {
@@ -2366,11 +2448,12 @@ function Explore({
   return (
     <div className="relative min-h-full pb-28 md:pb-14 phl:pb-8">
       <div className="relative px-5 pt-5 md:px-8 md:pt-8 phl:px-6 phl:pt-3 lg:mx-auto lg:grid lg:max-w-[88rem] lg:grid-cols-[18.5rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[20rem_minmax(0,1fr)] xl:gap-10 xl:px-10">
-        <aside className="scrollbar-none lg:sticky lg:top-0 lg:-mt-8 lg:max-h-dvh lg:self-start lg:overflow-y-auto lg:pb-8 lg:pt-8">
+        <aside className="scrollbar-none lg:sticky lg:top-0 lg:-mt-8 lg:max-h-dvh lg:self-start lg:overflow-y-auto lg:scroll-smooth lg:pb-8 lg:pt-8">
+          <SexosferaHeaderBrand className="lg:hidden phl:hidden" />
+          <div className="sway-explore-sticky">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <SexosferaHeaderBrand className="lg:hidden phl:hidden" />
-              <h1 className="mt-1.5 font-sway text-[1.7rem] font-medium tracking-[0.03em] text-[#f3ebe3] md:text-[2.4rem] md:leading-none lg:mt-0 phl:mt-0 phl:text-[1.7rem] phl:leading-none">Explorar</h1>
+              <h1 className="mt-1 font-sway text-[1.7rem] font-medium tracking-[0.03em] text-[#f3ebe3] md:text-[2.4rem] md:leading-none lg:mt-0 phl:mt-0 phl:text-[1.7rem] phl:leading-none">Explorar</h1>
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -2385,10 +2468,10 @@ function Explore({
               {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
             </div>
           </div>
-          <p className="mt-1.5 text-[0.76rem] leading-snug text-[#f3ebe3]/62 md:mt-2 md:text-[0.85rem] phl:hidden">
-            Modelos por ciudad, servicio y edad. Todo ocurre dentro de Scortsway.
+          <p className="mt-1 text-[0.76rem] leading-snug text-[#f3ebe3]/62 md:text-[0.85rem] phl:hidden">
+            Acompañantes por ciudad, servicio y edad. Todo ocurre dentro de Scortsway.
           </p>
-          <div className="mt-2.5 flex items-center gap-2">
+          <div className="mt-2 flex items-center gap-2">
             <label className="relative min-w-0 flex-1">
               <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C17A4A]/55" strokeWidth={1.25} />
               <input
@@ -2423,15 +2506,16 @@ function Explore({
               {locating ? 'Ubicando…' : 'Cerca de mí'}
             </button>
           </div>
+          </div>
           {(nearNote || near) && (
             <p className={`mt-1.5 text-[0.68rem] leading-snug ${nearNote ? 'text-[#e0b08a]' : 'text-[#f3ebe3]/55'}`}>
               {nearNote || 'Ordenadas de la más cercana a la más lejana. No mostramos distancias ni tu ubicación.'}
             </p>
           )}
           {near && (
-            <div className="mt-2">
+            <div className={`mt-1.5 ${tightFilter?.key === 'margin' ? 'sway-filter-hint px-1.5 py-1.5' : ''}`}>
               <p className="text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">MARGEN</p>
-              <div className="scrollbar-none mt-1.5 flex gap-2 overflow-x-auto md:flex-wrap md:overflow-visible">
+              <div className="scrollbar-none mt-1 flex gap-1.5 overflow-x-auto md:flex-wrap md:overflow-visible">
                 {NEAR_MARGINS.map((item) => (
                   <button
                     key={item.id}
@@ -2447,9 +2531,9 @@ function Explore({
             </div>
           )}
           {citySectors.length > 0 && (
-            <div className="mt-2">
+            <div className={`mt-1.5 ${tightFilter?.key === 'sector' ? 'sway-filter-hint px-1.5 py-1.5' : ''}`}>
               <p className="text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">SECTOR / ZONA</p>
-              <div className="scrollbar-none mt-1.5 flex gap-2 overflow-x-auto md:flex-wrap md:overflow-visible">
+              <div className="scrollbar-none mt-1 flex gap-1.5 overflow-x-auto md:flex-wrap md:overflow-visible">
                 <button
                   type="button"
                   aria-pressed={!sector}
@@ -2486,7 +2570,7 @@ function Explore({
               ))}
             </div>
           )}
-          <div className="mt-3 space-y-2" role="group" aria-label="Opciones principales">
+          <div className={`sway-explore-main mt-2 space-y-1.5 ${tightFilter && ['solo', 'sells', 'novia', 'rasca'].includes(tightFilter.key) ? 'sway-filter-hint' : ''}`} role="group" aria-label="Opciones principales">
             <p className="text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">OPCIONES PRINCIPALES</p>
             <ExploreMainToggle
               on={soloTalkOnly}
@@ -2542,38 +2626,39 @@ function Explore({
             />
           )}
           {mode === 'super' && <RascaReviewQueue />}
+          {mode === 'super' && <VerifyReviewQueue />}
           <div className={filtersOpen ? '' : 'phl:hidden'}>
-          <div className="mt-3 flex items-baseline justify-between gap-2">
-            <p className="text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">TIPO DE MODELO</p>
+          <div className={`mt-2 flex items-baseline justify-between gap-2 ${tightFilter?.key === 'tipo' ? 'sway-filter-hint px-1.5 py-1' : ''}`}>
+            <p className="text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">TIPO DE ACOMPAÑANTE</p>
             {prefTypes.length > 0 && wantKey && tipos.join(',') === prefTypes.join(',') && (
               <p className="truncate text-[0.62rem] text-[#f3ebe3]/55">Según «Qué quiero ver»</p>
             )}
           </div>
-          <div className="scrollbar-none mt-1.5 flex gap-2 overflow-x-auto md:flex-wrap md:overflow-visible">
+          <div className="scrollbar-none mt-1 flex gap-1.5 overflow-x-auto md:flex-wrap md:overflow-visible">
             {MODEL_TYPES.map((id) => (
               <button
                 key={id}
                 type="button"
                 aria-pressed={tipos.includes(id)}
                 onClick={() => toggleTipo(id)}
-                className={`sway-chip shrink-0 ${tipos.includes(id) ? 'sway-chip-on' : ''}`}
+                className={`sway-chip sway-chip-sm shrink-0 ${tipos.includes(id) ? 'sway-chip-on' : ''}`}
               >
                 {MODEL_TYPE_LABELS[id]}
               </button>
             ))}
-            <button type="button" aria-pressed={tipos.length === 0} onClick={() => setTipos([])} className={`sway-chip shrink-0 ${tipos.length === 0 ? 'sway-chip-on' : ''}`}>
+            <button type="button" aria-pressed={tipos.length === 0} onClick={() => setTipos([])} className={`sway-chip sway-chip-sm shrink-0 ${tipos.length === 0 ? 'sway-chip-on' : ''}`}>
               Todas
             </button>
           </div>
-          <p className="mt-3 text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">SERVICIOS</p>
-          <div className="scrollbar-none mt-1.5 flex gap-2 overflow-x-auto md:flex-wrap md:overflow-visible">
+          <p className={`mt-2 text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80 ${tightFilter?.key === 'services' ? 'sway-filter-hint px-1.5 py-1' : ''}`}>SERVICIOS</p>
+          <div className="scrollbar-none mt-1 flex gap-1.5 overflow-x-auto md:flex-wrap md:overflow-visible">
             {EXPLORE_MAIN_SERVICES.map((service) => (
               <button
                 key={service}
                 type="button"
                 aria-pressed={services.includes(service)}
                 onClick={() => toggleService(service)}
-                className={`sway-chip shrink-0 ${services.includes(service) ? 'sway-chip-on' : ''}`}
+                className={`sway-chip sway-chip-sm shrink-0 ${services.includes(service) ? 'sway-chip-on' : ''}`}
               >
                 {service}
               </button>
@@ -2582,7 +2667,7 @@ function Explore({
               type="button"
               aria-expanded={othersOpen}
               onClick={() => setOthersOpen((open) => !open)}
-              className={`sway-chip shrink-0 ${othersOpen || otherPicked.length > 0 ? 'sway-chip-on' : ''}`}
+              className={`sway-chip sway-chip-sm shrink-0 ${othersOpen || otherPicked.length > 0 ? 'sway-chip-on' : ''}`}
             >
               Otros{otherPicked.length > 0 ? ` · ${otherPicked.length}` : ''} {othersOpen ? '▴' : '▾'}
             </button>
@@ -2602,29 +2687,29 @@ function Explore({
               ))}
             </div>
           )}
-          <p className="mt-3 text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">LUGAR</p>
-          <div className="scrollbar-none mt-1.5 flex gap-2 overflow-x-auto md:flex-wrap md:overflow-visible">
+          <p className={`mt-2 text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80 ${tightFilter?.key === 'lugar' ? 'sway-filter-hint px-1.5 py-1' : ''}`}>LUGAR</p>
+          <div className="scrollbar-none mt-1 flex gap-1.5 overflow-x-auto md:flex-wrap md:overflow-visible">
             {SERVICE_PLACES.map((place) => (
               <button
                 key={place}
                 type="button"
                 aria-pressed={lugar.includes(place)}
                 onClick={() => setLugar((list) => (list.includes(place) ? list.filter((item) => item !== place) : [...list, place]))}
-                className={`sway-chip shrink-0 ${lugar.includes(place) ? 'sway-chip-on' : ''}`}
+                className={`sway-chip sway-chip-sm shrink-0 ${lugar.includes(place) ? 'sway-chip-on' : ''}`}
               >
                 {SERVICE_PLACE_LABELS[place]}
               </button>
             ))}
           </div>
-          <p className="mt-3 text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">ESTADO</p>
-          <div className="scrollbar-none mt-1.5 flex gap-2 overflow-x-auto md:flex-wrap md:overflow-visible">
+          <p className={`mt-2 text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80 ${tightFilter && ['online', 'available', 'featured', 'verified'].includes(tightFilter.key) ? 'sway-filter-hint px-1.5 py-1' : ''}`}>ESTADO</p>
+          <div className="scrollbar-none mt-1 flex gap-1.5 overflow-x-auto md:flex-wrap md:overflow-visible">
             {statusFilters.map((item) => (
               <button
                 key={item.key}
                 type="button"
                 aria-pressed={item.on}
                 onClick={item.toggle}
-                className={`sway-chip inline-flex shrink-0 items-center gap-1.5 ${item.on ? 'sway-chip-on' : ''}`}
+                className={`sway-chip sway-chip-sm inline-flex shrink-0 items-center gap-1.5 ${item.on ? 'sway-chip-on' : ''}`}
               >
                 {item.dot && <span className={`h-1.5 w-1.5 rounded-full ${item.dot}`} aria-hidden />}
                 {item.label}
@@ -2643,7 +2728,7 @@ function Explore({
             type="button"
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen((open) => !open)}
-            className={`sway-chip mt-3 flex w-full items-center justify-between gap-2 px-3 py-2 ${moreOpen || attrsPicked > 0 ? 'sway-chip-on' : ''}`}
+            className={`sway-chip mt-2 flex w-full items-center justify-between gap-2 px-3 py-1.5 ${moreOpen || attrsPicked > 0 ? 'sway-chip-on' : ''} ${tightFilter?.key === 'attrs' ? 'sway-filter-hint' : ''}`}
           >
             <span className="inline-flex items-center gap-1.5">
               <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.7} />
@@ -2684,11 +2769,11 @@ function Explore({
           </div>
         </aside>
         <section className="min-w-0" aria-label="Resultados">
-          <div className="mt-4 flex items-center justify-between gap-2 text-[0.7rem] text-[#f3ebe3]/58 md:text-[0.8rem] phl:mt-3 lg:mt-1 lg:min-h-[2.5rem] lg:border-b lg:border-[#b0947a]/12 lg:pb-3">
+          <div className="mt-3 flex items-center justify-between gap-2 text-[0.7rem] text-[#f3ebe3]/58 md:text-[0.8rem] phl:mt-2 lg:mt-1 lg:min-h-[2.5rem] lg:border-b lg:border-[#b0947a]/12 lg:pb-3">
             <span className="tabular-nums" aria-live="polite">
               <span className="mr-2 hidden font-sway text-[1.35rem] text-[#f3ebe3] lg:inline">{near ? 'Cerca de ti' : picked || 'Todas las ciudades'}</span>
-              {loading && people.length === 0 ? 'Buscando…' : `${people.length} ${people.length === 1 ? 'modelo' : 'modelos'}`}
-              {loading && people.length > 0 && <span className="ml-1.5 text-[#C17A4A]/70">· actualizando</span>}
+              {companionCountLabel(people.length)}
+              {loading && <span className="ml-1.5 text-[#C17A4A]/70">{people.length === 0 ? '· buscando' : '· actualizando'}</span>}
             </span>
             {anyFilter && (
               <button type="button" onClick={clearFilters} className="text-[#C17A4A]">
@@ -2697,14 +2782,16 @@ function Explore({
             )}
           </div>
           <div
-            className={`mt-2 space-y-3 transition-opacity duration-150 md:mt-4 md:grid md:grid-cols-3 md:gap-4 md:space-y-0 phl:mt-2 phl:grid phl:grid-cols-2 phl:gap-3 phl:space-y-0 lg:grid-cols-2 xl:grid-cols-3 xl:gap-5 2xl:grid-cols-4 ${
+            className={`mt-2 space-y-2.5 transition-opacity duration-150 md:mt-3 md:grid md:grid-cols-3 md:gap-3.5 md:space-y-0 phl:mt-2 phl:grid phl:grid-cols-2 phl:gap-3 phl:space-y-0 lg:grid-cols-2 xl:grid-cols-3 xl:gap-4 2xl:grid-cols-4 ${
               loading && people.length > 0 ? 'opacity-70' : ''
             }`}
           >
             {!loading && people.length === 0 && (
-              <div className="sway-card rounded-[0.9rem] px-5 py-9 text-center md:col-span-full md:py-16 phl:col-span-full phl:py-8">
-                <p className="font-sway text-lg text-[#f3ebe3]/70 md:text-2xl">No hay modelos con estos filtros.</p>
-                <p className="mt-1.5 text-[0.8rem] text-[#f3ebe3]/58">Prueba ampliar la edad o quitar algún servicio.</p>
+              <div className="sway-card rounded-[0.9rem] px-5 py-8 text-center md:col-span-full md:py-12 phl:col-span-full phl:py-8">
+                <p className="font-sway text-lg text-[#f3ebe3]/70 md:text-2xl">No hay resultados con estos filtros. Prueba quitando uno o más.</p>
+                {tightFilter && (
+                  <p className="mt-1.5 text-[0.8rem] text-[#e0b08a]">El más restrictivo ahora: {tightFilter.label}.</p>
+                )}
               </div>
             )}
             {people.map((person) => (
@@ -2735,7 +2822,7 @@ function AgeRangeSlider({ min, max, onChange }: { min: number; max: number; onCh
   const right = ((max - EXPLORE_AGE_FLOOR) / span) * 100;
   const full = min <= EXPLORE_AGE_FLOOR && max >= EXPLORE_AGE_CEIL;
   return (
-    <div className="mt-3">
+    <div className="mt-2">
       <div className="flex items-baseline justify-between">
         <p className="text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">EDAD</p>
         <p className="font-sway text-[0.95rem] tabular-nums text-[#f3ebe3]">
@@ -2966,7 +3053,7 @@ function Card({ person, viewer, onOpen }: { person: SwayPerson; viewer?: SwayPer
               {person.verifiedApp && (
                 <span className="inline-flex items-center gap-1 text-[#e0a77c]" title="Verificación oficial de Scortsway">
                   <BadgeCheck className="h-3 w-3" strokeWidth={1.6} />
-                  Verificado por la app
+                  Verificada
                 </span>
               )}
               {community && (
@@ -3470,24 +3557,18 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
   const [services, setServices] = useState<string[]>(person.services || []);
   const [soloConversar, setSoloConversar] = useState(personSoloTalk(person));
   const [extraDraft, setExtraDraft] = useState<string[]>(person.servicesExtra || []);
-  const [schedule, setSchedule] = useState<ModelSchedule>(() => person.schedule || { ...DEFAULT_SCHEDULE });
   const [noviaOn, setNoviaOn] = useState(Boolean(person.noviaPorUnDia));
   const [noviaPrice, setNoviaPrice] = useState(person.noviaPrice ? String(person.noviaPrice) : '');
   const [noviaDescription, setNoviaDescription] = useState(person.noviaDescription || '');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const extra = normalizeExtraServices(extraDraft, services, soloConversar);
-  const scheduleCheck = parseSchedule(schedule);
   const tagsReady = mainServicesReady(services, soloConversar);
   const noviaReady = noviaOfferReady(noviaOn, noviaPrice, noviaDescription);
   const save = async () => {
     if (busy) return;
     if (!tagsReady) {
       setNote(`Elige exactamente ${MAX_SERVICE_TAGS} tags principales.`);
-      return;
-    }
-    if (scheduleCheck.ok === false) {
-      setNote(scheduleCheck.error);
       return;
     }
     if (!noviaReady) {
@@ -3498,11 +3579,10 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
     setNote('');
     try {
       const result = await swayApi.saveListing({
-        ...listingPayload(listing),
+        modelType: listing.modelType,
         soloConversar,
         services: soloConversar ? [] : services,
         servicesExtra: soloConversar ? [] : extra,
-        schedule: scheduleCheck.schedule,
         noviaPorUnDia: noviaOn,
         noviaPrice: Number(noviaPrice) || 0,
         noviaDescription: noviaDescription.trim(),
@@ -3529,10 +3609,13 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
         <div className="min-w-0">
           <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/80">TU FICHA EN EXPLORAR</p>
           <p className="mt-1.5 text-sm text-[#f3ebe3]/75">
-            {MODEL_TYPE_LABELS[parseModelType(person.modelType, person.profileType)]} · {rateLabel(person)}
+            {MODEL_TYPE_LABELS[parseModelType(person.modelType, person.profileType)]}
+            {person.rateOnRequest || !person.rateMin ? ' · Tarifa sin configurar' : ` · ${rateLabel(person)}`}
           </p>
           <p className="mt-0.5 truncate text-[0.74rem] text-[#e6c4a8]/80">{personSoloTalk(person) ? 'Solo conversar' : ((person.services || []).join(' · ') || 'Sin servicios')}</p>
-          <p className="mt-0.5 truncate text-[0.7rem] text-[#f3ebe3]/45">Horario: {scheduleLabel(person.schedule)}</p>
+          <p className="mt-0.5 truncate text-[0.7rem] text-[#f3ebe3]/45">
+            {person.schedule && person.schedule.mode !== 'consultar' ? `Horario: ${scheduleLabel(person.schedule)}` : 'Horarios sin configurar'}
+          </p>
           {person.sector && <p className="mt-0.5 truncate text-[0.7rem] text-[#f3ebe3]/45">Sector: {person.sector}</p>}
           <p className="mt-0.5 truncate text-[0.7rem] text-[#f0c9a6]">
             {person.noviaPorUnDia ? `${NOVIA_POR_UN_DIA_LABEL} · ${noviaPriceLabel(person.noviaPrice)}` : `${NOVIA_POR_UN_DIA_LABEL} · sin activar`}
@@ -3568,18 +3651,123 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
             <p className="mb-2 text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">TAGS SECUNDARIOS · SOLO PERFIL</p>
             <ModelExtraServicesPicker main={services} value={extra} onChange={setExtraDraft} locked={soloConversar} />
           </div>
-          <ModelListingFields value={listing} onChange={setListing} />
-          <div>
-            <p className="mb-2 text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">HORARIO DE ATENCIÓN</p>
-            <ScheduleFields value={schedule} onChange={setSchedule} />
-          </div>
+          <ModelListingFields value={listing} onChange={setListing} hideRate />
+          <RateEditor person={person} onSaved={onSaved} />
+          <HoursEditor person={person} onSaved={onSaved} />
           <button
             type="button"
-            disabled={busy || !tagsReady || !scheduleCheck.ok || !noviaReady}
+            disabled={busy || !tagsReady || !noviaReady}
             onClick={() => void save()}
             className="h-11 w-full rounded-[0.7rem] bg-[#C17A4A] text-sm font-medium text-[#16110d] disabled:opacity-50"
           >
             {busy ? 'Guardando…' : !tagsReady ? `Elige ${MAX_SERVICE_TAGS} principales para guardar` : !noviaReady ? 'Completa precio y descripción' : 'Guardar ficha'}
+          </button>
+        </div>
+      )}
+      {note && <p className="mt-2 text-[0.74rem] text-[#e0b08a]">{note}</p>}
+    </div>
+  );
+}
+
+function RateEditor({ person, onSaved, defaultOpen = false }: { person: SwayPerson; onSaved: (profile: SwayPerson) => void; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const [listing, setListing] = useState<ModelListingValue>(() => listingFromPerson(person));
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const unset = Boolean(person.rateOnRequest) || !person.rateMin;
+  const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    setNote('');
+    try {
+      const result = await swayApi.saveListing(listingPayload(listing));
+      onSaved(result.profile);
+      setListing(listingFromPerson(result.profile));
+      setNote('Tarifa guardada.');
+      setOpen(false);
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="sway-card mt-4 rounded-[0.95rem] px-4 py-3.5">
+      <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/80">TARIFA</p>
+      <p className="mt-1.5 text-sm text-[#f3ebe3]/75">{unset ? 'Tarifa sin configurar' : rateLabel(person)}</p>
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        className="sway-outline mt-3 flex h-10 w-full items-center justify-center rounded-2xl text-sm"
+      >
+        {open ? 'Cerrar tarifa' : 'Editar tarifa'}
+      </button>
+      {open && (
+        <div className="mt-4 space-y-3">
+          <ModelListingFields value={listing} onChange={setListing} hideType />
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void save()}
+            className="h-11 w-full rounded-[0.7rem] bg-[#C17A4A] text-sm font-medium text-[#16110d] disabled:opacity-50"
+          >
+            {busy ? 'Guardando…' : listing.rateOnRequest ? 'Guardar como A consultar' : 'Guardar tarifa'}
+          </button>
+        </div>
+      )}
+      {note && <p className="mt-2 text-[0.74rem] text-[#e0b08a]">{note}</p>}
+    </div>
+  );
+}
+
+function HoursEditor({ person, onSaved, defaultOpen = false }: { person: SwayPerson; onSaved: (profile: SwayPerson) => void; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const [schedule, setSchedule] = useState<ModelSchedule>(() => person.schedule || { ...DEFAULT_SCHEDULE });
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const scheduleCheck = parseSchedule(schedule);
+  const unset = !person.schedule || person.schedule.mode === 'consultar';
+  const save = async () => {
+    if (busy) return;
+    if (scheduleCheck.ok === false) {
+      setNote(scheduleCheck.error);
+      return;
+    }
+    setBusy(true);
+    setNote('');
+    try {
+      const result = await swayApi.saveListing({ schedule: scheduleCheck.schedule });
+      onSaved(result.profile);
+      setSchedule(result.profile.schedule || { ...DEFAULT_SCHEDULE });
+      setNote('Horario guardado.');
+      setOpen(false);
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="sway-card mt-4 rounded-[0.95rem] px-4 py-3.5">
+      <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/80">HORARIO</p>
+      <p className="mt-1.5 text-sm text-[#f3ebe3]/75">{unset ? 'Horarios sin configurar' : scheduleLabel(person.schedule)}</p>
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        className="sway-outline mt-3 flex h-10 w-full items-center justify-center rounded-2xl text-sm"
+      >
+        {open ? 'Cerrar horarios' : 'Editar horarios'}
+      </button>
+      {open && (
+        <div className="mt-4 space-y-3">
+          <ScheduleFields value={schedule} onChange={setSchedule} />
+          <button
+            type="button"
+            disabled={busy || scheduleCheck.ok === false}
+            onClick={() => void save()}
+            className="h-11 w-full rounded-[0.7rem] bg-[#C17A4A] text-sm font-medium text-[#16110d] disabled:opacity-50"
+          >
+            {busy ? 'Guardando…' : 'Guardar horarios'}
           </button>
         </div>
       )}
@@ -3780,7 +3968,7 @@ function Checks({
       {person.verifiedApp && (
         <span className="sway-verify sway-verify-official" title="Verificación oficial de Scortsway">
           <BadgeCheck className="sway-verify-check" strokeWidth={1.35} />
-          {creator ? 'Verificado por la app' : 'Verificado'}
+          {creator ? 'Verificada' : 'Verificado'}
         </span>
       )}
       {pending && (
@@ -4996,7 +5184,7 @@ function VerifyExplainModal({
         </div>
 
         <p className="mt-3.5 text-[0.88rem] leading-relaxed text-[#f3ebe3]/78">
-          Una foto donde se lea tu nick junto a tu rostro ayuda a que otros sepan que eres real. Solo la ve el equipo de Scortsway. No aparece en tu perfil ni la ven otros usuarios.
+          Sube una selfie y una foto de tu cédula. Solo las ve el equipo de Scortsway. No aparecen en tu perfil ni las ven otros usuarios.
         </p>
 
         <ul className="mt-4 space-y-2.5 rounded-[0.95rem] border border-[#b0947a]/20 bg-[#16120f]/70 px-3.5 py-3 text-[0.84rem] text-[#f3ebe3]/85">
@@ -5006,7 +5194,7 @@ function VerifyExplainModal({
           </li>
           <li className="flex items-start gap-2.5">
             <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />
-            <span>El distintivo de verificado se muestra en tu perfil y en tus posts.</span>
+            <span>Si te aprueban, el distintivo Verificada se muestra en tu perfil y en Explorar.</span>
           </li>
           <li className="flex items-start gap-2.5">
             <Users className="mt-0.5 h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />
@@ -5032,7 +5220,7 @@ function VerifyExplainModal({
         </div>
 
         <p className="mt-3.5 text-center text-[0.72rem] leading-snug text-[#f3ebe3]/50">
-          La foto de verificación nunca se muestra en tu perfil ni la ven otros usuarios.
+          La selfie y la cédula nunca se muestran en tu perfil ni las ven otros usuarios.
         </p>
       </div>
     </div>
@@ -5049,43 +5237,60 @@ function VerifyRequestSheet({
   onClose: () => void;
   onDone: (profile: SwayPerson) => void;
 }) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [preview, setPreview] = useState('');
+  const selfieRef = useRef<HTMLInputElement>(null);
+  const docRef = useRef<HTMLInputElement>(null);
+  const [selfie, setSelfie] = useState('');
+  const [documentPhoto, setDocumentPhoto] = useState('');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
-  const pick = (file: File | null) => {
+  const pick = (file: File | null, setPreview: (value: string) => void) => {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => setPreview(String(reader.result || ''));
     reader.readAsDataURL(file);
   };
   const submit = async () => {
-    if (!preview || busy) return;
+    if (!selfie || !documentPhoto || busy) return;
     setBusy(true);
     setNote('');
     try {
-      const result = await swayApi.requestVerify(preview);
+      const result = await swayApi.requestVerify({ selfie, document: documentPhoto });
       onDone(result.profile);
       setNote(
-        result.status === 'approved'
-          ? 'Listo. Ya tienes el ✅ Verificado.'
-          : result.status === 'pending'
-            ? 'Pedido enviado. Queda en revisión asistida.'
-            : 'No pasó la revisión. Prueba otra foto más clara.'
+        result.status === 'pending'
+          ? 'Solicitud enviada. Queda en Pendiente hasta que Scortsway la revise.'
+          : result.status === 'approved'
+            ? 'Listo. Tu perfil queda Verificada.'
+            : 'No pasó la revisión. Prueba otra selfie y otra foto de la cédula.'
       );
-      if (result.status === 'approved') setTimeout(onClose, 900);
+      if (result.status === 'pending') setTimeout(onClose, 1100);
     } catch (err) {
       setNote(err instanceof Error ? err.message : 'No se pudo enviar.');
     } finally {
       setBusy(false);
     }
   };
+  const slot = (label: string, preview: string, empty: string, onPick: () => void) => (
+    <div className="mt-4">
+      <p className="text-[0.68rem] tracking-[0.14em] text-[#d8c4a8]/75">{label}</p>
+      <div className="mt-2 flex min-h-[9rem] items-center justify-center overflow-hidden rounded-[1.1rem] border border-[#b0947a]/22 bg-[#16120f]">
+        {preview ? (
+          <img src={preview} alt="" className="max-h-56 w-full object-contain" />
+        ) : (
+          <p className="px-6 text-center text-sm text-[#f3ebe3]/40">{empty}</p>
+        )}
+      </div>
+      <button type="button" onClick={onPick} className="sway-outline mt-2 flex h-11 w-full items-center justify-center rounded-2xl text-sm">
+        {preview ? `Cambiar ${label.toLowerCase()}` : `Subir ${label.toLowerCase()}`}
+      </button>
+    </div>
+  );
   return (
     <div className="sway-panel-sheet fixed inset-0 z-50 mx-auto flex max-w-md flex-col bg-black/94 md:bg-[#100e0c]" role="dialog" aria-modal="true">
       <div className="flex items-center justify-between px-4 pb-2 pt-4">
         <div>
-          <p className="text-[0.68rem] tracking-[0.14em] text-[#C17A4A]/75">VERIFICACIÓN OFICIAL</p>
-          <p className="mt-1 font-sway text-[1.35rem] leading-none text-[#f3ebe3]">Pedir ✅ Verificado</p>
+          <p className="text-[0.68rem] tracking-[0.14em] text-[#C17A4A]/75">VERIFICACIÓN</p>
+          <p className="mt-1 font-sway text-[1.35rem] leading-none text-[#f3ebe3]">Solicitar verificación</p>
         </div>
         <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/28 p-2">
           <X className="h-4 w-4" />
@@ -5093,44 +5298,137 @@ function VerifyRequestSheet({
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         <p className="text-sm leading-relaxed text-[#f3ebe3]/68">
-          Sube una foto donde se vea claramente tu nick <span className="text-[#C17A4A]">{person.alias}</span> escrito
-          (papel o similar) junto a tu rostro. Solo con esa foto Scortsway otorga el ✅ oficial.
+          Sube una selfie clara y una foto de tu cédula. Nick: <span className="text-[#C17A4A]">{person.alias}</span>.
+          Solo Scortsway ve estos documentos. No se publican en tu perfil.
         </p>
-        <div className="mt-4 flex min-h-[12rem] items-center justify-center overflow-hidden rounded-[1.1rem] border border-[#b0947a]/22 bg-[#16120f]">
-          {preview ? (
-            <img src={preview} alt="" className="max-h-72 w-full object-contain" />
-          ) : (
-            <p className="px-6 text-center text-sm text-[#f3ebe3]/40">Vista previa de tu foto de verificación</p>
-          )}
-        </div>
+        {slot('SELFIE', selfie, 'Vista previa de tu selfie', () => selfieRef.current?.click())}
+        {slot('CÉDULA', documentPhoto, 'Vista previa de tu cédula', () => docRef.current?.click())}
         <input
-          ref={inputRef}
+          ref={selfieRef}
           type="file"
           accept="image/jpeg,image/png,image/webp"
           className="hidden"
-          onChange={(event) => pick(event.target.files?.[0] || null)}
+          onChange={(event) => pick(event.target.files?.[0] || null, setSelfie)}
+        />
+        <input
+          ref={docRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="hidden"
+          onChange={(event) => pick(event.target.files?.[0] || null, setDocumentPhoto)}
         />
         <button
           type="button"
-          onClick={() => inputRef.current?.click()}
-          className="sway-outline mt-4 flex h-11 w-full items-center justify-center rounded-2xl text-sm"
-        >
-          {preview ? 'Cambiar foto' : 'Elegir foto'}
-        </button>
-        <button
-          type="button"
-          disabled={!preview || busy}
+          disabled={!selfie || !documentPhoto || busy}
           onClick={() => void submit()}
-          className="sway-clay mt-2.5 flex h-12 w-full items-center justify-center rounded-2xl text-[0.95rem] tracking-[0.04em] disabled:opacity-45"
+          className="sway-clay mt-4 flex h-12 w-full items-center justify-center rounded-2xl text-[0.95rem] tracking-[0.04em] disabled:opacity-45"
         >
           {busy ? 'Enviando…' : 'Enviar a revisión'}
         </button>
         {note && (
-          <p className={`mt-3 text-center text-[0.8rem] ${note.includes('Listo') || note.includes('Pedido') ? 'text-[#a8d4b4]' : 'text-[#e0b08a]'}`}>
+          <p className={`mt-3 text-center text-[0.8rem] ${/enviada|Listo|Pendiente/i.test(note) ? 'text-[#a8d4b4]' : 'text-[#e0b08a]'}`}>
             {note}
           </p>
         )}
       </div>
+    </div>
+  );
+}
+
+function verificationStateLabel(person: Pick<SwayPerson, 'verifiedApp' | 'verificationStatus'>) {
+  if (person.verifiedApp || person.verificationStatus === 'approved') return 'Verificada';
+  if (person.verificationStatus === 'pending') return 'Pendiente';
+  if (person.verificationStatus === 'rejected') return 'Rechazada';
+  return '';
+}
+
+/** Cola mínima para el super usuario. Las solicitudes reales quedan pendientes hasta esta decisión. */
+function VerifyReviewQueue() {
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState<{
+    id: number;
+    alias: string;
+    profilePhoto: string;
+    selfie?: string;
+    documentPhoto?: string;
+    photo: string;
+    at: string;
+  }[]>([]);
+  const [note, setNote] = useState('');
+  const [busyId, setBusyId] = useState(0);
+
+  const load = () => {
+    swayApi.verifyQueue()
+      .then((data) => setItems(data.requests))
+      .catch((err) => setNote(err instanceof Error ? err.message : 'No se pudo cargar la cola.'));
+  };
+
+  useEffect(() => {
+    if (open) load();
+  }, [open]);
+
+  const decide = async (id: number, decision: 'approved' | 'rejected') => {
+    if (busyId) return;
+    setBusyId(id);
+    setNote('');
+    try {
+      await swayApi.reviewVerify(id, decision);
+      setItems((list) => list.filter((item) => item.id !== id));
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'No se pudo guardar la decisión.');
+    } finally {
+      setBusyId(0);
+    }
+  };
+
+  return (
+    <div className="mt-3">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        className={`flex h-11 w-full items-center justify-between rounded-[0.8rem] border px-3.5 text-left ${
+          open ? 'border-[#C17A4A] bg-[#C17A4A]/20' : 'border-[#C17A4A]/35 bg-[#C17A4A]/[0.06]'
+        }`}
+      >
+        <span>
+          <span className="block text-[0.86rem] font-medium text-[#f6dcc4]">Revisión · Verificación</span>
+          <span className="block text-[0.66rem] text-[#f3ebe3]/45">Selfie y cédula pendientes</span>
+        </span>
+        <span aria-hidden>{open ? '▴' : '▾'}</span>
+      </button>
+      {open && (
+        <div className="mt-2 space-y-3">
+          {items.length === 0 && <p className="text-[0.74rem] text-[#f3ebe3]/50">No hay solicitudes pendientes.</p>}
+          {items.map((item) => (
+            <div key={item.id} className="rounded-[0.8rem] border border-[#C17A4A]/28 bg-[#16120f]/90 px-3 py-3">
+              <p className="font-sway text-[1.05rem] text-[#f3ebe3]">{item.alias}</p>
+              <div className="mt-2 grid grid-cols-2 gap-1.5">
+                {(item.selfie || item.photo) && <img src={item.selfie || item.photo} alt="" className="aspect-square w-full rounded-[0.4rem] object-cover" />}
+                {item.documentPhoto && <img src={item.documentPhoto} alt="" className="aspect-square w-full rounded-[0.4rem] object-cover" />}
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={busyId === item.id}
+                  onClick={() => void decide(item.id, 'approved')}
+                  className="h-10 rounded-[0.65rem] bg-[#C17A4A] text-sm font-medium text-[#16110d] disabled:opacity-50"
+                >
+                  Aprobar
+                </button>
+                <button
+                  type="button"
+                  disabled={busyId === item.id}
+                  onClick={() => void decide(item.id, 'rejected')}
+                  className="h-10 rounded-[0.65rem] border border-[#e8a0a0]/40 text-sm text-[#e8a0a0] disabled:opacity-50"
+                >
+                  Rechazar
+                </button>
+              </div>
+            </div>
+          ))}
+          {note && <p className="text-[0.74rem] text-[#e0b08a]">{note}</p>}
+        </div>
+      )}
     </div>
   );
 }
@@ -5214,7 +5512,19 @@ const AVAILABILITY_LABELS: Record<'ahora' | 'consultar', string> = {
 };
 
 /** Ficha pública de la modelo: servicios, tarifa, disponibilidad y contadores. */
-function ModelPublicPanel({ person, onEdit, onEditAttributes }: { person: SwayPerson; onEdit?: () => void; onEditAttributes?: () => void }) {
+function ModelPublicPanel({
+  person,
+  onEdit,
+  onEditAttributes,
+  onEditRate,
+  onEditHours,
+}: {
+  person: SwayPerson;
+  onEdit?: () => void;
+  onEditAttributes?: () => void;
+  onEditRate?: () => void;
+  onEditHours?: () => void;
+}) {
   const availability = person.availability || 'consultar';
   const main = (person.services || []).slice(0, MAX_SERVICE_TAGS);
   const soloTalk = personSoloTalk(person);
@@ -5225,10 +5535,20 @@ function ModelPublicPanel({ person, onEdit, onEditAttributes }: { person: SwayPe
   return (
     <div className="relative z-10 mt-4 space-y-3">
       <div className="grid grid-cols-3 gap-2">
-        <div className="rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-2.5 py-2">
-          <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/58">TARIFA</p>
-          <p className={`mt-1 font-sway text-[1rem] leading-tight ${person.rateOnRequest ? 'text-[#f3ebe3]/70' : 'text-[#f0c9a6]'}`}>{rateLabel(person)}</p>
-        </div>
+        {onEditRate ? (
+          <button type="button" onClick={onEditRate} className="rounded-[0.7rem] border border-[#C17A4A]/40 bg-[#16120f]/90 px-2.5 py-2 text-left">
+            <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/58">TARIFA</p>
+            <p className={`mt-1 font-sway text-[0.92rem] leading-tight ${person.rateOnRequest || !person.rateMin ? 'text-[#f3ebe3]/70' : 'text-[#f0c9a6]'}`}>
+              {person.rateOnRequest || !person.rateMin ? 'Tarifa sin configurar' : rateLabel(person)}
+            </p>
+            <p className="mt-1 text-[0.68rem] text-[#C17A4A]">Editar tarifa</p>
+          </button>
+        ) : (
+          <div className="rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-2.5 py-2">
+            <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/58">TARIFA</p>
+            <p className={`mt-1 font-sway text-[1rem] leading-tight ${person.rateOnRequest ? 'text-[#f3ebe3]/70' : 'text-[#f0c9a6]'}`}>{rateLabel(person)}</p>
+          </div>
+        )}
         <div className="rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-2.5 py-2">
           <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/58">DISPONIBLE</p>
           <p className={`mt-1 inline-flex items-center gap-1.5 font-sway text-[1rem] leading-tight ${availability === 'consultar' ? 'text-[#f3ebe3]/70' : 'text-[#9fe3b8]'}`}>
@@ -5244,10 +5564,20 @@ function ModelPublicPanel({ person, onEdit, onEditAttributes }: { person: SwayPe
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <div className="min-w-0 rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-2.5 py-2">
-          <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/58">HORARIO</p>
-          <p className={`mt-0.5 text-[0.84rem] leading-snug ${person.schedule && person.schedule.mode !== 'consultar' ? 'text-[#f3ebe3]' : 'text-[#f3ebe3]/70'}`}>{scheduleLabel(person.schedule)}</p>
-        </div>
+        {onEditHours ? (
+          <button type="button" onClick={onEditHours} className="min-w-0 rounded-[0.7rem] border border-[#C17A4A]/40 bg-[#16120f]/90 px-2.5 py-2 text-left">
+            <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/58">HORARIO</p>
+            <p className={`mt-0.5 text-[0.84rem] leading-snug ${person.schedule && person.schedule.mode !== 'consultar' ? 'text-[#f3ebe3]' : 'text-[#f3ebe3]/70'}`}>
+              {person.schedule && person.schedule.mode !== 'consultar' ? scheduleLabel(person.schedule) : 'Horarios sin configurar'}
+            </p>
+            <p className="mt-1 text-[0.68rem] text-[#C17A4A]">Editar horarios</p>
+          </button>
+        ) : (
+          <div className="min-w-0 rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-2.5 py-2">
+            <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/58">HORARIO</p>
+            <p className={`mt-0.5 text-[0.84rem] leading-snug ${person.schedule && person.schedule.mode !== 'consultar' ? 'text-[#f3ebe3]' : 'text-[#f3ebe3]/70'}`}>{scheduleLabel(person.schedule)}</p>
+          </div>
+        )}
         <div className="min-w-0 rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-2.5 py-2">
           <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/58">LUGAR DE SERVICIO</p>
           {places.length > 0 ? (
@@ -5818,7 +6148,7 @@ function MyPurchases({ purchases, onOpen }: { purchases: SwayPurchase[] | null; 
           </button>
         ))}
         <button type="button" onClick={() => setByModel((value) => !value)} className={`sway-chip ml-auto ${byModel ? 'sway-chip-on' : ''}`}>
-          Por modelo
+          Por acompañante
         </button>
       </div>
       {creators.length > 1 && (
@@ -5910,7 +6240,7 @@ function membershipPlanLabel(plan?: string) {
 }
 
 function GhostRegisterCard() {
-  const benefits = ['Comentar', 'Seguir y guardar', 'Contactar modelos', 'Ver y desbloquear contenido exclusivo', 'Acceder a más funciones'];
+  const benefits = ['Comentar', 'Seguir y guardar', 'Contactar acompañantes', 'Ver y desbloquear contenido exclusivo', 'Acceder a más funciones'];
   return (
     <div className="sway-offer overflow-hidden rounded-[1.05rem] shadow-[0_16px_36px_rgba(193,122,74,0.16)]">
       <div className="border-b border-[#C17A4A]/22 px-4 py-4">
@@ -6138,7 +6468,7 @@ function ClientProfile({
           <div className="rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-4 py-3.5">
             <p className="text-[0.66rem] tracking-[0.14em] text-[#C17A4A]">TU PERFIL ES PRIVADO</p>
             <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#f3ebe3]/68">
-              Las modelos solo ven tu nick, tu nivel y tu foto (si la subes). No hay bio, galería ni datos públicos.
+              Las acompañantes solo ven tu nick, tu nivel y tu foto (si la subes). No hay bio, galería ni datos públicos.
             </p>
           </div>
           {level === 'fantasma' ? (
@@ -6200,7 +6530,7 @@ function ClientProfile({
             ) : following.length === 0 ? (
               <div className="rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-4 py-4 text-center">
                 <p className="text-[0.82rem] text-[#f3ebe3]/70">Todavía no sigues a nadie.</p>
-                <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/58">Toca «Seguir» en un post o en el perfil de una modelo.</p>
+                <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/58">Toca «Seguir» en un post o en el perfil de una acompañante.</p>
               </div>
             ) : (
               <div className="overflow-hidden rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90">
@@ -6255,7 +6585,7 @@ function ClientProfile({
         </div>
       ) : (
         <div className="mt-6 space-y-2">
-          {viewer?.profileKind === 'modelo' && chatOpen && (
+          {viewer?.profileKind === 'acompanante' && chatOpen && (
             <button type="button" onClick={onChat} className="flex h-12 w-full items-center justify-center gap-2 rounded-[0.8rem] bg-[#C17A4A] text-[0.95rem] font-medium text-[#16110d]">
               <MessageCircle className="h-4 w-4" strokeWidth={1.8} />
               Enviar mensaje
@@ -6352,7 +6682,7 @@ function ProfileView({
   const [fanToggleBusy, setFanToggleBusy] = useState(false);
   const [fanToggleNote, setFanToggleNote] = useState('');
   const [gearMenuOpen, setGearMenuOpen] = useState(false);
-  const [creatorSheet, setCreatorSheet] = useState<'' | 'stats' | 'listing' | 'novia' | 'rasca' | 'lugar' | 'attrs' | 'whatsapp' | 'video'>('');
+  const [creatorSheet, setCreatorSheet] = useState<'' | 'stats' | 'listing' | 'rate' | 'hours' | 'novia' | 'rasca' | 'lugar' | 'attrs' | 'whatsapp' | 'video'>('');
   const [historyOpen, setHistoryOpen] = useState(false);
   const [payoutOpen, setPayoutOpen] = useState(false);
   const [tipOpen, setTipOpen] = useState(false);
@@ -6461,7 +6791,7 @@ function ProfileView({
   const connectionsPeople = mine ? (person.connectionsPeople || []) : [];
   const pendingInvitesPeople = mine ? (person.pendingInvitesPeople || []) : [];
   const status = person.connectionStatus || (person.connected ? 'connected' : 'none');
-  const isModel = person.profileKind === 'modelo';
+  const isModel = person.profileKind === 'acompanante';
   const saveSelf = (next: SwayPerson) => {
     setData({ ...data, profile: next });
     onSelf?.(next);
@@ -6780,6 +7110,8 @@ function ProfileView({
           person={person}
           onEdit={mine ? () => setCreatorSheet('listing') : undefined}
           onEditAttributes={mine ? () => setCreatorSheet('attrs') : undefined}
+          onEditRate={mine ? () => setCreatorSheet('rate') : undefined}
+          onEditHours={mine ? () => setCreatorSheet('hours') : undefined}
         />
       )}
 
@@ -7164,24 +7496,31 @@ function ProfileView({
         </p>
       )}
 
-      {mine && !person.verifiedApp && (
+      {mine && isModel && (
         <div className="sway-card relative mt-4 rounded-[1.05rem] px-4 py-3.5">
-          <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/70">VERIFICACIÓN OFICIAL</p>
+          <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/70">VERIFICACIÓN</p>
           <p className="mt-1.5 text-sm leading-relaxed text-[#f3ebe3]/68">
-            {person.verificationStatus === 'pending'
-              ? 'Tu foto está en revisión. El ✅ aparece cuando Scortsway la aprueba.'
-              : person.verificationStatus === 'rejected'
-                ? 'El último pedido no pasó. Puedes enviar otra foto con tu nick escrito junto al rostro.'
-                : 'Pide el ✅ oficial con una foto donde se lea tu nick junto a tu rostro.'}
+            {person.verifiedApp || person.verificationStatus === 'approved'
+              ? 'Estado: Verificada. El distintivo se muestra en tu perfil y en Explorar.'
+              : person.verificationStatus === 'pending'
+                ? 'Estado: Pendiente. Tu selfie y tu cédula están en revisión. Solo Scortsway las ve.'
+                : person.verificationStatus === 'rejected'
+                  ? 'Estado: Rechazada. Puedes enviar otra selfie y otra foto de la cédula.'
+                  : 'Solicita la verificación con una selfie y una foto de tu cédula. Los documentos no se publican.'}
           </p>
-          {person.verificationStatus !== 'pending' && (
+          {verificationStateLabel(person) && (
+            <p className="mt-2 inline-flex rounded-full border border-[#C17A4A]/40 px-2.5 py-0.5 text-[0.72rem] text-[#f0c9a6]">
+              {verificationStateLabel(person)}
+            </p>
+          )}
+          {!person.verifiedApp && person.verificationStatus !== 'pending' && (
             <button
               type="button"
               onClick={() => setVerifyInfoOpen(true)}
               className="sway-outline mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-2xl text-sm tracking-[0.04em]"
             >
               <BadgeCheck className="h-3.5 w-3.5" strokeWidth={1.4} />
-              {person.verificationStatus === 'rejected' ? 'Enviar otra foto' : 'Pedir verificación'}
+              {person.verificationStatus === 'rejected' ? 'Solicitar verificación de nuevo' : 'Solicitar verificación'}
             </button>
           )}
         </div>
@@ -7848,6 +8187,10 @@ function ProfileView({
               ? 'Estadísticas'
               : creatorSheet === 'listing'
                 ? 'Tags, tarifa y estado'
+                : creatorSheet === 'rate'
+                  ? 'Editar tarifa'
+                : creatorSheet === 'hours'
+                  ? 'Editar horarios'
                 : creatorSheet === 'novia'
                   ? 'Novia por un día'
                 : creatorSheet === 'rasca'
@@ -7870,6 +8213,8 @@ function ProfileView({
               <SectorControl person={person} onSaved={saveSelf} />
             </>
           )}
+          {creatorSheet === 'rate' && <RateEditor person={person} onSaved={saveSelf} defaultOpen />}
+          {creatorSheet === 'hours' && <HoursEditor person={person} onSaved={saveSelf} defaultOpen />}
           {creatorSheet === 'novia' && <NoviaOfferEditor person={person} onSaved={saveSelf} />}
           {creatorSheet === 'rasca' && <RascaCreatorEditor person={person} onSaved={saveSelf} />}
           {creatorSheet === 'lugar' && <ServicePlacesEditor person={person} onSaved={saveSelf} />}
@@ -9100,7 +9445,7 @@ function Editor({ person, viewer, onSaved }: { person: SwayPerson; viewer: SwayP
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={verifiedApp} onChange={(event) => setVerifiedApp(event.target.checked)} />Verificación azul, la de la app</label>
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={verifiedUsers} onChange={(event) => setVerifiedUsers(event.target.checked)} />Verificación naranja, la de la sala</label>
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} />Perfil activo</label>
-      {person.profileKind === 'modelo' && (
+      {person.profileKind === 'acompanante' && (
         <label className="flex gap-2 text-sm"><input type="checkbox" checked={featured} onChange={(event) => setFeatured(event.target.checked)} />Destacada (visibilidad pagada)</label>
       )}
       <button type="button" className="sway-clay h-11 w-full rounded-2xl" onClick={save}>Guardar</button>
@@ -9194,7 +9539,7 @@ function WantTypesGate({ onSaved }: { onSaved: (profile: SwayPerson) => void }) 
     <div className="absolute inset-0 z-[60] flex items-end justify-center bg-[#0c0c0c]/70 px-4 pb-8 backdrop-blur-[3px] md:items-center md:pb-0 phl:items-center phl:py-2" role="dialog" aria-modal="true" aria-labelledby="want-types-title">
       <div className="w-full rounded-[1rem] border border-[#b0947a]/22 bg-[#16120f] px-5 py-6 shadow-[0_24px_60px_rgba(0,0,0,0.5)] md:max-w-lg md:rounded-[1.35rem] md:px-8 md:py-8 phl:max-h-[calc(100dvh-1rem)] phl:max-w-xl phl:overflow-y-auto phl:px-6 phl:py-4">
         <p className="text-[0.64rem] tracking-[0.18em] text-[#C17A4A]">PREFERENCIAS</p>
-        <h2 id="want-types-title" className="mt-1.5 font-sway text-[1.75rem] leading-tight text-[#f3ebe3] phl:mt-1 phl:text-[1.5rem]">Qué quiero ver</h2>
+        <h2 id="want-types-title" className="mt-1.5 font-sway text-[1.75rem] leading-tight text-[#f3ebe3] phl:mt-1 phl:text-[1.5rem]">¿Qué quiero ver?</h2>
         <p className="mt-2 text-[0.8rem] leading-relaxed text-[#f3ebe3]/58 phl:mt-1">
           Elige qué perfiles quieres en tu Inicio. Puedes marcar varios y cambiarlo cuando quieras en Ajustes.
         </p>
@@ -9331,7 +9676,7 @@ function Feed({
                 type="button"
                 onClick={onMorePlanHoy}
                 className="sway-card flex w-[5rem] shrink-0 snap-start flex-col items-center justify-center rounded-[1.15rem] border border-[#C17A4A]/35 px-2 py-3.5 text-center phl:w-auto phl:flex-row phl:gap-2 phl:rounded-full phl:py-1.5 phl:pl-1.5 phl:pr-3.5"
-                aria-label="Ver más modelos en Explorar"
+                aria-label="Ver más acompañantes en Explorar"
               >
                 <span className="flex h-14 w-14 items-center justify-center phl:h-9 phl:w-9 rounded-full border border-[#C17A4A]/40 bg-[#1c1816]/55 text-[#C17A4A]">
                   <ChevronRight className="h-5 w-5" strokeWidth={1.7} />
@@ -9438,12 +9783,12 @@ function Feed({
                   tab === 'importante'
                     ? 'Aquí ves solo los avisos de la cuenta oficial de Scortsway.'
                     : tab === 'siguiendo'
-                    ? 'Sigue a modelos desde su post o su perfil y sus publicaciones llegan aquí.'
+                    ? 'Sigue a acompañantes desde su post o su perfil y sus publicaciones llegan aquí.'
                     : (viewer?.wantTypes?.length || MODEL_TYPES.length) < MODEL_TYPES.length
                       ? `Estás viendo: ${wantTypesSummary(viewer?.wantTypes)}. Puedes ampliarlo en Ajustes › Qué quiero ver.`
                       : onCompose
                       ? 'Sé la primera en publicar algo.'
-                      : 'Cuando las modelos publiquen, lo verás aquí.'
+                      : 'Cuando las acompañantes publiquen, lo verás aquí.'
                 }
                 cta={onCompose ? 'Publicar' : undefined}
                 onCta={onCompose}
@@ -12213,9 +12558,11 @@ function SettingsScreen({
       <div className="mt-3 flex-1 space-y-2 overflow-y-auto px-5 pb-8">
         {panel === 'home' && (
           <>
-            <Section title="QUÉ QUIERO VER">
-              <Row label="Qué quiero ver" value={wantTypesSummary(person.wantTypes)} onClick={() => openPanel('want')} />
-            </Section>
+            {person.profileKind === 'cliente' && (
+              <Section title="QUÉ QUIERO VER">
+                <Row label="Qué quiero ver" value={wantTypesSummary(person.wantTypes)} onClick={() => openPanel('want')} />
+              </Section>
+            )}
             <Section title="CUENTA">
               <Row label="Cambiar nick" value={person.alias} onClick={() => openPanel('nick')} />
               <Row label="Cambiar correo" value={email || '—'} onClick={() => openPanel('email')} />

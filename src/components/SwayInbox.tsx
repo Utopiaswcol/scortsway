@@ -519,7 +519,7 @@ export function Inbox({
   onProfile?: (id: number) => void;
   noticeUnread?: number;
   activeId?: number | null;
-  viewerKind?: 'modelo' | 'cliente';
+  viewerKind?: 'acompanante' | 'cliente';
 }) {
   const [threads, setThreads] = useState<SwayInboxThread[]>([]);
   const [ghost, setGhost] = useState(false);
@@ -561,7 +561,7 @@ export function Inbox({
     setThreads((prev) => prev.map((item) => (item.id === id ? { ...item, ...next } : item)));
   const drop = (id: number) => setThreads((prev) => prev.filter((item) => item.id !== id));
 
-  const isCreator = viewerKind === 'modelo';
+  const isCreator = viewerKind === 'acompanante';
   const infoCount = threads.filter((item) => item.infoRequest).length;
   const unreadThreads = threads.filter((item) => (item.unreadCount ?? (item.unread ? 1 : 0)) > 0 && !item.muted).length;
   const visible = useMemo(() => {
