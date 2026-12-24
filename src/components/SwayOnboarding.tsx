@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronLeft } from 'lucide-react';
+import { AlertTriangle, Check, ChevronLeft, Crown, Gift, Sparkles } from 'lucide-react';
 import { swayApi, type SwaySession } from '../sway/client';
 import { cityName } from '../sway/cityName';
 import { formatPlace, searchColombiaPlaces } from '../sway/colombiaPlaces';
@@ -24,6 +24,14 @@ const CREATOR_TYPES = [
   { id: 'trans', label: 'Trans' },
 ] as const;
 
+const COUPLE_COMPOSITIONS = [
+  { id: 'hombre_mujer', label: 'Hombre y Mujer' },
+  { id: 'dos_mujeres', label: 'Dos mujeres' },
+  { id: 'dos_hombres', label: 'Dos hombres' },
+] as const;
+
+type CoupleCompositionId = (typeof COUPLE_COMPOSITIONS)[number]['id'];
+
 const CREATOR_AGES = ['18-21', '22-25', '26-30', '31-35', '36+'] as const;
 
 const CREATOR_SERVICES = [
@@ -36,6 +44,8 @@ const CREATOR_SERVICES = [
   'Viajes',
   'Solo conversar',
 ] as const;
+
+const PAREJA_EXTRA_SERVICES = ['Parejas', 'Tríos'] as const;
 
 const PLACE_OPTIONS = [
   { id: 'domicilio', label: 'A domicilio' },
@@ -94,6 +104,19 @@ function placesFromChoice(choice: string): string[] {
   if (choice === 'hotel_propio') return ['hotel', 'propio'];
   if (choice === 'ambos') return ['domicilio', 'hotel', 'propio'];
   return [];
+}
+
+function StepErrorBanner({ message }: { message: string }) {
+  if (!message) return null;
+  return (
+    <div
+      role="alert"
+      className="mt-4 flex items-start gap-2 rounded-[0.65rem] border border-[#e08b78]/50 bg-[#2b1714]/90 px-3.5 py-2.5 text-left text-[0.8rem] leading-snug text-[#f5c4b8]"
+    >
+      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#e89a88]" strokeWidth={2} aria-hidden />
+      <span>{message}</span>
+    </div>
+  );
 }
 
 function Shell({
@@ -161,6 +184,8 @@ function AccountFields({
   setPassword,
   passwordConfirm,
   setPasswordConfirm,
+  onEmailTakenChange,
+  showValidation,
 }: {
   nick: string;
   setNick: (value: string) => void;
@@ -172,6 +197,8 @@ function AccountFields({
   setPassword: (value: string) => void;
   passwordConfirm: string;
   setPasswordConfirm: (value: string) => void;
+  onEmailTakenChange?: (taken: boolean) => void;
+  showValidation?: boolean;
 }) {
   const [nickHint, setNickHint] = useState('');
   const [nickOk, setNickOk] = useState(false);
@@ -179,7 +206,9 @@ function AccountFields({
   const [showPassword, setShowPassword] = useState(false);
   const emailTrim = email.trim().toLowerCase();
   const emailValid = looksLikeEmail(emailTrim);
-  const nickReady = confirmedNick !== '' && fold(confirmedNick) === fold(nick.trim());
+  const nickTrim = nick.trim();
+  const nickLocal = validateNick(nickTrim);
+  const nickReady = confirmedNick !== '' && fold(confirmedNick) === fold(nickTrim);
   const passwordCheck = validatePassword(password);
   const passwordsMatch = password === passwordConfirm && passwordConfirm.length > 0;
   const strength = passwordStrength(password);
@@ -218,56 +247,251 @@ function AccountFields({
   useEffect(() => {
     if (!emailValid) {
       setEmailTaken(false);
+      onEmailTakenChange?.(false);
       return;
     }
     let live = true;
     const timer = window.setTimeout(() => {
       swayApi.checkEmail(emailTrim).then((data) => {
         if (!live) return;
-        setEmailTaken(!data.available && data.reason === 'taken');
+        const taken = !data.available && data.reason === 'taken';
+        setEmailTaken(taken);
+        onEmailTakenChange?.(taken);
       }).catch(() => {
-        if (live) setEmailTaken(false);
+        if (live) {
+          setEmailTaken(false);
+          onEmailTakenChange?.(false);
+        }
       });
     }, 320);
     return () => {
       live = false;
       window.clearTimeout(timer);
     };
-  }, [emailTrim, emailValid]);
+  }, [emailTrim, emailValid, onEmailTakenChange]);
+
+  const nickFieldError = showValidation
+    ? !nickTrim
+      ? 'Escribe tu nick (3 a 18 caracteres, sin espacios).'
+      : !nickLocal.ok
+        ? nickLocal.message
+        : !nickReady
+          ? 'Toca «Confirmar Nick» para validarlo.'
+          : ''
+    : '';
+
+  const emailFieldError = emailTaken
+    ? 'Este correo ya está en uso.'
+    : emailTrim && !emailValid
+      ? 'El formato del correo no es válido (ej. tu@correo.com).'
+      : showValidation && !emailTrim
+        ? 'Escribe tu correo de recuperación.'
+        : '';
+
+  const passwordFieldError =
+    password && !passwordCheck.ok
+      ? passwordCheck.message
+      : showValidation && !password
+        ? 'Escribe una contraseña (mínimo 8 caracteres, una mayúscula y un número).'
+        : '';
+
+  const confirmFieldError =
+    passwordConfirm && !passwordsMatch
+      ? 'Las contraseñas no coinciden.'
+      : showValidation && password && !passwordConfirm
+        ? 'Repite la contraseña para confirmarla.'
+        : '';
 
   return (
     <div className="space-y-4">
       <div>
         <p className="mb-1.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">NICK</p>
-        <input value={nick} onChange={(event) => { setNick(event.target.value.replace(/\s/g, '')); setConfirmedNick(''); }} maxLength={18} autoComplete="nickname" spellCheck={false} className={inputClass} placeholder="Tu nick" />
+        <input
+          value={nick}
+          onChange={(event) => {
+            setNick(event.target.value.replace(/\s/g, ''));
+            setConfirmedNick('');
+          }}
+          maxLength={18}
+          autoComplete="nickname"
+          spellCheck={false}
+          aria-invalid={Boolean(nickFieldError)}
+          className={`${inputClass} ${nickFieldError ? 'border-[#e08b78]/70' : ''}`}
+          placeholder="Tu nick"
+        />
         <p className="mt-1 text-center text-[0.7rem] text-[#d8c4a8]/55">Así te verán en búsquedas y mensajes. 3–18 caracteres, sin espacios.</p>
-        <p className={`mt-1 min-h-[1.1rem] text-center text-sm ${nickOk ? 'text-[#9fbf9a]' : 'text-[#d8c4a8]/55'}`}>{nickHint || '·'}</p>
+        <p className={`mt-1 min-h-[1.1rem] text-center text-sm ${nickFieldError ? 'text-[#f2a898]' : nickOk ? 'text-[#9fbf9a]' : 'text-[#d8c4a8]/55'}`}>
+          {nickFieldError || nickHint || '·'}
+        </p>
         <button type="button" disabled={!nickOk || nickReady} onClick={() => setConfirmedNick(nick.trim())} className="sway-select mx-auto mt-1 flex h-10 w-full max-w-[14rem] items-center justify-center font-sway text-[0.95rem] disabled:opacity-35">
           {nickReady ? 'Nick confirmado' : 'Confirmar Nick'}
         </button>
       </div>
       <div>
         <p className="mb-1.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">CORREO DE RECUPERACIÓN</p>
-        <input value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" className={inputClass} placeholder="tu@correo.com" />
+        <input
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          autoComplete="email"
+          aria-invalid={Boolean(emailFieldError)}
+          className={`${inputClass} ${emailFieldError ? 'border-[#e08b78]/70' : ''}`}
+          placeholder="tu@correo.com"
+        />
         <p className="mt-1 text-center text-[0.7rem] leading-snug text-[#d8c4a8]/55">Lo usamos para recuperar tu cuenta si olvidas la clave. No se muestra en tu perfil.</p>
-        {emailTrim && !emailValid && <p className="mt-1 text-center text-sm text-[#d4a090]">Revisa que el correo se vea completo</p>}
-        {emailTaken && <p className="mt-1 text-center text-sm text-[#d4a090]">Este correo ya está en uso</p>}
+        {emailFieldError && <p className="mt-1 text-center text-sm text-[#f2a898]">{emailFieldError}</p>}
       </div>
       <div>
         <p className="mb-1.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">CONTRASEÑA</p>
-        <input type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" className={inputClass} placeholder="Mínimo 8 caracteres" />
-        <input type={showPassword ? 'text' : 'password'} value={passwordConfirm} onChange={(event) => setPasswordConfirm(event.target.value)} autoComplete="new-password" className={`${inputClass} mt-2`} placeholder="Repite la contraseña" />
+        <input
+          type={showPassword ? 'text' : 'password'}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          autoComplete="new-password"
+          aria-invalid={Boolean(passwordFieldError)}
+          className={`${inputClass} ${passwordFieldError ? 'border-[#e08b78]/70' : ''}`}
+          placeholder="Mínimo 8 caracteres"
+        />
+        <input
+          type={showPassword ? 'text' : 'password'}
+          value={passwordConfirm}
+          onChange={(event) => setPasswordConfirm(event.target.value)}
+          autoComplete="new-password"
+          aria-invalid={Boolean(confirmFieldError)}
+          className={`${inputClass} mt-2 ${confirmFieldError ? 'border-[#e08b78]/70' : ''}`}
+          placeholder="Repite la contraseña"
+        />
         <button type="button" onClick={() => setShowPassword((value) => !value)} className="mt-2 w-full text-center text-[0.72rem] text-[#C17A4A]">{showPassword ? 'Ocultar clave' : 'Mostrar clave'}</button>
         <p className="mt-1 text-center text-[0.7rem] text-[#d8c4a8]/55">Al menos 8 caracteres, una mayúscula y un número. Fortaleza: {strength || '—'}.</p>
-        {!passwordCheck.ok && password && <p className="mt-1 text-center text-sm text-[#d4a090]">{passwordCheck.message}</p>}
-        {passwordConfirm && !passwordsMatch && <p className="mt-1 text-center text-sm text-[#d4a090]">Las claves deben coincidir</p>}
+        {passwordFieldError && <p className="mt-1 text-center text-sm text-[#f2a898]">{passwordFieldError}</p>}
+        {confirmFieldError && <p className="mt-1 text-center text-sm text-[#f2a898]">{confirmFieldError}</p>}
       </div>
     </div>
   );
 }
 
-function accountReady(nick: string, confirmedNick: string, email: string, password: string, passwordConfirm: string) {
-  return confirmedNick !== '' && fold(confirmedNick) === fold(nick.trim()) && looksLikeEmail(email) && validatePassword(password).ok && password === passwordConfirm;
+function validateAccountStep(
+  nick: string,
+  confirmedNick: string,
+  email: string,
+  emailTaken: boolean,
+  password: string,
+  passwordConfirm: string,
+): string {
+  const nickTrim = nick.trim();
+  if (!nickTrim) return 'Falta tu nick. Escribe un nick de 3 a 18 caracteres sin espacios.';
+  const nickLocal = validateNick(nickTrim);
+  if (!nickLocal.ok) return `Nick inválido: ${nickLocal.message}`;
+  if (!confirmedNick || fold(confirmedNick) !== fold(nickTrim)) {
+    return 'Confirma tu nick tocando el botón «Confirmar Nick» antes de continuar.';
+  }
+  const emailTrim = email.trim().toLowerCase();
+  if (!emailTrim) return 'Falta tu correo de recuperación.';
+  if (!looksLikeEmail(emailTrim)) return 'El formato del correo no es válido. Usa un correo completo como tu@correo.com.';
+  if (emailTaken) return 'Este correo ya está en uso. Usa otro correo de recuperación.';
+  if (!password) return 'Falta tu contraseña. Escribe al menos 8 caracteres con una mayúscula y un número.';
+  const passCheck = validatePassword(password);
+  if (!passCheck.ok) return `Contraseña inválida: ${passCheck.message}`;
+  if (!passwordConfirm) return 'Repite tu contraseña en el segundo campo para confirmarla.';
+  if (password !== passwordConfirm) return 'Las contraseñas no coinciden. Revisa ambos campos.';
+  return '';
+}
+
+export function GhostWelcomeScreen({
+  onBack,
+  onCreate,
+  onContinue,
+}: {
+  onBack: () => void;
+  onCreate: () => void;
+  onContinue: () => void;
+}) {
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setReady(true), 5500);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  return (
+    <div
+      className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-y-auto px-6 pb-10 pt-8 text-[#f3ebe3]"
+      style={{ background: quizBackdrop }}
+    >
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-1 rounded-[0.55rem] border border-[#b0947a]/28 bg-[#161311]/70 px-3 py-1.5 text-xs text-[#f3ebe3]/78"
+        >
+          <ChevronLeft className="h-3.5 w-3.5" />
+          Volver
+        </button>
+        <p className="text-[0.68rem] uppercase tracking-[0.16em] text-[#C17A4A]/75">EXPLORAR SIN CUENTA</p>
+      </div>
+
+      <div className="mt-8 flex flex-1 flex-col justify-center">
+        <div className="mx-auto mb-5 h-px w-12 bg-[#C17A4A]/70" aria-hidden />
+        <h1 className="text-center font-sway text-[clamp(1.75rem,7vw,2.2rem)] font-medium leading-[1.15] text-[#f3ebe3]">
+          Bienvenido a Scortsway
+        </h1>
+
+        <div className="mt-6 space-y-4 rounded-[0.9rem] border border-[#b0947a]/22 bg-[#16120f]/75 px-5 py-5 text-[0.92rem] leading-relaxed text-[#f3ebe3]/85">
+          <p>
+            Acá encontrarás acompañantes de tu ciudad. Busca tus favoritas y conócelas.
+          </p>
+          <p className="text-[#f3ebe3]/78">
+            Si quieres más, regístrate gratis y podrás comentar sus publicaciones, seguirlas, ver contenido exclusivo, enviar propinas y unirte a su Club de Fans.
+          </p>
+          <p className="text-[#e8d5c2]/82">
+            También descubrirás servicios únicos como Novia por un día, Ráscame la espalda o Solo conversar.
+          </p>
+        </div>
+
+        <div className="mt-7 min-h-[7.25rem]">
+          {!ready && (
+            <div className="flex flex-col items-center justify-center py-6 text-center transition-opacity duration-500">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#C17A4A]/80" aria-hidden />
+              <p className="mt-2.5 text-[0.74rem] tracking-[0.06em] text-[#d8c4a8]/55">
+                Tómate un momento para leer…
+              </p>
+            </div>
+          )}
+
+          <div
+            aria-hidden={!ready}
+            className={`space-y-2.5 transition-all duration-700 ease-out ${
+              ready ? 'translate-y-0 opacity-100' : 'pointer-events-none h-0 translate-y-2 overflow-hidden opacity-0'
+            }`}
+          >
+            <button
+              type="button"
+              disabled={!ready}
+              tabIndex={ready ? 0 : -1}
+              onClick={() => {
+                softVibrate();
+                onCreate();
+              }}
+              className="sway-btn sway-btn-primary h-12 w-full text-[0.98rem]"
+            >
+              Crear cuenta
+            </button>
+            <button
+              type="button"
+              disabled={!ready}
+              tabIndex={ready ? 0 : -1}
+              onClick={() => {
+                softVibrate();
+                onContinue();
+              }}
+              className="sway-btn flex h-12 w-full border border-[#C17A4A] bg-[#C17A4A]/16 font-sway text-[0.98rem] font-medium text-[#f0c9a6]"
+            >
+              Continuar sin cuenta
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function GhostSeekScreen({
@@ -281,7 +505,11 @@ export function GhostSeekScreen({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const submit = async () => {
-    if (!picked || busy) return;
+    if (busy) return;
+    if (!picked) {
+      setError('Selecciona qué estás buscando para abrir Explorar.');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -295,17 +523,17 @@ export function GhostSeekScreen({
   return (
     <Shell kicker="SIN CUENTA" title="¿Qué estás buscando?" hint="Así Explorar abre ya con tu filtro. Puedes cambiarlo después." onBack={onBack}
       footer={(
-        <button type="button" disabled={!picked || busy} onClick={() => void submit()} className="sway-btn sway-btn-primary mt-6 h-12 w-full text-[0.95rem] disabled:opacity-40">
+        <button type="button" disabled={busy} onClick={() => void submit()} className="sway-btn sway-btn-primary mt-6 h-12 w-full text-[0.95rem] disabled:opacity-40">
           {busy ? 'Abriendo…' : 'Ver Explorar'}
         </button>
       )}
     >
       <div className="grid grid-cols-2 gap-2">
         {SEEK_OPTIONS.map((item) => (
-          <Chip key={item.id} on={picked === item.id} label={item.label} onClick={() => setPicked(item.id)} />
+          <Chip key={item.id} on={picked === item.id} label={item.label} onClick={() => { setPicked(item.id); setError(''); }} />
         ))}
       </div>
-      {error && <p className="mt-3 text-center text-sm text-[#d4a090]">{error}</p>}
+      <StepErrorBanner message={error} />
     </Shell>
   );
 }
@@ -321,6 +549,7 @@ export function RegisteredOnboarding({
   const [nick, setNick] = useState('');
   const [confirmedNick, setConfirmedNick] = useState('');
   const [email, setEmail] = useState('');
+  const [emailTaken, setEmailTaken] = useState(false);
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
   const [seek, setSeek] = useState<(typeof SEEK_OPTIONS)[number]['id'] | ''>('');
@@ -328,10 +557,18 @@ export function RegisteredOnboarding({
   const [company, setCompany] = useState<(typeof COMPANY_OPTIONS)[number]['id'] | ''>('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const readyAccount = accountReady(nick, confirmedNick, email, password, passwordConfirm);
+  const [step0Tried, setStep0Tried] = useState(false);
 
   const submit = async () => {
-    if (!seek || !age || !company || busy) return;
+    if (busy) return;
+    if (!company) {
+      setError('Selecciona qué tipo de compañía te interesa para crear tu cuenta.');
+      return;
+    }
+    if (!seek || !age) {
+      setError('Falta completar tus preferencias antes de entrar.');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -355,50 +592,151 @@ export function RegisteredOnboarding({
   };
 
   if (step === 0) {
+    const next0 = () => {
+      setStep0Tried(true);
+      const err = validateAccountStep(nick, confirmedNick, email, emailTaken, password, passwordConfirm);
+      if (err) {
+        setError(err);
+        return;
+      }
+      setError('');
+      setStep(1);
+    };
     return (
       <Shell kicker="CUENTA" title="Crea tu acceso" hint="El nick y el correo de recuperación te permiten volver a entrar y cuidar tu cuenta." onExit={onExit}
-        footer={<button type="button" disabled={!readyAccount} onClick={() => setStep(1)} className="sway-btn sway-btn-primary mt-6 h-12 w-full disabled:opacity-40">Continuar</button>}
+        footer={<button type="button" onClick={next0} className="sway-btn sway-btn-primary mt-6 h-12 w-full">Continuar</button>}
       >
-        <AccountFields nick={nick} setNick={setNick} confirmedNick={confirmedNick} setConfirmedNick={setConfirmedNick} email={email} setEmail={setEmail} password={password} setPassword={setPassword} passwordConfirm={passwordConfirm} setPasswordConfirm={setPasswordConfirm} />
+        <AccountFields
+          nick={nick}
+          setNick={(v) => { setNick(v); setError(''); }}
+          confirmedNick={confirmedNick}
+          setConfirmedNick={(v) => { setConfirmedNick(v); setError(''); }}
+          email={email}
+          setEmail={(v) => { setEmail(v); setError(''); }}
+          password={password}
+          setPassword={(v) => { setPassword(v); setError(''); }}
+          passwordConfirm={passwordConfirm}
+          setPasswordConfirm={(v) => { setPasswordConfirm(v); setError(''); }}
+          onEmailTakenChange={setEmailTaken}
+          showValidation={step0Tried}
+        />
+        <StepErrorBanner message={error} />
       </Shell>
     );
   }
   if (step === 1) {
+    const next1 = () => {
+      if (!seek) {
+        setError('Selecciona qué perfiles quieres ver para continuar.');
+        return;
+      }
+      setError('');
+      setStep(2);
+    };
     return (
-      <Shell kicker="PREFERENCIAS" title="¿Qué quiero ver?" hint="Elige qué perfiles quieres en tu Inicio. Puedes marcar varios y cambiarlo cuando quieras en Ajustes." onBack={() => setStep(0)} onExit={onExit}
-        footer={<button type="button" disabled={!seek} onClick={() => setStep(2)} className="sway-btn sway-btn-primary mt-6 h-12 w-full disabled:opacity-40">Continuar</button>}
+      <Shell kicker="PREFERENCIAS" title="¿Qué quiero ver?" hint="Elige qué perfiles quieres en tu Inicio. Puedes marcar varios y cambiarlo cuando quieras en Ajustes." onBack={() => { setError(''); setStep(0); }} onExit={onExit}
+        footer={<button type="button" onClick={next1} className="sway-btn sway-btn-primary mt-6 h-12 w-full">Continuar</button>}
       >
         <div className="grid grid-cols-2 gap-2">
-          {SEEK_OPTIONS.map((item) => <Chip key={item.id} on={seek === item.id} label={item.label} onClick={() => setSeek(item.id)} />)}
+          {SEEK_OPTIONS.map((item) => <Chip key={item.id} on={seek === item.id} label={item.label} onClick={() => { setSeek(item.id); setError(''); }} />)}
         </div>
+        <StepErrorBanner message={error} />
       </Shell>
     );
   }
   if (step === 2) {
+    const next2 = () => {
+      if (!age) {
+        setError('Selecciona un rango de edad preferido para continuar.');
+        return;
+      }
+      setError('');
+      setStep(3);
+    };
     return (
-      <Shell kicker="PREFERENCIAS" title="¿Qué rango de edad prefieres?" hint="Así priorizamos resultados cercanos a lo que buscas. Puedes cambiarlo después." onBack={() => setStep(1)} onExit={onExit}
-        footer={<button type="button" disabled={!age} onClick={() => setStep(3)} className="sway-btn sway-btn-primary mt-6 h-12 w-full disabled:opacity-40">Continuar</button>}
+      <Shell kicker="PREFERENCIAS" title="¿Qué rango de edad prefieres?" hint="Así priorizamos resultados cercanos a lo que buscas. Puedes cambiarlo después." onBack={() => { setError(''); setStep(1); }} onExit={onExit}
+        footer={<button type="button" onClick={next2} className="sway-btn sway-btn-primary mt-6 h-12 w-full">Continuar</button>}
       >
         <div className="grid grid-cols-2 gap-2">
-          {USER_AGES.map((item) => <Chip key={item.id} on={age === item.id} label={item.label} onClick={() => setAge(item.id)} />)}
+          {USER_AGES.map((item) => <Chip key={item.id} on={age === item.id} label={item.label} onClick={() => { setAge(item.id); setError(''); }} />)}
         </div>
+        <StepErrorBanner message={error} />
       </Shell>
     );
   }
   return (
-    <Shell kicker="PREFERENCIAS" title="¿Qué tipo de compañía te interesa?" hint="Con esto ordenamos Explorar y tu Inicio para que veas primero lo más afín." onBack={() => setStep(2)} onExit={onExit}
-      footer={<button type="button" disabled={!company || busy} onClick={() => void submit()} className="sway-btn sway-btn-primary mt-6 h-12 w-full disabled:opacity-40">{busy ? 'Creando…' : 'Entrar'}</button>}
+    <Shell kicker="PREFERENCIAS" title="¿Qué tipo de compañía te interesa?" hint="Con esto ordenamos Explorar y tu Inicio para que veas primero lo más afín." onBack={() => { setError(''); setStep(2); }} onExit={onExit}
+      footer={<button type="button" disabled={busy} onClick={() => void submit()} className="sway-btn sway-btn-primary mt-6 h-12 w-full disabled:opacity-40">{busy ? 'Creando…' : 'Entrar'}</button>}
     >
       <div className="space-y-2">
         {COMPANY_OPTIONS.map((item) => (
-          <button key={item.id} type="button" onClick={() => { softVibrate(); setCompany(item.id); }} className={`flex w-full flex-col items-start rounded-[0.7rem] border px-4 py-3 text-left ${company === item.id ? 'border-[#C17A4A] bg-[#C17A4A]/12' : 'border-[#b0947a]/22 bg-[#16120f]/70'}`}>
+          <button key={item.id} type="button" onClick={() => { softVibrate(); setCompany(item.id); setError(''); }} className={`flex w-full flex-col items-start rounded-[0.7rem] border px-4 py-3 text-left ${company === item.id ? 'border-[#C17A4A] bg-[#C17A4A]/12' : 'border-[#b0947a]/22 bg-[#16120f]/70'}`}>
             <span className="font-sway text-[1.02rem] text-[#f3ebe3]">{item.label}</span>
             <span className="mt-0.5 text-[0.74rem] text-[#f3ebe3]/55">{item.hint}</span>
           </button>
         ))}
       </div>
-      {error && <p className="mt-3 text-center text-sm text-[#d4a090]">{error}</p>}
+      <StepErrorBanner message={error} />
     </Shell>
+  );
+}
+
+function SpecialOptionCheckbox({
+  checked,
+  disabled,
+  title,
+  description,
+  onToggle,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  title: string;
+  description: string;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => {
+        if (disabled) return;
+        softVibrate();
+        onToggle();
+      }}
+      className={`flex w-full items-start gap-3 rounded-[0.75rem] border px-3.5 py-3.5 text-left transition-colors ${
+        checked
+          ? 'border-[#C17A4A] bg-[#C17A4A]/15'
+          : 'border-[#b0947a]/28 bg-[#16120f]/80 hover:border-[#C17A4A]/55 hover:bg-[#1d1713]'
+      } ${disabled ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}
+    >
+      <span
+        aria-hidden
+        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[0.35rem] border-2 transition-colors ${
+          checked
+            ? 'border-[#C17A4A] bg-[#C17A4A] text-[#16110d]'
+            : 'border-[#d8c4a8]/55 bg-[#0e0c0a] text-transparent'
+        }`}
+      >
+        <Check className="h-3.5 w-3.5" strokeWidth={3} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center justify-between gap-2">
+          <span className="font-sway text-[1.02rem] leading-tight text-[#f3ebe3]">{title}</span>
+          <span
+            className={`shrink-0 rounded-[0.3rem] border px-1.5 py-0.5 text-[0.62rem] uppercase tracking-[0.08em] ${
+              checked
+                ? 'border-[#C17A4A]/60 bg-[#C17A4A]/20 text-[#f6dcc4]'
+                : 'border-[#b0947a]/25 text-[#f3ebe3]/45'
+            }`}
+          >
+            {checked ? 'Activa' : 'Marcar'}
+          </span>
+        </span>
+        <span className="mt-1 block text-[0.74rem] leading-snug text-[#f3ebe3]/60">{description}</span>
+      </span>
+    </button>
   );
 }
 
@@ -413,10 +751,13 @@ export function CreatorOnboarding({
   const [nick, setNick] = useState('');
   const [confirmedNick, setConfirmedNick] = useState('');
   const [email, setEmail] = useState('');
+  const [emailTaken, setEmailTaken] = useState(false);
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
   const [who, setWho] = useState<(typeof CREATOR_TYPES)[number]['id'] | ''>('');
+  const [coupleComposition, setCoupleComposition] = useState<CoupleCompositionId>('hombre_mujer');
   const [ageBand, setAgeBand] = useState<(typeof CREATOR_AGES)[number] | ''>('');
+  const [partnerAgeBand, setPartnerAgeBand] = useState<(typeof CREATOR_AGES)[number] | ''>('');
   const [placeQuery, setPlaceQuery] = useState('');
   const [place, setPlace] = useState<{ m: string; d: string } | null>(null);
   const [services, setServices] = useState<string[]>([]);
@@ -425,35 +766,76 @@ export function CreatorOnboarding({
   const [rasca, setRasca] = useState(false);
   const [soloTalk, setSoloTalk] = useState(false);
   const [contentOffer, setContentOffer] = useState<(typeof CONTENT_OPTIONS)[number]['id'] | ''>('');
+  const [fanClubEnabled, setFanClubEnabled] = useState(false);
+  const [contentSaleEnabled, setContentSaleEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [step0Tried, setStep0Tried] = useState(false);
   const suggestions = useMemo(() => (place ? [] : searchColombiaPlaces(placeQuery, 8)), [placeQuery, place]);
-  const readyAccount = accountReady(nick, confirmedNick, email, password, passwordConfirm);
   const soloOn = soloTalk || services.includes('Solo conversar');
+  const availableServices = useMemo(
+    () => (who === 'pareja' ? [...PAREJA_EXTRA_SERVICES, ...CREATOR_SERVICES] : [...CREATOR_SERVICES]),
+    [who],
+  );
+
+  const selectCreatorType = (nextType: (typeof CREATOR_TYPES)[number]['id']) => {
+    setWho(nextType);
+    setError('');
+    if (nextType === 'pareja') {
+      setCoupleComposition((current) => current || 'hombre_mujer');
+      if (!soloOn) {
+        setServices((list) => {
+          if (list.includes('Parejas')) return list;
+          if (list.length >= MAX_SERVICE_TAGS) return ['Parejas', ...list.slice(0, MAX_SERVICE_TAGS - 1)];
+          return ['Parejas', ...list];
+        });
+      }
+    } else {
+      setServices((list) => list.filter((item) => item !== 'Parejas' && item !== 'Tríos'));
+    }
+  };
 
   const toggleService = (service: string) => {
+    setError('');
     if (soloOn && service !== 'Solo conversar') return;
     if (service === 'Solo conversar') {
       const next = !soloOn;
       setSoloTalk(next);
       setServices(next ? [] : services.filter((item) => item !== 'Solo conversar'));
-      if (next) setNovia(false);
+      if (next) {
+        setNovia(false);
+        setRasca(false);
+      }
       return;
     }
     setServices((list) => {
       if (list.includes(service)) return list.filter((item) => item !== service);
-      if (list.length >= MAX_SERVICE_TAGS) return list;
+      if (list.length >= MAX_SERVICE_TAGS) {
+        setError(`Máximo ${MAX_SERVICE_TAGS} servicios principales. Desmarca uno para elegir otro.`);
+        return list;
+      }
       return [...list, service];
     });
   };
 
   const submit = async () => {
-    if (!who || !ageBand || !place || !placeChoice || !contentOffer || busy) return;
-    if (!soloOn && services.length === 0) return;
+    if (busy) return;
+    if (!contentOffer) {
+      setError('Indica si ofreces contenido (Sí, No o Más adelante) para finalizar tu registro.');
+      return;
+    }
+    if (!who || !ageBand || !place || !placeChoice || (!soloOn && services.length === 0)) {
+      setError('Falta completar un paso anterior del registro. Revisa tus respuestas.');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
       const profileType = who === 'hombre' ? 'hombre' : who === 'pareja' ? 'pareja' : 'mujer';
+      const cleanServices = soloOn ? [] : services.filter((item) => item !== 'Solo conversar');
+      const coupleExtras = who === 'pareja' && !soloOn
+        ? PAREJA_EXTRA_SERVICES.filter((tag) => !cleanServices.includes(tag))
+        : [];
       const session = await swayApi.signup({
         email: email.trim().toLowerCase(),
         password,
@@ -461,19 +843,24 @@ export function CreatorOnboarding({
         profileKind: 'acompanante',
         profileType,
         modelType: who === 'trans' ? 'trans' : who === 'hombre' ? 'hombre' : who === 'pareja' ? 'pareja' : 'chica',
-        coupleComposition: who === 'pareja' ? 'hombre_mujer' : '',
+        coupleComposition: who === 'pareja' ? coupleComposition : '',
         ageBand,
+        partnerAgeBand: who === 'pareja' ? (partnerAgeBand || ageBand) : '',
         city: place.m,
         department: place.d,
         onboarding: true,
-        services: soloOn ? [] : services.filter((item) => item !== 'Solo conversar'),
+        services: cleanServices,
+        servicesExtra: coupleExtras,
         soloConversar: soloOn,
         places: placesFromChoice(placeChoice),
         noviaPorUnDia: novia && !soloOn,
         noviaPrice: novia && !soloOn ? 50000 : 0,
         noviaDescription: novia && !soloOn ? 'Novia por un día: compañía cercana, conversación y un plan acordado.' : '',
         rascaInterest: rasca && !soloOn,
-        contentOffer,
+        contentOffer: contentSaleEnabled ? 'si' : contentOffer,
+        fanClubEnabled,
+        contentSaleEnabled,
+        tipsEnabled: true,
       });
       if (rasca && !soloOn) {
         try { sessionStorage.setItem('sway_rasca_onboard', '1'); } catch { /* ignore */ }
@@ -486,93 +873,384 @@ export function CreatorOnboarding({
   };
 
   if (step === 0) {
+    const next0 = () => {
+      setStep0Tried(true);
+      const err = validateAccountStep(nick, confirmedNick, email, emailTaken, password, passwordConfirm);
+      if (err) {
+        setError(err);
+        return;
+      }
+      setError('');
+      setStep(1);
+    };
     return (
-      <Shell kicker="CREADORA" title="Crea tu perfil" hint="El nick es cómo te encuentran. El correo de recuperación sirve para volver a tu cuenta." onExit={onExit}
-        footer={<button type="button" disabled={!readyAccount} onClick={() => setStep(1)} className="sway-btn sway-btn-primary mt-6 h-12 w-full disabled:opacity-40">Continuar</button>}
+      <Shell kicker="ACOMPAÑANTE" title="Crea tu perfil" hint="El nick es cómo te encuentran. El correo de recuperación sirve para volver a tu cuenta." onExit={onExit}
+        footer={<button type="button" onClick={next0} className="sway-btn sway-btn-primary mt-6 h-12 w-full">Continuar</button>}
       >
-        <AccountFields nick={nick} setNick={setNick} confirmedNick={confirmedNick} setConfirmedNick={setConfirmedNick} email={email} setEmail={setEmail} password={password} setPassword={setPassword} passwordConfirm={passwordConfirm} setPasswordConfirm={setPasswordConfirm} />
+        <AccountFields
+          nick={nick}
+          setNick={(v) => { setNick(v); setError(''); }}
+          confirmedNick={confirmedNick}
+          setConfirmedNick={(v) => { setConfirmedNick(v); setError(''); }}
+          email={email}
+          setEmail={(v) => { setEmail(v); setError(''); }}
+          password={password}
+          setPassword={(v) => { setPassword(v); setError(''); }}
+          passwordConfirm={passwordConfirm}
+          setPasswordConfirm={(v) => { setPasswordConfirm(v); setError(''); }}
+          onEmailTakenChange={setEmailTaken}
+          showValidation={step0Tried}
+        />
+        <StepErrorBanner message={error} />
       </Shell>
     );
   }
 
-  const testFooter = (enabled: boolean, next: () => void, last = false) => (
-    <button type="button" disabled={!enabled || busy} onClick={next} className="sway-btn sway-btn-primary mt-6 h-12 w-full disabled:opacity-40">
+  const testFooter = (next: () => void, last = false) => (
+    <button type="button" disabled={busy} onClick={next} className="sway-btn sway-btn-primary mt-6 h-12 w-full disabled:opacity-40">
       {last ? (busy ? 'Creando…' : 'Ir a mi perfil') : 'Continuar'}
     </button>
   );
 
   if (step === 1) {
+    const next1 = () => {
+      if (!who) {
+        setError('Selecciona tu tipo de acompañante (Mujer, Hombre, Pareja o Trans) para continuar.');
+        return;
+      }
+      if (who === 'pareja' && !coupleComposition) {
+        setError('Selecciona la composición de la pareja.');
+        return;
+      }
+      setError('');
+      setStep(2);
+    };
     return (
-      <Shell kicker="TU PERFIL" title="¿Qué eres?" hint={TEST_HINT} onBack={() => setStep(0)} onExit={onExit} footer={testFooter(Boolean(who), () => setStep(2))}>
-        <div className="grid grid-cols-2 gap-2">{CREATOR_TYPES.map((item) => <Chip key={item.id} on={who === item.id} label={item.label} onClick={() => setWho(item.id)} />)}</div>
+      <Shell kicker="TU PERFIL" title="Tipo de acompañante" hint="Elige cómo aparecerá tu perfil en Explorar." onBack={() => { setError(''); setStep(0); }} onExit={onExit} footer={testFooter(next1)}>
+        <div
+          role="note"
+          className="mb-4 flex items-start gap-2.5 rounded-[0.7rem] border border-[#C17A4A]/50 bg-[#C17A4A]/12 px-3.5 py-2.5 text-left text-[0.78rem] leading-snug text-[#f6dcc4]"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={2} aria-hidden />
+          <span>Selecciona con cuidado. Este dato no se podrá cambiar fácilmente después.</span>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {CREATOR_TYPES.map((item) => (
+            <Chip key={item.id} on={who === item.id} label={item.label} onClick={() => selectCreatorType(item.id)} />
+          ))}
+        </div>
+        {who === 'pareja' && (
+          <div className="mt-4 rounded-[0.75rem] border border-[#C17A4A]/40 bg-[#16120f]/85 p-3.5">
+            <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]">Opciones de pareja activadas</p>
+            <p className="mt-1 text-[0.74rem] leading-snug text-[#f3ebe3]/68">
+              Habilitamos composición de pareja y los tags de Parejas y Tríos automáticamente en tus servicios.
+            </p>
+            <p className="mt-3 mb-2 text-[0.66rem] uppercase tracking-[0.12em] text-[#d8c4a8]/75">Composición</p>
+            <div className="grid grid-cols-1 gap-1.5">
+              {COUPLE_COMPOSITIONS.map((item) => (
+                <Chip
+                  key={item.id}
+                  on={coupleComposition === item.id}
+                  label={item.label}
+                  onClick={() => { setCoupleComposition(item.id); setError(''); }}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+        <StepErrorBanner message={error} />
       </Shell>
     );
   }
   if (step === 2) {
+    const next2 = () => {
+      if (!ageBand) {
+        setError('Selecciona tu rango de edad para continuar.');
+        return;
+      }
+      setError('');
+      setStep(3);
+    };
     return (
-      <Shell kicker="TU PERFIL" title="Rango de edad" hint={TEST_HINT} onBack={() => setStep(1)} onExit={onExit} footer={testFooter(Boolean(ageBand), () => setStep(3))}>
-        <div className="grid grid-cols-2 gap-2">{CREATOR_AGES.map((item) => <Chip key={item} on={ageBand === item} label={item} onClick={() => setAgeBand(item)} />)}</div>
+      <Shell kicker="TU PERFIL" title="Rango de edad" hint={TEST_HINT} onBack={() => { setError(''); setStep(1); }} onExit={onExit} footer={testFooter(next2)}>
+        <div className="grid grid-cols-2 gap-2">
+          {CREATOR_AGES.map((item) => (
+            <Chip key={item} on={ageBand === item} label={item} onClick={() => { setAgeBand(item); setError(''); }} />
+          ))}
+        </div>
+        {who === 'pareja' && (
+          <div className="mt-5">
+            <p className="mb-2 text-center text-[0.72rem] uppercase tracking-[0.14em] text-[#C17A4A]/85">
+              Rango de edad de tu pareja (opcional)
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {CREATOR_AGES.map((item) => (
+                <Chip
+                  key={`partner-${item}`}
+                  on={(partnerAgeBand || ageBand) === item}
+                  label={item}
+                  onClick={() => { setPartnerAgeBand(item); setError(''); }}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+        <StepErrorBanner message={error} />
       </Shell>
     );
   }
   if (step === 3) {
+    const next3 = () => {
+      if (!place) {
+        setError(
+          placeQuery.trim()
+            ? 'Selecciona tu ciudad de la lista desplegable para confirmarla.'
+            : 'Escribe y selecciona tu ciudad principal para continuar.'
+        );
+        return;
+      }
+      setError('');
+      setStep(4);
+    };
     return (
-      <Shell kicker="TU PERFIL" title="Ciudad principal" hint={`${TEST_HINT} La ciudad ayuda a que te encuentren cerca.`} onBack={() => setStep(2)} onExit={onExit} footer={testFooter(Boolean(place), () => setStep(4))}>
-        <input value={place ? formatPlace(place) : placeQuery} onChange={(event) => { setPlace(null); setPlaceQuery(event.target.value); }} className={inputClass} placeholder="Busca tu ciudad" />
+      <Shell kicker="TU PERFIL" title="Ciudad principal" hint={`${TEST_HINT} La ciudad ayuda a que te encuentren cerca.`} onBack={() => { setError(''); setStep(2); }} onExit={onExit} footer={testFooter(next3)}>
+        <input
+          value={place ? formatPlace(place) : placeQuery}
+          onChange={(event) => {
+            setPlace(null);
+            setPlaceQuery(event.target.value);
+            setError('');
+          }}
+          className={inputClass}
+          placeholder="Busca tu ciudad"
+        />
         <div className="mt-2 space-y-1">
           {suggestions.map((item) => (
-            <button key={`${item.m}-${item.d}`} type="button" onClick={() => { setPlace(item); setPlaceQuery(cityName(item.m)); }} className="flex w-full rounded-[0.55rem] border border-[#b0947a]/18 px-3 py-2 text-left text-sm text-[#f3ebe3]/85">
+            <button key={`${item.m}-${item.d}`} type="button" onClick={() => { setPlace(item); setPlaceQuery(cityName(item.m)); setError(''); }} className="flex w-full rounded-[0.55rem] border border-[#b0947a]/18 px-3 py-2 text-left text-sm text-[#f3ebe3]/85 hover:border-[#C17A4A]/50">
               {formatPlace(item)}
             </button>
           ))}
         </div>
+        <StepErrorBanner message={error} />
       </Shell>
     );
   }
   if (step === 4) {
+    const next4 = () => {
+      if (!soloOn && services.length === 0) {
+        setError('Selecciona al menos un servicio principal (o activa «Solo conversar») para continuar.');
+        return;
+      }
+      setError('');
+      setStep(5);
+    };
     return (
-      <Shell kicker="TU PERFIL" title="Servicios principales" hint={`${TEST_HINT} Máximo ${MAX_SERVICE_TAGS}.`} onBack={() => setStep(3)} onExit={onExit} footer={testFooter(soloOn || services.length > 0, () => setStep(5))}>
+      <Shell kicker="TU PERFIL" title="Servicios principales" hint={`${TEST_HINT} Máximo ${MAX_SERVICE_TAGS}.`} onBack={() => { setError(''); setStep(3); }} onExit={onExit} footer={testFooter(next4)}>
+        {who === 'pareja' && !soloOn && (
+          <p className="mb-3 rounded-[0.55rem] border border-[#C17A4A]/35 bg-[#C17A4A]/10 px-3 py-2 text-center text-[0.74rem] text-[#f0c9a6]">
+            Tags de pareja (Parejas y Tríos) habilitados para tu perfil.
+          </p>
+        )}
         {soloOn && <p className="mb-3 text-center text-[0.78rem] text-[#e0b08a]">Solo conversar está activo: los demás servicios quedan en pausa.</p>}
         <div className="grid grid-cols-2 gap-2">
-          {CREATOR_SERVICES.map((item) => (
+          {availableServices.map((item) => (
             <Chip key={item} on={item === 'Solo conversar' ? soloOn : services.includes(item)} disabled={soloOn && item !== 'Solo conversar'} label={item} onClick={() => toggleService(item)} />
           ))}
         </div>
+        <StepErrorBanner message={error} />
       </Shell>
     );
   }
   if (step === 5) {
+    const next5 = () => {
+      if (!placeChoice) {
+        setError('Selecciona el lugar donde ofreces tu servicio para continuar.');
+        return;
+      }
+      setError('');
+      setStep(6);
+    };
     return (
-      <Shell kicker="TU PERFIL" title="Lugar de servicio" hint={TEST_HINT} onBack={() => setStep(4)} onExit={onExit} footer={testFooter(Boolean(placeChoice), () => setStep(6))}>
-        <div className="space-y-2">{PLACE_OPTIONS.map((item) => <Chip key={item.id} on={placeChoice === item.id} label={item.label} onClick={() => setPlaceChoice(item.id)} />)}</div>
+      <Shell kicker="TU PERFIL" title="Lugar de servicio" hint={TEST_HINT} onBack={() => { setError(''); setStep(4); }} onExit={onExit} footer={testFooter(next5)}>
+        <div className="space-y-2">
+          {PLACE_OPTIONS.map((item) => (
+            <Chip key={item.id} on={placeChoice === item.id} label={item.label} onClick={() => { setPlaceChoice(item.id); setError(''); }} />
+          ))}
+        </div>
+        <StepErrorBanner message={error} />
       </Shell>
     );
   }
   if (step === 6) {
     return (
-      <Shell kicker="TU PERFIL" title="Opciones especiales" hint={TEST_HINT} onBack={() => setStep(5)} onExit={onExit} footer={testFooter(true, () => setStep(7))}>
-        <div className="space-y-2">
-          <button type="button" disabled={soloOn} onClick={() => setNovia((value) => !value)} className={`w-full rounded-[0.7rem] border px-4 py-3 text-left ${novia ? 'border-[#C17A4A] bg-[#C17A4A]/12' : 'border-[#b0947a]/22'} ${soloOn ? 'opacity-35' : ''}`}>
-            <span className="flex items-center gap-2 font-sway text-[1.02rem]">{novia && <Check className="h-4 w-4 text-[#C17A4A]" />} Novia por un día</span>
-            <span className="mt-1 block text-[0.74rem] text-[#f3ebe3]/55">Compañía cercana para un plan, una cita o un día juntos. Puedes completar precio y detalle después.</span>
-          </button>
-          <button type="button" disabled={soloOn} onClick={() => setRasca((value) => !value)} className={`w-full rounded-[0.7rem] border px-4 py-3 text-left ${rasca ? 'border-[#C17A4A] bg-[#C17A4A]/12' : 'border-[#b0947a]/22'} ${soloOn ? 'opacity-35' : ''}`}>
-            <span className="flex items-center gap-2 font-sway text-[1.02rem]">{rasca && <Check className="h-4 w-4 text-[#C17A4A]" />} {RASCA_LABEL}</span>
-            <span className="mt-1 block text-[0.74rem] text-[#f3ebe3]/55">{RASCA_SERVICE_BLURB} Si la activas, te llevamos a la solicitud con guía de seguridad. No se aprueba sola.</span>
-          </button>
-          <button type="button" onClick={() => { const next = !soloTalk; setSoloTalk(next); if (next) { setServices([]); setNovia(false); setRasca(false); } }} className={`w-full rounded-[0.7rem] border px-4 py-3 text-left ${soloOn ? 'border-[#C17A4A] bg-[#C17A4A]/12' : 'border-[#b0947a]/22'}`}>
-            <span className="flex items-center gap-2 font-sway text-[1.02rem]">{soloOn && <Check className="h-4 w-4 text-[#C17A4A]" />} Solo conversar</span>
-            <span className="mt-1 block text-[0.74rem] text-[#f3ebe3]/55">Si la activas, se bloquean y desactivan los demás servicios. Tu perfil queda en modo conversación.</span>
-          </button>
+      <Shell kicker="TU PERFIL" title="Opciones especiales" hint="Marca las casillas que quieras activar en tu perfil." onBack={() => { setError(''); setStep(5); }} onExit={onExit} footer={testFooter(() => { setError(''); setStep(7); })}>
+        <div className="space-y-2.5" role="group" aria-label="Opciones especiales">
+          <SpecialOptionCheckbox
+            checked={novia && !soloOn}
+            disabled={soloOn}
+            title="Novia por un día"
+            description="Compañía cercana para un plan, una cita o un día juntos. Puedes completar precio y detalle después."
+            onToggle={() => setNovia((value) => !value)}
+          />
+          <SpecialOptionCheckbox
+            checked={rasca && !soloOn}
+            disabled={soloOn}
+            title={RASCA_LABEL}
+            description={`${RASCA_SERVICE_BLURB} Si la activas, te llevamos a la solicitud con guía de seguridad. No se aprueba sola.`}
+            onToggle={() => setRasca((value) => !value)}
+          />
+          <SpecialOptionCheckbox
+            checked={soloOn}
+            title="Solo conversar"
+            description="Si la activas, se bloquean y desactivan los demás servicios. Tu perfil queda en modo conversación."
+            onToggle={() => {
+              const next = !soloOn;
+              setSoloTalk(next);
+              if (next) {
+                setServices([]);
+                setNovia(false);
+                setRasca(false);
+              } else if (who === 'pareja') {
+                setServices(['Parejas']);
+              }
+            }}
+          />
         </div>
+        <p className="mt-4 text-center text-[0.76rem] text-[#d8c4a8]/70">
+          Puedes editar estas opciones luego en tu perfil.
+        </p>
       </Shell>
     );
   }
+  if (step === 7) {
+    const next7 = () => {
+      if (!contentOffer) {
+        setError('Indica si ofreces contenido (Sí, No o Más adelante) para continuar.');
+        return;
+      }
+      setContentSaleEnabled(contentOffer === 'si');
+      setError('');
+      setStep(8);
+    };
+    return (
+      <Shell kicker="TU PERFIL" title="¿Ofreces contenido (fotos/videos)?" hint={TEST_HINT} onBack={() => { setError(''); setStep(6); }} onExit={onExit} footer={testFooter(next7)}>
+        <div className="grid grid-cols-3 gap-2">
+          {CONTENT_OPTIONS.map((item) => (
+            <Chip key={item.id} on={contentOffer === item.id} label={item.label} onClick={() => { setContentOffer(item.id); setError(''); }} />
+          ))}
+        </div>
+        <StepErrorBanner message={error} />
+      </Shell>
+    );
+  }
+
   return (
-    <Shell kicker="TU PERFIL" title="¿Ofreces contenido (fotos/videos)?" hint={TEST_HINT} onBack={() => setStep(6)} onExit={onExit} footer={testFooter(Boolean(contentOffer), () => void submit(), true)}>
-      <div className="grid grid-cols-3 gap-2">{CONTENT_OPTIONS.map((item) => <Chip key={item.id} on={contentOffer === item.id} label={item.label} onClick={() => setContentOffer(item.id)} />)}</div>
-      {rasca && !soloOn && <p className="mt-4 text-center text-[0.78rem] leading-relaxed text-[#e0b08a]">Al terminar abriremos la solicitud de Ráscame la espalda: fotos, guía de seguridad y prueba de conocimiento.</p>}
-      {error && <p className="mt-3 text-center text-sm text-[#d4a090]">{error}</p>}
+    <Shell
+      kicker="PASO FINAL"
+      title="Gana más con Scortsway"
+      hint="Scortsway es una plataforma de acompañantes. Además puedes ganar dinero extra con contenido, fans y propinas."
+      onBack={() => { setError(''); setStep(7); }}
+      onExit={onExit}
+      footer={testFooter(() => void submit(), true)}
+    >
+      <div className="space-y-3">
+        <div className={`rounded-[0.8rem] border p-4 transition-colors ${fanClubEnabled ? 'border-[#C17A4A] bg-[#C17A4A]/14' : 'border-[#b0947a]/26 bg-[#16120f]/82'}`}>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="inline-flex items-center gap-1.5 font-sway text-[1.08rem] font-medium text-[#f3ebe3]">
+                <Crown className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.9} aria-hidden />
+                Club de Fans
+              </p>
+              <p className="mt-1.5 text-[0.78rem] leading-relaxed text-[#f3ebe3]/72">
+                Tus fans pagan una suscripción mensual para ver contenido exclusivo. Tú pones el precio. Cuantos más fans, más ganas.
+              </p>
+            </div>
+          </div>
+          <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#b0947a]/18 pt-3">
+            <span className="text-[0.82rem] font-medium text-[#f0c9a6]">Activar Club de Fans</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={fanClubEnabled}
+              aria-label="Activar Club de Fans"
+              onClick={() => {
+                softVibrate();
+                setFanClubEnabled((value) => !value);
+              }}
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
+                fanClubEnabled ? 'border-[#C17A4A]/75 bg-[#C17A4A]' : 'border-[#b0947a]/35 bg-[#0e0c0a]'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                  fanClubEnabled ? 'translate-x-5' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+
+        <div className={`rounded-[0.8rem] border p-4 transition-colors ${contentSaleEnabled ? 'border-[#C17A4A] bg-[#C17A4A]/14' : 'border-[#b0947a]/26 bg-[#16120f]/82'}`}>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="inline-flex items-center gap-1.5 font-sway text-[1.08rem] font-medium text-[#f3ebe3]">
+                <Sparkles className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.9} aria-hidden />
+                Venta de contenido
+              </p>
+              <p className="mt-1.5 text-[0.78rem] leading-relaxed text-[#f3ebe3]/72">
+                Sube fotos y videos exclusivos y véndelos. Los usuarios los compran con tokens. Tú defines el precio.
+              </p>
+            </div>
+          </div>
+          <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#b0947a]/18 pt-3">
+            <span className="text-[0.82rem] font-medium text-[#f0c9a6]">Activar venta de contenido</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={contentSaleEnabled}
+              aria-label="Activar venta de contenido"
+              onClick={() => {
+                softVibrate();
+                setContentSaleEnabled((value) => !value);
+              }}
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
+                contentSaleEnabled ? 'border-[#C17A4A]/75 bg-[#C17A4A]' : 'border-[#b0947a]/35 bg-[#0e0c0a]'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                  contentSaleEnabled ? 'translate-x-5' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+
+        <div className="rounded-[0.8rem] border border-[#b0947a]/26 bg-[#16120f]/82 p-4">
+          <div className="flex items-start justify-between gap-2">
+            <p className="inline-flex items-center gap-1.5 font-sway text-[1.08rem] font-medium text-[#f3ebe3]">
+              <Gift className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.9} aria-hidden />
+              Propinas
+            </p>
+            <span className="shrink-0 rounded-[0.35rem] border border-[#C17A4A]/50 bg-[#C17A4A]/18 px-2 py-0.5 text-[0.64rem] uppercase tracking-[0.08em] text-[#f0c9a6]">
+              Activas
+            </span>
+          </div>
+          <p className="mt-1.5 text-[0.78rem] leading-relaxed text-[#f3ebe3]/72">
+            Los usuarios pueden enviarte propinas en cualquier momento. Un perfil atractivo y activo aumenta las posibilidades.
+          </p>
+        </div>
+      </div>
+
+      <p className="mt-4 text-center text-[0.78rem] leading-relaxed text-[#d8c4a8]/78">
+        Puedes activar o desactivar estas opciones cuando quieras desde tu perfil. Un perfil bonito y con contenido aumenta tus ingresos.
+      </p>
+      {rasca && !soloOn && (
+        <p className="mt-3 text-center text-[0.76rem] leading-relaxed text-[#e0b08a]">
+          Al terminar abriremos la solicitud de Ráscame la espalda: fotos, guía de seguridad y prueba de conocimiento.
+        </p>
+      )}
+      <StepErrorBanner message={error} />
     </Shell>
   );
 }

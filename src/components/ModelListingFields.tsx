@@ -1,5 +1,5 @@
 import React from 'react';
-import { Star } from 'lucide-react';
+import { Lock, Star } from 'lucide-react';
 import {
   ATTRIBUTE_KEYS,
   ATTRIBUTE_LABELS,
@@ -464,12 +464,14 @@ export function ModelListingFields({
   onChange,
   centered = false,
   hideType = false,
+  lockType = false,
   hideRate = false,
 }: {
   value: ModelListingValue;
   onChange: (next: ModelListingValue) => void;
   centered?: boolean;
   hideType?: boolean;
+  lockType?: boolean;
   hideRate?: boolean;
 }) {
   const set = (patch: Partial<ModelListingValue>) => onChange({ ...value, ...patch });
@@ -485,18 +487,31 @@ export function ModelListingFields({
       {!hideType && (
       <div>
         <p className={heading}>TIPO DE ACOMPAÑANTE</p>
-        <div className={`flex flex-wrap gap-2 ${centered ? 'justify-center' : ''}`}>
-          {MODEL_TYPES.map((type) => (
-            <button
-              key={type}
-              type="button"
-              onClick={() => set({ modelType: type })}
-              className={`sway-chip ${value.modelType === type ? 'sway-chip-on' : ''}`}
-            >
-              {MODEL_TYPE_LABELS[type]}
-            </button>
-          ))}
-        </div>
+        {lockType ? (
+          <div className={`rounded-[0.65rem] border border-[#b0947a]/22 bg-[#16120f]/80 px-3.5 py-2.5 ${centered ? 'text-center' : ''}`}>
+            <div className={`flex items-center gap-2 ${centered ? 'justify-center' : 'justify-between'}`}>
+              <span className="text-sm font-medium text-[#f3ebe3]">{MODEL_TYPE_LABELS[value.modelType]}</span>
+              <span className="inline-flex items-center gap-1 rounded-[0.35rem] border border-[#b0947a]/25 bg-[#0e0c0a] px-2 py-0.5 text-[0.66rem] text-[#f3ebe3]/55">
+                <Lock className="h-3 w-3 text-[#C17A4A]/80" strokeWidth={1.8} aria-hidden />
+                Dato fijo
+              </span>
+            </div>
+            <p className="mt-1.5 text-[0.72rem] text-[#f3ebe3]/52">Para cambiarlo contacta a soporte.</p>
+          </div>
+        ) : (
+          <div className={`flex flex-wrap gap-2 ${centered ? 'justify-center' : ''}`}>
+            {MODEL_TYPES.map((type) => (
+              <button
+                key={type}
+                type="button"
+                onClick={() => set({ modelType: type })}
+                className={`sway-chip ${value.modelType === type ? 'sway-chip-on' : ''}`}
+              >
+                {MODEL_TYPE_LABELS[type]}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       )}
       {!hideRate && (

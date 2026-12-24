@@ -80,6 +80,8 @@ export interface SwayPerson {
   companyPref?: string;
   /** Owner-only: si ofrece fotos/videos (si / no / luego). */
   contentOffer?: string;
+  contentSaleEnabled?: boolean;
+  tipsEnabled?: boolean;
   officialAccount?: boolean;
   rascaInterest?: boolean;
   profileType: SwayProfileType;
@@ -121,6 +123,12 @@ export interface SwayPerson {
   /** Viewer already affirmed knowing this person */
   iKnowThem?: boolean;
   verificationNote: string;
+  /** Owner-only: admin review note / rejection reason for latest verification request */
+  verificationReviewNote?: string;
+  /** Owner-only: ISO/SQLite timestamp of latest verification submission */
+  verificationSubmittedAt?: string;
+  /** Owner-only: ISO/SQLite timestamp of latest verification review */
+  verificationReviewedAt?: string;
   active: boolean;
   online?: boolean;
   /** none | pending_out | pending_in | connected */
@@ -574,10 +582,14 @@ export const swayApi = {
       verifiedApp: boolean;
       status: string;
       note: string;
+      submittedAt?: string;
+      reviewedAt?: string;
       request: { id: number; status: string; note: string; at: string; reviewedAt: string } | null;
       profile: SwayPerson;
     }>('/api/sway/verify/status'),
   verifyDocs: () => call<{ selfie: string; document: string }>('/api/sway/verify/docs'),
+  verifyRequestDocs: (id: number, asSuper = false) =>
+    call<{ selfie: string; document: string }>(`/api/sway/verify/docs/${id}`, {}, asSuper ? 'super' : undefined),
   knowPerson: (id: number, affirm: boolean) =>
     call<{ ok: boolean; clause: string; profile: SwayPerson }>(`/api/sway/verify/know/${id}`, {
       method: 'POST',
@@ -586,11 +598,11 @@ export const swayApi = {
   unknowPerson: (id: number) =>
     call<{ ok: boolean; profile: SwayPerson }>(`/api/sway/verify/know/${id}`, { method: 'DELETE' }),
   reviewVerify: (id: number, decision: 'approved' | 'rejected', note?: string) =>
-    call<{ ok: boolean; status: string; profile: SwayPerson }>(`/api/sway/verify/review/${id}`, {
+    call<{ ok: boolean; status: string; note?: string; profile: SwayPerson }>(`/api/sway/verify/review/${id}`, {
       method: 'POST',
       body: JSON.stringify({ decision, note }),
     }, 'super'),
-  verifyQueue: () =>
+  verifyQueue: (status: 'pending' | 'approved' | 'rejected' | 'all' = 'pending') =>
     call<{
       requests: {
         id: number;
@@ -598,13 +610,17 @@ export const swayApi = {
         status: string;
         note: string;
         at: string;
+        reviewedAt?: string;
         photo: string;
         selfie?: string;
         documentPhoto?: string;
         alias: string;
         profilePhoto: string;
+        city?: string;
+        modelType?: SwayModelType;
       }[];
-    }>('/api/sway/verify/queue', {}, 'super'),
+      counts: { pending: number; approved: number; rejected: number };
+    }>(`/api/sway/verify/queue?status=${encodeURIComponent(status)}`, {}, 'super'),
   rascaApply: (body: { photos: string[]; video: string; safetyAccepted: boolean; answers: number[]; description: string; price?: number }) =>
     call<{ ok: boolean; status: string; profile: SwayPerson }>('/api/sway/rasca/apply', { method: 'POST', body: JSON.stringify(body) }),
   rascaOffer: (body: { description: string; price?: number }) =>
@@ -771,6 +787,11 @@ export const swayApi = {
     }),
   updateFanClub: (enabled: boolean) =>
     call<{ ok: boolean; fanClubEnabled: boolean; profile: SwayPerson }>('/api/sway/account/fan-club', {
+      method: 'POST',
+      body: JSON.stringify({ enabled }),
+    }),
+  updateContentSale: (enabled: boolean) =>
+    call<{ ok: boolean; contentSaleEnabled: boolean; profile: SwayPerson }>('/api/sway/account/content-sale', {
       method: 'POST',
       body: JSON.stringify({ enabled }),
     }),

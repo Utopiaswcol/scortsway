@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BadgeCheck, BarChart3, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Coins, Crown, Globe, Hand, Heart, Images, LocateFixed, Lock, MapPin, Maximize2, MessagesSquare, Video, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ShieldCheck, SlidersHorizontal, Smile, ThumbsDown, ThumbsUp, Trash2, UserCheck, UserPlus, UserRound, Users, X } from 'lucide-react';
+import { BadgeCheck, BarChart3, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Coins, Crown, Globe, Hand, Heart, Images, LocateFixed, Lock, MapPin, Maximize2, MessagesSquare, Video, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ShieldCheck, SlidersHorizontal, Smile, Sparkles, ThumbsDown, ThumbsUp, Trash2, UserCheck, UserPlus, UserRound, Users, X } from 'lucide-react';
 import { BottomNav, type MainAppTab, type NavAudience } from './BottomNav';
 import { SwayDesktopNav } from './SwayDesktopNav';
 import { SwayGateFrame } from './SwayGateFrame';
@@ -21,11 +21,11 @@ import { validatePassword } from '../sway/passwordRules';
 import { LEGAL_DOCUMENTS, getLegalDocument, type LegalDocId } from '../sway/legalDocs';
 import { SexosferaHeaderBrand } from './SexosferaBrand';
 import { QuitSignupControl } from './QuitSignupControl';
-import { DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, MAX_SERVICE_TAGS, MODEL_TYPES, MODEL_TYPE_LABELS, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, SERVICE_PLACES, SERVICE_PLACE_LABELS, NOVIA_POR_UN_DIA_LABEL, attributeChipLabel, attributeGender, attributeOptionLabel, attributeOptionsFor, isSoloConversar, normalizeFeaturedAttrs, noviaOfferReady, noviaPriceLabel, type AttributeKey, type ModelAttributes, type ServicePlace, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_UNLOCK_DISCOUNT, membershipPlanMeta, nextMemberTier, isMemberTier, memberPrice, GUEST_SIGNUP_MESSAGE, GUEST_PAID_SIGNUP_MESSAGE, WHATSAPP_GUEST_PREFILL, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type MembershipPlan, type ModelSchedule } from '../sway/services';
+import { DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, MAX_SERVICE_TAGS, MODEL_TYPES, MODEL_TYPE_LABELS, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, SERVICE_PLACES, SERVICE_PLACE_LABELS, NOVIA_POR_UN_DIA_LABEL, attributeChipLabel, attributeGender, attributeOptionLabel, attributeOptionsFor, isSoloConversar, normalizeFeaturedAttrs, noviaOfferReady, noviaPriceLabel, suggestedInfoMessageFor, type AttributeKey, type ModelAttributes, type ServicePlace, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_UNLOCK_DISCOUNT, membershipPlanMeta, nextMemberTier, isMemberTier, memberPrice, GUEST_SIGNUP_MESSAGE, GUEST_PAID_SIGNUP_MESSAGE, WHATSAPP_GUEST_PREFILL, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type MembershipPlan, type ModelSchedule } from '../sway/services';
 import { RASCA_LABEL } from '../sway/rasca';
 import { ModelAttributesFields, ModelExtraServicesPicker, ModelListingFields, ModelServicesPicker, NoviaPorUnDiaFields, ScheduleFields, ServicePlacesPicker, SoloConversarToggle, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
 import { RascaBadge, RascaCreatorEditor, RascaOfferBox, RascaOfferButton, RascaReviewQueue, rascaCreatorHint } from './RascaEspalda';
-import { CreatorOnboarding, GhostSeekScreen, RegisteredOnboarding } from './SwayOnboarding';
+import { CreatorOnboarding, GhostSeekScreen, GhostWelcomeScreen, RegisteredOnboarding } from './SwayOnboarding';
 
 const GUEST_ACCOUNT_EVENT = 'sway:need-account';
 
@@ -59,11 +59,28 @@ const POST_BODY_MAX = 140;
 const POST_LIMIT_HINT = 'Máx. 2 fotos o 1 vídeo · 140 caracteres';
 const AFFINITY_HIGH = 70;
 
-type Gate = 'cover' | 'consent' | 'login' | 'identity' | 'who' | 'taste' | 'prefs' | 'choose' | 'kind' | 'app' | 'ghost-seek' | 'creator-onboard' | 'user-onboard';
+type Gate = 'cover' | 'consent' | 'login' | 'identity' | 'who' | 'taste' | 'prefs' | 'choose' | 'kind' | 'app' | 'ghost-welcome' | 'ghost-seek' | 'creator-onboard' | 'user-onboard';
 type Mode = 'user' | 'super';
 type ProfilePick = Exclude<SwayProfileType, ''>;
 
 const LEGAL_CONSENT_KEY = 'sway_legal_consent_v1';
+const GHOST_WELCOME_KEY = 'sway_ghost_welcome_seen_v1';
+
+function hasGhostWelcomeSeen() {
+  try {
+    return Boolean(sessionStorage.getItem(GHOST_WELCOME_KEY));
+  } catch {
+    return false;
+  }
+}
+
+function markGhostWelcomeSeen() {
+  try {
+    sessionStorage.setItem(GHOST_WELCOME_KEY, '1');
+  } catch {
+    /* ignore */
+  }
+}
 
 function hasLegalConsent() {
   try {
@@ -443,7 +460,7 @@ export const SwayProduct: React.FC = () => {
           onEnter={() => setGate('login')}
           onGuest={() => {
             setGuestFlow(true);
-            setGate(hasLegalConsent() ? 'ghost-seek' : 'consent');
+            setGate(hasGhostWelcomeSeen() ? (hasLegalConsent() ? 'ghost-seek' : 'consent') : 'ghost-welcome');
           }}
         />
       );
@@ -479,6 +496,28 @@ export const SwayProduct: React.FC = () => {
           onBack={() => goBackOr(() => setGate('cover'))}
           onDone={enter}
           onGuest={() => {
+            setGuestFlow(true);
+            setGate(hasGhostWelcomeSeen() ? (hasLegalConsent() ? 'ghost-seek' : 'consent') : 'ghost-welcome');
+          }}
+        />
+      );
+    }
+    if (gate === 'ghost-welcome') {
+      return (
+        <GhostWelcomeScreen
+          onBack={() => setGate('cover')}
+          onCreate={() => {
+            markGhostWelcomeSeen();
+            saveToken('');
+            setMe(null);
+            setDraftType('');
+            setDraftAnswers([]);
+            try { sessionStorage.removeItem(HONESTY_KEY); } catch { /* ignore */ }
+            setGuestFlow(false);
+            setGate(hasLegalConsent() ? 'kind' : 'consent');
+          }}
+          onContinue={() => {
+            markGhostWelcomeSeen();
             setGuestFlow(true);
             setGate(hasLegalConsent() ? 'ghost-seek' : 'consent');
           }}
@@ -3328,44 +3367,91 @@ function WhatsappSettings({ person, onSaved }: { person: SwayPerson; onSaved: (p
 
 /** Mensaje predefinido (obligatorio): lo recibe quien toca «Pedir información» y quien te escribe por primera vez. */
 function InfoMessageEditor({ person, onSaved }: { person: SwayPerson; onSaved: (profile: SwayPerson) => void }) {
-  const [text, setText] = useState(person.autoReply || '');
+  const suggested = useMemo(
+    () =>
+      suggestedInfoMessageFor({
+        services: person.services,
+        soloConversar: personSoloTalk(person),
+        noviaPorUnDia: person.noviaPorUnDia,
+      }),
+    [person.services, person.soloConversar, person.noviaPorUnDia],
+  );
+  const [text, setText] = useState(() => (person.autoReply || '').trim() || suggested);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
-  const short = text.trim().length < INFO_MESSAGE_MIN;
+  const [error, setError] = useState('');
+  const trimmed = text.trim();
+  const short = trimmed.length < INFO_MESSAGE_MIN;
   const save = async () => {
-    if (busy || short) return;
+    if (busy) return;
+    if (!trimmed) {
+      setError('El mensaje predefinido es obligatorio. Escribe tu respuesta antes de guardar.');
+      setNote('');
+      return;
+    }
+    if (short) {
+      setError(`El mensaje predefinido es obligatorio (mínimo ${INFO_MESSAGE_MIN} caracteres).`);
+      setNote('');
+      return;
+    }
     setBusy(true);
+    setError('');
     setNote('');
     try {
-      const result = await swayApi.saveListing({ autoReply: text.trim() });
+      const result = await swayApi.saveListing({ autoReply: trimmed });
       onSaved(result.profile);
       setNote('Mensaje guardado.');
     } catch (err) {
-      setNote(err instanceof Error ? err.message : 'No se pudo guardar.');
+      setError(err instanceof Error ? err.message : 'No se pudo guardar.');
     } finally {
       setBusy(false);
     }
   };
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between">
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
         <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/85">MENSAJE PREDEFINIDO · OBLIGATORIO</p>
-        <span className="text-[0.66rem] tabular-nums text-[#f3ebe3]/40">{text.length}/{INFO_MESSAGE_MAX}</span>
+        <span className="text-[0.66rem] tabular-nums text-[#f3ebe3]/45">{text.length}/{INFO_MESSAGE_MAX}</span>
+      </div>
+      <p className="text-[0.76rem] leading-relaxed text-[#f3ebe3]/72">
+        Este mensaje lo recibe al instante quien te contacta por primera vez (incluso sin cuenta). Una buena respuesta aumenta las posibilidades de que te escriban o te contraten.
+      </p>
+      <div className="rounded-[0.7rem] border border-[#C17A4A]/32 bg-[#C17A4A]/[0.08] px-3 py-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[0.64rem] uppercase tracking-[0.12em] text-[#C17A4A]">Sugerencia según tus servicios</p>
+          <button
+            type="button"
+            onClick={() => {
+              setText(suggested);
+              setError('');
+              setNote('');
+            }}
+            className="rounded-[0.4rem] border border-[#C17A4A]/55 bg-[#C17A4A]/18 px-2 py-0.5 text-[0.68rem] font-medium text-[#f6dcc4] hover:bg-[#C17A4A]/28"
+          >
+            Usar sugerencia
+          </button>
+        </div>
+        <p className="mt-1.5 text-[0.76rem] leading-snug text-[#f3ebe3]/82">{suggested}</p>
       </div>
       <textarea
-        className="sway-field h-24 py-2"
+        className={`sway-field h-24 py-2 ${error ? 'border-[#e08b78]/70' : ''}`}
         maxLength={INFO_MESSAGE_MAX}
-        placeholder="Ej. Hola, gracias por escribir 💋 Te cuento tarifas y disponibilidad por aquí."
+        placeholder="Hola, gracias por tu interés 💋 Escríbeme y te cuento tarifas, disponibilidad y lo que incluye."
         value={text}
-        onChange={(event) => setText(event.target.value.slice(0, INFO_MESSAGE_MAX))}
+        onChange={(event) => {
+          setText(event.target.value.slice(0, INFO_MESSAGE_MAX));
+          setError('');
+          setNote('');
+        }}
       />
-      <p className="text-[0.68rem] leading-snug text-[#f3ebe3]/42">
-        Lo recibe al instante quien toca «Pedir información» (también sin cuenta) y quien te escribe por primera vez.
+      <p className="text-[0.68rem] leading-snug text-[#f3ebe3]/48">
+        Es obligatorio y personalizable: edítalo a tu estilo cuando quieras (mín. {INFO_MESSAGE_MIN}, máx. {INFO_MESSAGE_MAX} caracteres).
       </p>
-      <button type="button" disabled={busy || short} onClick={() => void save()} className="h-10 w-full rounded-[0.6rem] bg-[#C17A4A] text-sm font-medium text-[#16110d] disabled:opacity-40">
-        {busy ? 'Guardando…' : short ? `Mínimo ${INFO_MESSAGE_MIN} caracteres` : 'Guardar mensaje'}
+      <button type="button" disabled={busy} onClick={() => void save()} className="h-10 w-full rounded-[0.6rem] bg-[#C17A4A] text-sm font-medium text-[#16110d] disabled:opacity-40">
+        {busy ? 'Guardando…' : 'Guardar mensaje'}
       </button>
-      {note && <p className="text-[0.74rem] text-[#e0b08a]">{note}</p>}
+      {error && <p role="alert" className="text-[0.74rem] text-[#f2a898]">{error}</p>}
+      {note && <p className="text-[0.74rem] text-[#9fe3b8]">{note}</p>}
     </div>
   );
 }
@@ -3579,7 +3665,6 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
     setNote('');
     try {
       const result = await swayApi.saveListing({
-        modelType: listing.modelType,
         soloConversar,
         services: soloConversar ? [] : services,
         servicesExtra: soloConversar ? [] : extra,
@@ -3651,7 +3736,7 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
             <p className="mb-2 text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">TAGS SECUNDARIOS · SOLO PERFIL</p>
             <ModelExtraServicesPicker main={services} value={extra} onChange={setExtraDraft} locked={soloConversar} />
           </div>
-          <ModelListingFields value={listing} onChange={setListing} hideRate />
+          <ModelListingFields value={listing} onChange={setListing} hideRate lockType />
           <RateEditor person={person} onSaved={onSaved} />
           <HoursEditor person={person} onSaved={onSaved} />
           <button
@@ -4055,6 +4140,7 @@ function LegalConsentScreen({
   const [privacy, setPrivacy] = useState(false);
   const [sensitive, setSensitive] = useState(false);
   const [docView, setDocView] = useState<LegalDocId | null>(null);
+  const [consentError, setConsentError] = useState('');
   const allAccepted = over18 && terms && privacy && sensitive;
 
   const items: {
@@ -4190,25 +4276,33 @@ function LegalConsentScreen({
         </p>
         <button
           type="button"
-          disabled={!allAccepted}
           onClick={() => {
-            if (!allAccepted) return;
+            if (!allAccepted) {
+              const missing = items.filter((item) => !item.checked).map((item) => item.label.replace(/\.$/, ''));
+              setConsentError(`Marca los consentimientos pendientes: ${missing.join(' · ')}.`);
+              return;
+            }
+            setConsentError('');
             softVibrate();
             onAccept();
           }}
           className={`sway-btn flex h-12 w-full font-sway text-[1.08rem] tracking-[0.02em] ${
             allAccepted
               ? 'sway-btn-primary'
-              : 'sway-btn-ghost opacity-70'
+              : 'sway-btn-ghost opacity-85'
           }`}
         >
           Continuar
         </button>
-        {!allAccepted && (
+        {consentError ? (
+          <p role="alert" className="mt-2.5 rounded-[0.55rem] border border-[#e08b78]/45 bg-[#2b1714]/85 px-3 py-2 text-center text-[0.76rem] leading-snug text-[#f5c4b8]">
+            {consentError}
+          </p>
+        ) : !allAccepted ? (
           <p className="mt-2.5 text-center text-[0.74rem] text-[#f3ebe3]/48">
             Debes aceptar todos los puntos obligatorios para continuar.
           </p>
-        )}
+        ) : null}
       </div>
 
       {docView && <LegalDocModal docId={docView} onClose={() => setDocView(null)} />}
@@ -5228,6 +5322,28 @@ function VerifyExplainModal({
   return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
 }
 
+const VERIFY_ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+const VERIFY_MAX_MB = 3;
+
+function formatVerifyDate(raw?: string): string {
+  const value = String(raw || '').trim();
+  if (!value) return '';
+  const iso = value.includes('T') ? value : value.replace(' ', 'T') + 'Z';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return value.slice(0, 16);
+  try {
+    return date.toLocaleString('es-CO', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return value.slice(0, 16);
+  }
+}
+
 function VerifyRequestSheet({
   person,
   onClose,
@@ -5241,92 +5357,199 @@ function VerifyRequestSheet({
   const docRef = useRef<HTMLInputElement>(null);
   const [selfie, setSelfie] = useState('');
   const [documentPhoto, setDocumentPhoto] = useState('');
+  const [selfieError, setSelfieError] = useState('');
+  const [docError, setDocError] = useState('');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
-  const pick = (file: File | null, setPreview: (value: string) => void) => {
+  const [okState, setOkState] = useState(false);
+
+  const pick = (
+    file: File | null,
+    setPreview: (value: string) => void,
+    setSlotError: (value: string) => void,
+    label: string,
+  ) => {
     if (!file) return;
+    setSlotError('');
+    setNote('');
+    if (!VERIFY_ALLOWED_TYPES.includes(file.type.toLowerCase())) {
+      setSlotError(`${label}: formato no válido. Usa JPEG, PNG o WebP.`);
+      return;
+    }
+    if (file.size > VERIFY_MAX_MB * 1024 * 1024) {
+      setSlotError(`${label}: el archivo supera ${VERIFY_MAX_MB} MB. Sube una imagen más liviana.`);
+      return;
+    }
+    if (file.size < 400) {
+      setSlotError(`${label}: la imagen es demasiado pequeña o está vacía.`);
+      return;
+    }
     const reader = new FileReader();
+    reader.onerror = () => setSlotError(`${label}: no se pudo leer el archivo.`);
     reader.onload = () => setPreview(String(reader.result || ''));
     reader.readAsDataURL(file);
   };
+
   const submit = async () => {
-    if (!selfie || !documentPhoto || busy) return;
+    if (busy) return;
+    let hasErr = false;
+    if (!selfie) {
+      setSelfieError('Sube tu selfie antes de enviar.');
+      hasErr = true;
+    }
+    if (!documentPhoto) {
+      setDocError('Sube la foto de tu cédula antes de enviar.');
+      hasErr = true;
+    }
+    if (hasErr) {
+      setNote('Faltan documentos: adjunta tu selfie y la foto de tu cédula.');
+      return;
+    }
     setBusy(true);
     setNote('');
+    setOkState(false);
     try {
       const result = await swayApi.requestVerify({ selfie, document: documentPhoto });
       onDone(result.profile);
+      setOkState(result.status === 'pending' || result.status === 'approved');
       setNote(
         result.status === 'pending'
-          ? 'Solicitud enviada. Queda en Pendiente hasta que Scortsway la revise.'
+          ? 'Solicitud enviada. Queda en estado Pendiente hasta que Scortsway la revise.'
           : result.status === 'approved'
             ? 'Listo. Tu perfil queda Verificada.'
             : 'No pasó la revisión. Prueba otra selfie y otra foto de la cédula.'
       );
-      if (result.status === 'pending') setTimeout(onClose, 1100);
+      if (result.status === 'pending') setTimeout(onClose, 1200);
     } catch (err) {
-      setNote(err instanceof Error ? err.message : 'No se pudo enviar.');
+      setOkState(false);
+      setNote(err instanceof Error ? err.message : 'No se pudo enviar la solicitud.');
     } finally {
       setBusy(false);
     }
   };
-  const slot = (label: string, preview: string, empty: string, onPick: () => void) => (
-    <div className="mt-4">
-      <p className="text-[0.68rem] tracking-[0.14em] text-[#d8c4a8]/75">{label}</p>
-      <div className="mt-2 flex min-h-[9rem] items-center justify-center overflow-hidden rounded-[1.1rem] border border-[#b0947a]/22 bg-[#16120f]">
-        {preview ? (
-          <img src={preview} alt="" className="max-h-56 w-full object-contain" />
-        ) : (
-          <p className="px-6 text-center text-sm text-[#f3ebe3]/40">{empty}</p>
+
+  const slot = (
+    stepNum: number,
+    label: string,
+    tip: string,
+    preview: string,
+    empty: string,
+    slotErr: string,
+    onPick: () => void,
+    onClear: () => void,
+  ) => (
+    <div className="mt-4 rounded-[0.85rem] border border-[#b0947a]/20 bg-[#16120f]/80 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[0.68rem] font-medium tracking-[0.14em] text-[#C17A4A]">PASO {stepNum} · {label}</p>
+        {preview && (
+          <button
+            type="button"
+            onClick={onClear}
+            className="text-[0.7rem] text-[#f3ebe3]/55 underline-offset-2 hover:text-[#f2a898] hover:underline"
+          >
+            Quitar
+          </button>
         )}
       </div>
-      <button type="button" onClick={onPick} className="sway-outline mt-2 flex h-11 w-full items-center justify-center rounded-2xl text-sm">
+      <p className="mt-1 text-[0.74rem] leading-snug text-[#f3ebe3]/62">{tip}</p>
+      <div className="mt-2.5 flex min-h-[9rem] items-center justify-center overflow-hidden rounded-[0.75rem] border border-[#b0947a]/22 bg-[#0e0c0a]">
+        {preview ? (
+          <img src={preview} alt={`Vista previa ${label.toLowerCase()}`} className="max-h-56 w-full object-contain" />
+        ) : (
+          <p className="px-6 text-center text-xs text-[#f3ebe3]/42">{empty}</p>
+        )}
+      </div>
+      <button type="button" onClick={onPick} className="sway-outline mt-2.5 flex h-10 w-full items-center justify-center rounded-[0.65rem] text-sm">
         {preview ? `Cambiar ${label.toLowerCase()}` : `Subir ${label.toLowerCase()}`}
       </button>
+      {slotErr && <p role="alert" className="mt-1.5 text-[0.74rem] text-[#f2a898]">{slotErr}</p>}
     </div>
   );
+
   return (
-    <div className="sway-panel-sheet fixed inset-0 z-50 mx-auto flex max-w-md flex-col bg-black/94 md:bg-[#100e0c]" role="dialog" aria-modal="true">
-      <div className="flex items-center justify-between px-4 pb-2 pt-4">
+    <div className="sway-panel-sheet fixed inset-0 z-50 mx-auto flex max-w-md flex-col bg-black/94 md:bg-[#100e0c]" role="dialog" aria-modal="true" aria-label="Solicitar verificación">
+      <div className="flex items-center justify-between border-b border-[#b0947a]/15 px-4 pb-3 pt-4">
         <div>
-          <p className="text-[0.68rem] tracking-[0.14em] text-[#C17A4A]/75">VERIFICACIÓN</p>
-          <p className="mt-1 font-sway text-[1.35rem] leading-none text-[#f3ebe3]">Solicitar verificación</p>
+          <p className="text-[0.68rem] tracking-[0.14em] text-[#C17A4A]/80">VERIFICACIÓN DE IDENTIDAD</p>
+          <p className="mt-1 font-sway text-[1.35rem] leading-none text-[#f3ebe3]">
+            {person.verificationStatus === 'rejected' ? 'Volver a solicitar verificación' : 'Solicitar verificación'}
+          </p>
         </div>
         <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/28 p-2">
           <X className="h-4 w-4" />
         </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-        <p className="text-sm leading-relaxed text-[#f3ebe3]/68">
-          Sube una selfie clara y una foto de tu cédula. Nick: <span className="text-[#C17A4A]">{person.alias}</span>.
-          Solo Scortsway ve estos documentos. No se publican en tu perfil.
-        </p>
-        {slot('SELFIE', selfie, 'Vista previa de tu selfie', () => selfieRef.current?.click())}
-        {slot('CÉDULA', documentPhoto, 'Vista previa de tu cédula', () => docRef.current?.click())}
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-3">
+        {person.verificationStatus === 'rejected' && person.verificationReviewNote && (
+          <div className="mb-3 rounded-[0.75rem] border border-[#e08b78]/45 bg-[#2b1714]/85 px-3.5 py-2.5">
+            <p className="text-[0.66rem] uppercase tracking-[0.12em] text-[#f2a898]">Motivo del rechazo anterior</p>
+            <p className="mt-1 text-[0.8rem] leading-snug text-[#f5d5ce]">{person.verificationReviewNote}</p>
+          </div>
+        )}
+
+        <div className="rounded-[0.8rem] border border-[#C17A4A]/28 bg-[#C17A4A]/[0.07] px-3.5 py-3 text-[0.78rem] leading-relaxed text-[#f3ebe3]/78">
+          <p className="font-medium text-[#f6dcc4]">Instrucciones para una revisión rápida ({person.alias})</p>
+          <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[0.74rem] text-[#f3ebe3]/70">
+            <li>Usa buena iluminación natural o frontal, sin filtros ni gafas oscuras.</li>
+            <li>Asegúrate de que tu cédula sea completamente legible y sin reflejos.</li>
+            <li>Formatos permitidos: JPEG, PNG o WebP (máx. {VERIFY_MAX_MB} MB por foto).</li>
+          </ul>
+          <p className="mt-2 flex items-center gap-1.5 text-[0.72rem] text-[#C17A4A]">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
+            <span>Privacidad: tus documentos solo se usan para verificación interna y nunca se publican.</span>
+          </p>
+        </div>
+
+        {slot(
+          1,
+          'SELFIE',
+          'Tómate una selfie actual de frente donde se vea claramente tu rostro.',
+          selfie,
+          'Vista previa de tu selfie (JPEG, PNG o WebP)',
+          selfieError,
+          () => selfieRef.current?.click(),
+          () => { setSelfie(''); setSelfieError(''); },
+        )}
+        {slot(
+          2,
+          'CÉDULA',
+          'Foto nítida de tu documento de identidad con nombre y foto legibles.',
+          documentPhoto,
+          'Vista previa de tu cédula (JPEG, PNG o WebP)',
+          docError,
+          () => docRef.current?.click(),
+          () => { setDocumentPhoto(''); setDocError(''); },
+        )}
         <input
           ref={selfieRef}
           type="file"
           accept="image/jpeg,image/png,image/webp"
           className="hidden"
-          onChange={(event) => pick(event.target.files?.[0] || null, setSelfie)}
+          onChange={(event) => {
+            pick(event.target.files?.[0] || null, setSelfie, setSelfieError, 'Selfie');
+            event.target.value = '';
+          }}
         />
         <input
           ref={docRef}
           type="file"
           accept="image/jpeg,image/png,image/webp"
           className="hidden"
-          onChange={(event) => pick(event.target.files?.[0] || null, setDocumentPhoto)}
+          onChange={(event) => {
+            pick(event.target.files?.[0] || null, setDocumentPhoto, setDocError, 'Cédula');
+            event.target.value = '';
+          }}
         />
         <button
           type="button"
-          disabled={!selfie || !documentPhoto || busy}
+          disabled={busy}
           onClick={() => void submit()}
-          className="sway-clay mt-4 flex h-12 w-full items-center justify-center rounded-2xl text-[0.95rem] tracking-[0.04em] disabled:opacity-45"
+          className="sway-clay mt-5 flex h-12 w-full items-center justify-center rounded-[0.75rem] text-[0.95rem] font-medium tracking-[0.03em] disabled:opacity-45"
         >
-          {busy ? 'Enviando…' : 'Enviar a revisión'}
+          {busy ? 'Enviando documentos…' : 'Enviar a revisión'}
         </button>
         {note && (
-          <p className={`mt-3 text-center text-[0.8rem] ${/enviada|Listo|Pendiente/i.test(note) ? 'text-[#a8d4b4]' : 'text-[#e0b08a]'}`}>
+          <p role={okState ? 'status' : 'alert'} className={`mt-3 text-center text-[0.8rem] ${okState ? 'text-[#9fe3b8]' : 'text-[#f2a898]'}`}>
             {note}
           </p>
         )}
@@ -5339,95 +5562,307 @@ function verificationStateLabel(person: Pick<SwayPerson, 'verifiedApp' | 'verifi
   if (person.verifiedApp || person.verificationStatus === 'approved') return 'Verificada';
   if (person.verificationStatus === 'pending') return 'Pendiente';
   if (person.verificationStatus === 'rejected') return 'Rechazada';
-  return '';
+  return 'Sin verificar';
 }
 
-/** Cola mínima para el super usuario. Las solicitudes reales quedan pendientes hasta esta decisión. */
+const VERIFY_REJECT_PRESETS = [
+  'Selfie borrosa o con poca luz',
+  'Cédula ilegible o cortada',
+  'No coincide la selfie con la cédula',
+  'Documento no válido o con reflejo',
+] as const;
+
+/** Panel de revisión de verificaciones para el super usuario. */
 function VerifyReviewQueue() {
   const [open, setOpen] = useState(false);
+  const [filter, setFilter] = useState<'pending' | 'approved' | 'rejected'>('pending');
+  const [counts, setCounts] = useState({ pending: 0, approved: 0, rejected: 0 });
   const [items, setItems] = useState<{
     id: number;
+    userId: number;
+    status: string;
+    note: string;
     alias: string;
+    city?: string;
+    modelType?: SwayModelType;
     profilePhoto: string;
     selfie?: string;
     documentPhoto?: string;
     photo: string;
     at: string;
+    reviewedAt?: string;
   }[]>([]);
-  const [note, setNote] = useState('');
+  const [notesById, setNotesById] = useState<Record<number, string>>({});
+  const [zoomImg, setZoomImg] = useState<{ src: string; title: string } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [feedback, setFeedback] = useState('');
   const [busyId, setBusyId] = useState(0);
 
-  const load = () => {
-    swayApi.verifyQueue()
-      .then((data) => setItems(data.requests))
-      .catch((err) => setNote(err instanceof Error ? err.message : 'No se pudo cargar la cola.'));
+  const load = (targetStatus: 'pending' | 'approved' | 'rejected' = filter) => {
+    setLoading(true);
+    setFeedback('');
+    swayApi.verifyQueue(targetStatus)
+      .then((data) => {
+        setItems(data.requests);
+        if (data.counts) setCounts(data.counts);
+      })
+      .catch((err) => setFeedback(err instanceof Error ? err.message : 'No se pudo cargar la cola.'))
+      .finally(() => setLoading(false));
   };
 
   useEffect(() => {
-    if (open) load();
-  }, [open]);
+    // Cargar conteo inicial de pendientes para mostrar badge en super.
+    swayApi.verifyQueue('pending')
+      .then((data) => {
+        if (data.counts) setCounts(data.counts);
+        if (open && filter === 'pending') setItems(data.requests);
+      })
+      .catch(() => { /* ignore */ });
+  }, []);
+
+  useEffect(() => {
+    if (open) load(filter);
+  }, [open, filter]);
 
   const decide = async (id: number, decision: 'approved' | 'rejected') => {
     if (busyId) return;
+    const customNote = String(notesById[id] || '').trim();
+    if (decision === 'rejected' && !customNote) {
+      setFeedback('Escribe o elige un motivo de rechazo para informar a la acompañante.');
+      return;
+    }
     setBusyId(id);
-    setNote('');
+    setFeedback('');
     try {
-      await swayApi.reviewVerify(id, decision);
-      setItems((list) => list.filter((item) => item.id !== id));
+      await swayApi.reviewVerify(id, decision, customNote || undefined);
+      setNotesById((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+      setFeedback(decision === 'approved' ? 'Solicitud aprobada y distintivo activado.' : 'Solicitud rechazada con motivo guardado.');
+      load(filter);
     } catch (err) {
-      setNote(err instanceof Error ? err.message : 'No se pudo guardar la decisión.');
+      setFeedback(err instanceof Error ? err.message : 'No se pudo guardar la decisión.');
     } finally {
       setBusyId(0);
     }
   };
+
+  const tabs: { id: 'pending' | 'approved' | 'rejected'; label: string; count: number }[] = [
+    { id: 'pending', label: 'Pendientes', count: counts.pending },
+    { id: 'approved', label: 'Verificadas', count: counts.approved },
+    { id: 'rejected', label: 'Rechazadas', count: counts.rejected },
+  ];
 
   return (
     <div className="mt-3">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className={`flex h-11 w-full items-center justify-between rounded-[0.8rem] border px-3.5 text-left ${
+        className={`flex h-11 w-full items-center justify-between rounded-[0.8rem] border px-3.5 text-left transition-colors ${
           open ? 'border-[#C17A4A] bg-[#C17A4A]/20' : 'border-[#C17A4A]/35 bg-[#C17A4A]/[0.06]'
         }`}
       >
-        <span>
-          <span className="block text-[0.86rem] font-medium text-[#f6dcc4]">Revisión · Verificación</span>
-          <span className="block text-[0.66rem] text-[#f3ebe3]/45">Selfie y cédula pendientes</span>
+        <span className="flex items-center gap-2">
+          <span>
+            <span className="block text-[0.86rem] font-medium text-[#f6dcc4]">Revisión · Verificación</span>
+            <span className="block text-[0.66rem] text-[#f3ebe3]/50">Selfie y cédula · {counts.pending} pendientes</span>
+          </span>
         </span>
-        <span aria-hidden>{open ? '▴' : '▾'}</span>
+        <span className="flex items-center gap-2">
+          {counts.pending > 0 && (
+            <span className="rounded-[0.35rem] bg-[#C17A4A] px-2 py-0.5 text-[0.68rem] font-semibold text-[#16110d]">
+              {counts.pending}
+            </span>
+          )}
+          <span aria-hidden>{open ? '▴' : '▾'}</span>
+        </span>
       </button>
       {open && (
-        <div className="mt-2 space-y-3">
-          {items.length === 0 && <p className="text-[0.74rem] text-[#f3ebe3]/50">No hay solicitudes pendientes.</p>}
-          {items.map((item) => (
-            <div key={item.id} className="rounded-[0.8rem] border border-[#C17A4A]/28 bg-[#16120f]/90 px-3 py-3">
-              <p className="font-sway text-[1.05rem] text-[#f3ebe3]">{item.alias}</p>
-              <div className="mt-2 grid grid-cols-2 gap-1.5">
-                {(item.selfie || item.photo) && <img src={item.selfie || item.photo} alt="" className="aspect-square w-full rounded-[0.4rem] object-cover" />}
-                {item.documentPhoto && <img src={item.documentPhoto} alt="" className="aspect-square w-full rounded-[0.4rem] object-cover" />}
-              </div>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  disabled={busyId === item.id}
-                  onClick={() => void decide(item.id, 'approved')}
-                  className="h-10 rounded-[0.65rem] bg-[#C17A4A] text-sm font-medium text-[#16110d] disabled:opacity-50"
-                >
-                  Aprobar
-                </button>
-                <button
-                  type="button"
-                  disabled={busyId === item.id}
-                  onClick={() => void decide(item.id, 'rejected')}
-                  className="h-10 rounded-[0.65rem] border border-[#e8a0a0]/40 text-sm text-[#e8a0a0] disabled:opacity-50"
-                >
-                  Rechazar
-                </button>
-              </div>
-            </div>
-          ))}
-          {note && <p className="text-[0.74rem] text-[#e0b08a]">{note}</p>}
+        <div className="mt-2.5 space-y-3 rounded-[0.85rem] border border-[#b0947a]/22 bg-[#120f0d]/95 p-3">
+          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filtro de verificaciones">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={filter === tab.id}
+                onClick={() => setFilter(tab.id)}
+                className={`sway-chip sway-chip-sm ${filter === tab.id ? 'sway-chip-on' : ''}`}
+              >
+                {tab.label} ({tab.count})
+              </button>
+            ))}
+          </div>
+
+          {feedback && (
+            <p role="status" className="rounded-[0.55rem] border border-[#C17A4A]/35 bg-[#C17A4A]/10 px-2.5 py-1.5 text-[0.74rem] text-[#f0c9a6]">
+              {feedback}
+            </p>
+          )}
+
+          {loading ? (
+            <p className="py-2 text-[0.76rem] text-[#f3ebe3]/50">Cargando solicitudes…</p>
+          ) : items.length === 0 ? (
+            <p className="py-2 text-[0.76rem] text-[#f3ebe3]/50">
+              {filter === 'pending'
+                ? 'No hay solicitudes pendientes.'
+                : filter === 'approved'
+                  ? 'No hay solicitudes aprobadas aún.'
+                  : 'No hay solicitudes rechazadas.'}
+            </p>
+          ) : (
+            items.map((item) => {
+              const selfieSrc = item.selfie || item.photo;
+              const docSrc = item.documentPhoto || '';
+              const draftNote = notesById[item.id] ?? '';
+              return (
+                <div key={item.id} className="rounded-[0.8rem] border border-[#C17A4A]/28 bg-[#16120f] px-3 py-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-sway text-[1.08rem] leading-tight text-[#f3ebe3]">{item.alias}</p>
+                      <p className="mt-0.5 text-[0.72rem] text-[#f3ebe3]/60">
+                        {[
+                          item.modelType ? MODEL_TYPE_LABELS[item.modelType] : '',
+                          item.city || '',
+                        ].filter(Boolean).join(' · ') || 'Acompañante'}
+                      </p>
+                      <p className="mt-0.5 text-[0.66rem] text-[#f3ebe3]/45">
+                        Enviada: {formatVerifyDate(item.at)}
+                        {item.reviewedAt ? ` · Revisada: ${formatVerifyDate(item.reviewedAt)}` : ''}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-[0.35rem] border px-2 py-0.5 text-[0.64rem] uppercase tracking-[0.08em] ${
+                        item.status === 'approved'
+                          ? 'border-[#7ec99b]/45 bg-[#7ec99b]/12 text-[#9fe3b8]'
+                          : item.status === 'rejected'
+                            ? 'border-[#e08b78]/45 bg-[#e08b78]/12 text-[#f2a898]'
+                            : 'border-[#C17A4A]/50 bg-[#C17A4A]/15 text-[#f6dcc4]'
+                      }`}
+                    >
+                      {item.status === 'approved' ? 'Verificada' : item.status === 'rejected' ? 'Rechazada' : 'Pendiente'}
+                    </span>
+                  </div>
+
+                  <div className="mt-2.5 grid grid-cols-2 gap-2">
+                    <div>
+                      <p className="mb-1 text-[0.62rem] uppercase tracking-[0.12em] text-[#d8c4a8]/65">Selfie</p>
+                      {selfieSrc ? (
+                        <button
+                          type="button"
+                          onClick={() => setZoomImg({ src: selfieSrc, title: `${item.alias} · Selfie` })}
+                          className="group relative block w-full overflow-hidden rounded-[0.45rem] border border-[#b0947a]/22 bg-[#0e0c0a]"
+                        >
+                          <img src={selfieSrc} alt={`Selfie de ${item.alias}`} className="aspect-square w-full object-cover" />
+                          <span className="absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 rounded bg-black/75 px-1.5 py-0.5 text-[0.62rem] text-[#f3ebe3]">
+                            <Maximize2 className="h-3 w-3" /> Ampliar
+                          </span>
+                        </button>
+                      ) : (
+                        <div className="flex aspect-square items-center justify-center rounded-[0.45rem] border border-[#b0947a]/18 bg-[#0e0c0a] text-[0.7rem] text-[#f3ebe3]/35">Sin selfie</div>
+                      )}
+                    </div>
+                    <div>
+                      <p className="mb-1 text-[0.62rem] uppercase tracking-[0.12em] text-[#d8c4a8]/65">Cédula</p>
+                      {docSrc ? (
+                        <button
+                          type="button"
+                          onClick={() => setZoomImg({ src: docSrc, title: `${item.alias} · Cédula` })}
+                          className="group relative block w-full overflow-hidden rounded-[0.45rem] border border-[#b0947a]/22 bg-[#0e0c0a]"
+                        >
+                          <img src={docSrc} alt={`Cédula de ${item.alias}`} className="aspect-square w-full object-cover" />
+                          <span className="absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 rounded bg-black/75 px-1.5 py-0.5 text-[0.62rem] text-[#f3ebe3]">
+                            <Maximize2 className="h-3 w-3" /> Ampliar
+                          </span>
+                        </button>
+                      ) : (
+                        <div className="flex aspect-square items-center justify-center rounded-[0.45rem] border border-[#b0947a]/18 bg-[#0e0c0a] text-[0.7rem] text-[#f3ebe3]/35">Sin cédula</div>
+                      )}
+                    </div>
+                  </div>
+
+                  {item.note && item.status !== 'pending' && (
+                    <p className="mt-2 rounded-[0.45rem] border border-[#b0947a]/18 bg-[#0e0c0a]/80 px-2.5 py-1.5 text-[0.72rem] text-[#f3ebe3]/72">
+                      Nota guardada: {item.note}
+                    </p>
+                  )}
+
+                  {item.status === 'pending' && (
+                    <div className="mt-3 space-y-2">
+                      <div className="flex flex-wrap gap-1">
+                        {VERIFY_REJECT_PRESETS.map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => setNotesById((prev) => ({ ...prev, [item.id]: preset }))}
+                            className={`rounded-[0.35rem] border px-2 py-0.5 text-[0.64rem] transition-colors ${
+                              draftNote === preset
+                                ? 'border-[#C17A4A] bg-[#C17A4A]/20 text-[#f6dcc4]'
+                                : 'border-[#b0947a]/22 text-[#f3ebe3]/60 hover:border-[#C17A4A]/45'
+                            }`}
+                          >
+                            {preset}
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        type="text"
+                        maxLength={260}
+                        value={draftNote}
+                        onChange={(event) => setNotesById((prev) => ({ ...prev, [item.id]: event.target.value }))}
+                        placeholder="Nota para la acompañante (obligatoria al rechazar)"
+                        className="sway-field h-9 w-full rounded-[0.45rem] px-2.5 text-xs"
+                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          disabled={busyId === item.id}
+                          onClick={() => void decide(item.id, 'approved')}
+                          className="h-10 rounded-[0.65rem] bg-[#C17A4A] text-sm font-medium text-[#16110d] disabled:opacity-50"
+                        >
+                          {busyId === item.id ? 'Guardando…' : 'Aprobar'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === item.id}
+                          onClick={() => void decide(item.id, 'rejected')}
+                          className="h-10 rounded-[0.65rem] border border-[#e8a0a0]/45 text-sm text-[#f2a898] hover:bg-[#e8a0a0]/10 disabled:opacity-50"
+                        >
+                          Rechazar
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
         </div>
+      )}
+      {zoomImg && createPortal(
+        <div
+          className="fixed inset-0 z-[70] flex flex-col items-center justify-center bg-black/92 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={zoomImg.title}
+          onClick={() => setZoomImg(null)}
+        >
+          <div className="mb-3 flex w-full max-w-2xl items-center justify-between text-[#f3ebe3]" onClick={(event) => event.stopPropagation()}>
+            <p className="font-sway text-base">{zoomImg.title}</p>
+            <button type="button" onClick={() => setZoomImg(null)} aria-label="Cerrar vista ampliada" className="rounded-full border border-[#b0947a]/35 p-2">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <img
+            src={zoomImg.src}
+            alt={zoomImg.title}
+            onClick={(event) => event.stopPropagation()}
+            className="max-h-[82vh] max-w-full rounded-[0.65rem] border border-[#b0947a]/25 object-contain"
+          />
+        </div>,
+        document.body,
       )}
     </div>
   );
@@ -6680,6 +7115,7 @@ function ProfileView({
   const [fanBioDraft, setFanBioDraft] = useState('');
   const [fanPriceBusy, setFanPriceBusy] = useState(false);
   const [fanToggleBusy, setFanToggleBusy] = useState(false);
+  const [contentSaleBusy, setContentSaleBusy] = useState(false);
   const [fanToggleNote, setFanToggleNote] = useState('');
   const [gearMenuOpen, setGearMenuOpen] = useState(false);
   const [creatorSheet, setCreatorSheet] = useState<'' | 'stats' | 'listing' | 'rate' | 'hours' | 'novia' | 'rasca' | 'lugar' | 'attrs' | 'whatsapp' | 'video'>('');
@@ -7357,6 +7793,49 @@ function ProfileView({
                 {fanPriceNote && <p className="mt-2 text-xs text-[#a8d4b4]">{fanPriceNote}</p>}
               </div>
             )}
+
+            <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#b0947a]/18 pt-3">
+              <div className="min-w-0">
+                <p className="inline-flex items-center gap-1.5 text-sm font-medium text-[#f3ebe3]">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />
+                  Venta de contenido
+                  <span className="text-xs font-normal text-[#f3ebe3]/65">
+                    {person.contentSaleEnabled ? '· Activa' : '· Desactivada'}
+                  </span>
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(person.contentSaleEnabled)}
+                aria-label="Activar o desactivar venta de contenido"
+                disabled={contentSaleBusy}
+                onClick={async () => {
+                  const next = !person.contentSaleEnabled;
+                  setContentSaleBusy(true);
+                  try {
+                    const res = await swayApi.updateContentSale(next);
+                    setData({ ...data, profile: res.profile });
+                    onSelf?.(res.profile);
+                  } catch {
+                    // ignore
+                  } finally {
+                    setContentSaleBusy(false);
+                  }
+                }}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:opacity-50 ${
+                  person.contentSaleEnabled
+                    ? 'border-[#C17A4A]/70 bg-[#C17A4A]'
+                    : 'border-[#b0947a]/35 bg-[#16120f]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                    person.contentSaleEnabled ? 'translate-x-5' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -7498,20 +7977,43 @@ function ProfileView({
 
       {mine && isModel && (
         <div className="sway-card relative mt-4 rounded-[1.05rem] px-4 py-3.5">
-          <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/70">VERIFICACIÓN</p>
-          <p className="mt-1.5 text-sm leading-relaxed text-[#f3ebe3]/68">
-            {person.verifiedApp || person.verificationStatus === 'approved'
-              ? 'Estado: Verificada. El distintivo se muestra en tu perfil y en Explorar.'
-              : person.verificationStatus === 'pending'
-                ? 'Estado: Pendiente. Tu selfie y tu cédula están en revisión. Solo Scortsway las ve.'
-                : person.verificationStatus === 'rejected'
-                  ? 'Estado: Rechazada. Puedes enviar otra selfie y otra foto de la cédula.'
-                  : 'Solicita la verificación con una selfie y una foto de tu cédula. Los documentos no se publican.'}
-          </p>
-          {verificationStateLabel(person) && (
-            <p className="mt-2 inline-flex rounded-full border border-[#C17A4A]/40 px-2.5 py-0.5 text-[0.72rem] text-[#f0c9a6]">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/75">VERIFICACIÓN</p>
+            <span
+              className={`inline-flex rounded-[0.35rem] border px-2 py-0.5 text-[0.68rem] font-medium ${
+                person.verifiedApp || person.verificationStatus === 'approved'
+                  ? 'border-[#7ec99b]/45 bg-[#7ec99b]/12 text-[#9fe3b8]'
+                  : person.verificationStatus === 'pending'
+                    ? 'border-[#C17A4A]/50 bg-[#C17A4A]/15 text-[#f6dcc4]'
+                    : person.verificationStatus === 'rejected'
+                      ? 'border-[#e08b78]/50 bg-[#e08b78]/12 text-[#f2a898]'
+                      : 'border-[#b0947a]/30 bg-[#16120f] text-[#f3ebe3]/65'
+              }`}
+            >
               {verificationStateLabel(person)}
+            </span>
+          </div>
+          <p className="mt-1.5 text-sm leading-relaxed text-[#f3ebe3]/72">
+            {person.verifiedApp || person.verificationStatus === 'approved'
+              ? 'Tu identidad está verificada. El distintivo se muestra en tu perfil y en Explorar.'
+              : person.verificationStatus === 'pending'
+                ? 'Tu selfie y tu cédula están en revisión. Solo Scortsway las ve y nunca se publican.'
+                : person.verificationStatus === 'rejected'
+                  ? 'Tu última solicitud no fue aprobada. Corrige el detalle indicado abajo y envía nuevas fotos.'
+                  : 'Solicita la verificación con una selfie y una foto de tu cédula. Los documentos son privados y nunca se publican.'}
+          </p>
+          {(person.verificationSubmittedAt || person.verificationReviewedAt) && (
+            <p className="mt-1.5 text-[0.68rem] text-[#f3ebe3]/48">
+              {person.verificationSubmittedAt ? `Enviada: ${formatVerifyDate(person.verificationSubmittedAt)}` : ''}
+              {person.verificationSubmittedAt && person.verificationReviewedAt ? ' · ' : ''}
+              {person.verificationReviewedAt ? `Revisada: ${formatVerifyDate(person.verificationReviewedAt)}` : ''}
             </p>
+          )}
+          {person.verificationStatus === 'rejected' && person.verificationReviewNote && (
+            <div className="mt-2.5 rounded-[0.65rem] border border-[#e08b78]/40 bg-[#2b1714]/80 px-3 py-2">
+              <p className="text-[0.64rem] uppercase tracking-[0.12em] text-[#f2a898]">Motivo del rechazo</p>
+              <p className="mt-0.5 text-[0.76rem] leading-snug text-[#f5d5ce]">{person.verificationReviewNote}</p>
+            </div>
           )}
           {!person.verifiedApp && person.verificationStatus !== 'pending' && (
             <button
@@ -9693,6 +10195,7 @@ function Feed({
               </button>
             ))}
           </div>
+          {mode === 'super' && <VerifyReviewQueue />}
           {tab !== 'eventos' && onCompose && (
             <button
               type="button"

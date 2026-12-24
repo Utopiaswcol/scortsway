@@ -124,9 +124,14 @@ interface ProfileRow {
   sector?: string;
   official_account?: number;
   content_offer?: string;
+  content_sale_enabled?: number;
+  tips_enabled?: number;
   company_pref?: string;
   onboarding_test?: string;
   rasca_interest?: number;
+  verification_note?: string;
+  verification_submitted_at?: string;
+  verification_reviewed_at?: string;
 }
 
 /** Soft onboarding: one quick profile peek on Explore, then complete-profile gate. */
@@ -894,9 +899,14 @@ function migrate() {
   add('sector', "sector TEXT NOT NULL DEFAULT ''");
   add('official_account', 'official_account INTEGER NOT NULL DEFAULT 0');
   add('content_offer', "content_offer TEXT NOT NULL DEFAULT ''");
+  add('content_sale_enabled', 'content_sale_enabled INTEGER NOT NULL DEFAULT 0');
+  add('tips_enabled', 'tips_enabled INTEGER NOT NULL DEFAULT 1');
   add('company_pref', "company_pref TEXT NOT NULL DEFAULT ''");
   add('onboarding_test', "onboarding_test TEXT NOT NULL DEFAULT ''");
   add('rasca_interest', 'rasca_interest INTEGER NOT NULL DEFAULT 0');
+  add('verification_note', "verification_note TEXT NOT NULL DEFAULT ''");
+  add('verification_submitted_at', "verification_submitted_at TEXT NOT NULL DEFAULT ''");
+  add('verification_reviewed_at', "verification_reviewed_at TEXT NOT NULL DEFAULT ''");
   const verifyNames = new Set((db().prepare('PRAGMA table_info(verification_requests)').all() as { name: string }[]).map((column) => column.name));
   const addVerify = (name: string, ddl: string) => {
     if (!verifyNames.has(name)) db().exec(`ALTER TABLE verification_requests ADD COLUMN ${ddl}`);
@@ -2229,13 +2239,16 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     : [];
   const voices = db().prepare(`SELECT p.alias FROM verifications v JOIN profiles p ON p.id = v.author_id WHERE v.subject_id = ? AND v.kind = 'user' ORDER BY v.id`).all(row.id) as { alias: string }[];
   const latestReq = db().prepare(
-    `SELECT status FROM verification_requests WHERE user_id = ? ORDER BY id DESC LIMIT 1`
-  ).get(row.id) as { status: string } | undefined;
+    `SELECT status, note, created_at AS at, reviewed_at AS reviewedAt FROM verification_requests WHERE user_id = ? ORDER BY id DESC LIMIT 1`
+  ).get(row.id) as { status: string; note: string; at: string; reviewedAt: string } | undefined;
   const verificationStatus = row.verified_app
     ? 'approved'
     : latestReq?.status === 'pending' || latestReq?.status === 'rejected'
       ? latestReq.status
       : 'none';
+  const verificationReviewNote = mine ? String(latestReq?.note || row.verification_note || '').trim() : '';
+  const verificationSubmittedAt = mine ? String(latestReq?.at || row.verification_submitted_at || '').trim() : '';
+  const verificationReviewedAt = mine ? String(latestReq?.reviewedAt || row.verification_reviewed_at || '').trim() : '';
   const iKnowThem = Boolean(
     viewerId && !mine
     && db().prepare(`SELECT 1 AS ok FROM verifications WHERE subject_id = ? AND author_id = ? AND kind = 'user'`).get(row.id, viewerId)
@@ -2326,6 +2339,9 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     communityNames: [] as string[],
     iKnowThem,
     verificationNote: note,
+    verificationReviewNote,
+    verificationSubmittedAt,
+    verificationReviewedAt,
     active: Boolean(row.active),
     online: isOnlineNow(row),
     available: isAvailableNow(row),
@@ -2360,6 +2376,8 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     wantTypes: mine ? parseWantTypes(row.want_types) : [],
     companyPref: mine ? String(row.company_pref || '') : '',
     contentOffer: mine ? String(row.content_offer || '') : '',
+    contentSaleEnabled: Boolean(row.content_sale_enabled) || String(row.content_offer || '') === 'si',
+    tipsEnabled: row.tips_enabled === undefined || row.tips_enabled === null ? true : Boolean(row.tips_enabled),
     officialAccount: Boolean(row.official_account),
     rascaInterest: mine ? Boolean(row.rasca_interest) : false,
     isFan: mine ? false : activeFanMembership(viewerId, row.id).active,
@@ -2924,7 +2942,7 @@ function superMode(req: Request, res: Response, next: NextFunction) {
 
 export function mountSway(app: Express) {
   db();
-  app.get('/api/sway/health', (_req, res) => res.json({ ok: true, build: 'sway-224' }));
+  app.get('/api/sway/health', (_req, res) => res.json({ ok: true, build: 'sway-225' }));
 
   app.get('/api/sway/nick', (req, res) => {
     const rl = checkRateLimit('lookup', hashClientIp(req), 45, 60_000);
@@ -3138,11 +3156,12 @@ export function mountSway(app: Express) {
     let ageMax = band.max;
     let ageBandLabel = ageBand;
     if (type === 'pareja') {
-      const partnerBand = bandMap[partnerAgeBand];
+      const effectivePartnerBand = partnerAgeBand || (onboarding ? ageBand : '');
+      const partnerBand = bandMap[effectivePartnerBand];
       if (!partnerBand) return res.status(400).json({ error: 'Elige el rango de edad de tu pareja.', field: 'partnerAgeBand' });
       ageMin = Math.min(band.min, partnerBand.min);
       ageMax = Math.max(band.max, partnerBand.max);
-      ageBandLabel = `${ageBand}|${partnerAgeBand}`;
+      ageBandLabel = `${ageBand}|${effectivePartnerBand}`;
     }
     const city = String(body.city || '').trim();
     const department = String(body.department || '').trim();
@@ -3240,10 +3259,19 @@ export function mountSway(app: Express) {
         noviaDescription,
         id
       );
-      const contentOffer = parseContentOffer(body.contentOffer);
+      const rawContentOffer = parseContentOffer(body.contentOffer);
+      const fanClubEnabled = body.fanClubEnabled === undefined ? true : Boolean(body.fanClubEnabled);
+      const contentSaleEnabled = body.contentSaleEnabled === undefined ? rawContentOffer === 'si' : Boolean(body.contentSaleEnabled);
+      const tipsEnabled = body.tipsEnabled === undefined ? true : Boolean(body.tipsEnabled);
+      const contentOffer = contentSaleEnabled ? 'si' : (rawContentOffer === 'si' ? 'luego' : rawContentOffer);
       const rascaInterest = Boolean(body.rascaInterest) && !soloConversar;
-      db().prepare('UPDATE profiles SET content_offer = ?, rasca_interest = ?, onboarding_test = ?, model_type = ? WHERE id = ?').run(
+      db().prepare(
+        'UPDATE profiles SET content_offer = ?, content_sale_enabled = ?, fan_club_enabled = ?, tips_enabled = ?, rasca_interest = ?, onboarding_test = ?, model_type = ? WHERE id = ?'
+      ).run(
         contentOffer,
+        contentSaleEnabled ? 1 : 0,
+        fanClubEnabled ? 1 : 0,
+        tipsEnabled ? 1 : 0,
         rascaInterest ? 1 : 0,
         JSON.stringify({
           ageBand: ageBandLabel,
@@ -3253,6 +3281,9 @@ export function mountSway(app: Express) {
           noviaPorUnDia,
           rascaInterest,
           contentOffer,
+          fanClubEnabled,
+          contentSaleEnabled,
+          tipsEnabled,
         }),
         parseModelType(body.modelType, type),
         id
@@ -3277,6 +3308,13 @@ export function mountSway(app: Express) {
     const type = String(req.body?.profileType || '').trim().toLowerCase();
     if (!PROFILE_TYPES.includes(type as (typeof PROFILE_TYPES)[number])) {
       return res.status(400).json({ error: 'Elige Hombre, Mujer o Pareja.' });
+    }
+    const isSuperReq = Boolean(me.is_super) && req.header('x-sway-mode') === 'super';
+    if (parseProfileKind(me.profile_kind) === 'acompanante' && (me.model_type || me.profile_type) && type !== me.profile_type && !isSuperReq) {
+      return res.status(403).json({
+        error: 'El tipo de acompañante no se puede cambiar después del registro. Para cambiarlo contacta a soporte.',
+        field: 'profileType',
+      });
     }
     const role = roleFromType(type as (typeof PROFILE_TYPES)[number]);
     const bond = role === 'couple' ? 'pareja_que_juega' : me.bond === 'pareja_que_juega' ? 'solo_selectivo' : me.bond;
@@ -3755,7 +3793,16 @@ export function mountSway(app: Express) {
     }
     const extras = parseProfileExtras(body, me);
     if (extras.ok === false) return res.status(400).json({ error: extras.error, field: extras.field });
-    const modelType = body.modelType === undefined ? parseModelType(me.model_type, me.profile_type) : parseModelType(body.modelType, me.profile_type);
+    const currentModelType = parseModelType(me.model_type, me.profile_type);
+    const requestedModelType = body.modelType === undefined ? currentModelType : parseModelType(body.modelType, me.profile_type);
+    const isSuperReq = Boolean(me.is_super) && req.header('x-sway-mode') === 'super';
+    if (body.modelType !== undefined && String(me.model_type || '').trim() !== '' && requestedModelType !== currentModelType && !isSuperReq) {
+      return res.status(403).json({
+        error: 'El tipo de acompañante no se puede cambiar después del registro. Para cambiarlo contacta a soporte.',
+        field: 'modelType',
+      });
+    }
+    const modelType = requestedModelType;
     const rate = body.rateMin === undefined && body.rateOnRequest === undefined
       ? parseRate(me.rate_min, me.rate_max, me.rate_on_request)
       : parseRate(body.rateMin, body.rateMax, body.rateOnRequest);
@@ -4205,10 +4252,14 @@ export function mountSway(app: Express) {
     if (!selfie.ok) return res.status(400).json({ error: `Selfie: ${selfie.error}`, field: 'selfie' });
     const document = readVerifyImage(req.body?.document || req.body?.cedula);
     if (!document.ok) return res.status(400).json({ error: `Cédula: ${document.error}`, field: 'document' });
+    const pendingNote = 'Solicitud en revisión. El distintivo aparece cuando Scortsway la aprueba.';
     const inserted = db().prepare(
       `INSERT INTO verification_requests (user_id, photo, selfie, document_photo, status, note) VALUES (?, ?, ?, ?, 'pending', ?)`
-    ).run(me.id, selfie.photo, selfie.photo, document.photo, 'Solicitud en revisión. El distintivo aparece cuando Scortsway la aprueba.');
+    ).run(me.id, selfie.photo, selfie.photo, document.photo, pendingNote);
     const requestId = Number(inserted.lastInsertRowid);
+    db().prepare(
+      `UPDATE profiles SET verification_note = ?, verification_submitted_at = datetime('now'), verification_reviewed_at = '' WHERE id = ?`
+    ).run(pendingNote, me.id);
     // Las solicitudes reales quedan pendientes: no se autoaprueban.
     res.json({
       ok: true,
@@ -4226,7 +4277,9 @@ export function mountSway(app: Express) {
     res.json({
       verifiedApp: Boolean(me.verified_app),
       status: me.verified_app ? 'approved' : (latest?.status || 'none'),
-      note: latest?.note || '',
+      note: latest?.note || me.verification_note || '',
+      submittedAt: latest?.at || me.verification_submitted_at || '',
+      reviewedAt: latest?.reviewedAt || me.verification_reviewed_at || '',
       request: latest || null,
       profile: publicProfile(rowById(me.id)!, me.id),
     });
@@ -4244,15 +4297,67 @@ export function mountSway(app: Express) {
     });
   });
 
-  app.get('/api/sway/verify/queue', auth, superMode, (_req, res) => {
-    const rows = db().prepare(
-      `SELECT r.id, r.user_id AS userId, r.status, r.note, r.created_at AS at,
+  /** Documentos de una solicitud específica: solo la dueña o super en modo revisión. */
+  app.get('/api/sway/verify/docs/:id', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Solicitud inválida.' });
+    const row = db().prepare(
+      `SELECT id, user_id AS userId, selfie, document_photo AS documentPhoto, photo FROM verification_requests WHERE id = ?`
+    ).get(id) as { id: number; userId: number; selfie: string; documentPhoto: string; photo: string } | undefined;
+    if (!row) return res.status(404).json({ error: 'Solicitud no encontrada.' });
+    const isSuperReq = Boolean(me.is_super) && req.header('x-sway-mode') === 'super';
+    if (row.userId !== me.id && !isSuperReq) {
+      return res.status(403).json({ error: 'No tienes permiso para ver estos documentos.' });
+    }
+    res.json({
+      selfie: row.selfie || row.photo || '',
+      document: row.documentPhoto || '',
+    });
+  });
+
+  app.get('/api/sway/verify/queue', auth, superMode, (req, res) => {
+    const rawStatus = String(req.query.status || 'pending').trim().toLowerCase();
+    const filterStatus = rawStatus === 'approved' || rawStatus === 'rejected' || rawStatus === 'all' ? rawStatus : 'pending';
+    const whereClause = filterStatus === 'all' ? '' : `WHERE r.status = '${filterStatus}'`;
+    const orderClause = filterStatus === 'pending' ? 'ORDER BY r.id ASC' : 'ORDER BY r.reviewed_at DESC, r.id DESC';
+    const rows = (db().prepare(
+      `SELECT r.id, r.user_id AS userId, r.status, r.note, r.created_at AS at, r.reviewed_at AS reviewedAt,
               COALESCE(NULLIF(r.selfie, ''), r.photo) AS selfie,
-              r.document_photo AS documentPhoto, r.photo, p.alias, p.photo AS profilePhoto
+              r.document_photo AS documentPhoto, r.photo,
+              p.alias, p.photo AS profilePhoto, p.city, p.model_type AS modelType, p.profile_type AS profileType
        FROM verification_requests r JOIN profiles p ON p.id = r.user_id
-       WHERE r.status = 'pending' ORDER BY r.id ASC LIMIT 40`
-    ).all();
-    res.json({ requests: rows });
+       ${whereClause} ${orderClause} LIMIT 60`
+    ).all() as {
+      id: number;
+      userId: number;
+      status: string;
+      note: string;
+      at: string;
+      reviewedAt: string;
+      selfie: string;
+      documentPhoto: string;
+      photo: string;
+      alias: string;
+      profilePhoto: string;
+      city: string;
+      modelType: string;
+      profileType: string;
+    }[]).map((row) => ({
+      ...row,
+      city: cityName(row.city),
+      modelType: parseModelType(row.modelType, row.profileType),
+    }));
+    const countRows = db().prepare(
+      `SELECT status, COUNT(*) AS n FROM verification_requests GROUP BY status`
+    ).all() as { status: string; n: number }[];
+    const counts = { pending: 0, approved: 0, rejected: 0 };
+    for (const c of countRows) {
+      if (c.status === 'pending') counts.pending = c.n;
+      else if (c.status === 'approved') counts.approved = c.n;
+      else if (c.status === 'rejected') counts.rejected = c.n;
+    }
+    res.json({ requests: rows, counts });
   });
 
   app.post('/api/sway/verify/review/:id', auth, superMode, (req, res) => {
@@ -4264,17 +4369,21 @@ export function mountSway(app: Express) {
     if (decision !== 'approved' && decision !== 'rejected') {
       return res.status(400).json({ error: 'Decide approved o rejected.' });
     }
-    const note = String(req.body?.note || '').trim()
+    const rawNote = String(req.body?.note || '').trim().slice(0, 260);
+    const note = rawNote
       || (decision === 'approved' ? 'Aprobado por revisión de Scortsway.' : 'No se pudo confirmar la identidad con la selfie y la cédula.');
     db().prepare(
       `UPDATE verification_requests SET status = ?, note = ?, reviewed_at = datetime('now'), reviewed_by = ? WHERE id = ?`
     ).run(decision, note, viewer(req).id, id);
+    db().prepare(
+      `UPDATE profiles SET verification_note = ?, verification_reviewed_at = datetime('now') WHERE id = ?`
+    ).run(note, row.user_id);
     if (decision === 'approved') grantOfficialVerify(row.user_id);
     else {
       db().prepare(`DELETE FROM verifications WHERE subject_id = ? AND kind = 'app'`).run(row.user_id);
       syncVerifiedFlags(row.user_id);
     }
-    res.json({ ok: true, status: decision, profile: publicProfile(rowById(row.user_id)!, viewer(req).id) });
+    res.json({ ok: true, status: decision, note, profile: publicProfile(rowById(row.user_id)!, viewer(req).id) });
   });
 
   app.post('/api/sway/verify/know/:id', auth, (req, res) => {
@@ -5202,6 +5311,18 @@ export function mountSway(app: Express) {
     res.json({ ok: true, fanClubEnabled: fanClubEnabledOf(updated), profile: publicProfile(updated, me.id) });
   });
 
+  app.post('/api/sway/account/content-sale', auth, (req, res) => {
+    const me = viewer(req);
+    const enabled = Boolean(req.body?.enabled);
+    db().prepare('UPDATE profiles SET content_sale_enabled = ?, content_offer = ? WHERE id = ?').run(
+      enabled ? 1 : 0,
+      enabled ? 'si' : 'no',
+      me.id
+    );
+    const updated = rowById(me.id)!;
+    res.json({ ok: true, contentSaleEnabled: enabled, profile: publicProfile(updated, me.id) });
+  });
+
   app.post('/api/sway/fan/:id/subscribe', auth, (req, res) => {
     const me = viewer(req);
     if (isGhost(me)) return ghostBlock(res, true);
@@ -5997,8 +6118,8 @@ export function mountSway(app: Express) {
       const approved = review.status === 'approved';
       push({
         id: `v${review.id}-${review.status}`, kind: 'verify', category: 'verification', alias: 'Scortsway', lead: 'Scortsway',
-        text: approved ? 'aprobó tu verificación ✅' : 'no pudo aprobar tu verificación',
-        detail: short(review.note, 90), at: review.at, target: { type: 'verify' },
+        text: approved ? 'aprobó tu verificación ✅' : 'rechazó tu solicitud de verificación',
+        detail: short(review.note, 160), at: review.at, target: { type: 'verify' },
       });
     }
     const vouches = db().prepare(`SELECT v.id AS vid, v.author_id AS id, p.alias, p.photo, v.created_at AS at

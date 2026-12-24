@@ -555,10 +555,54 @@ export const INFO_REQUEST_BODY = 'Hola, quisiera más información 🙂';
 export const INFO_REQUEST_FALLBACK = 'Gracias por tu interés. Crea tu cuenta gratis para conversar conmigo.';
 
 /** Mensaje predefinido base: toda modelo tiene uno (obligatorio) para «Pedir información». */
-export const DEFAULT_INFO_MESSAGE = 'Hola, gracias por tu interés 💋 Escríbeme por aquí y te cuento tarifas y disponibilidad.';
+export const DEFAULT_INFO_MESSAGE = 'Hola, gracias por tu interés 💋 Escríbeme y te cuento tarifas, disponibilidad y lo que incluye.';
 
 export const INFO_MESSAGE_MIN = 10;
 export const INFO_MESSAGE_MAX = 280;
+
+const SERVICE_PHRASES: Partial<Record<ModelService, string>> = {
+  'Masajes': 'masajes',
+  'Cenas y eventos': 'cenas y eventos',
+  'Videollamada': 'videollamadas',
+  'Novia por un día': 'Novia por un día',
+  'Acompañamiento': 'acompañamiento',
+  'Encuentro suave': 'encuentros suaves',
+  'Encuentro completo': 'encuentros',
+  'Show privado': 'shows privados',
+  'Viajes': 'viajes',
+  'Parejas': 'planes en pareja',
+  'Tríos': 'tríos',
+};
+
+/** Sugerencia de mensaje predefinido adaptada a los servicios principales activos de la acompañante. */
+export function suggestedInfoMessageFor(input: {
+  services?: readonly string[] | null;
+  soloConversar?: boolean;
+  noviaPorUnDia?: boolean;
+}): string {
+  if (input.soloConversar) {
+    return 'Hola, gracias por tu interés 💋 Estoy en modo solo conversar. Escríbeme y te cuento disponibilidad y cómo charlamos.';
+  }
+  const active = normalizeModelServices(input.services || []);
+  const phrases: string[] = [];
+  if (input.noviaPorUnDia && !active.includes('Novia por un día')) {
+    phrases.push('Novia por un día');
+  }
+  for (const service of active) {
+    const phrase = SERVICE_PHRASES[service];
+    if (phrase && !phrases.includes(phrase)) phrases.push(phrase);
+    if (phrases.length >= 3) break;
+  }
+  if (phrases.length === 0) return DEFAULT_INFO_MESSAGE;
+  const joined =
+    phrases.length === 1
+      ? phrases[0]
+      : phrases.length === 2
+        ? `${phrases[0]} y ${phrases[1]}`
+        : `${phrases[0]}, ${phrases[1]} y ${phrases[2]}`;
+  const candidate = `Hola, gracias por tu interés 💋 Ofrezco ${joined}. Escríbeme y te cuento tarifas, disponibilidad y lo que incluye.`;
+  return candidate.length <= INFO_MESSAGE_MAX ? candidate : DEFAULT_INFO_MESSAGE;
+}
 
 /** Quién ve el WhatsApp verificado. «miembros» es el valor antiguo y equivale a «registrados». */
 export type WhatsappVisibility = 'publico' | 'registrados' | 'desactivado';
