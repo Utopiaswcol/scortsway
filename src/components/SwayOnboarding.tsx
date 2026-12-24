@@ -21,6 +21,7 @@ import {
   MAX_SERVICE_TAGS,
   SERVICE_AUDIENCES,
   SERVICE_AUDIENCE_LABELS,
+  mainServicesReady,
   type ServiceAudience,
 } from '../sway/services';
 import { QuitSignupControl, SignupExitConfirmModal } from './QuitSignupControl';
@@ -227,6 +228,9 @@ function Chip({ on, label, onClick, disabled }: { on: boolean; label: string; on
   );
 }
 
+export type NickAvailabilityStatus = 'idle' | 'checking' | 'available' | 'taken' | 'error';
+export type EmailAvailabilityStatus = 'idle' | 'checking' | 'available' | 'taken' | 'error';
+
 function AccountFields({
   nick,
   setNick,
@@ -238,6 +242,8 @@ function AccountFields({
   setPassword,
   passwordConfirm,
   setPasswordConfirm,
+  onNickStatusChange,
+  onEmailStatusChange,
   onEmailTakenChange,
   showValidation,
 }: {
@@ -251,18 +257,22 @@ function AccountFields({
   setPassword: (value: string) => void;
   passwordConfirm: string;
   setPasswordConfirm: (value: string) => void;
+  onNickStatusChange?: (status: NickAvailabilityStatus) => void;
+  onEmailStatusChange?: (status: EmailAvailabilityStatus) => void;
   onEmailTakenChange?: (taken: boolean) => void;
   showValidation?: boolean;
 }) {
   const [nickHint, setNickHint] = useState('');
-  const [nickOk, setNickOk] = useState(false);
-  const [emailTaken, setEmailTaken] = useState(false);
+  const [nickStatus, setNickStatus] = useState<NickAvailabilityStatus>('idle');
+  const [emailStatus, setEmailStatus] = useState<EmailAvailabilityStatus>('idle');
   const [showPassword, setShowPassword] = useState(false);
   const emailTrim = email.trim().toLowerCase();
   const emailValid = looksLikeEmail(emailTrim);
   const nickTrim = nick.trim();
   const nickLocal = validateNick(nickTrim);
-  const nickReady = confirmedNick !== '' && fold(confirmedNick) === fold(nickTrim);
+  const nickOk = nickStatus === 'available';
+  const nickReady = nickOk && confirmedNick !== '' && fold(confirmedNick) === fold(nickTrim);
+  const emailTaken = emailStatus === 'taken';
   const passwordCheck = validatePassword(password);
   const passwordsMatch = password === passwordConfirm && passwordConfirm.length > 0;
   const strength = passwordStrength(password);
@@ -272,81 +282,110 @@ function AccountFields({
     const local = validateNick(trimmed);
     if (!trimmed) {
       setNickHint('');
-      setNickOk(false);
+      setNickStatus('idle');
+      onNickStatusChange?.('idle');
       return;
     }
     if (!local.ok) {
       setNickHint(local.message);
-      setNickOk(false);
+      setNickStatus('idle');
+      onNickStatusChange?.('idle');
       return;
     }
     let live = true;
+    setNickStatus('checking');
+    setNickHint('Verificando disponibilidad…');
+    onNickStatusChange?.('checking');
     const timer = window.setTimeout(() => {
       swayApi.checkNick(trimmed).then((data) => {
         if (!live) return;
-        setNickOk(Boolean(data.available));
-        setNickHint(data.available ? (data.message || 'Disponible') : (data.message || 'Ya está en uso'));
+        if (data.available) {
+          setNickStatus('available');
+          setNickHint(data.message || 'Disponible');
+          onNickStatusChange?.('available');
+        } else {
+          setNickStatus('taken');
+          setNickHint(
+            data.reason === 'taken' || !data.reason || data.reason === 'ok'
+              ? 'El nick ya está en uso'
+              : (data.message || 'El nick ya está en uso')
+          );
+          onNickStatusChange?.('taken');
+        }
       }).catch(() => {
         if (!live) return;
-        setNickOk(false);
-        setNickHint('No se pudo verificar');
+        setNickStatus('error');
+        setNickHint('No se pudo verificar si el nick está disponible');
+        onNickStatusChange?.('error');
       });
-    }, 280);
+    }, 300);
     return () => {
       live = false;
       window.clearTimeout(timer);
     };
-  }, [nick]);
+  }, [nick, onNickStatusChange]);
 
   useEffect(() => {
     if (!emailValid) {
-      setEmailTaken(false);
+      setEmailStatus('idle');
+      onEmailStatusChange?.('idle');
       onEmailTakenChange?.(false);
       return;
     }
     let live = true;
+    setEmailStatus('checking');
+    onEmailStatusChange?.('checking');
     const timer = window.setTimeout(() => {
       swayApi.checkEmail(emailTrim).then((data) => {
         if (!live) return;
         const taken = !data.available && data.reason === 'taken';
-        setEmailTaken(taken);
+        const nextStatus: EmailAvailabilityStatus = taken ? 'taken' : 'available';
+        setEmailStatus(nextStatus);
+        onEmailStatusChange?.(nextStatus);
         onEmailTakenChange?.(taken);
       }).catch(() => {
         if (live) {
-          setEmailTaken(false);
+          setEmailStatus('idle');
+          onEmailStatusChange?.('idle');
           onEmailTakenChange?.(false);
         }
       });
-    }, 320);
+    }, 300);
     return () => {
       live = false;
       window.clearTimeout(timer);
     };
-  }, [emailTrim, emailValid, onEmailTakenChange]);
+  }, [emailTrim, emailValid, onEmailStatusChange, onEmailTakenChange]);
 
-  const nickFieldError = showValidation
-    ? !nickTrim
-      ? 'Escribe tu nick (3 a 18 caracteres, sin espacios).'
-      : !nickLocal.ok
+  const nickFieldError = nickStatus === 'taken'
+    ? 'El nick ya está en uso'
+    : nickStatus === 'error'
+      ? 'No se pudo verificar si el nick está disponible.'
+      : nickTrim && !nickLocal.ok
         ? nickLocal.message
-        : !nickReady
-          ? 'Toca «Confirmar Nick» para validarlo.'
-          : ''
-    : '';
+        : showValidation
+          ? !nickTrim
+            ? 'Escribe tu nick (3 a 18 caracteres, sin espacios).'
+            : nickStatus === 'checking'
+              ? 'Verificando disponibilidad del nick…'
+              : !nickReady
+                ? 'Toca «Confirmar Nick» para validarlo.'
+                : ''
+          : '';
 
   const emailFieldError = emailTaken
     ? 'Este correo ya está en uso.'
     : emailTrim && !emailValid
-      ? 'El formato del correo no es válido (ej. tu@correo.com).'
+      ? 'Ingresa un correo electrónico válido'
       : showValidation && !emailTrim
-        ? 'Escribe tu correo de recuperación.'
+        ? 'Ingresa un correo electrónico válido'
         : '';
 
   const passwordFieldError =
     password && !passwordCheck.ok
       ? passwordCheck.message
       : showValidation && !password
-        ? 'Escribe una contraseña (mínimo 8 caracteres, una mayúscula y un número).'
+        ? 'Elige una clave para continuar'
         : '';
 
   const confirmFieldError =
@@ -377,8 +416,8 @@ function AccountFields({
         <p className={`mt-1.5 min-h-[1.35rem] text-center text-[0.95rem] ${nickFieldError ? 'text-[#f2a898]' : nickOk ? 'text-[#9fbf9a]' : 'text-[#d8c4a8]/55'}`}>
           {nickFieldError || nickHint || '·'}
         </p>
-        <button type="button" disabled={!nickOk || nickReady} onClick={() => setConfirmedNick(nick.trim())} className="sway-select mx-auto mt-1 flex min-h-[3rem] w-full max-w-[15rem] items-center justify-center px-4 py-2.5 font-sway text-[1.08rem] font-medium disabled:opacity-35">
-          {nickReady ? 'Nick confirmado' : 'Confirmar Nick'}
+        <button type="button" disabled={!nickOk || nickReady || nickStatus === 'checking'} onClick={() => setConfirmedNick(nick.trim())} className="sway-select mx-auto mt-1 flex min-h-[3rem] w-full max-w-[15rem] items-center justify-center px-4 py-2.5 font-sway text-[1.08rem] font-medium disabled:opacity-35">
+          {nickStatus === 'checking' ? 'Verificando…' : nickReady ? 'Nick confirmado' : 'Confirmar Nick'}
         </button>
       </div>
       <div>
@@ -392,6 +431,9 @@ function AccountFields({
           placeholder="tu@correo.com"
         />
         <p className="mt-1.5 text-center text-[0.9rem] leading-snug text-[#d8c4a8]/65">Lo usamos para recuperar tu cuenta si olvidas la clave. No se muestra en tu perfil.</p>
+        {emailStatus === 'checking' && !emailFieldError && (
+          <p className="mt-1.5 text-center text-[0.92rem] text-[#d8c4a8]/65">Verificando disponibilidad del correo…</p>
+        )}
         {emailFieldError && <p className="mt-1.5 text-center text-[0.95rem] text-[#f2a898]">{emailFieldError}</p>}
       </div>
       <div>
@@ -827,6 +869,276 @@ function SpecialOptionCheckbox({
   );
 }
 
+export interface CreatorStepValidation {
+  valid: boolean;
+  errors: string[];
+  firstError: string;
+}
+
+export interface CreatorOnboardingState {
+  nick: string;
+  confirmedNick: string;
+  email: string;
+  emailStatus: EmailAvailabilityStatus;
+  password: string;
+  passwordConfirm: string;
+  who: (typeof CREATOR_TYPES)[number]['id'] | '';
+  coupleComposition: CoupleCompositionId | '';
+  ageBand: (typeof CREATOR_AGES)[number] | '';
+  partnerAgeBand: (typeof CREATOR_AGES)[number] | '';
+  placeQuery: string;
+  place: { m: string; d: string } | null;
+  servesAudiences: ServiceAudience[];
+  services: string[];
+  soloTalk: boolean;
+  placeChoice: (typeof PLACE_OPTIONS)[number]['id'] | '';
+  contentOffer: (typeof CONTENT_OPTIONS)[number]['id'] | '';
+  termsAccepted: boolean;
+}
+
+export const CREATOR_TOTAL_STEPS = 10;
+const CREATOR_DRAFT_KEY = 'sway_creator_onboarding_draft_v1';
+
+interface CreatorDraft {
+  step?: number;
+  nick?: string;
+  confirmedNick?: string;
+  email?: string;
+  who?: (typeof CREATOR_TYPES)[number]['id'] | '';
+  coupleComposition?: CoupleCompositionId;
+  ageBand?: (typeof CREATOR_AGES)[number] | '';
+  partnerAgeBand?: (typeof CREATOR_AGES)[number] | '';
+  placeQuery?: string;
+  place?: { m: string; d: string } | null;
+  servesAudiences?: ServiceAudience[];
+  services?: string[];
+  soloTalk?: boolean;
+  placeChoice?: (typeof PLACE_OPTIONS)[number]['id'] | '';
+  contentOffer?: (typeof CONTENT_OPTIONS)[number]['id'] | '';
+  fanClubEnabled?: boolean;
+  contentSaleEnabled?: boolean;
+  tipsEnabled?: boolean;
+  termsAccepted?: boolean;
+}
+
+function loadCreatorDraft(): CreatorDraft {
+  try {
+    const raw = sessionStorage.getItem(CREATOR_DRAFT_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as CreatorDraft) : {};
+  } catch {
+    return {};
+  }
+}
+
+function clearCreatorDraft() {
+  try {
+    sessionStorage.removeItem(CREATOR_DRAFT_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function validateCreatorStep(
+  stepIndex: number,
+  state: CreatorOnboardingState,
+  nickStatus: NickAvailabilityStatus,
+): CreatorStepValidation {
+  const errors: string[] = [];
+
+  if (stepIndex === 0) {
+    const nickTrim = state.nick.trim();
+    const nickLocal = validateNick(nickTrim);
+    if (!nickTrim) {
+      errors.push('Escribe tu nick (3 a 18 caracteres, sin espacios).');
+    } else if (!nickLocal.ok) {
+      errors.push(nickLocal.message);
+    } else if (nickStatus === 'checking') {
+      errors.push('Verificando disponibilidad del nick…');
+    } else if (nickStatus === 'taken') {
+      errors.push('El nick ya está en uso');
+    } else if (nickStatus === 'error') {
+      errors.push('No se pudo verificar si el nick está disponible. Intenta de nuevo.');
+    } else if (nickStatus !== 'available') {
+      errors.push('Verifica la disponibilidad de tu nick para continuar.');
+    } else if (!state.confirmedNick || fold(state.confirmedNick) !== fold(nickTrim)) {
+      errors.push('Toca «Confirmar Nick» para confirmar tu nick antes de continuar.');
+    }
+
+    const emailTrim = state.email.trim().toLowerCase();
+    if (!emailTrim || !looksLikeEmail(emailTrim)) {
+      errors.push('Ingresa un correo electrónico válido');
+    } else if (state.emailStatus === 'checking') {
+      errors.push('Verificando disponibilidad del correo…');
+    } else if (state.emailStatus === 'taken') {
+      errors.push('Este correo ya está en uso.');
+    }
+
+    const passCheck = validatePassword(state.password);
+    if (!passCheck.ok) {
+      errors.push(passCheck.message);
+    } else if (!state.passwordConfirm) {
+      errors.push('Repite tu contraseña para confirmarla.');
+    } else if (state.password !== state.passwordConfirm) {
+      errors.push('Las contraseñas no coinciden.');
+    }
+  } else if (stepIndex === 1) {
+    if (!state.who || !CREATOR_TYPES.some((item) => item.id === state.who)) {
+      errors.push('Selecciona el tipo de perfil para continuar');
+    } else if (
+      state.who === 'pareja' &&
+      (!state.coupleComposition || !COUPLE_COMPOSITIONS.some((item) => item.id === state.coupleComposition))
+    ) {
+      errors.push('Selecciona la composición de la pareja para continuar');
+    }
+  } else if (stepIndex === 2) {
+    if (!state.ageBand || !CREATOR_AGES.includes(state.ageBand)) {
+      errors.push('Ingresa una edad válida (mayor de 18 años)');
+    }
+    if (state.who === 'pareja' && state.partnerAgeBand && !CREATOR_AGES.includes(state.partnerAgeBand)) {
+      errors.push('Ingresa una edad válida para tu pareja (mayor de 18 años)');
+    }
+  } else if (stepIndex === 3) {
+    if (!state.place || !state.place.m.trim() || !state.place.d.trim()) {
+      errors.push(
+        state.placeQuery.trim()
+          ? 'Selecciona tu ciudad de la lista para continuar'
+          : 'Selecciona tu ciudad para continuar'
+      );
+    }
+  } else if (stepIndex === 4) {
+    const validAudiences = state.servesAudiences.filter((item) => SERVICE_AUDIENCES.includes(item));
+    if (validAudiences.length === 0) {
+      errors.push('Selecciona a quién prestas servicio');
+    }
+  } else if (stepIndex === 5) {
+    const soloOn = state.soloTalk || state.services.includes('Solo conversar');
+    if (!soloOn) {
+      const cleanServices = state.services.filter((item) => item !== 'Solo conversar');
+      if (!mainServicesReady(cleanServices, false)) {
+        errors.push(
+          cleanServices.length === 0
+            ? 'Selecciona tus servicios principales para continuar'
+            : `Selecciona tus servicios principales para continuar (faltan ${MAX_SERVICE_TAGS - cleanServices.length} de ${MAX_SERVICE_TAGS})`
+        );
+      }
+    }
+  } else if (stepIndex === 6) {
+    if (!state.placeChoice || placesFromChoice(state.placeChoice).length === 0) {
+      errors.push('Selecciona al menos un lugar de atención');
+    }
+  } else if (stepIndex === 7) {
+    // Paso de opciones especiales (Solo conversar). Si se desactiva sin servicios, el guardia vuelve al paso 5.
+  } else if (stepIndex === 8) {
+    if (!state.contentOffer || !CONTENT_OPTIONS.some((item) => item.id === state.contentOffer)) {
+      errors.push('Indica si ofreces contenido (Sí, No o Más adelante) para continuar');
+    }
+  } else if (stepIndex === 9) {
+    if (!state.termsAccepted) {
+      errors.push('Debes aceptar los términos y condiciones para continuar');
+    }
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors,
+    firstError: errors[0] || '',
+  };
+}
+
+function findFirstInvalidCreatorStep(
+  upToStep: number,
+  state: CreatorOnboardingState,
+  nickStatus: NickAvailabilityStatus,
+): { step: number; validation: CreatorStepValidation } | null {
+  const maxStep = Math.min(upToStep, CREATOR_TOTAL_STEPS - 1);
+  for (let i = 0; i <= maxStep; i += 1) {
+    const validation = validateCreatorStep(i, state, nickStatus);
+    if (!validation.valid) {
+      return { step: i, validation };
+    }
+  }
+  return null;
+}
+
+function mapSignupErrorToCreatorStep(err: unknown): {
+  step: number | null;
+  message: string;
+  markNickTaken?: boolean;
+  markEmailTaken?: boolean;
+} {
+  const typed = err as (Error & { field?: string }) | null;
+  const field = String(typed?.field || '').trim().toLowerCase();
+  const rawMessage = typed instanceof Error && typed.message ? typed.message : 'No se pudo crear la cuenta.';
+  const msg = fold(rawMessage);
+
+  if (field === 'nick' || field === 'alias' || msg.includes('nick')) {
+    const taken = msg.includes('en uso');
+    return {
+      step: 0,
+      message: taken ? 'El nick ya está en uso' : rawMessage,
+      markNickTaken: taken,
+    };
+  }
+  if (field === 'email' || msg.includes('correo') || msg.includes('email')) {
+    const taken = msg.includes('en uso');
+    return {
+      step: 0,
+      message: taken ? 'Este correo ya está en uso.' : rawMessage,
+      markEmailTaken: taken,
+    };
+  }
+  if (field === 'password' || msg.includes('clave') || msg.includes('contrasena')) {
+    return { step: 0, message: rawMessage };
+  }
+  if (
+    field === 'profiletype' ||
+    field === 'modeltype' ||
+    field === 'couplecomposition' ||
+    msg.includes('que eres') ||
+    msg.includes('tipo de perfil') ||
+    msg.includes('composicion de la pareja')
+  ) {
+    return { step: 1, message: rawMessage };
+  }
+  if (field === 'ageband' || field === 'partnerageband' || msg.includes('edad')) {
+    return { step: 2, message: rawMessage };
+  }
+  if (field === 'place' || field === 'city' || field === 'department' || msg.includes('ciudad') || msg.includes('donde estas')) {
+    return { step: 3, message: rawMessage };
+  }
+  if (field === 'servesaudiences' || msg.includes('a quien prestas servicio') || msg.includes('audiencia')) {
+    return { step: 4, message: rawMessage };
+  }
+  if (field === 'services' || msg.includes('servicio principal') || msg.includes('servicios')) {
+    return { step: 5, message: rawMessage };
+  }
+  if (field === 'places' || field === 'serviceplaces' || msg.includes('lugar de atencion') || msg.includes('lugar de servicio')) {
+    return { step: 6, message: rawMessage };
+  }
+  if (field === 'contentoffer' || msg.includes('contenido')) {
+    return { step: 8, message: rawMessage };
+  }
+  if (field === 'termsaccepted' || field === 'terms' || msg.includes('terminos') || msg.includes('condiciones')) {
+    return { step: 9, message: rawMessage };
+  }
+  return { step: null, message: rawMessage };
+}
+
+function StepValidationHint({ message }: { message: string }) {
+  if (!message) return null;
+  return (
+    <p
+      role="status"
+      aria-live="polite"
+      className="mt-4 rounded-[0.6rem] border border-[#C17A4A]/30 bg-[#1a1410]/85 px-3.5 py-2.5 text-center text-[0.9rem] leading-snug text-[#e8c6a6]"
+    >
+      {message}
+    </p>
+  );
+}
+
 export function CreatorOnboarding({
   onExit,
   onDone,
@@ -834,37 +1146,206 @@ export function CreatorOnboarding({
   onExit: () => void;
   onDone: (session: SwaySession, extras: { rascaInterest: boolean }) => void;
 }) {
-  const [step, setStep] = useState(0);
-  const [nick, setNick] = useState('');
-  const [confirmedNick, setConfirmedNick] = useState('');
-  const [email, setEmail] = useState('');
-  const [emailTaken, setEmailTaken] = useState(false);
+  const initialDraft = useMemo(() => loadCreatorDraft(), []);
+  const [step, setStep] = useState<number>(() => {
+    const raw = Number(initialDraft.step);
+    return Number.isInteger(raw) && raw >= 0 && raw < CREATOR_TOTAL_STEPS ? raw : 0;
+  });
+  const [nick, setNick] = useState(() => initialDraft.nick || '');
+  const [confirmedNick, setConfirmedNick] = useState(() => initialDraft.confirmedNick || '');
+  const [nickStatus, setNickStatus] = useState<NickAvailabilityStatus>('idle');
+  const [email, setEmail] = useState(() => initialDraft.email || '');
+  const [emailStatus, setEmailStatus] = useState<EmailAvailabilityStatus>('idle');
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
-  const [who, setWho] = useState<(typeof CREATOR_TYPES)[number]['id'] | ''>('');
-  const [coupleComposition, setCoupleComposition] = useState<CoupleCompositionId>('hombre_mujer');
-  const [ageBand, setAgeBand] = useState<(typeof CREATOR_AGES)[number] | ''>('');
-  const [partnerAgeBand, setPartnerAgeBand] = useState<(typeof CREATOR_AGES)[number] | ''>('');
-  const [placeQuery, setPlaceQuery] = useState('');
-  const [place, setPlace] = useState<{ m: string; d: string } | null>(null);
-  const [servesAudiences, setServesAudiences] = useState<ServiceAudience[]>([]);
-  const [services, setServices] = useState<string[]>([]);
-  const [placeChoice, setPlaceChoice] = useState<(typeof PLACE_OPTIONS)[number]['id'] | ''>('');
-  const [soloTalk, setSoloTalk] = useState(false);
-  const [contentOffer, setContentOffer] = useState<(typeof CONTENT_OPTIONS)[number]['id'] | ''>('');
-  const [fanClubEnabled, setFanClubEnabled] = useState(false);
-  const [contentSaleEnabled, setContentSaleEnabled] = useState(false);
-  const [tipsEnabled, setTipsEnabled] = useState(true);
+  const [who, setWho] = useState<(typeof CREATOR_TYPES)[number]['id'] | ''>(() =>
+    initialDraft.who && CREATOR_TYPES.some((t) => t.id === initialDraft.who) ? initialDraft.who : ''
+  );
+  const [coupleComposition, setCoupleComposition] = useState<CoupleCompositionId>(() =>
+    initialDraft.coupleComposition && COUPLE_COMPOSITIONS.some((c) => c.id === initialDraft.coupleComposition)
+      ? initialDraft.coupleComposition
+      : 'hombre_mujer'
+  );
+  const [ageBand, setAgeBand] = useState<(typeof CREATOR_AGES)[number] | ''>(() =>
+    initialDraft.ageBand && CREATOR_AGES.includes(initialDraft.ageBand) ? initialDraft.ageBand : ''
+  );
+  const [partnerAgeBand, setPartnerAgeBand] = useState<(typeof CREATOR_AGES)[number] | ''>(() =>
+    initialDraft.partnerAgeBand && CREATOR_AGES.includes(initialDraft.partnerAgeBand) ? initialDraft.partnerAgeBand : ''
+  );
+  const [placeQuery, setPlaceQuery] = useState(() => initialDraft.placeQuery || '');
+  const [place, setPlace] = useState<{ m: string; d: string } | null>(() =>
+    initialDraft.place && initialDraft.place.m && initialDraft.place.d ? initialDraft.place : null
+  );
+  const [servesAudiences, setServesAudiences] = useState<ServiceAudience[]>(() =>
+    Array.isArray(initialDraft.servesAudiences)
+      ? initialDraft.servesAudiences.filter((a): a is ServiceAudience => SERVICE_AUDIENCES.includes(a))
+      : []
+  );
+  const [services, setServices] = useState<string[]>(() =>
+    Array.isArray(initialDraft.services) ? initialDraft.services.filter((s) => typeof s === 'string') : []
+  );
+  const [placeChoice, setPlaceChoice] = useState<(typeof PLACE_OPTIONS)[number]['id'] | ''>(() =>
+    initialDraft.placeChoice && PLACE_OPTIONS.some((p) => p.id === initialDraft.placeChoice)
+      ? initialDraft.placeChoice
+      : ''
+  );
+  const [soloTalk, setSoloTalk] = useState(() => Boolean(initialDraft.soloTalk));
+  const [contentOffer, setContentOffer] = useState<(typeof CONTENT_OPTIONS)[number]['id'] | ''>(() =>
+    initialDraft.contentOffer && CONTENT_OPTIONS.some((c) => c.id === initialDraft.contentOffer)
+      ? initialDraft.contentOffer
+      : ''
+  );
+  const [fanClubEnabled, setFanClubEnabled] = useState(() => Boolean(initialDraft.fanClubEnabled));
+  const [contentSaleEnabled, setContentSaleEnabled] = useState(() => Boolean(initialDraft.contentSaleEnabled));
+  const [tipsEnabled, setTipsEnabled] = useState(() =>
+    initialDraft.tipsEnabled === undefined ? true : Boolean(initialDraft.tipsEnabled)
+  );
+  const [termsAccepted, setTermsAccepted] = useState(() => Boolean(initialDraft.termsAccepted));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [step0Tried, setStep0Tried] = useState(false);
-  const { exitConfirmOpen, requestExit, cancelExit, confirmExit } = useSignupBackGuard(onExit);
+
+  const handleExit = () => {
+    clearCreatorDraft();
+    onExit();
+  };
+  const { exitConfirmOpen, requestExit, cancelExit, confirmExit } = useSignupBackGuard(handleExit);
   const suggestions = useMemo(() => (place ? [] : searchColombiaPlaces(placeQuery, 8)), [placeQuery, place]);
   const soloOn = soloTalk || services.includes('Solo conversar');
+  const cleanMainServices = useMemo(
+    () => services.filter((item) => item !== 'Solo conversar'),
+    [services],
+  );
   const availableServices = useMemo(
     () => (who === 'pareja' ? [...PAREJA_EXTRA_SERVICES, ...CREATOR_SERVICES] : [...CREATOR_SERVICES]),
     [who],
   );
+
+  const creatorState: CreatorOnboardingState = useMemo(
+    () => ({
+      nick,
+      confirmedNick,
+      email,
+      emailStatus,
+      password,
+      passwordConfirm,
+      who,
+      coupleComposition,
+      ageBand,
+      partnerAgeBand,
+      placeQuery,
+      place,
+      servesAudiences,
+      services,
+      soloTalk,
+      placeChoice,
+      contentOffer,
+      termsAccepted,
+    }),
+    [
+      nick,
+      confirmedNick,
+      email,
+      emailStatus,
+      password,
+      passwordConfirm,
+      who,
+      coupleComposition,
+      ageBand,
+      partnerAgeBand,
+      placeQuery,
+      place,
+      servesAudiences,
+      services,
+      soloTalk,
+      placeChoice,
+      contentOffer,
+      termsAccepted,
+    ],
+  );
+
+  const currentStepValidation = useMemo(
+    () => validateCreatorStep(step, creatorState, nickStatus),
+    [step, creatorState, nickStatus],
+  );
+  const priorInvalid = useMemo(
+    () => (step > 0 ? findFirstInvalidCreatorStep(step - 1, creatorState, nickStatus) : null),
+    [step, creatorState, nickStatus],
+  );
+  const canAdvance =
+    currentStepValidation.valid &&
+    !priorInvalid &&
+    !busy &&
+    nickStatus !== 'checking' &&
+    emailStatus !== 'checking';
+
+  // Persist draft without password in sessionStorage
+  useEffect(() => {
+    try {
+      const draft: CreatorDraft = {
+        step,
+        nick,
+        confirmedNick,
+        email,
+        who,
+        coupleComposition,
+        ageBand,
+        partnerAgeBand,
+        placeQuery,
+        place,
+        servesAudiences,
+        services,
+        soloTalk,
+        placeChoice,
+        contentOffer,
+        fanClubEnabled,
+        contentSaleEnabled,
+        tipsEnabled,
+        termsAccepted,
+      };
+      sessionStorage.setItem(CREATOR_DRAFT_KEY, JSON.stringify(draft));
+    } catch {
+      /* ignore */
+    }
+  }, [
+    step,
+    nick,
+    confirmedNick,
+    email,
+    who,
+    coupleComposition,
+    ageBand,
+    partnerAgeBand,
+    placeQuery,
+    place,
+    servesAudiences,
+    services,
+    soloTalk,
+    placeChoice,
+    contentOffer,
+    fanClubEnabled,
+    contentSaleEnabled,
+    tipsEnabled,
+    termsAccepted,
+  ]);
+
+  // Anti-skip guard: never allow being on a step if any earlier step 0 .. step - 1 is incomplete or invalid
+  useEffect(() => {
+    if (step < 0) {
+      setStep(0);
+      return;
+    }
+    if (step >= CREATOR_TOTAL_STEPS) {
+      setStep(CREATOR_TOTAL_STEPS - 1);
+      return;
+    }
+    if (step === 0) return;
+    if (priorInvalid) {
+      setStep(priorInvalid.step);
+      setError(priorInvalid.validation.firstError);
+      if (priorInvalid.step === 0) setStep0Tried(true);
+    }
+  }, [step, priorInvalid]);
 
   const selectCreatorType = (nextType: (typeof CREATOR_TYPES)[number]['id']) => {
     setWho(nextType);
@@ -910,14 +1391,25 @@ export function CreatorOnboarding({
     });
   };
 
-  const submit = async () => {
-    if (busy) return;
-    if (!contentOffer) {
-      setError('Indica si ofreces contenido (Sí, No o Más adelante) para finalizar tu registro.');
+  const advanceTo = (nextStep: number) => {
+    const firstBad = findFirstInvalidCreatorStep(step, creatorState, nickStatus);
+    if (firstBad) {
+      if (firstBad.step !== step) setStep(firstBad.step);
+      if (firstBad.step === 0) setStep0Tried(true);
+      setError(firstBad.validation.firstError);
       return;
     }
-    if (!who || !ageBand || !place || servesAudiences.length === 0 || !placeChoice || (!soloOn && services.length === 0)) {
-      setError('Falta completar un paso anterior del registro. Revisa tus respuestas.');
+    setError('');
+    setStep(nextStep);
+  };
+
+  const submit = async () => {
+    if (busy) return;
+    const firstBad = findFirstInvalidCreatorStep(CREATOR_TOTAL_STEPS - 1, creatorState, nickStatus);
+    if (firstBad) {
+      if (firstBad.step !== step) setStep(firstBad.step);
+      if (firstBad.step === 0) setStep0Tried(true);
+      setError(firstBad.validation.firstError);
       return;
     }
     setBusy(true);
@@ -938,8 +1430,8 @@ export function CreatorOnboarding({
         coupleComposition: who === 'pareja' ? coupleComposition : '',
         ageBand,
         partnerAgeBand: who === 'pareja' ? (partnerAgeBand || ageBand) : '',
-        city: place.m,
-        department: place.d,
+        city: place!.m,
+        department: place!.d,
         onboarding: true,
         servesAudiences,
         services: cleanServices,
@@ -954,10 +1446,26 @@ export function CreatorOnboarding({
         fanClubEnabled,
         contentSaleEnabled,
         tipsEnabled,
+        termsAccepted,
       });
+      clearCreatorDraft();
       onDone(session, { rascaInterest: false });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo crear la cuenta.');
+      const mapped = mapSignupErrorToCreatorStep(err);
+      if (mapped.markNickTaken) {
+        setNickStatus('taken');
+        setConfirmedNick('');
+      }
+      if (mapped.markEmailTaken) {
+        setEmailStatus('taken');
+      }
+      if (mapped.step !== null && mapped.step !== step) {
+        setStep(mapped.step);
+      }
+      if (mapped.step === 0) {
+        setStep0Tried(true);
+      }
+      setError(mapped.message);
       setBusy(false);
     }
   };
@@ -970,21 +1478,36 @@ export function CreatorOnboarding({
     />
   );
 
+  const stepFeedback = error ? (
+    <StepErrorBanner message={error} />
+  ) : !currentStepValidation.valid ? (
+    <StepValidationHint message={currentStepValidation.firstError} />
+  ) : null;
+
   if (step === 0) {
     const next0 = () => {
       setStep0Tried(true);
-      const err = validateAccountStep(nick, confirmedNick, email, emailTaken, password, passwordConfirm);
-      if (err) {
-        setError(err);
-        return;
-      }
-      setError('');
-      setStep(1);
+      advanceTo(1);
     };
     return (
       <>
-        <Shell kicker="ACOMPAÑANTE" title="Crea tu perfil" hint="El nick es cómo te encuentran. El correo de recuperación sirve para volver a tu cuenta." onBack={requestExit} onExit={confirmExit} onRequestExit={requestExit}
-          footer={<button type="button" onClick={next0} className="sway-btn sway-btn-primary mt-6 h-[3.25rem] w-full text-base font-medium">Continuar</button>}
+        <Shell
+          kicker="ACOMPAÑANTE"
+          title="Crea tu perfil"
+          hint="El nick es cómo te encuentran. El correo de recuperación sirve para volver a tu cuenta."
+          onBack={requestExit}
+          onExit={confirmExit}
+          onRequestExit={requestExit}
+          footer={(
+            <button
+              type="button"
+              disabled={!canAdvance}
+              onClick={next0}
+              className="sway-btn sway-btn-primary mt-6 h-[3.25rem] w-full text-base font-medium disabled:opacity-40"
+            >
+              {nickStatus === 'checking' || emailStatus === 'checking' ? 'Verificando…' : 'Continuar'}
+            </button>
+          )}
         >
           <AccountFields
             nick={nick}
@@ -997,10 +1520,11 @@ export function CreatorOnboarding({
             setPassword={(v) => { setPassword(v); setError(''); }}
             passwordConfirm={passwordConfirm}
             setPasswordConfirm={(v) => { setPasswordConfirm(v); setError(''); }}
-            onEmailTakenChange={setEmailTaken}
+            onNickStatusChange={setNickStatus}
+            onEmailStatusChange={setEmailStatus}
             showValidation={step0Tried}
           />
-          <StepErrorBanner message={error} />
+          {stepFeedback}
         </Shell>
         {exitModal}
       </>
@@ -1008,27 +1532,28 @@ export function CreatorOnboarding({
   }
 
   const testFooter = (next: () => void, last = false) => (
-    <button type="button" disabled={busy} onClick={next} className="sway-btn sway-btn-primary mt-6 h-[3.25rem] w-full text-base font-medium disabled:opacity-40">
+    <button
+      type="button"
+      disabled={!canAdvance}
+      onClick={next}
+      className="sway-btn sway-btn-primary mt-6 h-[3.25rem] w-full text-base font-medium disabled:opacity-40"
+    >
       {last ? (busy ? 'Creando…' : 'Ir a mi perfil') : 'Continuar'}
     </button>
   );
 
   if (step === 1) {
-    const next1 = () => {
-      if (!who) {
-        setError('Selecciona tu tipo de acompañante (Soy mujer, Soy hombre, Soy pareja o Soy trans) para continuar.');
-        return;
-      }
-      if (who === 'pareja' && !coupleComposition) {
-        setError('Selecciona la composición de la pareja.');
-        return;
-      }
-      setError('');
-      setStep(2);
-    };
     return (
       <>
-        <Shell kicker="TU PERFIL" title="Tipo de acompañante" hint="Elige cómo aparecerá tu perfil en Explorar." onBack={() => { setError(''); setStep(0); }} onExit={confirmExit} onRequestExit={requestExit} footer={testFooter(next1)}>
+        <Shell
+          kicker="TU PERFIL"
+          title="Tipo de acompañante"
+          hint="Elige cómo aparecerá tu perfil en Explorar."
+          onBack={() => { setError(''); setStep(0); }}
+          onExit={confirmExit}
+          onRequestExit={requestExit}
+          footer={testFooter(() => advanceTo(2))}
+        >
           <div
             role="note"
             className="mb-4 flex items-start gap-2.5 rounded-[0.7rem] border border-[#C17A4A]/50 bg-[#C17A4A]/12 px-4 py-3 text-left text-[0.95rem] leading-snug text-[#f6dcc4]"
@@ -1060,24 +1585,24 @@ export function CreatorOnboarding({
               </div>
             </div>
           )}
-          <StepErrorBanner message={error} />
+          {stepFeedback}
         </Shell>
         {exitModal}
       </>
     );
   }
   if (step === 2) {
-    const next2 = () => {
-      if (!ageBand) {
-        setError('Selecciona tu rango de edad para continuar.');
-        return;
-      }
-      setError('');
-      setStep(3);
-    };
     return (
       <>
-        <Shell kicker="TU PERFIL" title="Rango de edad" hint={TEST_HINT} onBack={() => { setError(''); setStep(1); }} onExit={confirmExit} onRequestExit={requestExit} footer={testFooter(next2)}>
+        <Shell
+          kicker="TU PERFIL"
+          title="Rango de edad"
+          hint={TEST_HINT}
+          onBack={() => { setError(''); setStep(1); }}
+          onExit={confirmExit}
+          onRequestExit={requestExit}
+          footer={testFooter(() => advanceTo(3))}
+        >
           <div className="grid grid-cols-2 gap-2">
             {CREATOR_AGES.map((item) => (
               <Chip key={item} on={ageBand === item} label={item} onClick={() => { setAgeBand(item); setError(''); }} />
@@ -1100,28 +1625,24 @@ export function CreatorOnboarding({
               </div>
             </div>
           )}
-          <StepErrorBanner message={error} />
+          {stepFeedback}
         </Shell>
         {exitModal}
       </>
     );
   }
   if (step === 3) {
-    const next3 = () => {
-      if (!place) {
-        setError(
-          placeQuery.trim()
-            ? 'Selecciona tu ciudad de la lista desplegable para confirmarla.'
-            : 'Escribe y selecciona tu ciudad principal para continuar.'
-        );
-        return;
-      }
-      setError('');
-      setStep(4);
-    };
     return (
       <>
-        <Shell kicker="TU PERFIL" title="Ciudad principal" hint={`${TEST_HINT} La ciudad ayuda a que te encuentren cerca.`} onBack={() => { setError(''); setStep(2); }} onExit={confirmExit} onRequestExit={requestExit} footer={testFooter(next3)}>
+        <Shell
+          kicker="TU PERFIL"
+          title="Ciudad principal"
+          hint={`${TEST_HINT} La ciudad ayuda a que te encuentren cerca.`}
+          onBack={() => { setError(''); setStep(2); }}
+          onExit={confirmExit}
+          onRequestExit={requestExit}
+          footer={testFooter(() => advanceTo(4))}
+        >
           <input
             value={place ? formatPlace(place) : placeQuery}
             onChange={(event) => {
@@ -1139,24 +1660,24 @@ export function CreatorOnboarding({
               </button>
             ))}
           </div>
-          <StepErrorBanner message={error} />
+          {stepFeedback}
         </Shell>
         {exitModal}
       </>
     );
   }
   if (step === 4) {
-    const next4 = () => {
-      if (servesAudiences.length === 0) {
-        setError('Selecciona al menos una opción en «¿A quién prestas servicio?» para continuar.');
-        return;
-      }
-      setError('');
-      setStep(5);
-    };
     return (
       <>
-        <Shell kicker="TU PERFIL" title="¿A quién prestas servicio?" hint="Puedes elegir una o varias opciones." onBack={() => { setError(''); setStep(3); }} onExit={confirmExit} onRequestExit={requestExit} footer={testFooter(next4)}>
+        <Shell
+          kicker="TU PERFIL"
+          title="¿A quién prestas servicio?"
+          hint="Puedes elegir una o varias opciones."
+          onBack={() => { setError(''); setStep(3); }}
+          onExit={confirmExit}
+          onRequestExit={requestExit}
+          footer={testFooter(() => advanceTo(5))}
+        >
           <div className="grid grid-cols-2 gap-2">
             {SERVICE_AUDIENCES.map((audience) => (
               <Chip
@@ -1170,59 +1691,65 @@ export function CreatorOnboarding({
           <p className="mt-4 text-center text-[0.92rem] text-[#d8c4a8]/75">
             Puedes editarlo más adelante.
           </p>
-          <StepErrorBanner message={error} />
+          {stepFeedback}
         </Shell>
         {exitModal}
       </>
     );
   }
   if (step === 5) {
-    const next5 = () => {
-      if (!soloOn && services.length === 0) {
-        setError('Selecciona al menos un servicio principal (o activa «Solo conversar») para continuar.');
-        return;
-      }
-      setError('');
-      setStep(6);
-    };
     return (
       <>
-        <Shell kicker="TU PERFIL" title="Servicios principales" hint={`${TEST_HINT} Máximo ${MAX_SERVICE_TAGS}.`} onBack={() => { setError(''); setStep(4); }} onExit={confirmExit} onRequestExit={requestExit} footer={testFooter(next5)}>
+        <Shell
+          kicker="TU PERFIL"
+          title="Servicios principales"
+          hint={`${TEST_HINT} Elige ${MAX_SERVICE_TAGS} servicios principales (o activa «Solo conversar»).`}
+          onBack={() => { setError(''); setStep(4); }}
+          onExit={confirmExit}
+          onRequestExit={requestExit}
+          footer={testFooter(() => advanceTo(6))}
+        >
           {who === 'pareja' && !soloOn && (
             <p className="mb-3 rounded-[0.55rem] border border-[#C17A4A]/35 bg-[#C17A4A]/10 px-3.5 py-2.5 text-center text-[0.9rem] text-[#f0c9a6]">
               Tags de pareja (Parejas y Tríos) habilitados para tu perfil.
             </p>
           )}
-          {soloOn && <p className="mb-3 text-center text-[0.92rem] text-[#e0b08a]">Solo conversar está activo: los demás servicios quedan en pausa.</p>}
+          {soloOn ? (
+            <p className="mb-3 text-center text-[0.92rem] text-[#e0b08a]">Solo conversar está activo: los demás servicios quedan en pausa.</p>
+          ) : (
+            <p className="mb-3 text-center text-[0.9rem] font-medium text-[#d8c4a8]/82">
+              Seleccionados: {cleanMainServices.length} / {MAX_SERVICE_TAGS}
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-2">
             {availableServices.map((item) => (
               <Chip key={item} on={item === 'Solo conversar' ? soloOn : services.includes(item)} disabled={soloOn && item !== 'Solo conversar'} label={item} onClick={() => toggleService(item)} />
             ))}
           </div>
-          <StepErrorBanner message={error} />
+          {stepFeedback}
         </Shell>
         {exitModal}
       </>
     );
   }
   if (step === 6) {
-    const next6 = () => {
-      if (!placeChoice) {
-        setError('Selecciona el lugar donde ofreces tu servicio para continuar.');
-        return;
-      }
-      setError('');
-      setStep(7);
-    };
     return (
       <>
-        <Shell kicker="TU PERFIL" title="Lugar de servicio" hint={TEST_HINT} onBack={() => { setError(''); setStep(5); }} onExit={confirmExit} onRequestExit={requestExit} footer={testFooter(next6)}>
+        <Shell
+          kicker="TU PERFIL"
+          title="Lugar de servicio"
+          hint={TEST_HINT}
+          onBack={() => { setError(''); setStep(5); }}
+          onExit={confirmExit}
+          onRequestExit={requestExit}
+          footer={testFooter(() => advanceTo(7))}
+        >
           <div className="space-y-2">
             {PLACE_OPTIONS.map((item) => (
               <Chip key={item.id} on={placeChoice === item.id} label={item.label} onClick={() => { setPlaceChoice(item.id); setError(''); }} />
             ))}
           </div>
-          <StepErrorBanner message={error} />
+          {stepFeedback}
         </Shell>
         {exitModal}
       </>
@@ -1231,7 +1758,15 @@ export function CreatorOnboarding({
   if (step === 7) {
     return (
       <>
-        <Shell kicker="TU PERFIL" title="Opciones especiales" hint="Configura si tu perfil será solo conversación." onBack={() => { setError(''); setStep(6); }} onExit={confirmExit} onRequestExit={requestExit} footer={testFooter(() => { setError(''); setStep(8); })}>
+        <Shell
+          kicker="TU PERFIL"
+          title="Opciones especiales"
+          hint="Configura si tu perfil será solo conversación."
+          onBack={() => { setError(''); setStep(6); }}
+          onExit={confirmExit}
+          onRequestExit={requestExit}
+          footer={testFooter(() => advanceTo(8))}
+        >
           <div className="space-y-3" role="group" aria-label="Opciones especiales">
             <SpecialOptionCheckbox
               checked={soloOn}
@@ -1240,6 +1775,7 @@ export function CreatorOnboarding({
               onToggle={() => {
                 const next = !soloOn;
                 setSoloTalk(next);
+                setError('');
                 if (next) {
                   setServices([]);
                 } else if (who === 'pareja') {
@@ -1259,6 +1795,7 @@ export function CreatorOnboarding({
               </p>
             </div>
           </div>
+          {stepFeedback}
         </Shell>
         {exitModal}
       </>
@@ -1266,23 +1803,30 @@ export function CreatorOnboarding({
   }
   if (step === 8) {
     const next8 = () => {
-      if (!contentOffer) {
-        setError('Indica si ofreces contenido (Sí, No o Más adelante) para continuar.');
+      if (!currentStepValidation.valid) {
+        setError(currentStepValidation.firstError);
         return;
       }
       setContentSaleEnabled(contentOffer === 'si');
-      setError('');
-      setStep(9);
+      advanceTo(9);
     };
     return (
       <>
-        <Shell kicker="TU PERFIL" title="¿Ofreces contenido (fotos/videos)?" hint={TEST_HINT} onBack={() => { setError(''); setStep(7); }} onExit={confirmExit} onRequestExit={requestExit} footer={testFooter(next8)}>
+        <Shell
+          kicker="TU PERFIL"
+          title="¿Ofreces contenido (fotos/videos)?"
+          hint={TEST_HINT}
+          onBack={() => { setError(''); setStep(7); }}
+          onExit={confirmExit}
+          onRequestExit={requestExit}
+          footer={testFooter(next8)}
+        >
           <div className="grid grid-cols-3 gap-2">
             {CONTENT_OPTIONS.map((item) => (
               <Chip key={item.id} on={contentOffer === item.id} label={item.label} onClick={() => { setContentOffer(item.id); setError(''); }} />
             ))}
           </div>
-          <StepErrorBanner message={error} />
+          {stepFeedback}
         </Shell>
         {exitModal}
       </>
@@ -1449,7 +1993,20 @@ export function CreatorOnboarding({
         <p className="mt-4 text-center text-[0.92rem] leading-relaxed text-[#d8c4a8]/82">
           Puedes activar o desactivar estas opciones cuando quieras desde tu perfil. Un perfil bonito y con contenido aumenta tus ingresos.
         </p>
-        <StepErrorBanner message={error} />
+
+        <div className="mt-4">
+          <SpecialOptionCheckbox
+            checked={termsAccepted}
+            title="Términos y condiciones"
+            description="Confirmo que soy mayor de 18 años, actúo de forma independiente y acepto los términos y condiciones legales de Scortsway."
+            onToggle={() => {
+              setTermsAccepted((value) => !value);
+              setError('');
+            }}
+          />
+        </div>
+
+        {stepFeedback}
       </Shell>
       {exitModal}
     </>

@@ -1000,9 +1000,36 @@ export const ES_TO_EN: Record<string, string> = {
     'Payout cutoffs are on the 14th and the last day of each month.',
   'Si tienes $45 USD o más, puedes solicitar tu pago.':
     'Once you have $45 USD or more, you can request your payout.',
+  'Si tienes $45 USD o más (900 tokens), puedes solicitar tu pago.':
+    'Once you have $45 USD or more (900 tokens), you can request your payout.',
   'El dinero llega a tu cuenta en 2 a 5 días.':
     'Funds arrive in your account within 2 to 5 business days.',
+  'El dinero llega a tu cuenta en 2 a 5 días hábiles. Sin retiros diarios.':
+    'Funds arrive in your account within 2 to 5 business days. No daily withdrawals.',
   '2 a 5 días': '2 to 5 days',
+  '2 a 5 días hábiles': '2 to 5 business days',
+  'Recarga tokens con USDT internacional (NOWPayments) · $0.10 USD por token.':
+    'Top up tokens with international USDT (NOWPayments) · $0.10 USD per token.',
+  'Monto exacto': 'Exact amount',
+  'Dirección USDT': 'USDT address',
+  'Copiar': 'Copy',
+  'Copiado': 'Copied',
+  'Esperando confirmación en red…': 'Waiting for network confirmation…',
+  '¡Pago confirmado!': 'Payment confirmed!',
+  'Tu saldo fue actualizado automáticamente.': 'Your balance has been updated automatically.',
+  '¡Recarga confirmada! Tus tokens ya están disponibles.': 'Top-up confirmed! Your tokens are now available.',
+  '¡Membresía confirmada y renovada!': 'Membership confirmed and renewed!',
+  '¡Membresía Caballero confirmada y activada!': 'Caballero membership confirmed and activated!',
+  'El tiempo de pago expiró': 'Payment window expired',
+  'El pago no se completó': 'Payment was not completed',
+  'No se acreditaron tokens. Puedes generar una nueva orden cuando quieras.':
+    'No tokens were credited. You can create a new order anytime.',
+  'Pago con tarjeta — Próximamente': 'Card payment — Coming soon',
+  'Fase 2': 'Phase 2',
+  'Pendiente': 'Pending',
+  'Aprobado': 'Approved',
+  'Pagado': 'Paid',
+  'Rechazado': 'Rejected',
   'Método para recibir tu pago': 'Payout method',
   'Número de cuenta, teléfono o correo': 'Account number, phone, or email',
   'No se pudo cargar la información de Mis ingresos.': 'Could not load My earnings.',

@@ -200,12 +200,70 @@ export interface SwayWithdrawal {
   creatorCity?: string;
   tokens: number;
   usdAmount: number;
-  status: 'pending' | 'paid' | 'rejected';
+  status: 'pending' | 'approved' | 'paid' | 'rejected';
   method: string;
   account: string;
   note: string;
   reviewedAt?: string;
   createdAt: string;
+}
+
+export type SwayUsdtCurrency = 'usdttrc20' | 'usdterc20' | 'usdtbsc';
+
+export interface SwayPendingCryptoPayment {
+  paymentId: number;
+  provider: string;
+  paymentRef: string;
+  payAddress: string;
+  payAmount: number;
+  payCurrency: string;
+  networkLabel: string;
+  expiresAt: string;
+  qrUri: string;
+  billingDescriptor?: string;
+  tokensAmount?: number;
+  amountUsd?: number;
+  kind?: 'tokens' | 'membership';
+}
+
+export interface SwayPaymentStatusResponse {
+  ok: boolean;
+  paymentId: number;
+  status: 'pending' | 'confirmed' | 'failed' | 'expired';
+  provider: string;
+  providerRef: string;
+  kind: 'tokens' | 'membership';
+  plan: string;
+  tokensAmount: number;
+  amountUsd: number;
+  payAddress: string;
+  payAmount: number;
+  payCurrency: string;
+  networkLabel: string;
+  expiresAt: string;
+  billingDescriptor: string;
+  confirmedAt: string;
+  wallet: SwayWallet;
+}
+
+export interface SwayPaymentGatewayInfo {
+  provider: string;
+  realGatewayReady: boolean;
+  billingDescriptor: string;
+  usdt?: {
+    defaultCurrency: SwayUsdtCurrency;
+    currencies: Array<{ code: SwayUsdtCurrency; label: string; networkLabel: string; shortLabel: string }>;
+    sandbox: boolean;
+    configured: boolean;
+  };
+  card?: {
+    enabled: boolean;
+    provider: 'ccbill' | 'segpay';
+  };
+  payout?: {
+    mode: 'manual' | 'pandablue';
+    autoEnabled: boolean;
+  };
 }
 
 export interface SwayTokenLedgerEntry {
@@ -285,6 +343,7 @@ export interface SwayWallet {
   membershipActive?: boolean;
   membershipUntil?: string;
   membershipPlan?: '' | 'monthly' | 'semester';
+  paymentGateway?: SwayPaymentGatewayInfo;
 }
 
 export interface SwayFollowedPerson {
@@ -851,13 +910,45 @@ export const swayApi = {
     call<{ post: SwayEducationPost }>('/api/sway/education', { method: 'POST', body: JSON.stringify(body) }, 'super'),
   removeEducation: (id: number) =>
     call<{ ok: boolean }>(`/api/sway/education/${id}`, { method: 'DELETE' }, 'super'),
-  buyMembership: (plan: 'monthly' | 'semester' = 'semester') =>
-    call<SwayMembership & { ok: boolean }>('/api/sway/membership/buy', { method: 'POST', body: JSON.stringify({ plan }) }),
-  buyTokens: (input: string | { packId?: string; tokens?: number }) =>
+  buyMembership: (plan: 'monthly' | 'semester' = 'semester', payCurrency?: SwayUsdtCurrency) =>
+    call<
+      SwayMembership & {
+        ok: boolean;
+        pending?: boolean;
+        status?: string;
+        paymentId?: number;
+        provider?: string;
+        paymentRef?: string;
+        payAddress?: string;
+        payAmount?: number;
+        payCurrency?: string;
+        networkLabel?: string;
+        expiresAt?: string;
+        qrUri?: string;
+        billingDescriptor?: string;
+      }
+    >('/api/sway/membership/buy', {
+      method: 'POST',
+      body: JSON.stringify(payCurrency ? { plan, payCurrency } : { plan }),
+    }),
+  buyTokens: (input: string | { packId?: string; tokens?: number; payCurrency?: SwayUsdtCurrency }) =>
     call<{
       ok: boolean;
+      pending?: boolean;
+      status?: string;
+      paymentId?: number;
+      provider?: string;
+      paymentRef?: string;
+      payAddress?: string;
+      payAmount?: number;
+      payCurrency?: string;
+      networkLabel?: string;
+      expiresAt?: string;
+      qrUri?: string;
+      billingDescriptor?: string;
+      message?: string;
       pack: SwayTokenPack;
-      wallet: SwayWallet;
+      wallet?: SwayWallet;
       membershipActive?: boolean;
       membershipUntil?: string;
       membershipPlan?: '' | 'monthly' | 'semester';
@@ -866,6 +957,8 @@ export const swayApi = {
       method: 'POST',
       body: JSON.stringify(typeof input === 'string' ? { packId: input } : input),
     }),
+  paymentStatus: (paymentId: number) =>
+    call<SwayPaymentStatusResponse>(`/api/sway/payments/${paymentId}/status`),
   subscribeFan: (creatorId: number) =>
     call<{ ok: boolean; expiresAt: string; wallet: SwayWallet; profile: SwayPerson }>(`/api/sway/fan/${creatorId}/subscribe`, {
       method: 'POST',
@@ -925,7 +1018,7 @@ export const swayApi = {
       'super'
     );
   },
-  adminReviewWithdrawal: (id: number, status: 'paid' | 'rejected', note?: string) =>
+  adminReviewWithdrawal: (id: number, status: 'approved' | 'paid' | 'rejected', note?: string) =>
     call<{ ok: boolean; withdrawal: SwayWithdrawal }>(`/api/sway/admin/withdrawals/${id}`, {
       method: 'POST',
       body: JSON.stringify({ status, note: note || '' }),

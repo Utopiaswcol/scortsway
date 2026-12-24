@@ -9,7 +9,8 @@ import { Inbox, Notices, SafetyActionSheet, clockTime, dayKey, dayLabel, type Sh
 import { SwayCover, SwayMural } from './SwayCover';
 import { SwayIdentity } from './SwayIdentity';
 import { SwayPrefs, type SeekGender } from './SwayPrefs';
-import { loadToken, saveToken, swayApi, type SwayAdminTokensReport, type SwayComment, type SwayStats, type SwayEvent, type SwayFanClubEntry, type SwayFollowedPerson, type SwayInboxThread, type SwayMessage, type SwayMessageMedia, type SwayModelType, type SwayPerson, type SwayPost, type SwayPostMedia, type SwayProfileType, type SwayPurchase, type SwayTokenLedgerEntry, type SwayWallet, type SwayWithdrawal, type SwayMemberBadge } from '../sway/client';
+import { loadToken, saveToken, swayApi, type SwayAdminTokensReport, type SwayComment, type SwayStats, type SwayEvent, type SwayFanClubEntry, type SwayFollowedPerson, type SwayInboxThread, type SwayMessage, type SwayMessageMedia, type SwayModelType, type SwayPendingCryptoPayment, type SwayPerson, type SwayPost, type SwayPostMedia, type SwayProfileType, type SwayPurchase, type SwayTokenLedgerEntry, type SwayUsdtCurrency, type SwayWallet, type SwayWithdrawal, type SwayMemberBadge } from '../sway/client';
+import { generateQrSvgPath } from '../sway/qrSvg';
 import { BONDS, INTERESTS, LIMITS, PRACTICES, bondLabel, readAffinity, type Taste } from '../sway/affinity';
 import { questionsFor } from '../sway/questions';
 import { questionsForAdaptive } from '../sway/adaptive';
@@ -4572,6 +4573,180 @@ function BillingNoticeModal({
   return typeof document !== 'undefined' ? createPortal(dialog, document.body) : dialog;
 }
 
+const USDT_NETWORK_OPTIONS: Array<{ code: SwayUsdtCurrency; label: string; shortLabel: string }> = [
+  { code: 'usdttrc20', label: 'USDT TRC20', shortLabel: 'TRC20' },
+  { code: 'usdterc20', label: 'USDT ERC20', shortLabel: 'ERC20' },
+  { code: 'usdtbsc', label: 'USDT BEP20', shortLabel: 'BEP20' },
+];
+
+function CryptoPaymentBox({
+  payment,
+  onConfirmed,
+  onClose,
+}: {
+  payment: SwayPendingCryptoPayment;
+  onConfirmed: (wallet: SwayWallet) => void;
+  onClose: () => void;
+}) {
+  const [status, setStatus] = useState<'pending' | 'confirmed' | 'failed' | 'expired'>('pending');
+  const [copiedField, setCopiedField] = useState<'addr' | 'amt' | ''>('');
+  const [secondsLeft, setSecondsLeft] = useState<number>(() => {
+    const exp = Date.parse(payment.expiresAt || '');
+    return Number.isFinite(exp) ? Math.max(0, Math.floor((exp - Date.now()) / 1000)) : 1200;
+  });
+
+  const qr = useMemo(
+    () => generateQrSvgPath(payment.qrUri || payment.payAddress),
+    [payment.qrUri, payment.payAddress]
+  );
+
+  useEffect(() => {
+    if (status !== 'pending') return;
+    const timer = window.setInterval(() => {
+      const exp = Date.parse(payment.expiresAt || '');
+      if (Number.isFinite(exp)) {
+        const left = Math.max(0, Math.floor((exp - Date.now()) / 1000));
+        setSecondsLeft(left);
+        if (left === 0) setStatus('expired');
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [payment.expiresAt, status]);
+
+  useEffect(() => {
+    if (status !== 'pending') return;
+    let active = true;
+    const check = async () => {
+      try {
+        const res = await swayApi.paymentStatus(payment.paymentId);
+        if (!active) return;
+        if (res.status === 'confirmed') {
+          setStatus('confirmed');
+          onConfirmed(res.wallet);
+        } else if (res.status === 'failed' || res.status === 'expired') {
+          setStatus(res.status);
+        }
+      } catch {
+        // Reintento silencioso en el próximo ciclo de polling.
+      }
+    };
+    const interval = window.setInterval(() => void check(), 5000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [payment.paymentId, status, onConfirmed]);
+
+  const copyText = async (value: string, field: 'addr' | 'amt') => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(field);
+      window.setTimeout(() => setCopiedField(''), 1800);
+    } catch {
+      /* ignore clipboard error */
+    }
+  };
+
+  const mm = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
+  const ss = String(secondsLeft % 60).padStart(2, '0');
+  const amountStr = String(payment.payAmount);
+
+  return (
+    <div className="mt-4 rounded-[0.95rem] border border-[#C17A4A]/55 bg-[#18120e] p-4 text-[#f3ebe3]">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[#C17A4A]">
+          Pago con USDT · {payment.networkLabel || payment.payCurrency.toUpperCase()}
+        </p>
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-[0.4rem] border border-[#b0947a]/30 px-2 py-0.5 text-[0.68rem] text-[#f3ebe3]/70 hover:text-[#f3ebe3]"
+        >
+          Cerrar
+        </button>
+      </div>
+
+      {status === 'confirmed' ? (
+        <div className="mt-3 rounded-[0.7rem] border border-[#3ddc84]/45 bg-[#3ddc84]/14 px-3 py-3 text-center">
+          <p className="text-[0.88rem] font-semibold text-[#8be8b3]">¡Pago confirmado!</p>
+          <p className="mt-1 text-[0.74rem] text-[#f3ebe3]/80">
+            Tu saldo fue actualizado automáticamente.
+          </p>
+        </div>
+      ) : status === 'failed' || status === 'expired' ? (
+        <div className="mt-3 rounded-[0.7rem] border border-[#e8a0a0]/45 bg-[#e8a0a0]/12 px-3 py-3 text-center">
+          <p className="text-[0.84rem] font-semibold text-[#f0b4b4]">
+            {status === 'expired' ? 'El tiempo de pago expiró' : 'El pago no se completó'}
+          </p>
+          <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/72">
+            No se acreditaron tokens. Puedes generar una nueva orden cuando quieras.
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="mt-3 flex justify-center">
+            <div className="rounded-[0.75rem] bg-white p-2.5 shadow-sm">
+              <svg
+                viewBox={qr.viewBox}
+                width={156}
+                height={156}
+                role="img"
+                aria-label="Código QR de pago USDT"
+                shapeRendering="crispEdges"
+              >
+                <rect width="100%" height="100%" fill="#ffffff" />
+                <path d={qr.path} fill="#111111" />
+              </svg>
+            </div>
+          </div>
+
+          <div className="mt-3 space-y-2.5">
+            <div className="rounded-[0.65rem] border border-[#b0947a]/24 bg-[#120e0c] px-3 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[0.66rem] uppercase tracking-[0.1em] text-[#f3ebe3]/58">Monto exacto</span>
+                <button
+                  type="button"
+                  onClick={() => void copyText(amountStr, 'amt')}
+                  className="rounded-[0.4rem] bg-[#C17A4A]/20 px-2 py-0.5 text-[0.68rem] font-medium text-[#f0c9a6]"
+                >
+                  {copiedField === 'amt' ? 'Copiado' : 'Copiar'}
+                </button>
+              </div>
+              <p className="mt-1 font-mono text-[0.95rem] font-semibold text-[#f3ebe3]">
+                {amountStr} USDT
+              </p>
+            </div>
+
+            <div className="rounded-[0.65rem] border border-[#b0947a]/24 bg-[#120e0c] px-3 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[0.66rem] uppercase tracking-[0.1em] text-[#f3ebe3]/58">Dirección USDT</span>
+                <button
+                  type="button"
+                  onClick={() => void copyText(payment.payAddress, 'addr')}
+                  className="rounded-[0.4rem] bg-[#C17A4A]/20 px-2 py-0.5 text-[0.68rem] font-medium text-[#f0c9a6]"
+                >
+                  {copiedField === 'addr' ? 'Copiado' : 'Copiar'}
+                </button>
+              </div>
+              <p className="mt-1 break-all font-mono text-[0.74rem] leading-snug text-[#f3ebe3]/90">
+                {payment.payAddress}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-3 flex items-center justify-between text-[0.72rem] text-[#f0c9a6]">
+            <span>Esperando confirmación en red…</span>
+            <span className="font-mono tabular-nums">{mm}:{ss}</span>
+          </div>
+          <p className="mt-1.5 text-[0.66rem] leading-snug text-[#f3ebe3]/55">
+            Envía únicamente USDT por la red seleccionada. Facturación discreta: {payment.billingDescriptor || 'SWAY DIGITAL SERVICES'}.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
 function TokenWalletModal({
   onClose,
   onUpdated,
@@ -4584,12 +4759,21 @@ function TokenWalletModal({
   const [wallet, setWallet] = useState<SwayWallet | null>(null);
   const [busyPack, setBusyPack] = useState<string>('');
   const [pendingBuy, setPendingBuy] = useState<string | { tokens: number } | null>(null);
+  const [payCurrency, setPayCurrency] = useState<SwayUsdtCurrency>('usdttrc20');
+  const [pendingCrypto, setPendingCrypto] = useState<SwayPendingCryptoPayment | null>(null);
   const [payoutBusy, setPayoutBusy] = useState(false);
   const [customQty, setCustomQty] = useState('');
   const [note, setNote] = useState('');
 
   useEffect(() => {
-    swayApi.wallet().then(setWallet).catch(() => setNote('No se pudo cargar tu saldo.'));
+    swayApi.wallet()
+      .then((w) => {
+        setWallet(w);
+        if (w.paymentGateway?.usdt?.defaultCurrency) {
+          setPayCurrency(w.paymentGateway.usdt.defaultCurrency);
+        }
+      })
+      .catch(() => setNote('No se pudo cargar tu saldo.'));
   }, []);
 
   const buy = async (input: string | { tokens: number }) => {
@@ -4597,11 +4781,32 @@ function TokenWalletModal({
     const key = typeof input === 'string' ? input : 'custom';
     setBusyPack(key);
     setNote('');
+    setPendingCrypto(null);
     try {
-      const res = await swayApi.buyTokens(input);
+      const payload = typeof input === 'string' ? { packId: input, payCurrency } : { tokens: input.tokens, payCurrency };
+      const res = await swayApi.buyTokens(payload);
+      if (res.pending && res.paymentId && res.payAddress) {
+        setPendingCrypto({
+          paymentId: res.paymentId,
+          provider: res.provider || 'nowpayments',
+          paymentRef: res.paymentRef || '',
+          payAddress: res.payAddress,
+          payAmount: res.payAmount ?? res.pack.priceUsd,
+          payCurrency: res.payCurrency || payCurrency,
+          networkLabel: res.networkLabel || '',
+          expiresAt: res.expiresAt || '',
+          qrUri: res.qrUri || res.payAddress,
+          billingDescriptor: res.billingDescriptor,
+          tokensAmount: res.pack.tokens,
+          amountUsd: res.pack.priceUsd,
+          kind: 'tokens',
+        });
+        setNote(res.message || 'Pago iniciado. Envía el monto exacto en USDT para acreditar tus tokens.');
+        return;
+      }
       const next = await swayApi.wallet();
       setWallet(next);
-      onUpdated?.(res.wallet);
+      if (res.wallet) onUpdated?.(res.wallet);
       if (typeof input !== 'string') setCustomQty('');
       setNote(
         res.membershipNote
@@ -4702,8 +4907,24 @@ function TokenWalletModal({
         <div className="mt-4">
           <p className="text-[0.7rem] uppercase tracking-[0.14em] text-[#C17A4A]/80">Recargar tokens</p>
           <p className="mt-1 text-[0.74rem] leading-snug text-[#f3ebe3]/62">
-            Recarga tokens para Club de fans, propinas y desbloquear contenido.
+            Recarga tokens con USDT internacional (NOWPayments) · $0.10 USD por token.
           </p>
+          <div className="mt-2.5 flex items-center gap-1.5">
+            {USDT_NETWORK_OPTIONS.map((net) => (
+              <button
+                key={net.code}
+                type="button"
+                onClick={() => setPayCurrency(net.code)}
+                className={`flex-1 rounded-[0.5rem] border px-2 py-1.5 text-[0.7rem] font-medium transition-colors ${
+                  payCurrency === net.code
+                    ? 'border-[#C17A4A] bg-[#C17A4A]/22 text-[#f6dcc4]'
+                    : 'border-[#b0947a]/22 bg-[#16120f] text-[#f3ebe3]/62 hover:border-[#C17A4A]/45'
+                }`}
+              >
+                {net.label}
+              </button>
+            ))}
+          </div>
           <div className="mt-2.5 grid grid-cols-2 gap-2">
             {packs.map((pack) => (
               <button
@@ -4756,6 +4977,30 @@ function TokenWalletModal({
                 Límites de seguridad: {wallet.rechargeLimits.dailyRemaining.toLocaleString('es-CO')} / {DAILY_RECHARGE_LIMIT_TOKENS.toLocaleString('es-CO')} tokens hoy · {wallet.rechargeLimits.weeklyRemaining.toLocaleString('es-CO')} / {WEEKLY_RECHARGE_LIMIT_TOKENS.toLocaleString('es-CO')} esta semana.
               </p>
             )}
+          </div>
+
+          {pendingCrypto && (
+            <CryptoPaymentBox
+              payment={pendingCrypto}
+              onConfirmed={(updatedWallet) => {
+                setWallet(updatedWallet);
+                onUpdated?.(updatedWallet);
+                setNote('¡Recarga confirmada! Tus tokens ya están disponibles.');
+              }}
+              onClose={() => setPendingCrypto(null)}
+            />
+          )}
+
+          <div className="mt-3 rounded-[0.75rem] border border-[#b0947a]/18 bg-[#15110f]/80 px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[0.72rem] font-medium text-[#f3ebe3]/75">Pago con tarjeta — Próximamente</span>
+              <span className="rounded-[0.35rem] border border-[#b0947a]/25 px-1.5 py-0.5 text-[0.62rem] uppercase tracking-[0.08em] text-[#f3ebe3]/45">
+                Fase 2
+              </span>
+            </div>
+            <p className="mt-1 text-[0.67rem] leading-snug text-[#f3ebe3]/50">
+              Facturación discreta ({wallet?.paymentGateway?.billingDescriptor || 'SWAY DIGITAL SERVICES'}). Sin referencias explícitas en tu extracto.
+            </p>
           </div>
         </div>
 
@@ -4890,8 +5135,8 @@ function BoostProfileModal({
   const activeLabel = boostActiveNow ? boostRemainingLabel(person.boostUntil, nowMs) : '';
   const quickPacks: Array<{ id: string; tokens: number; priceUsd: number; payload: string | { tokens: number } }> = [
     { id: 'b50', tokens: 50, priceUsd: tokenPriceUsd(50), payload: { tokens: 50 } },
-    { id: 'p100', tokens: 100, priceUsd: 12, payload: 'p100' },
-    { id: 'p500', tokens: 500, priceUsd: 50, payload: 'p500' },
+    { id: 'p100', tokens: 100, priceUsd: tokenPriceUsd(100), payload: 'p100' },
+    { id: 'p500', tokens: 500, priceUsd: tokenPriceUsd(500), payload: 'p500' },
   ];
   const parsedCustom = Number(customQty.replace(/\D/g, '')) || 0;
   const customValid = Number.isInteger(parsedCustom) && parsedCustom >= TOKEN_CUSTOM_MIN && parsedCustom <= TOKEN_CUSTOM_MAX;
@@ -4922,10 +5167,14 @@ function BoostProfileModal({
     setNote('');
     try {
       const res = await swayApi.buyTokens(payload);
-      setBalance(res.wallet.balance);
-      setCustomQty('');
-      onBoosted({ ...person, tokenBalance: res.wallet.balance });
-      setNote(`+${res.pack.tokens} tokens acreditados ($${res.pack.priceUsd.toFixed(2)} USD). Ya puedes impulsar tu perfil.`);
+      if (res.pending) {
+        setNote(res.message || 'Pago iniciado. Abre tu billetera para completar el pago USDT y acreditar tus tokens.');
+      } else if (res.wallet) {
+        setBalance(res.wallet.balance);
+        setCustomQty('');
+        onBoosted({ ...person, tokenBalance: res.wallet.balance });
+        setNote(`+${res.pack.tokens} tokens acreditados ($${res.pack.priceUsd.toFixed(2)} USD). Ya puedes impulsar tu perfil.`);
+      }
     } catch (err) {
       setErrorNote(err instanceof Error ? err.message : 'No se pudo completar la recarga de tokens.');
     } finally {
@@ -5426,7 +5675,7 @@ function PayoutSettingsModal({
         ? `Hoy es fecha de corte, pero te faltan $${cutoff.missingUsd.toFixed(2)} USD (${cutoff.missingTokens.toLocaleString('es-CO')} tokens) para llegar al mínimo de $${minPayout} USD.`
         : `Ya tienes $${availableUsd.toFixed(2)} USD disponibles. Podrás solicitar tu pago el ${nextCutoffLabel}.`;
 
-  const methods = ['Nequi', 'Daviplata', 'Bancolombia', 'PayPal', 'Cuenta bancaria'];
+  const methods = ['Nequi', 'Daviplata', 'Bancolombia', 'PayPal', 'Cuenta bancaria', 'USDT TRC20'];
   const withdrawals = wallet?.withdrawals || [];
   const receivedEarnings = (history || []).filter(
     (tx) => tx.direction === 'in' && (tx.kind === 'tip' || tx.kind === 'fan_club' || tx.kind === 'unlock')
@@ -5484,8 +5733,9 @@ function PayoutSettingsModal({
 
   const statusBadge = (status: SwayWithdrawal['status']) => {
     if (status === 'paid') return { label: 'Pagado', cls: 'border-[#3ddc84]/45 bg-[#3ddc84]/14 text-[#8be8b3]' };
+    if (status === 'approved') return { label: `Aprobado · ${PAYOUT_ETA_LABEL}`, cls: 'border-[#7ec4ff]/45 bg-[#7ec4ff]/14 text-[#b8deff]' };
     if (status === 'rejected') return { label: 'Rechazado', cls: 'border-[#e8a0a0]/45 bg-[#e8a0a0]/14 text-[#f0b4b4]' };
-    return { label: `En proceso · ${PAYOUT_ETA_LABEL}`, cls: 'border-[#C17A4A]/50 bg-[#C17A4A]/18 text-[#f0c9a6]' };
+    return { label: 'Pendiente', cls: 'border-[#C17A4A]/50 bg-[#C17A4A]/18 text-[#f0c9a6]' };
   };
 
   const modal = (
@@ -7898,12 +8148,32 @@ function MembershipCard({
     return membershipDate(new Date(baseMs + addDays * 86_400_000).toISOString());
   })();
 
+  const [pendingCrypto, setPendingCrypto] = useState<SwayPendingCryptoPayment | null>(null);
+
   const buy = async (plan: MembershipPlan) => {
     if (busyPlan) return;
     setBusyPlan(plan);
     setNote('');
+    setPendingCrypto(null);
     try {
       const result = await swayApi.buyMembership(plan);
+      if (result.pending && result.paymentId && result.payAddress) {
+        setPendingCrypto({
+          paymentId: result.paymentId,
+          provider: result.provider || 'nowpayments',
+          paymentRef: result.paymentRef || '',
+          payAddress: result.payAddress,
+          payAmount: result.payAmount ?? 0,
+          payCurrency: result.payCurrency || 'usdttrc20',
+          networkLabel: result.networkLabel || '',
+          expiresAt: result.expiresAt || '',
+          qrUri: result.qrUri || result.payAddress,
+          billingDescriptor: result.billingDescriptor,
+          kind: 'membership',
+        });
+        setNote(result.message || 'Pago iniciado. Envía el monto exacto en USDT para activar tu membresía.');
+        return;
+      }
       const me = await swayApi.me();
       onSelf(me.profile);
       setRenewOpen(false);
@@ -7999,6 +8269,18 @@ function MembershipCard({
             </div>
           )}
 
+          {pendingCrypto && (
+            <CryptoPaymentBox
+              payment={pendingCrypto}
+              onConfirmed={() => {
+                void swayApi.me().then((me) => onSelf(me.profile));
+                setRenewOpen(false);
+                setNote('¡Membresía confirmada y renovada!');
+              }}
+              onClose={() => setPendingCrypto(null)}
+            />
+          )}
+
           {note && <p className="mt-2.5 text-center text-[0.74rem] text-[#e0b08a]">{note}</p>}
         </div>
         <BillingNoticeModal
@@ -8068,6 +8350,16 @@ function MembershipCard({
           <p>El {MEMBERSHIP_DISCOUNT_PCT}% de descuento se aplica cuando desbloqueas contenido con tus tokens.</p>
           <p>Puedes recargar tokens cuando quieras.</p>
         </div>
+        {pendingCrypto && (
+          <CryptoPaymentBox
+            payment={pendingCrypto}
+            onConfirmed={() => {
+              void swayApi.me().then((me) => onSelf(me.profile));
+              setNote('¡Membresía Caballero confirmada y activada!');
+            }}
+            onClose={() => setPendingCrypto(null)}
+          />
+        )}
         {note && <p className="mt-2 text-center text-[0.74rem] text-[#e0b08a]">{note}</p>}
       </div>
       <BillingNoticeModal

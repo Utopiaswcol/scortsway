@@ -540,12 +540,12 @@ export const TOKEN_CUSTOM_MAX = 50000;
 export const MIN_WITHDRAWAL_TOKENS = 900;
 export const MIN_WITHDRAWAL_USD = 45;
 export const PAYOUT_HOLD_DAYS = 10;
-export const PAYOUT_ETA_LABEL = '2 a 5 días';
+export const PAYOUT_ETA_LABEL = '2 a 5 días hábiles';
 
 export const PAYOUT_CUTOFF_MESSAGE_LINES = [
   'Los cortes son el día 14 y el último día de cada mes.',
-  'Si tienes $45 USD o más, puedes solicitar tu pago.',
-  'El dinero llega a tu cuenta en 2 a 5 días.',
+  'Si tienes $45 USD o más (900 tokens), puedes solicitar tu pago.',
+  'El dinero llega a tu cuenta en 2 a 5 días hábiles. Sin retiros diarios.',
 ] as const;
 
 const MONTHS_SHORT_ES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'] as const;
@@ -651,10 +651,10 @@ export const WEEKLY_RECHARGE_LIMIT_TOKENS = 15000;
 export const WEEKLY_RECHARGE_LIMIT_USD = 1500;
 
 export const TOKEN_PACKS = [
-  { id: 'p100', label: '100 tokens', tokens: 100, priceUsd: 12, unitPrice: '$0.12' },
+  { id: 'p100', label: '100 tokens', tokens: 100, priceUsd: 10, unitPrice: '$0.10' },
   { id: 'p500', label: '500 tokens', tokens: 500, priceUsd: 50, unitPrice: '$0.10' },
-  { id: 'p1000', label: '1.000 tokens', tokens: 1000, priceUsd: 90, unitPrice: '$0.09' },
-  { id: 'p2500', label: '2.500 tokens', tokens: 2500, priceUsd: 200, unitPrice: '$0.08' },
+  { id: 'p1000', label: '1.000 tokens', tokens: 1000, priceUsd: 100, unitPrice: '$0.10' },
+  { id: 'p2500', label: '2.500 tokens', tokens: 2500, priceUsd: 250, unitPrice: '$0.10' },
 ] as const;
 
 export type TokenLedgerKind =

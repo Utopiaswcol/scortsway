@@ -14,12 +14,26 @@ import { BOOST_DURATION_HOURS, CREATOR_USD_PER_TOKEN, DAILY_RECHARGE_LIMIT_TOKEN
 import { RASCA_DESC_MIN, RASCA_PHOTOS_MAX, RASCA_PHOTOS_MIN, RASCA_VIDEO_MAX_MB, gradeRascaKnowledge, parseRascaDescription, parseRascaPrice, parseRascaStatus, rascaApproved, rascaDescriptionReady } from '../sway/rasca';
 import { enrichTestAccount, furnishDemoProfiles } from './demoSeed';
 import {
+  getBillingDescriptor,
+  getCardPaymentsConfig,
+  getMembershipConfig,
+  getPayoutConfig,
+  getPublicPaymentConfig,
+  normalizeUsdtCurrency,
+  PAYMENT_ECONOMY,
+  usdtNetworkLabel,
+} from './paymentConfig';
+import {
   activePaymentProvider,
+  initiatePaymentIntent,
+  parseNowPaymentsWebhook,
   parsePaymentWebhookEvent,
   paymentGatewaySummary,
-  validatePaymentIntent,
+  verifyCardWebhook,
+  verifyNowPaymentsSignature,
   verifyWebhookSignature,
 } from './paymentProvider';
+import { getActivePayoutProvider } from './payoutProvider';
 import {
   getMediaStorage,
   isTrustedMediaUrl,
@@ -551,6 +565,7 @@ function db() {
     seedShowcaseDemo();
     seedNoviaDemo();
     seedRascaDemo();
+    seedDemoTestProfiles();
   }
   seedEducation();
   seedOfficialAccount();
@@ -671,6 +686,434 @@ function seedRascaDemo() {
     stamp.run(offer.description, offer.price, 'Aceptada de muestra para ver el servicio terminado.', row.id);
     const photos = [row.photo, `https://picsum.photos/seed/scortsway-rasca-${row.id}/900/900`].filter(Boolean);
     media.run(row.id, JSON.stringify(photos));
+  });
+}
+
+/**
+ * Perfiles de prueba completos (solo cuando SWAY_SEED_DEMO=1 o en desarrollo local):
+ * Garantiza cobertura de todos los filtros de Explorar y flujos de la app:
+ * - model_type: chica (mujer), hombre, pareja, trans
+ * - Ciudades principales + sectores reales (Bogotá: Chapinero/Usaquén, Medellín: El Poblado/Laureles,
+ *   Cali: Granada/Ciudad Jardín, Barranquilla: Alto Prado)
+ * - Servicios principales de EXPLORE_MAIN_SERVICES + servicios extra (Despedida de solteros) + solo_conversar = 1
+ * - serves_audiences, service_places (propio, domicilio, hotel), idiomas bilingües
+ * - Atributos completos, horarios activos, tarifas claras, verificadas, destacadas, venta de contenido,
+ *   Novia por un día, Ráscame la espalda aprobado y publicaciones públicas + exclusivas por tokens.
+ */
+function seedDemoTestProfiles() {
+  type TestCompanionSpec = {
+    email: string;
+    alias: string;
+    modelType: ModelType;
+    profileType: 'mujer' | 'hombre' | 'pareja';
+    role: Role;
+    city: string;
+    sector: string;
+    age: number;
+    bio: string;
+    photo: string;
+    services: ModelService[];
+    servicesExtra: ModelService[];
+    soloConversar?: boolean;
+    audiences: ServiceAudience[];
+    places: ServicePlace[];
+    languages: ModelLanguage[];
+    attributes: ModelAttributes;
+    featuredAttrs: AttributeKey[];
+    schedule: { mode: '24h' | 'horario'; days: number[]; from: string; to: string };
+    rateMin: number;
+    rateMax: number;
+    verifiedApp: number;
+    featured: number;
+    sellsContent?: boolean;
+    novia?: { price: number; description: string };
+    rasca?: { price: number; description: string };
+    publicPost: string;
+    exclusivePost?: { body: string; price: number };
+    fansPost?: string;
+  };
+
+  const specs: TestCompanionSpec[] = [
+    {
+      email: 'qa.valeria.bog@sway.demo',
+      alias: 'Valeria_ZonaT',
+      modelType: 'chica',
+      profileType: 'mujer',
+      role: 'solo_female',
+      city: 'Bogotá',
+      sector: 'Chapinero',
+      age: 26,
+      bio: 'Acompañante verificada en Chapinero / Zona T. Cenas ejecutivas, masajes y encuentros con discreción total.',
+      photo: 'https://randomuser.me/api/portraits/women/44.jpg',
+      services: ['Encuentro completo', 'Cenas y eventos', 'Masajes', 'Acompañamiento'],
+      servicesExtra: ['Despedida de solteros', 'Parejas', 'Juego de roles'],
+      audiences: ['hombres', 'parejas'],
+      places: ['propio', 'hotel', 'domicilio'],
+      languages: ['Inglés', 'Francés'],
+      attributes: { cuerpo: 'curvy', etnia: 'latina', ojos: 'miel', cabello: 'castano', estatura: 'media', tatuajes: 'no', piercings: 'no' },
+      featuredAttrs: ['cuerpo', 'ojos'],
+      schedule: { mode: 'horario', days: [0, 1, 2, 3, 4, 5, 6], from: '11:00', to: '23:30' },
+      rateMin: 140,
+      rateMax: 220,
+      verifiedApp: 1,
+      featured: 1,
+      sellsContent: true,
+      novia: { price: 420, description: 'Jornada completa en Bogotá: brunch en Usaquén, paseo y cena en Zona T con trato cercano.' },
+      rasca: { price: 90, description: 'Sesión relajante de cuidado de espalda con higiene impecable y ritmo a tu medida.' },
+      publicPost: 'Disponible hoy en Chapinero / Zona T. Escríbeme para coordinar cena o encuentro.',
+      fansPost: 'Galería semanal exclusiva para mi Club de Fans en Bogotá 💋',
+      exclusivePost: { body: 'Set fotográfico privado en estudio · desbloqueo permanente.', price: 50 },
+    },
+    {
+      email: 'qa.camila.usa@sway.demo',
+      alias: 'Camila_Usaquen',
+      modelType: 'chica',
+      profileType: 'mujer',
+      role: 'solo_female',
+      city: 'Bogotá',
+      sector: 'Usaquén',
+      age: 24,
+      bio: 'En Usaquén, Bogotá. Modo solo conversar: compañía virtual, charla profunda y buen humor sin prisas.',
+      photo: 'https://randomuser.me/api/portraits/women/68.jpg',
+      services: [],
+      servicesExtra: [],
+      soloConversar: true,
+      audiences: ['hombres', 'mujeres', 'parejas'],
+      places: ['hotel'],
+      languages: ['Inglés'],
+      attributes: { cuerpo: 'delgado', etnia: 'blanca', ojos: 'verdes', cabello: 'rubio', estatura: 'alta', tatuajes: 'si', piercings: 'no' },
+      featuredAttrs: ['ojos', 'cabello'],
+      schedule: { mode: 'horario', days: [0, 1, 2, 3, 4, 5], from: '14:00', to: '23:00' },
+      rateMin: 60,
+      rateMax: 100,
+      verifiedApp: 1,
+      featured: 0,
+      sellsContent: true,
+      publicPost: 'Activa en modo solo conversar desde Usaquén. Café virtual y buena charla.',
+      exclusivePost: { body: 'Audio y fotos privadas de mi tarde en Usaquén.', price: 35 },
+    },
+    {
+      email: 'qa.sofia.med@sway.demo',
+      alias: 'Sofi_Poblado',
+      modelType: 'chica',
+      profileType: 'mujer',
+      role: 'solo_female',
+      city: 'Medellín',
+      sector: 'El Poblado',
+      age: 25,
+      bio: 'Verificada en El Poblado, Medellín. Viajes, despedidas de solteros, masajes y show privado.',
+      photo: 'https://randomuser.me/api/portraits/women/32.jpg',
+      services: ['Encuentro suave', 'Masajes', 'Show privado', 'Viajes'],
+      servicesExtra: ['Despedida de solteros', 'Oral', 'Fetichismo'],
+      audiences: ['hombres', 'mujeres', 'parejas'],
+      places: ['propio', 'hotel'],
+      languages: ['Inglés', 'Portugués'],
+      attributes: { cuerpo: 'atletico', etnia: 'latina', ojos: 'cafe', cabello: 'negro', estatura: 'media', tatuajes: 'si', piercings: 'si' },
+      featuredAttrs: ['cuerpo', 'etnia'],
+      schedule: { mode: '24h', days: [0, 1, 2, 3, 4, 5, 6], from: '10:00', to: '23:00' },
+      rateMin: 150,
+      rateMax: 250,
+      verifiedApp: 1,
+      featured: 1,
+      sellsContent: true,
+      novia: { price: 480, description: 'Día entero en Medellín: café en Provenza, mirador y cena privada.' },
+      rasca: { price: 85, description: 'Rascado suave de espalda con manos limpias, presión gradual y consentimiento claro.' },
+      publicPost: 'Fin de semana en El Poblado. Agenda abierta para cenas, viajes y shows.',
+      fansPost: 'Nuevo set desde El Poblado solo para miembros de mi Club de Fans.',
+      exclusivePost: { body: 'Video corto exclusivo en alta definición desde Medellín.', price: 70 },
+    },
+    {
+      email: 'qa.mateo.med@sway.demo',
+      alias: 'Mateo_Laureles',
+      modelType: 'hombre',
+      profileType: 'hombre',
+      role: 'solo_male',
+      city: 'Medellín',
+      sector: 'Laureles',
+      age: 29,
+      bio: 'Acompañante masculino en Laureles. Atención a mujeres y parejas, cenas, masajes y viajes.',
+      photo: 'https://randomuser.me/api/portraits/men/32.jpg',
+      services: ['Acompañamiento', 'Masajes', 'Encuentro completo', 'Cenas y eventos'],
+      servicesExtra: ['Despedida de solteros', 'Parejas', 'Tríos'],
+      audiences: ['mujeres', 'parejas'],
+      places: ['domicilio', 'hotel'],
+      languages: ['Inglés'],
+      attributes: { cuerpo: 'musculoso', etnia: 'latina', ojos: 'cafe', cabello: 'castano', estatura: 'alta', tatuajes: 'si', piercings: 'no' },
+      featuredAttrs: ['cuerpo', 'estatura'],
+      schedule: { mode: 'horario', days: [0, 1, 2, 3, 4, 5, 6], from: '12:00', to: '01:00' },
+      rateMin: 120,
+      rateMax: 190,
+      verifiedApp: 1,
+      featured: 1,
+      sellsContent: true,
+      publicPost: 'Disponible en Laureles y El Poblado para mujeres y parejas. Trato impecable.',
+      exclusivePost: { body: 'Sesión privada fitness y backstages para desbloquear.', price: 45 },
+    },
+    {
+      email: 'qa.pareja.cali@sway.demo',
+      alias: 'LunaYDiego_Cali',
+      modelType: 'pareja',
+      profileType: 'pareja',
+      role: 'couple',
+      city: 'Cali',
+      sector: 'Granada',
+      age: 28,
+      bio: 'Pareja real y verificada en Granada, Cali. Experiencias con parejas, mujeres y hombres con acuerdos claros.',
+      photo: 'https://picsum.photos/seed/sway-qa-couple-cali/800/800',
+      services: ['Encuentro completo', 'Show privado', 'Videollamada', 'Cenas y eventos'],
+      servicesExtra: ['Parejas', 'Tríos', 'Despedida de solteros'],
+      audiences: ['parejas', 'mujeres', 'hombres'],
+      places: ['propio', 'hotel'],
+      languages: ['Inglés', 'Italiano'],
+      attributes: { cuerpo: 'atletico', etnia: 'mestiza', ojos: 'miel', cabello: 'castano', estatura: 'media', tatuajes: 'no', piercings: 'no' },
+      featuredAttrs: ['cuerpo', 'etnia'],
+      schedule: { mode: 'horario', days: [3, 4, 5, 6], from: '17:00', to: '02:00' },
+      rateMin: 200,
+      rateMax: 320,
+      verifiedApp: 1,
+      featured: 1,
+      sellsContent: true,
+      publicPost: 'Noches de fin de semana en Granada, Cali. Escríbannos con respeto y claridad.',
+      fansPost: 'Detrás de cámaras solo para el Club de Fans de Luna & Diego.',
+      exclusivePost: { body: 'Set exclusivo en pareja · desbloqueo permanente.', price: 80 },
+    },
+    {
+      email: 'qa.renata.cali@sway.demo',
+      alias: 'Renata_Jardin',
+      modelType: 'trans',
+      profileType: 'mujer',
+      role: 'solo_female',
+      city: 'Cali',
+      sector: 'Ciudad Jardín',
+      age: 27,
+      bio: 'Chica trans verificada en Ciudad Jardín, Cali. Femenina, bilingüe, sitio propio y atención a hoteles.',
+      photo: 'https://randomuser.me/api/portraits/women/75.jpg',
+      services: ['Encuentro completo', 'Masajes', 'Videollamada', 'Acompañamiento'],
+      servicesExtra: ['Dominación', 'Juego de roles', 'Fetichismo'],
+      audiences: ['hombres', 'mujeres', 'parejas'],
+      places: ['propio', 'hotel', 'domicilio'],
+      languages: ['Inglés', 'Francés'],
+      attributes: { cuerpo: 'voluptuoso', etnia: 'morena', ojos: 'negros', cabello: 'negro', estatura: 'alta', tatuajes: 'no', piercings: 'si' },
+      featuredAttrs: ['cuerpo', 'estatura'],
+      schedule: { mode: '24h', days: [0, 1, 2, 3, 4, 5, 6], from: '10:00', to: '23:00' },
+      rateMin: 130,
+      rateMax: 210,
+      verifiedApp: 1,
+      featured: 1,
+      sellsContent: true,
+      novia: { price: 380, description: 'Plan de día completo en Ciudad Jardín: almuerzo, música y compañía sin afán.' },
+      rasca: { price: 80, description: 'Sesión delicada de cuidado de espalda en espacio privado e higiénico.' },
+      publicPost: 'Atendiendo hoy en Ciudad Jardín, Cali. Sitio propio cómodo y discreto.',
+      fansPost: 'Contenido exclusivo semanal para mis fans en Scortsway.',
+      exclusivePost: { body: 'Álbum exclusivo de Renata en alta resolución.', price: 55 },
+    },
+    {
+      email: 'qa.isabella.baq@sway.demo',
+      alias: 'Isa_AltoPrado',
+      modelType: 'chica',
+      profileType: 'mujer',
+      role: 'solo_female',
+      city: 'Barranquilla',
+      sector: 'Alto Prado',
+      age: 26,
+      bio: 'En Alto Prado, Barranquilla. Acompañamiento a cenas, viajes por la costa y encuentros suaves.',
+      photo: 'https://randomuser.me/api/portraits/women/51.jpg',
+      services: ['Acompañamiento', 'Cenas y eventos', 'Encuentro suave', 'Viajes'],
+      servicesExtra: ['Despedida de solteros', 'Parejas'],
+      audiences: ['hombres', 'parejas'],
+      places: ['hotel', 'domicilio', 'propio'],
+      languages: ['Portugués'],
+      attributes: { cuerpo: 'curvy', etnia: 'morena', ojos: 'cafe', cabello: 'negro', estatura: 'media', tatuajes: 'no', piercings: 'no' },
+      featuredAttrs: ['cuerpo', 'etnia'],
+      schedule: { mode: 'horario', days: [0, 1, 2, 3, 4, 5, 6], from: '10:00', to: '22:00' },
+      rateMin: 130,
+      rateMax: 200,
+      verifiedApp: 1,
+      featured: 1,
+      sellsContent: true,
+      novia: { price: 360, description: 'Plan de día por Barranquilla o la costa: almuerzo, brisa y buena compañía.' },
+      publicPost: 'Disponible en Alto Prado, Barranquilla. Pregunta por planes de cena o viaje.',
+      exclusivePost: { body: 'Fotos exclusivas frente al mar · desbloqueo permanente.', price: 40 },
+    },
+  ];
+
+  const baseTaste = ROOM[0]?.taste || {
+    role: 'solo_female' as Role,
+    seeks: ['Hombre', 'Pareja'],
+    styles: ['Cena'],
+    bond: 'social',
+    limits: [],
+    interests: [],
+  };
+
+  const updateFull = db().prepare(`
+    UPDATE profiles SET
+      profile_kind = 'acompanante',
+      user_level = 'registrado',
+      alias = ?,
+      model_type = ?,
+      profile_type = ?,
+      role = ?,
+      city = ?,
+      sector = ?,
+      geo_lat = ?,
+      geo_lng = ?,
+      age_min = ?,
+      age_max = ?,
+      bio = ?,
+      photo = ?,
+      services = ?,
+      services_extra = ?,
+      solo_conversar = ?,
+      serves_audiences = ?,
+      service_places = ?,
+      languages = ?,
+      attributes = ?,
+      featured_attrs = ?,
+      attributes_seeded = 1,
+      schedule = ?,
+      rate_min = ?,
+      rate_max = ?,
+      rate_on_request = 0,
+      verified_app = ?,
+      featured = ?,
+      available = 1,
+      online_toggle = 1,
+      content_offer = ?,
+      fan_club_enabled = 1,
+      fan_club_price = 120,
+      auto_reply = ?,
+      whatsapp = CASE WHEN TRIM(COALESCE(whatsapp, '')) = '' THEN ? ELSE whatsapp END,
+      whatsapp_verified = 1,
+      whatsapp_visibility = 'registrados',
+      novia_por_un_dia = ?,
+      novia_price = ?,
+      novia_description = ?,
+      active = 1,
+      prefs_done = 1,
+      adaptive_done = 1
+    WHERE id = ?
+  `);
+
+  const stampRasca = db().prepare(`
+    UPDATE profiles SET
+      rasca_status = 'approved',
+      rasca_description = ?,
+      rasca_price = ?,
+      rasca_safety_accepted = 1,
+      rasca_knowledge_ok = 1,
+      rasca_knowledge_score = 4,
+      rasca_applied_at = COALESCE(NULLIF(rasca_applied_at, ''), datetime('now')),
+      rasca_reviewed_at = COALESCE(NULLIF(rasca_reviewed_at, ''), datetime('now')),
+      rasca_review_note = 'Aprobado para pruebas QA.',
+      rasca_seeded = 1
+    WHERE id = ?
+  `);
+
+  const upsertRascaMedia = db().prepare(`
+    INSERT INTO rasca_media (profile_id, photos, video_mime, video, updated_at)
+    VALUES (?, ?, '', NULL, datetime('now'))
+    ON CONFLICT(profile_id) DO UPDATE SET photos = excluded.photos, updated_at = excluded.updated_at
+  `);
+
+  const ensureVerifyMark = db().prepare(`
+    INSERT INTO verifications (subject_id, author_id, kind)
+    SELECT ?, NULL, 'app'
+    WHERE NOT EXISTS (SELECT 1 FROM verifications WHERE subject_id = ? AND kind = 'app')
+  `);
+
+  const ensurePost = (authorId: number, visibility: 'public' | 'fans' | 'exclusive', body: string, img: string, price = 0) => {
+    const exists = db()
+      .prepare('SELECT id FROM posts WHERE author_id = ? AND visibility = ? AND body = ? LIMIT 1')
+      .get(authorId, visibility, body) as { id: number } | undefined;
+    if (exists) return;
+    db().prepare(
+      `INSERT INTO posts (author_id, body, media_url, media_kind, media, visibility, pinned, album, price_tokens)
+       VALUES (?, ?, ?, 'image', ?, ?, 0, 0, ?)`
+    ).run(authorId, body, img, JSON.stringify([{ url: img, kind: 'image' }]), visibility, price);
+  };
+
+  specs.forEach((spec, idx) => {
+    let userId = (db().prepare('SELECT id FROM users WHERE email = ?').get(spec.email) as { id: number } | undefined)?.id;
+    if (!userId) {
+      const taste: Taste = { ...baseTaste, role: spec.role };
+      const profile = person(
+        spec.alias,
+        spec.city,
+        spec.age,
+        spec.age,
+        spec.bio,
+        spec.photo,
+        taste,
+        spec.verifiedApp,
+        1,
+        1,
+        spec.profileType
+      );
+      userId = insertUser(spec.email, hashPassword('SwayDemo2025!'), 0, profile, 1);
+    }
+
+    const sector = parseSector(spec.city, spec.sector) || demoSectorFor(spec.city, userId);
+    const point = sectorCentroid(spec.city, sector) || cityCentroid(spec.city) || { lat: 4.65, lng: -74.08 };
+    const waNumber = `57301990${String(1000 + idx).slice(-4)}`;
+
+    updateFull.run(
+      spec.alias,
+      spec.modelType,
+      spec.profileType,
+      spec.role,
+      spec.city,
+      sector,
+      point.lat,
+      point.lng,
+      spec.age,
+      spec.age,
+      spec.bio,
+      spec.photo,
+      JSON.stringify(spec.soloConversar ? [] : spec.services),
+      JSON.stringify(spec.soloConversar ? [] : spec.servicesExtra),
+      spec.soloConversar ? 1 : 0,
+      JSON.stringify(spec.audiences),
+      JSON.stringify(spec.places),
+      JSON.stringify(spec.languages),
+      JSON.stringify(spec.attributes),
+      JSON.stringify(spec.featuredAttrs),
+      JSON.stringify(spec.schedule),
+      spec.rateMin,
+      spec.rateMax,
+      spec.verifiedApp,
+      spec.featured,
+      spec.sellsContent ? 'si' : '',
+      `Hola, soy ${spec.alias} (${spec.city} · ${sector}). Escríbeme y te cuento disponibilidad y tarifas.`,
+      waNumber,
+      spec.novia ? 1 : 0,
+      spec.novia ? spec.novia.price : 0,
+      spec.novia ? spec.novia.description : '',
+      userId
+    );
+
+    if (spec.verifiedApp) {
+      ensureVerifyMark.run(userId, userId);
+    }
+
+    if (spec.rasca) {
+      stampRasca.run(spec.rasca.description, spec.rasca.price, userId);
+      upsertRascaMedia.run(userId, JSON.stringify([spec.photo, `https://picsum.photos/seed/sway-qa-rasca-${userId}/900/900`]));
+    }
+
+    ensurePost(userId, 'public', spec.publicPost, `https://picsum.photos/seed/sway-qa-pub-${userId}/900/1100`, 0);
+    if (spec.fansPost) {
+      ensurePost(userId, 'fans', spec.fansPost, `https://picsum.photos/seed/sway-qa-fans-${userId}/900/1100`, 0);
+    }
+    if (spec.exclusivePost) {
+      ensurePost(
+        userId,
+        'exclusive',
+        spec.exclusivePost.body,
+        `https://picsum.photos/seed/sway-qa-ex-${userId}/900/1100`,
+        spec.exclusivePost.price
+      );
+    }
   });
 }
 
@@ -1308,11 +1751,42 @@ function migrate() {
       status TEXT NOT NULL DEFAULT 'pending',
       fulfilled_at TEXT NOT NULL DEFAULT '',
       ledger_id INTEGER,
+      pay_address TEXT NOT NULL DEFAULT '',
+      pay_amount REAL NOT NULL DEFAULT 0,
+      pay_currency TEXT NOT NULL DEFAULT '',
+      expires_at TEXT NOT NULL DEFAULT '',
+      billing_descriptor TEXT NOT NULL DEFAULT '',
+      country_code TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       confirmed_at TEXT NOT NULL DEFAULT ''
     );
     CREATE INDEX IF NOT EXISTS idx_payments_user ON payments(user_id, id DESC);
     CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_payments_provider_ref ON payments(provider_ref);
+    CREATE TABLE IF NOT EXISTS payment_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      payment_id INTEGER,
+      provider TEXT NOT NULL DEFAULT '',
+      event_type TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT '',
+      signature_valid INTEGER NOT NULL DEFAULT 0,
+      payload_json TEXT NOT NULL DEFAULT '{}',
+      error_message TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_payment_events_payment ON payment_events(payment_id, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_payment_events_provider ON payment_events(provider, id DESC);
+    CREATE TABLE IF NOT EXISTS notifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL DEFAULT 'system',
+      title TEXT NOT NULL DEFAULT '',
+      body TEXT NOT NULL DEFAULT '',
+      meta_json TEXT NOT NULL DEFAULT '{}',
+      read INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, id DESC);
     CREATE TABLE IF NOT EXISTS token_withdrawals (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       creator_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -1393,6 +1867,14 @@ function migrate() {
   const ledgerCols = new Set((db().prepare('PRAGMA table_info(token_ledger)').all() as { name: string }[]).map((c) => c.name));
   if (!ledgerCols.has('user_tokens')) db().exec('ALTER TABLE token_ledger ADD COLUMN user_tokens INTEGER NOT NULL DEFAULT 0');
   if (!ledgerCols.has('usd_platform')) db().exec('ALTER TABLE token_ledger ADD COLUMN usd_platform REAL NOT NULL DEFAULT 0');
+  const paymentCols = new Set((db().prepare('PRAGMA table_info(payments)').all() as { name: string }[]).map((c) => c.name));
+  if (!paymentCols.has('pay_address')) db().exec("ALTER TABLE payments ADD COLUMN pay_address TEXT NOT NULL DEFAULT ''");
+  if (!paymentCols.has('pay_amount')) db().exec('ALTER TABLE payments ADD COLUMN pay_amount REAL NOT NULL DEFAULT 0');
+  if (!paymentCols.has('pay_currency')) db().exec("ALTER TABLE payments ADD COLUMN pay_currency TEXT NOT NULL DEFAULT ''");
+  if (!paymentCols.has('expires_at')) db().exec("ALTER TABLE payments ADD COLUMN expires_at TEXT NOT NULL DEFAULT ''");
+  if (!paymentCols.has('billing_descriptor')) db().exec("ALTER TABLE payments ADD COLUMN billing_descriptor TEXT NOT NULL DEFAULT ''");
+  if (!paymentCols.has('country_code')) db().exec("ALTER TABLE payments ADD COLUMN country_code TEXT NOT NULL DEFAULT ''");
+  if (!paymentCols.has('confirmed_at')) db().exec("ALTER TABLE payments ADD COLUMN confirmed_at TEXT NOT NULL DEFAULT ''");
   db().exec(`
     CREATE TABLE IF NOT EXISTS conversation_pins (
       user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -3319,7 +3801,7 @@ export function mountSway(app: Express) {
   app.get('/api/sway/health', (_req, res) =>
     res.json({
       ok: true,
-      build: 'sway-238',
+      build: 'sway-239',
       payment: paymentGatewaySummary(),
       mail: getMailStatus(),
       whatsappProvider: activeWhatsappProvider(),
@@ -3426,7 +3908,7 @@ export function mountSway(app: Express) {
     const nick = String(body.nick || body.alias || '').trim();
     const nickShape = validateNick(nick);
     if (!nickShape.ok) return res.status(400).json({ error: nickShape.message || 'Confirma tu nick.', field: 'nick' });
-    if (nickTaken(nick)) return res.status(400).json({ error: 'Ya está en uso', field: 'nick' });
+    if (nickTaken(nick)) return res.status(400).json({ error: 'El nick ya está en uso', field: 'nick' });
     const profileKind: ProfileKind = parseProfileKind(body.profileKind);
     if (profileKind === 'cliente') {
       try {
@@ -3488,16 +3970,16 @@ export function mountSway(app: Express) {
     const partnerNick = String(body.partnerNick || '').trim();
     const type = String(body.profileType || '').trim().toLowerCase();
     if (!PROFILE_TYPES.includes(type as (typeof PROFILE_TYPES)[number])) {
-      return res.status(400).json({ error: 'Elige qué eres antes de crear la cuenta.' });
+      return res.status(400).json({ error: 'Selecciona el tipo de perfil para continuar', field: 'profileType' });
     }
     const onboarding = Boolean(body.onboarding);
     const COUPLE_COMPOSITIONS = ['hombre_mujer', 'dos_mujeres', 'dos_hombres'] as const;
     const coupleCompositionRaw = String(body.coupleComposition || '').trim().toLowerCase();
     const coupleComposition = COUPLE_COMPOSITIONS.includes(coupleCompositionRaw as (typeof COUPLE_COMPOSITIONS)[number])
       ? coupleCompositionRaw
-      : (onboarding && type === 'pareja' ? 'hombre_mujer' : '');
+      : '';
     if (type === 'pareja' && !coupleComposition) {
-      return res.status(400).json({ error: 'Elige la composición de la pareja.', field: 'coupleComposition' });
+      return res.status(400).json({ error: 'Selecciona la composición de la pareja para continuar', field: 'coupleComposition' });
     }
     const partnerEmailRaw = String(body.partnerEmail || '').trim();
     let partnerEmail = '';
@@ -3571,8 +4053,18 @@ export function mountSway(app: Express) {
       return res.status(400).json({ error: `Para activar Novia por un día escribe qué incluye (mín. ${NOVIA_DESC_MIN} caracteres, máx. ${NOVIA_DESC_MAX}).`, field: 'noviaDescription' });
     }
     const soloConversarWanted = isSoloConversar(body.soloConversar, body.services);
-    if (onboarding && !soloConversarWanted && normalizeModelServices(body.services).length === 0) {
-      return res.status(400).json({ error: 'Elige al menos un servicio principal.', field: 'services' });
+    if (onboarding && !mainServicesReady(body.services, soloConversarWanted)) {
+      return res.status(400).json({ error: 'Selecciona tus servicios principales para continuar', field: 'services' });
+    }
+    if (onboarding && parseServicePlaces(body.places).length === 0) {
+      return res.status(400).json({ error: 'Selecciona al menos un lugar de atención', field: 'places' });
+    }
+    const rawContentOffer = String(body.contentOffer || '').trim().toLowerCase();
+    if (onboarding && !['si', 'no', 'luego'].includes(rawContentOffer)) {
+      return res.status(400).json({ error: 'Indica si ofreces contenido (Sí, No o Más adelante) para continuar', field: 'contentOffer' });
+    }
+    if (onboarding && body.termsAccepted !== true) {
+      return res.status(400).json({ error: 'Debes aceptar los términos y condiciones para continuar', field: 'termsAccepted' });
     }
     try {
       const id = insertUser(email.email!, hashPassword(password), 0, {
@@ -5750,6 +6242,10 @@ export function mountSway(app: Express) {
       membershipActive: membershipActive(me),
       membershipUntil: membershipActive(me) ? String(me.membership_until || '') : '',
       membershipPlan: membershipPlanOf(me),
+      paymentGateway: {
+        ...paymentGatewaySummary(),
+        ...getPublicPaymentConfig(),
+      },
     });
   });
 
@@ -5758,7 +6254,7 @@ export function mountSway(app: Express) {
     if (parseProfileKind(me.profile_kind) !== 'acompanante') {
       return res.status(403).json({ error: 'Solo las acompañantes pueden configurar métodos de retiro.' });
     }
-    const allowedMethods = ['Nequi', 'Daviplata', 'Bancolombia', 'PayPal', 'Cuenta bancaria', ''];
+    const allowedMethods = ['Nequi', 'Daviplata', 'Bancolombia', 'PayPal', 'Cuenta bancaria', 'USDT TRC20', ''];
     const rawMethod = String(req.body?.method || '').trim();
     const method = allowedMethods.includes(rawMethod) ? rawMethod : '';
     const account = String(req.body?.account || '').trim().slice(0, 120);
@@ -5781,6 +6277,62 @@ export function mountSway(app: Express) {
     provider_ref: string;
     status: string;
     fulfilled_at: string;
+    pay_address?: string;
+    pay_amount?: number;
+    pay_currency?: string;
+    expires_at?: string;
+    billing_descriptor?: string;
+    country_code?: string;
+    confirmed_at?: string;
+    created_at?: string;
+  };
+
+  const logPaymentEvent = (entry: {
+    paymentId?: number | null;
+    provider: string;
+    eventType: string;
+    status: string;
+    signatureValid?: boolean;
+    payload?: unknown;
+    errorMessage?: string;
+  }) => {
+    try {
+      let payloadJson = '{}';
+      if (entry.payload !== undefined) {
+        payloadJson = typeof entry.payload === 'string' ? entry.payload : JSON.stringify(entry.payload);
+      }
+      db().prepare(
+        `INSERT INTO payment_events (payment_id, provider, event_type, status, signature_valid, payload_json, error_message)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        entry.paymentId ?? null,
+        String(entry.provider || '').slice(0, 40),
+        String(entry.eventType || '').slice(0, 60),
+        String(entry.status || '').slice(0, 40),
+        entry.signatureValid ? 1 : 0,
+        payloadJson.slice(0, 16000),
+        String(entry.errorMessage || '').slice(0, 500)
+      );
+    } catch (err) {
+      console.warn('[sway-payments] No se pudo registrar payment_event:', err);
+    }
+  };
+
+  const createUserNotification = (userId: number, kind: string, title: string, body: string, meta?: Record<string, unknown>) => {
+    try {
+      db().prepare(
+        `INSERT INTO notifications (user_id, kind, title, body, meta_json, read)
+         VALUES (?, ?, ?, ?, ?, 0)`
+      ).run(
+        userId,
+        String(kind || 'system').slice(0, 40),
+        String(title || '').slice(0, 140),
+        String(body || '').slice(0, 400),
+        JSON.stringify(meta || {}).slice(0, 2000)
+      );
+    } catch (err) {
+      console.warn('[sway-notices] No se pudo insertar notificación:', err);
+    }
   };
 
   /**
@@ -5816,18 +6368,34 @@ export function mountSway(app: Express) {
            SET status = 'confirmed', provider = ?, provider_ref = ?, confirmed_at = datetime('now'), fulfilled_at = datetime('now'), ledger_id = ?
            WHERE id = ?`
         ).run(provider, providerRef, ledgerId, paymentId);
+        createUserNotification(
+          payment.user_id,
+          'payment_confirmed',
+          `Recarga confirmada: +${payment.tokens_amount} tokens acreditados`,
+          `Tu pago de $${Number(payment.amount_usd || 0).toFixed(2)} USD fue confirmado y tus ${payment.tokens_amount} tokens ya están disponibles.`,
+          { paymentId, tokens: payment.tokens_amount, provider }
+        );
         return { ok: true as const, idempotent: false, payment, until: '' };
       }
 
       if (payment.kind === 'membership') {
         const plan = parseMembershipPlan(payment.plan) || 'semester';
-        const meta = membershipPlanMeta(plan);
+        const meta = getMembershipConfig(plan);
         const result = grantMembership(payment.user_id, meta.days, payment.amount_cop || meta.priceCop, 'compra', plan, meta.giftTokens);
         db().prepare(
           `UPDATE payments
            SET status = 'confirmed', provider = ?, provider_ref = ?, confirmed_at = datetime('now'), fulfilled_at = datetime('now'), ledger_id = ?
            WHERE id = ?`
         ).run(provider, providerRef, result.ledgerId, paymentId);
+        createUserNotification(
+          payment.user_id,
+          'membership_confirmed',
+          `Membresía Caballero (${meta.label}) activada`,
+          meta.giftTokens > 0
+            ? `Tu membresía fue confirmada y recibiste +${meta.giftTokens} tokens de regalo.`
+            : 'Tu membresía Caballero fue confirmada y ya está activa.',
+          { paymentId, plan, giftTokens: meta.giftTokens, provider }
+        );
         return { ok: true as const, idempotent: false, payment, until: result.until };
       }
 
@@ -5835,13 +6403,208 @@ export function mountSway(app: Express) {
     });
   };
 
+  /** Procesador compartido de IPN NOWPayments (HMAC-SHA512 con llaves ordenadas recursivamente). */
+  const handleNowPaymentsWebhook = (req: Request, res: Response) => {
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const signature = String(req.header('x-nowpayments-sig') || '').trim();
+    const event = parseNowPaymentsWebhook(body);
+
+    const payment = (
+      event.paymentId
+        ? db().prepare('SELECT * FROM payments WHERE id = ?').get(event.paymentId)
+        : event.providerRef
+          ? db().prepare('SELECT * FROM payments WHERE provider_ref = ? ORDER BY id DESC LIMIT 1').get(event.providerRef)
+          : undefined
+    ) as PaymentDbRow | undefined;
+
+    const sigOk = verifyNowPaymentsSignature(body, signature);
+    if (!sigOk) {
+      logPaymentEvent({
+        paymentId: payment?.id ?? event.paymentId ?? null,
+        provider: 'nowpayments',
+        eventType: 'webhook_ipn',
+        status: event.rawStatus || 'invalid_signature',
+        signatureValid: false,
+        payload: body,
+        errorMessage: 'Firma HMAC-SHA512 de NOWPayments inválida o NOWPAYMENTS_IPN_SECRET no configurado.',
+      });
+      return res.status(401).json({ ok: false, error: 'Firma IPN de NOWPayments inválida.' });
+    }
+
+    if (!payment) {
+      logPaymentEvent({
+        paymentId: event.paymentId ?? null,
+        provider: 'nowpayments',
+        eventType: 'webhook_ipn',
+        status: event.rawStatus || 'not_found',
+        signatureValid: true,
+        payload: body,
+        errorMessage: 'Intención de pago no encontrada para el IPN recibido.',
+      });
+      return res.status(404).json({ ok: false, error: 'Intención de pago no encontrada.' });
+    }
+
+    logPaymentEvent({
+      paymentId: payment.id,
+      provider: 'nowpayments',
+      eventType: 'webhook_ipn',
+      status: event.rawStatus || event.status,
+      signatureValid: true,
+      payload: body,
+    });
+
+    if (event.status === 'confirmed') {
+      const done = fulfillConfirmedPayment(payment.id, 'nowpayments', event.providerRef || payment.provider_ref);
+      if (!done.ok) {
+        logPaymentEvent({
+          paymentId: payment.id,
+          provider: 'nowpayments',
+          eventType: 'fulfillment_error',
+          status: 'error',
+          signatureValid: true,
+          payload: body,
+          errorMessage: done.error,
+        });
+        return res.status(400).json({ ok: false, error: done.error });
+      }
+      return res.json({ ok: true, status: 'confirmed', idempotent: done.idempotent, paymentId: payment.id });
+    }
+
+    if (event.status === 'failed') {
+      const targetStatus = event.rawStatus === 'expired' ? 'expired' : 'failed';
+      db().prepare(
+        `UPDATE payments SET status = ?, provider = 'nowpayments', provider_ref = COALESCE(NULLIF(?, ''), provider_ref)
+         WHERE id = ? AND status = 'pending'`
+      ).run(targetStatus, event.providerRef || '', payment.id);
+      return res.json({ ok: true, status: targetStatus, rawStatus: event.rawStatus, paymentId: payment.id });
+    }
+
+    // Estados intermedios ('waiting', 'confirming', 'sending', 'partially_paid'): permanecen pending y registrados.
+    return res.json({ ok: true, status: 'pending', rawStatus: event.rawStatus, paymentId: payment.id });
+  };
+
+  app.post('/api/sway/payments/webhook/nowpayments', handleNowPaymentsWebhook);
+
+  /** Consulta de estado de pago en vivo para el dueño del pago (o Super Admin). */
+  app.get('/api/sway/payments/:id/status', auth, (req, res) => {
+    const me = viewer(req);
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'ID de pago inválido.' });
+    }
+    const payment = db().prepare('SELECT * FROM payments WHERE id = ?').get(id) as PaymentDbRow | undefined;
+    if (!payment) return res.status(404).json({ error: 'Pago no encontrado.' });
+    if (payment.user_id !== me.id && !me.is_super) {
+      return res.status(403).json({ error: 'No autorizado para consultar este pago.' });
+    }
+    let effectiveStatus = payment.status;
+    if (effectiveStatus === 'pending' && payment.expires_at) {
+      const expMs = Date.parse(payment.expires_at);
+      if (Number.isFinite(expMs) && expMs < Date.now()) {
+        db().prepare("UPDATE payments SET status = 'expired' WHERE id = ? AND status = 'pending'").run(payment.id);
+        effectiveStatus = 'expired';
+      }
+    }
+    res.json({
+      ok: true,
+      paymentId: payment.id,
+      status: effectiveStatus,
+      provider: payment.provider,
+      providerRef: payment.provider_ref,
+      kind: payment.kind,
+      plan: payment.plan,
+      tokensAmount: payment.tokens_amount,
+      amountUsd: Number(payment.amount_usd || 0),
+      payAddress: payment.pay_address || '',
+      payAmount: Number(payment.pay_amount || 0),
+      payCurrency: payment.pay_currency || '',
+      networkLabel: payment.pay_currency ? usdtNetworkLabel(payment.pay_currency) : '',
+      expiresAt: payment.expires_at || '',
+      billingDescriptor: payment.billing_descriptor || getBillingDescriptor(),
+      confirmedAt: payment.confirmed_at || '',
+      wallet: walletOf(payment.user_id),
+    });
+  });
+
+  /** Fase 2 stub: webhook de tarjeta internacional (CCBill / Segpay). */
+  app.post('/api/sway/payments/webhook/card', (req, res) => {
+    const cfg = getCardPaymentsConfig();
+    const rawBody = (req as Request & { rawBody?: string }).rawBody || JSON.stringify(req.body || {});
+    const signature = String(req.header('x-card-signature') || req.header('x-webhook-signature') || '').trim();
+    if (!cfg.enabled) {
+      logPaymentEvent({
+        provider: cfg.provider,
+        eventType: 'webhook_card_disabled',
+        status: 'ignored',
+        signatureValid: false,
+        payload: req.body || {},
+        errorMessage: 'CARD_PAYMENTS_ENABLED=0 (Fase 2 desactivada).',
+      });
+      return res.status(503).json({
+        ok: false,
+        error: 'Los pagos con tarjeta (Fase 2) aún no están activados.',
+        provider: cfg.provider,
+      });
+    }
+    const sigOk = verifyCardWebhook(cfg.provider, rawBody, signature);
+    logPaymentEvent({
+      provider: cfg.provider,
+      eventType: 'webhook_card',
+      status: sigOk ? 'verified' : 'invalid_signature',
+      signatureValid: sigOk,
+      payload: req.body || {},
+      errorMessage: sigOk ? '' : 'Firma de webhook de tarjeta inválida.',
+    });
+    if (!sigOk) return res.status(401).json({ ok: false, error: 'Firma inválida.' });
+    return res.json({ ok: true, status: 'received', provider: cfg.provider });
+  });
+
+  /** Fase 2 stub: webhook de dispersiones automáticas Pandablue. */
+  app.post('/api/sway/payouts/webhook/pandablue', (req, res) => {
+    const cfg = getPayoutConfig();
+    const rawBody = (req as Request & { rawBody?: string }).rawBody || JSON.stringify(req.body || {});
+    const signature = String(req.header('x-pandablue-signature') || req.header('x-webhook-signature') || '').trim();
+    if (!cfg.autoEnabled) {
+      logPaymentEvent({
+        provider: 'pandablue',
+        eventType: 'webhook_payout_disabled',
+        status: 'ignored',
+        signatureValid: false,
+        payload: req.body || {},
+        errorMessage: 'PAYOUT_AUTO_ENABLED=0 (Fase 2 Pandablue desactivada).',
+      });
+      return res.status(503).json({
+        ok: false,
+        error: 'Los retiros automáticos Pandablue (Fase 2) aún no están activados.',
+      });
+    }
+    const provider = getActivePayoutProvider();
+    const sigOk = provider.verifyWebhook(rawBody, signature);
+    const parsed = provider.parseWebhook((req.body || {}) as Record<string, unknown>);
+    logPaymentEvent({
+      paymentId: parsed.withdrawalId ?? null,
+      provider: 'pandablue',
+      eventType: 'webhook_payout',
+      status: parsed.rawStatus || parsed.status,
+      signatureValid: sigOk,
+      payload: req.body || {},
+      errorMessage: sigOk ? '' : 'Firma Pandablue inválida.',
+    });
+    if (!sigOk) return res.status(401).json({ ok: false, error: 'Firma Pandablue inválida.' });
+    return res.json({ ok: true, status: parsed.status, withdrawalId: parsed.withdrawalId || null });
+  });
+
   /**
-   * Webhook de pasarela de pagos real (Wompi / PayU / Stripe):
-   * verifica firma HMAC-SHA256 con SWAY_PAYMENT_WEBHOOK_SECRET y acredita de forma idempotente
-   * únicamente cuando el estado confirmado es 'confirmed' / 'paid'.
+   * Webhook genérico de pasarela de pagos real (NOWPayments / Wompi / PayU / Stripe):
+   * delega a NOWPayments si trae x-nowpayments-sig o payment_status; si no, verifica HMAC-SHA256.
    */
   app.post('/api/sway/payments/webhook', (req, res) => {
-    const rawBody = (req as Request & { rawBody?: string }).rawBody || JSON.stringify(req.body || {});
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    if (req.header('x-nowpayments-sig') || body.payment_status !== undefined) {
+      return handleNowPaymentsWebhook(req, res);
+    }
+
+    const rawBody = (req as Request & { rawBody?: string }).rawBody || JSON.stringify(body);
     const signature = String(
       req.header('x-sway-signature') ||
         req.header('x-event-checksum') ||
@@ -5851,10 +6614,18 @@ export function mountSway(app: Express) {
     ).trim();
 
     if (!verifyWebhookSignature({ rawBody, signature })) {
+      logPaymentEvent({
+        provider: String(activePaymentProvider()),
+        eventType: 'webhook_generic',
+        status: 'invalid_signature',
+        signatureValid: false,
+        payload: body,
+        errorMessage: 'Firma de webhook inválida o secreto no configurado.',
+      });
       return res.status(401).json({ ok: false, error: 'Firma de webhook inválida o secreto no configurado.' });
     }
 
-    const event = parsePaymentWebhookEvent((req.body || {}) as Record<string, unknown>);
+    const event = parsePaymentWebhookEvent(body);
     const payment = (
       event.paymentId
         ? db().prepare('SELECT * FROM payments WHERE id = ?').get(event.paymentId)
@@ -5864,8 +6635,26 @@ export function mountSway(app: Express) {
     ) as PaymentDbRow | undefined;
 
     if (!payment) {
+      logPaymentEvent({
+        paymentId: event.paymentId ?? null,
+        provider: event.provider,
+        eventType: 'webhook_generic',
+        status: 'not_found',
+        signatureValid: true,
+        payload: body,
+        errorMessage: 'Intención de pago no encontrada.',
+      });
       return res.status(404).json({ ok: false, error: 'Intención de pago no encontrada.' });
     }
+
+    logPaymentEvent({
+      paymentId: payment.id,
+      provider: event.provider,
+      eventType: 'webhook_generic',
+      status: event.rawStatus || event.status,
+      signatureValid: true,
+      payload: body,
+    });
 
     if (event.status === 'confirmed') {
       const done = fulfillConfirmedPayment(payment.id, event.provider, event.providerRef || payment.provider_ref);
@@ -5884,7 +6673,7 @@ export function mountSway(app: Express) {
     return res.json({ ok: true, status: 'ignored', rawStatus: event.rawStatus, paymentId: payment.id });
   });
 
-  app.post('/api/sway/tokens/buy', auth, (req, res) => {
+  app.post('/api/sway/tokens/buy', auth, async (req, res) => {
     const me = viewer(req);
     if (isGhost(me)) return ghostBlock(res, true);
     let pack: { id: string; label: string; tokens: number; priceUsd: number; unitPrice: string } | undefined;
@@ -5921,16 +6710,20 @@ export function mountSway(app: Express) {
       });
     }
 
-    // 1. Registrar intención de pago pendiente antes de validar.
+    const payCurrency = req.body?.payCurrency ? normalizeUsdtCurrency(req.body.payCurrency) : undefined;
+    const countryCode = String(req.body?.countryCode || req.header('cf-ipcountry') || '').trim().toUpperCase().slice(0, 4);
+    const billingDescriptor = getBillingDescriptor();
+
+    // 1. Registrar intención de pago pendiente antes de iniciar con la pasarela.
     const provider = activePaymentProvider();
     const pendingInfo = db().prepare(
-      `INSERT INTO payments (user_id, kind, plan, tokens_amount, amount_usd, amount_cop, provider, status)
-       VALUES (?, 'tokens', ?, ?, ?, 0, ?, 'pending')`
-    ).run(me.id, pack.id, pack.tokens, pack.priceUsd, provider);
+      `INSERT INTO payments (user_id, kind, plan, tokens_amount, amount_usd, amount_cop, provider, status, pay_currency, billing_descriptor, country_code)
+       VALUES (?, 'tokens', ?, ?, ?, 0, ?, 'pending', ?, ?, ?)`
+    ).run(me.id, pack.id, pack.tokens, pack.priceUsd, provider, payCurrency || '', billingDescriptor, countryCode);
     const paymentId = Number(pendingInfo.lastInsertRowid);
 
-    // 2. Validar pago antes de acreditar tokens.
-    const validation = validatePaymentIntent({
+    // 2. Iniciar/validar pago antes de acreditar tokens.
+    const validation = await initiatePaymentIntent({
       paymentId,
       userId: me.id,
       kind: 'tokens',
@@ -5938,9 +6731,21 @@ export function mountSway(app: Express) {
       tokensAmount: pack.tokens,
       amountUsd: pack.priceUsd,
       amountCop: 0,
+      payCurrency,
       paymentToken: typeof req.body?.paymentToken === 'string' ? req.body.paymentToken : undefined,
       simulateFail: req.body?.simulateFail === true,
     });
+
+    logPaymentEvent({
+      paymentId,
+      provider: validation.provider,
+      eventType: 'payment_init',
+      status: validation.status,
+      signatureValid: true,
+      payload: { kind: 'tokens', packId: pack.id, tokens: pack.tokens, amountUsd: pack.priceUsd, payCurrency: validation.payCurrency || payCurrency || '' },
+      errorMessage: validation.ok ? '' : validation.reason || '',
+    });
+
     if (!validation.ok) {
       db().prepare("UPDATE payments SET status = 'failed', provider = ?, provider_ref = ? WHERE id = ?").run(
         validation.provider,
@@ -5954,11 +6759,20 @@ export function mountSway(app: Express) {
       });
     }
 
-    // 2b. Pasarela real: queda 'pending' hasta recibir confirmación firmada en /api/sway/payments/webhook.
+    // 2b. Pasarela real (NOWPayments / Wompi / PayU / Stripe): queda 'pending' hasta recibir webhook firmado.
     if (validation.status !== 'confirmed') {
-      db().prepare("UPDATE payments SET status = 'pending', provider = ?, provider_ref = ? WHERE id = ?").run(
+      db().prepare(
+        `UPDATE payments
+         SET status = 'pending', provider = ?, provider_ref = ?, pay_address = ?, pay_amount = ?, pay_currency = ?, expires_at = ?, billing_descriptor = ?
+         WHERE id = ?`
+      ).run(
         validation.provider,
         validation.providerRef,
+        validation.payAddress || '',
+        Number(validation.payAmount || 0),
+        validation.payCurrency || '',
+        validation.expiresAt || '',
+        validation.billingDescriptor || billingDescriptor,
         paymentId
       );
       return res.status(validation.httpStatus || 202).json({
@@ -5968,8 +6782,15 @@ export function mountSway(app: Express) {
         paymentId,
         provider: validation.provider,
         paymentRef: validation.providerRef,
+        payAddress: validation.payAddress || '',
+        payAmount: validation.payAmount ?? pack.priceUsd,
+        payCurrency: validation.payCurrency || '',
+        networkLabel: validation.networkLabel || '',
+        expiresAt: validation.expiresAt || '',
+        qrUri: validation.qrUri || '',
+        billingDescriptor: validation.billingDescriptor || billingDescriptor,
         pack,
-        message: 'Pago iniciado. Los tokens se acreditarán automáticamente cuando la pasarela confirme el pago.',
+        message: 'Pago iniciado. Envía el monto exacto y tus tokens se acreditarán automáticamente al confirmarse en red.',
       });
     }
 
@@ -5986,6 +6807,7 @@ export function mountSway(app: Express) {
       ok: true,
       paymentId,
       paymentRef: validation.providerRef,
+      billingDescriptor: validation.billingDescriptor || billingDescriptor,
       pack,
       wallet: walletOf(me.id),
       memberBadge: memberBadgeOf(fresh),
@@ -6075,7 +6897,7 @@ export function mountSway(app: Express) {
   });
 
   /** Compra con validación inmediata: mensual (30 días, 25 tokens de regalo) o 6 meses (150 tokens de regalo). */
-  app.post('/api/sway/membership/buy', auth, (req, res) => {
+  app.post('/api/sway/membership/buy', auth, async (req, res) => {
     const me = viewer(req);
     if (isGhost(me)) return ghostBlock(res, true);
     if (parseProfileKind(me.profile_kind) !== 'cliente') {
@@ -6083,28 +6905,43 @@ export function mountSway(app: Express) {
     }
     const requested = parseMembershipPlan(req.body?.plan);
     const plan: MembershipPlan = requested || 'semester';
-    const meta = membershipPlanMeta(plan);
+    const meta = getMembershipConfig(plan);
+    const payCurrency = req.body?.payCurrency ? normalizeUsdtCurrency(req.body.payCurrency) : undefined;
+    const countryCode = String(req.body?.countryCode || req.header('cf-ipcountry') || '').trim().toUpperCase().slice(0, 4);
+    const billingDescriptor = getBillingDescriptor();
 
     // 1. Registrar intención de pago pendiente antes de validar.
     const provider = activePaymentProvider();
     const pendingInfo = db().prepare(
-      `INSERT INTO payments (user_id, kind, plan, tokens_amount, amount_usd, amount_cop, provider, status)
-       VALUES (?, 'membership', ?, ?, 0, ?, ?, 'pending')`
-    ).run(me.id, plan, meta.giftTokens, meta.priceCop, provider);
+      `INSERT INTO payments (user_id, kind, plan, tokens_amount, amount_usd, amount_cop, provider, status, pay_currency, billing_descriptor, country_code)
+       VALUES (?, 'membership', ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`
+    ).run(me.id, plan, meta.giftTokens, meta.priceUsd, meta.priceCop, provider, payCurrency || '', billingDescriptor, countryCode);
     const paymentId = Number(pendingInfo.lastInsertRowid);
 
-    // 2. Validar pago antes de activar membresía o acreditar regalo.
-    const validation = validatePaymentIntent({
+    // 2. Validar/iniciar pago antes de activar membresía o acreditar regalo.
+    const validation = await initiatePaymentIntent({
       paymentId,
       userId: me.id,
       kind: 'membership',
       plan,
       tokensAmount: meta.giftTokens,
-      amountUsd: 0,
+      amountUsd: meta.priceUsd,
       amountCop: meta.priceCop,
+      payCurrency,
       paymentToken: typeof req.body?.paymentToken === 'string' ? req.body.paymentToken : undefined,
       simulateFail: req.body?.simulateFail === true,
     });
+
+    logPaymentEvent({
+      paymentId,
+      provider: validation.provider,
+      eventType: 'membership_init',
+      status: validation.status,
+      signatureValid: true,
+      payload: { kind: 'membership', plan, amountUsd: meta.priceUsd, amountCop: meta.priceCop, giftTokens: meta.giftTokens },
+      errorMessage: validation.ok ? '' : validation.reason || '',
+    });
+
     if (!validation.ok) {
       db().prepare("UPDATE payments SET status = 'failed', provider = ?, provider_ref = ? WHERE id = ?").run(
         validation.provider,
@@ -6118,11 +6955,20 @@ export function mountSway(app: Express) {
       });
     }
 
-    // 2b. Pasarela real: queda 'pending' hasta recibir confirmación firmada en /api/sway/payments/webhook.
+    // 2b. Pasarela real: queda 'pending' hasta recibir confirmación firmada en webhook.
     if (validation.status !== 'confirmed') {
-      db().prepare("UPDATE payments SET status = 'pending', provider = ?, provider_ref = ? WHERE id = ?").run(
+      db().prepare(
+        `UPDATE payments
+         SET status = 'pending', provider = ?, provider_ref = ?, pay_address = ?, pay_amount = ?, pay_currency = ?, expires_at = ?, billing_descriptor = ?
+         WHERE id = ?`
+      ).run(
         validation.provider,
         validation.providerRef,
+        validation.payAddress || '',
+        Number(validation.payAmount || 0),
+        validation.payCurrency || '',
+        validation.expiresAt || '',
+        validation.billingDescriptor || billingDescriptor,
         paymentId
       );
       return res.status(validation.httpStatus || 202).json({
@@ -6132,6 +6978,13 @@ export function mountSway(app: Express) {
         paymentId,
         provider: validation.provider,
         paymentRef: validation.providerRef,
+        payAddress: validation.payAddress || '',
+        payAmount: validation.payAmount ?? meta.priceUsd,
+        payCurrency: validation.payCurrency || '',
+        networkLabel: validation.networkLabel || '',
+        expiresAt: validation.expiresAt || '',
+        qrUri: validation.qrUri || '',
+        billingDescriptor: validation.billingDescriptor || billingDescriptor,
         ...membershipState(me.id),
         message: 'Pago iniciado. Tu membresía se activará automáticamente cuando la pasarela confirme el pago.',
       });
@@ -6151,6 +7004,7 @@ export function mountSway(app: Express) {
       ok: true,
       paymentId,
       paymentRef: validation.providerRef,
+      billingDescriptor: validation.billingDescriptor || billingDescriptor,
       ...membershipState(me.id),
       message: `Membresía de ${meta.label} activa hasta el ${untilLabel}.${giftNote}`,
     });
@@ -6389,6 +7243,25 @@ export function mountSway(app: Express) {
           ok: false as const,
           error: `Hoy no es fecha de corte. Los cortes son el día 14 y el último día de cada mes. Podrás solicitar tu pago el ${cutoff.nextCutoff.label}.`,
         };
+      }
+      // Regla sin retiros diarios duplicados en el mismo ciclo de corte.
+      const existingInCycle = db().prepare(
+        `SELECT id, status FROM token_withdrawals
+         WHERE creator_id = ? AND status IN ('pending', 'approved')
+           AND date(created_at) >= ?
+         LIMIT 1`
+      ).get(me.id, cutoff.periodStart.iso) as { id: number; status: string } | undefined;
+      if (existingInCycle) {
+        return {
+          ok: false as const,
+          error: `Ya tienes una solicitud de retiro #${existingInCycle.id} (${existingInCycle.status === 'approved' ? 'aprobada' : 'pendiente'}) en este corte. Los retiros se procesan por corte (14 y último día del mes), sin retiros diarios.`,
+        };
+      }
+      const payoutMethod = method || String(me.payout_method || '');
+      const payoutAccount = account || String(me.payout_account || '');
+      const destCheck = getActivePayoutProvider().validateDestination({ method: payoutMethod, account: payoutAccount });
+      if (!destCheck.ok) {
+        return { ok: false as const, error: destCheck.error || 'Configura primero tu método y cuenta de pago.' };
       }
       const requestedTokens =
         rawTokens !== undefined && rawTokens !== null && rawTokens !== ''
@@ -6668,7 +7541,7 @@ export function mountSway(app: Express) {
     });
   });
 
-  /** Panel Super: aprobar (marcar pagado) o rechazar un retiro (devuelve tokens al saldo de la acompañante). */
+  /** Panel Super: aprobar, marcar pagado o rechazar un retiro (devuelve tokens al saldo si se rechaza). */
   app.post('/api/sway/admin/withdrawals/:id', auth, (req, res) => {
     const me = viewer(req);
     if (!me.is_super) return res.status(403).json({ error: 'Solo el super usuario puede revisar retiros.' });
@@ -6678,8 +7551,8 @@ export function mountSway(app: Express) {
     }
     const status = String(req.body?.status || '').trim().toLowerCase();
     const note = String(req.body?.note || '').trim().slice(0, 200);
-    if (status !== 'paid' && status !== 'rejected') {
-      return res.status(400).json({ error: 'Estado inválido (usa paid o rejected).' });
+    if (status !== 'approved' && status !== 'paid' && status !== 'rejected') {
+      return res.status(400).json({ error: 'Estado inválido (usa approved, paid o rejected).' });
     }
     const outcome = withTx(db(), () => {
       const row = db().prepare('SELECT * FROM token_withdrawals WHERE id = ?').get(id) as {
@@ -6690,15 +7563,26 @@ export function mountSway(app: Express) {
         status: string;
       } | undefined;
       if (!row) return { ok: false as const, code: 404, error: 'Solicitud de retiro no encontrada.' };
-      if (row.status !== 'pending') {
-        return { ok: false as const, code: 400, error: 'Esta solicitud ya fue procesada.' };
+      if (row.status === 'paid' || row.status === 'rejected') {
+        return { ok: false as const, code: 400, error: 'Esta solicitud ya fue finalizada.' };
+      }
+      if (row.status === 'approved' && status === 'approved') {
+        return { ok: false as const, code: 400, error: 'Esta solicitud ya está aprobada.' };
       }
       db().prepare("UPDATE token_withdrawals SET status = ?, note = ?, reviewed_at = datetime('now') WHERE id = ?").run(
         status,
         note,
         id
       );
-      if (status === 'paid') {
+      if (status === 'approved') {
+        createUserNotification(
+          row.creator_id,
+          'withdrawal_approved',
+          `Retiro #${row.id} aprobado ($${Number(row.usd_amount).toFixed(2)} USD)`,
+          `Tu retiro fue aprobado y está en cola de dispersión. Llega en ${PAYOUT_ETA_LABEL}.`,
+          { withdrawalId: row.id, usdAmount: row.usd_amount }
+        );
+      } else if (status === 'paid') {
         logLedger({
           fromUserId: null,
           toUserId: row.creator_id,
@@ -6708,6 +7592,13 @@ export function mountSway(app: Express) {
           usdCreator: row.usd_amount,
           note: note || `Retiro #${row.id} pagado ($${Number(row.usd_amount).toFixed(2)} USD)`,
         });
+        createUserNotification(
+          row.creator_id,
+          'withdrawal_paid',
+          `Retiro #${row.id} pagado ($${Number(row.usd_amount).toFixed(2)} USD)`,
+          note || 'Tu pago fue dispersado correctamente a tu cuenta configurada.',
+          { withdrawalId: row.id, usdAmount: row.usd_amount }
+        );
       } else {
         ensureWallet(row.creator_id);
         db().prepare("UPDATE token_wallets SET earned_tokens = earned_tokens + ?, updated_at = datetime('now') WHERE user_id = ?").run(
@@ -6726,6 +7617,13 @@ export function mountSway(app: Express) {
           usdCreator: row.usd_amount,
           note: note || `Retiro #${row.id} rechazado · tokens devueltos al saldo`,
         });
+        createUserNotification(
+          row.creator_id,
+          'withdrawal_rejected',
+          `Retiro #${row.id} rechazado · saldo devuelto`,
+          note || `Se devolvieron ${row.tokens} tokens ($${Number(row.usd_amount).toFixed(2)} USD) a tu saldo disponible.`,
+          { withdrawalId: row.id, tokens: row.tokens }
+        );
       }
       const updated = db().prepare(
         `SELECT w.id, w.creator_id AS creatorId, p.alias AS creatorAlias, p.city AS creatorCity,
@@ -6739,6 +7637,182 @@ export function mountSway(app: Express) {
       return res.status(outcome.code).json({ error: outcome.error });
     }
     res.json({ ok: true, withdrawal: outcome.withdrawal });
+  });
+
+  /** Contabilidad y futura app de administración (solo Super Admin): resumen completo. */
+  app.get('/api/sway/admin/accounting/summary', auth, superMode, (_req, res) => {
+    const recharges = db().prepare(
+      `SELECT COUNT(*) AS count, COALESCE(SUM(tokens_amount), 0) AS tokens, COALESCE(SUM(amount_usd), 0) AS usd
+       FROM payments WHERE kind = 'tokens' AND status = 'confirmed'`
+    ).get() as { count: number; tokens: number; usd: number };
+
+    const memberships = db().prepare(
+      `SELECT COUNT(*) AS count, COALESCE(SUM(tokens_amount), 0) AS giftTokens, COALESCE(SUM(amount_usd), 0) AS usd, COALESCE(SUM(amount_cop), 0) AS cop
+       FROM payments WHERE kind = 'membership' AND status = 'confirmed'`
+    ).get() as { count: number; giftTokens: number; usd: number; cop: number };
+
+    const spends = db().prepare(
+      `SELECT kind, COUNT(*) AS count, COALESCE(SUM(tokens), 0) AS tokens,
+              COALESCE(SUM(usd_user), 0) AS usdUser, COALESCE(SUM(usd_creator), 0) AS usdCreator,
+              COALESCE(SUM(usd_platform), 0) AS usdPlatform
+       FROM token_ledger
+       WHERE kind IN ('tip', 'fan_club', 'unlock', 'boost')
+       GROUP BY kind`
+    ).all() as Array<{ kind: string; count: number; tokens: number; usdUser: number; usdCreator: number; usdPlatform: number }>;
+
+    const withdrawalsByStatus = db().prepare(
+      `SELECT status, COUNT(*) AS count, COALESCE(SUM(tokens), 0) AS tokens, COALESCE(SUM(usd_amount), 0) AS usd
+       FROM token_withdrawals
+       GROUP BY status`
+    ).all() as Array<{ status: string; count: number; tokens: number; usd: number }>;
+
+    const balances = db().prepare(
+      `SELECT
+         COALESCE(SUM(balance), 0) AS userTokens,
+         COALESCE(SUM(gift_tokens), 0) AS giftTokens,
+         COALESCE(SUM(earned_tokens), 0) AS creatorTokens
+       FROM token_wallets`
+    ).get() as { userTokens: number; giftTokens: number; creatorTokens: number };
+
+    const totalPlatformUsd = Number(spends.reduce((acc, s) => acc + Number(s.usdPlatform || 0), 0).toFixed(2));
+    const totalCreatorAccruedUsd = Number(spends.reduce((acc, s) => acc + Number(s.usdCreator || 0), 0).toFixed(2));
+    const totalSpentTokens = spends.reduce((acc, s) => acc + Number(s.tokens || 0), 0);
+
+    const wMap: Record<string, { count: number; tokens: number; usd: number }> = {
+      pending: { count: 0, tokens: 0, usd: 0 },
+      approved: { count: 0, tokens: 0, usd: 0 },
+      paid: { count: 0, tokens: 0, usd: 0 },
+      rejected: { count: 0, tokens: 0, usd: 0 },
+    };
+    for (const row of withdrawalsByStatus) {
+      wMap[row.status] = {
+        count: Number(row.count) || 0,
+        tokens: Number(row.tokens) || 0,
+        usd: Number((Number(row.usd) || 0).toFixed(2)),
+      };
+    }
+
+    const userTokens = Math.max(0, Number(balances?.userTokens) || 0);
+    const giftTokens = Math.max(0, Number(balances?.giftTokens) || 0);
+    const creatorTokens = Math.max(0, Number(balances?.creatorTokens) || 0);
+
+    res.json({
+      ok: true,
+      economy: PAYMENT_ECONOMY,
+      gateway: paymentGatewaySummary(),
+      recharges: {
+        count: Number(recharges?.count) || 0,
+        tokens: Number(recharges?.tokens) || 0,
+        usd: Number((Number(recharges?.usd) || 0).toFixed(2)),
+      },
+      memberships: {
+        count: Number(memberships?.count) || 0,
+        giftTokens: Number(memberships?.giftTokens) || 0,
+        usd: Number((Number(memberships?.usd) || 0).toFixed(2)),
+        cop: Math.round(Number(memberships?.cop) || 0),
+      },
+      spends: {
+        totalTokens: totalSpentTokens,
+        totalCreatorUsd: totalCreatorAccruedUsd,
+        totalPlatformUsd,
+        byKind: spends.map((s) => ({
+          kind: s.kind,
+          count: Number(s.count) || 0,
+          tokens: Number(s.tokens) || 0,
+          usdUser: Number((Number(s.usdUser) || 0).toFixed(2)),
+          usdCreator: Number((Number(s.usdCreator) || 0).toFixed(2)),
+          usdPlatform: Number((Number(s.usdPlatform) || 0).toFixed(2)),
+        })),
+      },
+      withdrawals: wMap,
+      balances: {
+        userTokens,
+        userLiabilityUsd: Number((userTokens * USER_USD_PER_TOKEN).toFixed(2)),
+        giftTokens,
+        creatorTokens,
+        creatorOwedUsd: Number((creatorTokens * CREATOR_USD_PER_TOKEN).toFixed(2)),
+      },
+    });
+  });
+
+  /** Exportación contable limpia (CSV RFC-4180 o JSON) para Super Admin / futura app de administración. */
+  app.get('/api/sway/admin/accounting/export', auth, superMode, (req, res) => {
+    const type = String(req.query.type || 'recharges').trim().toLowerCase();
+    const format = String(req.query.format || 'csv').trim().toLowerCase() === 'json' ? 'json' : 'csv';
+    const limit = Math.min(5000, Math.max(1, Number(req.query.limit) || 1000));
+
+    let rows: Record<string, unknown>[] = [];
+    if (type === 'recharges') {
+      rows = db().prepare(
+        `SELECT pay.id, pay.user_id AS userId, p.alias AS userAlias, pay.kind, pay.plan,
+                pay.tokens_amount AS tokens, pay.amount_usd AS amountUsd, pay.amount_cop AS amountCop,
+                pay.provider, pay.provider_ref AS providerRef, pay.status, pay.pay_currency AS payCurrency,
+                pay.pay_amount AS payAmount, pay.billing_descriptor AS billingDescriptor,
+                pay.country_code AS countryCode, pay.created_at AS createdAt, pay.confirmed_at AS confirmedAt
+         FROM payments pay JOIN profiles p ON p.id = pay.user_id
+         ORDER BY pay.id DESC LIMIT ?`
+      ).all(limit) as Record<string, unknown>[];
+    } else if (type === 'spends') {
+      rows = db().prepare(
+        `SELECT l.id, l.kind, l.from_user_id AS fromUserId, pf.alias AS fromAlias,
+                l.to_user_id AS toUserId, pt.alias AS toAlias, l.tokens,
+                l.usd_user AS usdUser, l.usd_creator AS usdCreator, l.usd_platform AS usdPlatform,
+                l.note, l.created_at AS createdAt
+         FROM token_ledger l
+         LEFT JOIN profiles pf ON pf.id = l.from_user_id
+         LEFT JOIN profiles pt ON pt.id = l.to_user_id
+         WHERE l.kind IN ('tip', 'fan_club', 'unlock', 'boost')
+         ORDER BY l.id DESC LIMIT ?`
+      ).all(limit) as Record<string, unknown>[];
+    } else if (type === 'withdrawals') {
+      rows = db().prepare(
+        `SELECT w.id, w.creator_id AS creatorId, p.alias AS creatorAlias, p.city AS creatorCity,
+                w.tokens, w.usd_amount AS usdAmount, w.status, w.method, w.account, w.note,
+                w.reviewed_at AS reviewedAt, w.created_at AS createdAt
+         FROM token_withdrawals w JOIN profiles p ON p.id = w.creator_id
+         ORDER BY w.id DESC LIMIT ?`
+      ).all(limit) as Record<string, unknown>[];
+    } else if (type === 'commissions') {
+      rows = db().prepare(
+        `SELECT l.id, l.kind, l.tokens, l.usd_user AS usdUser, l.usd_creator AS usdCreator,
+                l.usd_platform AS usdPlatform, l.note, l.created_at AS createdAt
+         FROM token_ledger l
+         WHERE l.usd_platform > 0
+         ORDER BY l.id DESC LIMIT ?`
+      ).all(limit) as Record<string, unknown>[];
+    } else if (type === 'events') {
+      rows = db().prepare(
+        `SELECT id, payment_id AS paymentId, provider, event_type AS eventType, status,
+                signature_valid AS signatureValid, error_message AS errorMessage, created_at AS createdAt
+         FROM payment_events
+         ORDER BY id DESC LIMIT ?`
+      ).all(limit) as Record<string, unknown>[];
+    } else {
+      return res.status(400).json({ error: 'Tipo de exportación inválido. Usa: recharges, spends, withdrawals, commissions o events.' });
+    }
+
+    if (format === 'json') {
+      return res.json({ ok: true, type, count: rows.length, rows });
+    }
+
+    const csvEscape = (val: unknown): string => {
+      if (val === null || val === undefined) return '';
+      const str = String(val);
+      if (/[",\r\n]/.test(str)) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const headers = rows.length > 0 ? Object.keys(rows[0]) : ['empty'];
+    const lines = [headers.join(',')];
+    for (const row of rows) {
+      lines.push(headers.map((h) => csvEscape(row[h])).join(','));
+    }
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="scortsway-${type}-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.send(`\uFEFF${lines.join('\r\n')}`);
   });
 
   app.delete('/api/sway/posts/:id', auth, (req, res) => {
@@ -7549,6 +8623,24 @@ export function mountSway(app: Express) {
           action: '',
         });
       }
+    }
+
+    // Notificaciones persistidas de pagos, membresías y retiros.
+    const dbNotifs = db().prepare(
+      `SELECT id, kind, title, body, created_at AS at
+       FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 20`
+    ).all(me.id) as Array<{ id: number; kind: string; title: string; body: string; at: string }>;
+    for (const n of dbNotifs) {
+      push({
+        id: `notif-${n.id}`,
+        kind: n.kind || 'system',
+        category: n.kind.includes('payment') || n.kind.includes('withdrawal') || n.kind.includes('membership') ? 'money' : 'system',
+        alias: 'Scortsway',
+        lead: 'Scortsway',
+        text: n.title,
+        detail: n.body,
+        at: n.at,
+      });
     }
 
     // Sistema: bienvenida y sugerencias por afinidad.
