@@ -1,4 +1,4 @@
-/** Nick rules for sexosfera — clear, premium, memorable. Shared by client and server. */
+/** Nick rules for Scortsway — clear, premium, memorable. Shared by client and server. */
 
 export type NickReason =
   | 'ok'

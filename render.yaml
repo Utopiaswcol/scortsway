@@ -2,15 +2,58 @@ services:
   - type: web
     name: scortsway
     runtime: node
-    plan: free
+    # Persistent disks require plan: starter (o superior). Si despliegas en plan free,
+    # comenta la sección `disk` abajo y usa una base externa PostgreSQL cuando migres (DATABASE_URL).
+    plan: starter
     region: oregon
     branch: main
     autoDeploy: true
     buildCommand: npm install && npm run build
     startCommand: npm start
+    healthCheckPath: /api/health
+    disk:
+      name: scortsway-data
+      mountPath: /var/data
+      sizeGB: 1
     envVars:
       - key: NODE_VERSION
         value: "22.14.0"
       - key: NODE_ENV
         value: production
-      # Prefer npm over Bun so package-lock.json is the source of truth.
+      # Base de datos SQLite en disco persistente (fallback automático a ./data si no existe /var/data).
+      - key: SWAY_DB_PATH
+        value: /var/data/scortsway.sqlite
+      # Reservado para migración futura a PostgreSQL gestionado (Render Postgres / Neon / Supabase).
+      # - key: DATABASE_URL
+      #   sync: false
+      # Secreto HMAC para tokens de sesión (generado automáticamente por Render si no lo fijas manualmente).
+      - key: SWAY_SESSION_SECRET
+        generateValue: true
+      # Nunca sembrar datos demo automáticamente en producción.
+      - key: SWAY_SEED_DEMO
+        value: "0"
+      # Super Admin (configurar manualmente en Render Dashboard -> Environment).
+      - key: SWAY_SUPER_ADMIN_EMAIL
+        sync: false
+      - key: SWAY_SUPER_ADMIN_PASSWORD
+        sync: false
+      # Pasarela de pagos real (wompi | payu | stripe). En producción `simulated` queda bloqueado por defecto.
+      - key: SWAY_PAYMENT_PROVIDER
+        sync: false
+      - key: SWAY_PAYMENT_PUBLIC_KEY
+        sync: false
+      - key: SWAY_PAYMENT_SECRET_KEY
+        sync: false
+      - key: SWAY_PAYMENT_WEBHOOK_SECRET
+        sync: false
+      # Correo transaccional (Resend recomendado, o SMTP).
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      # WhatsApp (meta | twilio | manual). Sin credenciales queda en revisión manual desde Super Admin.
+      - key: WHATSAPP_PROVIDER
+        value: manual
+      # Multimedia (inline | s3). Activar s3 con Cloudflare R2 o AWS S3 en producción.
+      - key: SWAY_MEDIA_DRIVER
+        value: inline

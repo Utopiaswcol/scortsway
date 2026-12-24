@@ -13,8 +13,22 @@ import { validatePassword } from '../sway/passwordRules';
 import { BOOST_DURATION_HOURS, CREATOR_USD_PER_TOKEN, DAILY_RECHARGE_LIMIT_TOKENS, DAILY_RECHARGE_LIMIT_USD, DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MIN_WITHDRAWAL_TOKENS, MIN_WITHDRAWAL_USD, MODEL_TYPES, PAYOUT_ETA_LABEL, PAYOUT_HOLD_DAYS, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, TOKEN_CUSTOM_MAX, TOKEN_CUSTOM_MIN, TOKEN_LEDGER_LABELS, TOKEN_PACKS, TOKEN_PRICE_USD, USER_USD_PER_TOKEN, WEEKLY_RECHARGE_LIMIT_TOKENS, WEEKLY_RECHARGE_LIMIT_USD, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, NOVIA_DESC_MAX, NOVIA_DESC_MIN, attributesOf, boostCostForCity, boostHoursLeft, defaultServicesFor, demoAttributesFor, demoAudiencesFor, demoPlacesFor, getCurrentCutoffWindow, hasLegacyServiceTags, isCutoffDay, isSecondaryService, isSoloConversar, memberBadgeFor, memberPrice, membershipPlanMeta, normalizeFeaturedAttrs, noviaOfferReady, parseAttributeFilter, parseAttributes, parseMembershipPlan, parseModelLanguages, parseNoviaDescription, parseNoviaEnabled, parseNoviaPrice, parseServiceAudiences, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, tokenPriceUsd, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type MembershipPlan, type ModelAttributes, type ModelLanguage, type ModelService, type ModelType, type ProfileKind, type ServiceAudience, type ServicePlace, type TokenLedgerKind, type UserLevel } from '../sway/services';
 import { RASCA_DESC_MIN, RASCA_PHOTOS_MAX, RASCA_PHOTOS_MIN, RASCA_VIDEO_MAX_MB, gradeRascaKnowledge, parseRascaDescription, parseRascaPrice, parseRascaStatus, rascaApproved, rascaDescriptionReady } from '../sway/rasca';
 import { enrichTestAccount, furnishDemoProfiles } from './demoSeed';
-import { activePaymentProvider, validatePaymentIntent } from './paymentProvider';
-import { sendRecoveryEmail } from './swayMail';
+import {
+  activePaymentProvider,
+  parsePaymentWebhookEvent,
+  paymentGatewaySummary,
+  validatePaymentIntent,
+  verifyWebhookSignature,
+} from './paymentProvider';
+import {
+  getMediaStorage,
+  isTrustedMediaUrl,
+  parseDataUrlMedia,
+  storeDataUrlIfNeeded,
+  type MediaFolder,
+} from './mediaStorage';
+import { getMailStatus, sendRecoveryEmail } from './swayMail';
+import { activeWhatsappProvider, sendWhatsappVerificationCode } from './whatsappProvider';
 import {
   SECURITY_EVENT_LABELS,
   checkRateLimit,
@@ -220,22 +234,129 @@ function typeFromRole(role: Role): ProfileType {
   return '';
 }
 
-const dataDir = path.join(process.cwd(), 'data');
-const dbPath = path.join(dataDir, 'sway.sqlite');
+function resolveDbPath(): string {
+  const configured = String(process.env.SWAY_DB_PATH || '').trim();
+  if (configured) {
+    const resolved = path.resolve(configured);
+    try {
+      fs.mkdirSync(path.dirname(resolved), { recursive: true });
+      return resolved;
+    } catch (err) {
+      console.warn(
+        `[sway-db] No se pudo inicializar SWAY_DB_PATH=${resolved} (${(err as Error).message}). Usando fallback local ./data.`
+      );
+    }
+  }
+  if (process.env.NODE_ENV === 'production') {
+    const renderDisk = '/var/data';
+    try {
+      if (fs.existsSync(renderDisk)) {
+        fs.accessSync(renderDisk, fs.constants.W_OK);
+        return path.join(renderDisk, 'scortsway.sqlite');
+      }
+    } catch {
+      // Persistent disk not mounted or not writable.
+    }
+    console.warn(
+      '[sway-db] Producción sin disco persistente en /var/data ni SWAY_DB_PATH. Los datos en ./data son efímeros; monta un Persistent Disk en Render o migra a PostgreSQL (DATABASE_URL).'
+    );
+  }
+  const localDir = path.join(process.cwd(), 'data');
+  const legacyLocal = path.join(localDir, 'sway.sqlite');
+  if (fs.existsSync(legacyLocal)) return legacyLocal;
+  return path.join(localDir, 'scortsway.sqlite');
+}
+
+const dbPath = resolveDbPath();
+const dataDir = path.dirname(dbPath);
 const secretPath = path.join(dataDir, 'session.secret');
 
-const TEST_EMAIL = 'japyvivi@gmail.com';
+const TEST_EMAIL = String(process.env.SWAY_SUPER_ADMIN_EMAIL || 'japyvivi@gmail.com').trim().toLowerCase();
 const TEST_HASH = '20c2b28a8aae1303f7eda1fa5f4083fe:13b128c71711b86233b32640b1e53a77401be46823571a714002e8598a369c92';
 
-let database: DatabaseSync | null = null;
+function shouldSeedDemo(): boolean {
+  const raw = String(process.env.SWAY_SEED_DEMO ?? '').trim().toLowerCase();
+  if (raw === '1' || raw === 'true' || raw === 'yes') return true;
+  if (raw === '0' || raw === 'false' || raw === 'no') return false;
+  return process.env.NODE_ENV !== 'production';
+}
 
-function secret() {
-  if (!fs.existsSync(secretPath)) fs.writeFileSync(secretPath, randomBytes(32).toString('hex'));
-  return fs.readFileSync(secretPath, 'utf8');
+let database: DatabaseSync | null = null;
+let cachedSessionSecret: string | null = null;
+
+function secret(): string {
+  if (cachedSessionSecret) return cachedSessionSecret;
+  const fromEnv = String(process.env.SWAY_SESSION_SECRET || '').trim();
+  if (fromEnv) {
+    if (process.env.NODE_ENV === 'production' && fromEnv.length < 32) {
+      console.warn('[sway-auth] SWAY_SESSION_SECRET tiene menos de 32 caracteres. Usa un secreto más largo en producción.');
+    }
+    cachedSessionSecret = fromEnv;
+    return cachedSessionSecret;
+  }
+  if (process.env.NODE_ENV === 'production') {
+    console.warn(
+      `[sway-auth] SWAY_SESSION_SECRET no está definido en producción. Usando secreto persistente en ${secretPath} para no invalidar sesiones; defínelo como variable de entorno en Render.`
+    );
+  }
+  fs.mkdirSync(dataDir, { recursive: true });
+  if (!fs.existsSync(secretPath)) {
+    fs.writeFileSync(secretPath, randomBytes(32).toString('hex'), { mode: 0o600 });
+  }
+  cachedSessionSecret = fs.readFileSync(secretPath, 'utf8').trim();
+  return cachedSessionSecret;
+}
+
+function ensureSuperAdminAccount() {
+  const envEmail = String(process.env.SWAY_SUPER_ADMIN_EMAIL || '').trim().toLowerCase();
+  const envPass = String(process.env.SWAY_SUPER_ADMIN_PASSWORD || '').trim();
+  const isProd = process.env.NODE_ENV === 'production';
+
+  if (envEmail && envPass) {
+    if (envPass.length < 8) {
+      console.warn('[sway-auth] SWAY_SUPER_ADMIN_PASSWORD debe tener al menos 8 caracteres. Se omitió su aplicación.');
+      return;
+    }
+    const existing = db().prepare('SELECT id FROM users WHERE email = ?').get(envEmail) as { id: number } | undefined;
+    const passHash = hashPassword(envPass);
+    if (existing) {
+      db().prepare('UPDATE users SET is_super = 1, password_hash = ? WHERE id = ?').run(passHash, existing.id);
+      return;
+    }
+    const taste = ROOM[0]?.taste || {
+      role: 'solo_male' as Role,
+      seeks: ['Mujer', 'Pareja'],
+      styles: ['Cena'],
+      bond: 'social',
+      limits: [],
+      interests: [],
+    };
+    insertUser(
+      envEmail,
+      passHash,
+      1,
+      person('Admin', 'Bogotá', 30, 30, 'Cuenta de administración Scortsway.', '/brand/sexosfera-mark.png', taste, 1, 0, 1, 'hombre')
+    );
+    return;
+  }
+
+  if (isProd) {
+    const anySuper = db().prepare('SELECT COUNT(*) AS n FROM users WHERE is_super = 1').get() as { n: number };
+    if (!anySuper.n) {
+      console.warn(
+        '[sway-auth] Producción sin SWAY_SUPER_ADMIN_EMAIL / SWAY_SUPER_ADMIN_PASSWORD: no se creó ningún Super Admin automáticamente (no se usan claves hardcodeadas en producción).'
+      );
+    }
+  }
 }
 
 function db() {
   if (database) return database;
+  if (String(process.env.DATABASE_URL || '').trim()) {
+    console.info(
+      `[sway-db] DATABASE_URL detectada (preparada para futura migración a PostgreSQL). Motor activo actual: SQLite en ${dbPath}.`
+    );
+  }
   fs.mkdirSync(dataDir, { recursive: true });
   database = new DatabaseSync(dbPath);
   database.exec('PRAGMA journal_mode = WAL');
@@ -413,18 +534,23 @@ function db() {
     );
   `);
   migrate();
-  seed();
+  if (shouldSeedDemo()) {
+    seed();
+  }
+  ensureSuperAdminAccount();
   migrateCompanionKind();
   backfillModelTypes();
-  topUpDemoTags();
   clearLiveLinks();
-  seedDemoWhatsapp();
-  seedDemoZones();
-  seedDemoAttributes();
-  seedDemoAudiences();
-  seedShowcaseDemo();
-  seedNoviaDemo();
-  seedRascaDemo();
+  if (shouldSeedDemo()) {
+    topUpDemoTags();
+    seedDemoWhatsapp();
+    seedDemoZones();
+    seedDemoAttributes();
+    seedDemoAudiences();
+    seedShowcaseDemo();
+    seedNoviaDemo();
+    seedRascaDemo();
+  }
   seedEducation();
   seedOfficialAccount();
   return database;
@@ -1542,9 +1668,16 @@ function ensureAcceptedConnection(a: number, b: number) {
 function seed() {
   const count = db().prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number };
   if (count.n === 0) {
+    const envSuperPass = String(process.env.SWAY_SUPER_ADMIN_PASSWORD || '').trim();
+    const superHash =
+      envSuperPass.length >= 8
+        ? hashPassword(envSuperPass)
+        : process.env.NODE_ENV === 'production'
+          ? hashPassword(randomBytes(24).toString('hex'))
+          : TEST_HASH;
     const people = Object.entries(CANON).map(([email, card]) => ({
       email,
-      hash: email === TEST_EMAIL ? TEST_HASH : hashPassword(randomBytes(12).toString('hex')),
+      hash: email === TEST_EMAIL ? superHash : hashPassword(randomBytes(12).toString('hex')),
       super: email === TEST_EMAIL ? 1 : 0,
       profile: person(card.alias, card.city, card.ageMin, card.ageMax, card.bio, card.photo, tasteByAlias(card.alias)!, card.app, card.users, 1)
     }));
@@ -3180,7 +3313,16 @@ function superMode(req: Request, res: Response, next: NextFunction) {
 
 export function mountSway(app: Express) {
   db();
-  app.get('/api/sway/health', (_req, res) => res.json({ ok: true, build: 'sway-236' }));
+  app.get('/api/sway/health', (_req, res) =>
+    res.json({
+      ok: true,
+      build: 'sway-237',
+      payment: paymentGatewaySummary(),
+      mail: getMailStatus(),
+      whatsappProvider: activeWhatsappProvider(),
+      mediaDriver: getMediaStorage().driver,
+    })
+  );
 
   app.get('/api/sway/nick', (req, res) => {
     const rl = checkRateLimit('lookup', hashClientIp(req), 45, 60_000);
@@ -4174,10 +4316,11 @@ export function mountSway(app: Express) {
   });
 
   /**
-   * WhatsApp paso 1: valida el formato, guarda el número sin verificar y genera un código de 6 dígitos (10 min).
-   * Sin proveedor de WhatsApp conectado el código se escribe en el log del servidor y, fuera de producción, se devuelve como devCode.
+   * WhatsApp paso 1: valida el formato, guarda el número sin verificar y envía OTP vía Meta/Twilio.
+   * Si en producción no hay proveedor WhatsApp configurado, queda listo para verificación manual desde Super Admin
+   * (sin exponer códigos OTP falsos en producción).
    */
-  app.post('/api/sway/whatsapp/start', auth, (req, res) => {
+  app.post('/api/sway/whatsapp/start', auth, async (req, res) => {
     const me = viewer(req);
     if (parseProfileKind(me.profile_kind) !== 'acompanante') return res.status(403).json({ error: 'Solo para perfiles de acompañante.' });
     const rl = checkRateLimit('wa_start', String(me.id), 5, 15 * 60_000);
@@ -4186,11 +4329,65 @@ export function mountSway(app: Express) {
     if (wa.ok === false) return res.status(400).json({ error: wa.error, field: 'whatsapp' });
     const code = String(randomInt(100000, 1000000));
     const expires = new Date(Date.now() + 10 * 60_000).toISOString();
+
+    const sent = await sendWhatsappVerificationCode(wa.number, code);
+    if (!sent.ok) {
+      return res.status(502).json({ error: sent.reason || 'No se pudo enviar el código por WhatsApp.' });
+    }
+
+    if (sent.mode === 'manual_review') {
+      db().prepare(`UPDATE profiles SET whatsapp = ?, whatsapp_verified = 0, whatsapp_code = '', whatsapp_code_expires = '' WHERE id = ?`)
+        .run(wa.number, me.id);
+      return res.json({
+        ok: true,
+        mode: 'manual_review',
+        number: wa.number,
+        expiresAt: '',
+        message: 'Número guardado. Quedó pendiente de verificación manual desde Super Admin.',
+        profile: publicProfile(rowById(me.id)!, me.id),
+      });
+    }
+
     db().prepare('UPDATE profiles SET whatsapp = ?, whatsapp_verified = 0, whatsapp_code = ?, whatsapp_code_expires = ? WHERE id = ?')
       .run(wa.number, hashPassword(code), expires, me.id);
-    console.log(`[whatsapp-code] perfil ${me.id} · +${wa.number} · código ${code}`);
-    const devCode = process.env.NODE_ENV === 'production' && process.env.SWAY_WA_DEV_CODES !== '1' ? undefined : code;
-    res.json({ ok: true, number: wa.number, expiresAt: expires, devCode, profile: publicProfile(rowById(me.id)!, me.id) });
+    const devCode = sent.mode === 'dev_code' ? code : undefined;
+    res.json({
+      ok: true,
+      mode: sent.mode,
+      number: wa.number,
+      expiresAt: expires,
+      devCode,
+      profile: publicProfile(rowById(me.id)!, me.id),
+    });
+  });
+
+  /** Super Admin: cola de números de WhatsApp pendientes de verificación manual. */
+  app.get('/api/sway/whatsapp/queue', auth, superMode, (_req, res) => {
+    const rows = db().prepare(
+      `SELECT p.id, p.alias, p.city, p.photo, p.whatsapp, p.whatsapp_visibility AS visibility, u.email
+       FROM profiles p JOIN users u ON u.id = p.id
+       WHERE p.whatsapp != '' AND p.whatsapp_verified = 0
+       ORDER BY p.id DESC LIMIT 100`
+    ).all() as { id: number; alias: string; city: string; photo: string; whatsapp: string; visibility: string; email: string }[];
+    res.json({ pending: rows, provider: activeWhatsappProvider() });
+  });
+
+  /** Super Admin: aprobar o rechazar manualmente la verificación de WhatsApp. */
+  app.post('/api/sway/whatsapp/review/:id', auth, superMode, (req, res) => {
+    const targetId = Number(req.params.id);
+    if (!Number.isInteger(targetId) || targetId <= 0) return res.status(400).json({ error: 'Perfil inválido.' });
+    const row = rowById(targetId);
+    if (!row || !row.whatsapp) return res.status(404).json({ error: 'Este perfil no tiene número de WhatsApp registrado.' });
+    const decision = String(req.body?.decision || '').trim().toLowerCase();
+    if (decision !== 'approve' && decision !== 'reject') {
+      return res.status(400).json({ error: 'Decisión inválida (usa approve o reject).' });
+    }
+    if (decision === 'approve') {
+      db().prepare(`UPDATE profiles SET whatsapp_verified = 1, whatsapp_code = '', whatsapp_code_expires = '' WHERE id = ?`).run(targetId);
+    } else {
+      db().prepare(`UPDATE profiles SET whatsapp = '', whatsapp_verified = 0, whatsapp_code = '', whatsapp_code_expires = '' WHERE id = ?`).run(targetId);
+    }
+    res.json({ ok: true, decision, profile: publicProfile(rowById(targetId)!, viewer(req).id) });
   });
 
   /** WhatsApp paso 2: confirma el código y marca el número como verificado. */
@@ -4478,19 +4675,53 @@ export function mountSway(app: Express) {
     res.json({ ok: true, token: sign(me.id, freshTv) });
   });
 
+  const ALLOWED_MEDIA_FOLDERS = new Set<MediaFolder>(['avatars', 'gallery', 'posts', 'videos', 'verify', 'rasca']);
+
+  /** Subida multimedia (usa inline en dev o S3/Cloudflare R2 cuando SWAY_MEDIA_DRIVER=s3). */
+  app.post('/api/sway/media/upload', auth, async (req, res) => {
+    const me = viewer(req);
+    const rl = checkRateLimit('media_upload', String(me.id), 30, 15 * 60_000);
+    if (!rl.allowed) return res.status(429).json({ error: 'Demasiadas subidas en poco tiempo. Espera unos minutos.' });
+    const dataUrl = String(req.body?.dataUrl || '').trim();
+    const rawFolder = String(req.body?.folder || 'gallery').trim().toLowerCase() as MediaFolder;
+    const folder: MediaFolder = ALLOWED_MEDIA_FOLDERS.has(rawFolder) ? rawFolder : 'gallery';
+    const parsed = parseDataUrlMedia(dataUrl, folder === 'videos' ? 'video' : 'any');
+    if (parsed.ok === false) return res.status(400).json({ error: parsed.error });
+    try {
+      const uploaded = await getMediaStorage().upload({
+        data: parsed.data,
+        mime: parsed.mime,
+        folder,
+        ownerId: me.id,
+      });
+      res.json({ ok: true, ...uploaded });
+    } catch (err) {
+      console.error('[sway-media] /api/sway/media/upload failed', err);
+      res.status(502).json({ error: 'No se pudo subir el archivo multimedia.' });
+    }
+  });
+
   const MAX_PROFILE_PHOTO_CHARS = 4_500_000;
-  app.post('/api/sway/photo', auth, (req, res) => {
+  app.post('/api/sway/photo', auth, async (req, res) => {
     const me = viewer(req);
     const photo = String(req.body?.photo || '').trim();
     if (!photo) return res.status(400).json({ error: 'Elige una foto.' });
-    // Client always re-encodes to JPEG; accept common data-URL image prefixes.
-    if (!/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(photo)) {
-      return res.status(400).json({ error: 'Usa una foto JPEG, PNG o WebP desde la galería.' });
+    let storedPhoto = photo;
+    if (isTrustedMediaUrl(photo)) {
+      storedPhoto = photo;
+    } else {
+      // Client always re-encodes to JPEG; accept common data-URL image prefixes.
+      if (!/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(photo)) {
+        return res.status(400).json({ error: 'Usa una foto JPEG, PNG o WebP desde la galería.' });
+      }
+      if (photo.length > MAX_PROFILE_PHOTO_CHARS) {
+        return res.status(400).json({ error: 'La foto es demasiado grande. Prueba una más liviana.' });
+      }
+      const saved = await storeDataUrlIfNeeded(photo, { folder: 'avatars', ownerId: me.id, allowed: 'image' });
+      if (saved.ok === false) return res.status(400).json({ error: saved.error });
+      storedPhoto = saved.url;
     }
-    if (photo.length > MAX_PROFILE_PHOTO_CHARS) {
-      return res.status(400).json({ error: 'La foto es demasiado grande. Prueba una más liviana.' });
-    }
-    db().prepare('UPDATE profiles SET photo = ? WHERE id = ?').run(photo, me.id);
+    db().prepare('UPDATE profiles SET photo = ? WHERE id = ?').run(storedPhoto, me.id);
     const fresh = rowById(me.id);
     if (!fresh) return res.status(500).json({ error: 'No se pudo guardar la foto.' });
     res.json({ profile: publicProfile(fresh, me.id) });
@@ -4888,6 +5119,10 @@ export function mountSway(app: Express) {
     );
     if (body.featured !== undefined) {
       db().prepare('UPDATE profiles SET featured = ? WHERE id = ?').run(body.featured ? 1 : 0, row.id);
+    }
+    if (body.whatsappVerified !== undefined) {
+      db().prepare(`UPDATE profiles SET whatsapp_verified = ?, whatsapp_code = '', whatsapp_code_expires = '' WHERE id = ?`)
+        .run(body.whatsappVerified ? 1 : 0, row.id);
     }
     if (body.userLevel === 'registrado' || body.userLevel === 'fantasma') {
       db().prepare('UPDATE profiles SET user_level = ? WHERE id = ?').run(body.userLevel, row.id);
@@ -5529,6 +5764,121 @@ export function mountSway(app: Express) {
     res.json({ ok: true, payoutMethod: method, payoutAccount: account });
   });
 
+  type PaymentDbRow = {
+    id: number;
+    user_id: number;
+    kind: string;
+    plan: string;
+    tokens_amount: number;
+    amount_usd: number;
+    amount_cop: number;
+    provider: string;
+    provider_ref: string;
+    status: string;
+    fulfilled_at: string;
+  };
+
+  /**
+   * Idempotent fulfillment: credits tokens or activates membership ONLY when payment reaches 'confirmed'/'paid'.
+   * Safe against duplicate webhook deliveries or race conditions (atomic BEGIN IMMEDIATE tx).
+   */
+  const fulfillConfirmedPayment = (paymentId: number, provider: string, providerRef: string) => {
+    return withTx(db(), () => {
+      const payment = db().prepare('SELECT * FROM payments WHERE id = ?').get(paymentId) as PaymentDbRow | undefined;
+      if (!payment) return { ok: false as const, error: 'Pago no encontrado.' };
+      if (payment.status === 'confirmed' || String(payment.fulfilled_at || '').trim() !== '') {
+        return { ok: true as const, idempotent: true, payment, until: '' };
+      }
+
+      if (payment.kind === 'tokens') {
+        const rechargeNote = `Recarga de ${payment.tokens_amount} tokens ($${Number(payment.amount_usd || 0).toFixed(2)} USD)`;
+        ensureWallet(payment.user_id);
+        db().prepare("UPDATE token_wallets SET balance = balance + ?, updated_at = datetime('now') WHERE user_id = ?")
+          .run(payment.tokens_amount, payment.user_id);
+        db().prepare("INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, note) VALUES (?, 'buy', ?, ?, ?)")
+          .run(payment.user_id, payment.tokens_amount, payment.amount_usd, rechargeNote);
+        const ledgerId = logLedger({
+          fromUserId: null,
+          toUserId: payment.user_id,
+          kind: 'recharge',
+          tokens: payment.tokens_amount,
+          usdUser: payment.amount_usd,
+          usdCreator: 0,
+          note: rechargeNote,
+        });
+        db().prepare(
+          `UPDATE payments
+           SET status = 'confirmed', provider = ?, provider_ref = ?, confirmed_at = datetime('now'), fulfilled_at = datetime('now'), ledger_id = ?
+           WHERE id = ?`
+        ).run(provider, providerRef, ledgerId, paymentId);
+        return { ok: true as const, idempotent: false, payment, until: '' };
+      }
+
+      if (payment.kind === 'membership') {
+        const plan = parseMembershipPlan(payment.plan) || 'semester';
+        const meta = membershipPlanMeta(plan);
+        const result = grantMembership(payment.user_id, meta.days, payment.amount_cop || meta.priceCop, 'compra', plan, meta.giftTokens);
+        db().prepare(
+          `UPDATE payments
+           SET status = 'confirmed', provider = ?, provider_ref = ?, confirmed_at = datetime('now'), fulfilled_at = datetime('now'), ledger_id = ?
+           WHERE id = ?`
+        ).run(provider, providerRef, result.ledgerId, paymentId);
+        return { ok: true as const, idempotent: false, payment, until: result.until };
+      }
+
+      return { ok: false as const, error: 'Tipo de pago desconocido.' };
+    });
+  };
+
+  /**
+   * Webhook de pasarela de pagos real (Wompi / PayU / Stripe):
+   * verifica firma HMAC-SHA256 con SWAY_PAYMENT_WEBHOOK_SECRET y acredita de forma idempotente
+   * únicamente cuando el estado confirmado es 'confirmed' / 'paid'.
+   */
+  app.post('/api/sway/payments/webhook', (req, res) => {
+    const rawBody = (req as Request & { rawBody?: string }).rawBody || JSON.stringify(req.body || {});
+    const signature = String(
+      req.header('x-sway-signature') ||
+        req.header('x-event-checksum') ||
+        req.header('x-webhook-signature') ||
+        req.header('stripe-signature') ||
+        ''
+    ).trim();
+
+    if (!verifyWebhookSignature({ rawBody, signature })) {
+      return res.status(401).json({ ok: false, error: 'Firma de webhook inválida o secreto no configurado.' });
+    }
+
+    const event = parsePaymentWebhookEvent((req.body || {}) as Record<string, unknown>);
+    const payment = (
+      event.paymentId
+        ? db().prepare('SELECT * FROM payments WHERE id = ?').get(event.paymentId)
+        : event.providerRef
+          ? db().prepare('SELECT * FROM payments WHERE provider_ref = ? ORDER BY id DESC LIMIT 1').get(event.providerRef)
+          : undefined
+    ) as PaymentDbRow | undefined;
+
+    if (!payment) {
+      return res.status(404).json({ ok: false, error: 'Intención de pago no encontrada.' });
+    }
+
+    if (event.status === 'confirmed') {
+      const done = fulfillConfirmedPayment(payment.id, event.provider, event.providerRef || payment.provider_ref);
+      if (!done.ok) return res.status(400).json({ ok: false, error: done.error });
+      return res.json({ ok: true, status: 'confirmed', idempotent: done.idempotent, paymentId: payment.id });
+    }
+
+    if (event.status === 'failed') {
+      db().prepare(
+        `UPDATE payments SET status = 'failed', provider = ?, provider_ref = COALESCE(NULLIF(?, ''), provider_ref)
+         WHERE id = ? AND status = 'pending'`
+      ).run(event.provider, event.providerRef || '', payment.id);
+      return res.json({ ok: true, status: 'failed', paymentId: payment.id });
+    }
+
+    return res.json({ ok: true, status: 'ignored', rawStatus: event.rawStatus, paymentId: payment.id });
+  });
+
   app.post('/api/sway/tokens/buy', auth, (req, res) => {
     const me = viewer(req);
     if (isGhost(me)) return ghostBlock(res, true);
@@ -5574,7 +5924,7 @@ export function mountSway(app: Express) {
     ).run(me.id, pack.id, pack.tokens, pack.priceUsd, provider);
     const paymentId = Number(pendingInfo.lastInsertRowid);
 
-    // 2. Validar pago INMEDIATAMENTE antes de acreditar tokens.
+    // 2. Validar pago antes de acreditar tokens.
     const validation = validatePaymentIntent({
       paymentId,
       userId: me.id,
@@ -5592,36 +5942,37 @@ export function mountSway(app: Express) {
         validation.providerRef,
         paymentId
       );
-      return res.status(402).json({
+      return res.status(validation.httpStatus || 402).json({
         error: validation.reason || 'El pago no pudo ser validado. No se acreditaron tokens.',
         paymentId,
         status: 'failed',
       });
     }
 
-    // 3. Pago confirmado: acreditar tokens y cruzar con token_ledger de forma atómica.
-    const rechargeNote = `Recarga de ${pack.tokens} tokens ($${pack.priceUsd.toFixed(2)} USD)`;
-    withTx(db(), () => {
-      ensureWallet(me.id);
-      db().prepare("UPDATE token_wallets SET balance = balance + ?, updated_at = datetime('now') WHERE user_id = ?").run(pack!.tokens, me.id);
-      db().prepare(
-        "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, note) VALUES (?, 'buy', ?, ?, ?)"
-      ).run(me.id, pack!.tokens, pack!.priceUsd, rechargeNote);
-      const ledgerId = logLedger({
-        fromUserId: null,
-        toUserId: me.id,
-        kind: 'recharge',
-        tokens: pack!.tokens,
-        usdUser: pack!.priceUsd,
-        usdCreator: 0,
-        note: rechargeNote,
+    // 2b. Pasarela real: queda 'pending' hasta recibir confirmación firmada en /api/sway/payments/webhook.
+    if (validation.status !== 'confirmed') {
+      db().prepare("UPDATE payments SET status = 'pending', provider = ?, provider_ref = ? WHERE id = ?").run(
+        validation.provider,
+        validation.providerRef,
+        paymentId
+      );
+      return res.status(validation.httpStatus || 202).json({
+        ok: true,
+        pending: true,
+        status: 'pending',
+        paymentId,
+        provider: validation.provider,
+        paymentRef: validation.providerRef,
+        pack,
+        message: 'Pago iniciado. Los tokens se acreditarán automáticamente cuando la pasarela confirme el pago.',
       });
-      db().prepare(
-        `UPDATE payments
-         SET status = 'confirmed', provider = ?, provider_ref = ?, confirmed_at = datetime('now'), fulfilled_at = datetime('now'), ledger_id = ?
-         WHERE id = ?`
-      ).run(validation.provider, validation.providerRef, ledgerId, paymentId);
-    });
+    }
+
+    // 3. Pago confirmado (dev / staging): acreditar tokens de forma atómica e idempotente.
+    const done = fulfillConfirmedPayment(paymentId, validation.provider, validation.providerRef);
+    if (!done.ok) {
+      return res.status(500).json({ error: done.error || 'No se pudo completar la acreditación.' });
+    }
 
     const fresh = rowById(me.id);
     const member = membershipActive(fresh);
@@ -5737,7 +6088,7 @@ export function mountSway(app: Express) {
     ).run(me.id, plan, meta.giftTokens, meta.priceCop, provider);
     const paymentId = Number(pendingInfo.lastInsertRowid);
 
-    // 2. Validar pago INMEDIATAMENTE antes de activar membresía o acreditar regalo.
+    // 2. Validar pago antes de activar membresía o acreditar regalo.
     const validation = validatePaymentIntent({
       paymentId,
       userId: me.id,
@@ -5755,25 +6106,41 @@ export function mountSway(app: Express) {
         validation.providerRef,
         paymentId
       );
-      return res.status(402).json({
+      return res.status(validation.httpStatus || 402).json({
         error: validation.reason || 'El pago no pudo ser validado. No se activó la membresía.',
         paymentId,
         status: 'failed',
       });
     }
 
-    // 3. Pago confirmado: activar membresía y acreditar tokens de regalo atómicamente.
-    const granted = withTx(db(), () => {
-      const result = grantMembership(me.id, meta.days, meta.priceCop, 'compra', plan, meta.giftTokens);
-      db().prepare(
-        `UPDATE payments
-         SET status = 'confirmed', provider = ?, provider_ref = ?, confirmed_at = datetime('now'), fulfilled_at = datetime('now'), ledger_id = ?
-         WHERE id = ?`
-      ).run(validation.provider, validation.providerRef, result.ledgerId, paymentId);
-      return result;
-    });
+    // 2b. Pasarela real: queda 'pending' hasta recibir confirmación firmada en /api/sway/payments/webhook.
+    if (validation.status !== 'confirmed') {
+      db().prepare("UPDATE payments SET status = 'pending', provider = ?, provider_ref = ? WHERE id = ?").run(
+        validation.provider,
+        validation.providerRef,
+        paymentId
+      );
+      return res.status(validation.httpStatus || 202).json({
+        ok: true,
+        pending: true,
+        status: 'pending',
+        paymentId,
+        provider: validation.provider,
+        paymentRef: validation.providerRef,
+        ...membershipState(me.id),
+        message: 'Pago iniciado. Tu membresía se activará automáticamente cuando la pasarela confirme el pago.',
+      });
+    }
 
-    const untilLabel = new Date(granted.until).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
+    // 3. Pago confirmado (dev / staging): activar membresía y acreditar tokens de regalo atómicamente.
+    const done = fulfillConfirmedPayment(paymentId, validation.provider, validation.providerRef);
+    if (!done.ok) {
+      return res.status(500).json({ error: done.error || 'No se pudo activar la membresía.' });
+    }
+
+    const untilLabel = done.until
+      ? new Date(done.until).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })
+      : '';
     const giftNote = meta.giftTokens > 0 ? ` Recibiste ${meta.giftTokens} tokens de regalo.` : '';
     res.json({
       ok: true,
