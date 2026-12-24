@@ -2,7 +2,24 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 export const PANIC_CODE_KEY = 'sway_panic_code_v1';
+export const PANIC_INTRO_SEEN_KEY = 'sway_panic_intro_seen_v1';
 export const DEFAULT_PANIC_CODE = '123';
+
+export function hasSeenPanicIntro(): boolean {
+  try {
+    return localStorage.getItem(PANIC_INTRO_SEEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markPanicIntroSeen(): void {
+  try {
+    localStorage.setItem(PANIC_INTRO_SEEN_KEY, '1');
+  } catch {
+    /* ignore */
+  }
+}
 
 export function loadPanicCode(): string {
   try {
@@ -271,12 +288,77 @@ export function PanicCalculatorOverlay({
           <button type="button" onClick={pressEquals} className={btnEq} aria-label="Igual">=</button>
         </div>
 
-        <p className="mt-4 text-center text-[0.7rem] tracking-wide text-[#8d949e]/60">
-          Escribe {loadPanicCode()} = y regresas a la app.
+        <p className="mt-4 text-center text-[0.78rem] font-medium tracking-wide text-[#d8dce2]/85">
+          Escribe {returnCode} = y regresas a la app.
         </p>
       </div>
     </div>
   );
 
   return typeof document !== 'undefined' ? createPortal(view, document.body) : view;
+}
+
+/**
+ * First-time explanation modal shown before entering the discrete panic calculator.
+ */
+export function PanicIntroModal({
+  open,
+  onEnter,
+  onClose,
+}: {
+  open: boolean;
+  onEnter: () => void;
+  onClose: () => void;
+}) {
+  if (!open) return null;
+  const code = loadPanicCode();
+  const modal = (
+    <div
+      className="fixed inset-0 z-[9998] flex items-center justify-center bg-black/75 px-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="panic-intro-title"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-sm rounded-[1.15rem] border border-red-500/40 bg-[#16120f] px-5 py-5 text-[#f3ebe3] shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <p className="text-[0.66rem] font-semibold uppercase tracking-[0.16em] text-red-400">
+          SALIDA RÁPIDA DISCRETA
+        </p>
+        <h2 id="panic-intro-title" className="mt-1.5 font-sway text-[1.5rem] leading-tight text-[#f3ebe3]">
+          Botón de pánico (Calculadora)
+        </h2>
+        <p className="mt-2.5 text-[0.84rem] leading-relaxed text-[#f3ebe3]/78">
+          Este botón rojo te lleva de inmediato a una calculadora discreta por si necesitas ocultar la pantalla al instante.
+        </p>
+        <div className="mt-3 rounded-[0.8rem] border border-red-500/30 bg-red-950/30 px-3.5 py-2.5 text-[0.82rem] text-red-100">
+          Para regresar a la app, escribe <span className="font-mono font-semibold text-white">{code}</span> seguido de{' '}
+          <span className="font-mono font-semibold text-white">=</span>. Puedes cambiar tu código en Ajustes.
+        </div>
+        <div className="mt-4 flex gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-10 flex-1 rounded-[0.65rem] border border-[#b0947a]/30 bg-[#1c1612] text-[0.84rem] text-[#f3ebe3]/80"
+          >
+            Cerrar
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              markPanicIntroSeen();
+              onEnter();
+            }}
+            className="h-10 flex-1 rounded-[0.65rem] bg-red-600 px-3 text-[0.84rem] font-semibold text-white shadow-[0_6px_16px_rgba(220,38,38,0.35)] hover:bg-red-500"
+          >
+            Ir a la calculadora
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
 }

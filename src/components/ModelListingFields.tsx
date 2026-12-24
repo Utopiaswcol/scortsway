@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Lock, Star } from 'lucide-react';
 import {
   ATTRIBUTE_KEYS,
@@ -517,6 +517,15 @@ export function ModelListingFields({
   hideRate?: boolean;
 }) {
   const set = (patch: Partial<ModelListingValue>) => onChange({ ...value, ...patch });
+  const minInputRef = useRef<HTMLInputElement>(null);
+  const maxInputRef = useRef<HTMLInputElement>(null);
+  const activateRateInput = (target: 'min' | 'max') => {
+    if (value.rateOnRequest) {
+      set({ rateOnRequest: false });
+    }
+    const ref = target === 'min' ? minInputRef : maxInputRef;
+    requestAnimationFrame(() => ref.current?.focus());
+  };
   const digits = (raw: string) => raw.replace(/\D/g, '').slice(0, String(RATE_MAX).length);
   const preview = rateLabel({
     rateMin: Number(value.rateMin) || 0,
@@ -559,37 +568,56 @@ export function ModelListingFields({
       {!hideRate && (
       <div>
         <p className={heading}>TARIFA POR HORA</p>
-        <RateRangeSlider
-          disabled={value.rateOnRequest}
-          min={Number(value.rateMin) || 0}
-          max={Number(value.rateMax) || Number(value.rateMin) || 0}
-          onChange={(lo, hi) => set({ rateMin: String(lo), rateMax: String(hi), rateOnRequest: false })}
-        />
+        <div
+          onPointerDown={() => {
+            if (value.rateOnRequest) set({ rateOnRequest: false });
+          }}
+        >
+          <RateRangeSlider
+            disabled={value.rateOnRequest}
+            min={Number(value.rateMin) || 0}
+            max={Number(value.rateMax) || Number(value.rateMin) || 0}
+            onChange={(lo, hi) => set({ rateMin: String(lo), rateMax: String(hi), rateOnRequest: false })}
+          />
+        </div>
         <div className={`mt-2 flex flex-wrap items-center gap-2 ${centered ? 'justify-center' : ''}`}>
-          <label className={`sway-chip flex items-center gap-1.5 px-2.5 py-1.5 ${value.rateOnRequest ? 'opacity-40' : ''}`}>
+          <label
+            onClick={() => activateRateInput('min')}
+            className={`sway-chip flex cursor-text items-center gap-1.5 px-2.5 py-1.5 transition-opacity ${value.rateOnRequest ? 'opacity-55 hover:opacity-85' : ''}`}
+          >
             <span className="text-[0.68rem] text-[#f3ebe3]/55">DESDE $</span>
             <input
+              ref={minInputRef}
               inputMode="numeric"
               aria-label="Tarifa mínima por hora"
-              disabled={value.rateOnRequest}
               value={value.rateMin}
-              onChange={(event) => set({ rateMin: digits(event.target.value) })}
+              onFocus={() => {
+                if (value.rateOnRequest) set({ rateOnRequest: false });
+              }}
+              onChange={(event) => set({ rateMin: digits(event.target.value), rateOnRequest: false })}
               className="w-14 bg-transparent text-right text-sm text-[#f3ebe3] outline-none"
             />
           </label>
-          <label className={`sway-chip flex items-center gap-1.5 px-2.5 py-1.5 ${value.rateOnRequest ? 'opacity-40' : ''}`}>
+          <label
+            onClick={() => activateRateInput('max')}
+            className={`sway-chip flex cursor-text items-center gap-1.5 px-2.5 py-1.5 transition-opacity ${value.rateOnRequest ? 'opacity-55 hover:opacity-85' : ''}`}
+          >
             <span className="text-[0.68rem] text-[#f3ebe3]/55">HASTA $</span>
             <input
+              ref={maxInputRef}
               inputMode="numeric"
               aria-label="Tarifa máxima por hora"
-              disabled={value.rateOnRequest}
               value={value.rateMax}
-              onChange={(event) => set({ rateMax: digits(event.target.value) })}
+              onFocus={() => {
+                if (value.rateOnRequest) set({ rateOnRequest: false });
+              }}
+              onChange={(event) => set({ rateMax: digits(event.target.value), rateOnRequest: false })}
               className="w-14 bg-transparent text-right text-sm text-[#f3ebe3] outline-none"
             />
           </label>
           <button
             type="button"
+            aria-pressed={value.rateOnRequest}
             onClick={() => set({ rateOnRequest: !value.rateOnRequest })}
             className={`sway-chip ${value.rateOnRequest ? 'sway-chip-on' : ''}`}
           >

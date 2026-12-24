@@ -663,10 +663,14 @@ export function boostHoursLeft(boostUntil?: string | null, nowMs = Date.now()): 
 export function boostRemainingLabel(boostUntil?: string | null, nowMs = Date.now()): string {
   const untilMs = Date.parse(String(boostUntil || ''));
   if (!Number.isFinite(untilMs) || untilMs <= nowMs) return '';
-  const diffMs = untilMs - nowMs;
-  if (diffMs < 3_600_000) return 'Impulso activo · < 1 hora restante';
-  const hours = Math.ceil(diffMs / 3_600_000);
-  return `Impulso activo · ${hours} ${hours === 1 ? 'hora restante' : 'horas restantes'}`;
+  const totalSeconds = Math.max(0, Math.floor((untilMs - nowMs) / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const hh = String(hours).padStart(2, '0');
+  const mm = String(minutes).padStart(2, '0');
+  const ss = String(seconds).padStart(2, '0');
+  return `Impulso activo · ${hh}:${mm}:${ss} restantes`;
 }
 
 /** Membresía Caballero: mensual o 6 meses. Opcional; no bloquea contenido. */
@@ -678,13 +682,13 @@ export const MEMBERSHIP_DAYS = 182;
 export const MEMBERSHIP_GIFT_TOKENS = 150;
 
 /**
- * Plan mensual: 30 días (no mes calendario), $7.800 COP, 0 tokens de regalo.
- * El 6 meses (~$9.150/mes) sigue siendo más conveniente y es el único con regalo de 150 tokens.
- * Mensual sí da nick de color, comentarios destacados y 15% en desbloqueos mientras esté activa.
+ * Plan mensual: 30 días (no mes calendario), $7.800 COP, 25 tokens de regalo (no transferibles).
+ * El 6 meses sigue incluyendo 150 tokens de regalo.
+ * Mensual da nick de color, comentarios destacados, 25 tokens de regalo y 15% en desbloqueos mientras esté activa.
  */
 export const MEMBERSHIP_MONTHLY_PRICE_COP = 7800;
 export const MEMBERSHIP_MONTHLY_DAYS = 30;
-export const MEMBERSHIP_MONTHLY_GIFT_TOKENS = 0;
+export const MEMBERSHIP_MONTHLY_GIFT_TOKENS = 25;
 
 /** El descuento sale de la comisión de la app: la modelo recibe el precio completo. */
 export const MEMBERSHIP_UNLOCK_DISCOUNT = 0.15;

@@ -230,6 +230,12 @@ export interface SwayAdminTokensReport {
     totalCreatorOwedUsd: number;
     platformMarginUsd: number;
   };
+  payments?: {
+    confirmedCount: number;
+    failedCount: number;
+    totalUsd: number;
+    totalCop: number;
+  };
   withdrawals: SwayWithdrawal[];
 }
 
@@ -869,6 +875,50 @@ export const swayApi = {
     call<{ history: SwayTokenLedgerEntry[] }>('/api/sway/tokens/history'),
   adminTokensReport: () =>
     call<SwayAdminTokensReport>('/api/sway/admin/tokens-report', {}, 'super'),
+  adminPayments: (status?: string, limit = 100) => {
+    const qs = new URLSearchParams();
+    if (status) qs.set('status', status);
+    if (limit) qs.set('limit', String(limit));
+    return call<{
+      summary: {
+        totalCount: number;
+        confirmedCount: number;
+        failedCount: number;
+        pendingCount: number;
+        totalUsd: number;
+        totalCop: number;
+        totalTokensDelivered: number;
+      };
+      payments: Array<{
+        id: number;
+        userId: number;
+        userAlias: string;
+        profileKind: string;
+        kind: string;
+        plan: string;
+        tokensAmount: number;
+        amountUsd: number;
+        amountCop: number;
+        provider: string;
+        providerRef: string;
+        status: string;
+        fulfilledAt: string;
+        ledgerId: number | null;
+        createdAt: string;
+        confirmedAt: string;
+      }>;
+    }>(`/api/sway/admin/payments?${qs.toString()}`, {}, 'super');
+  },
+  adminLedger: (kind?: string, limit = 120) => {
+    const qs = new URLSearchParams();
+    if (kind) qs.set('kind', kind);
+    if (limit) qs.set('limit', String(limit));
+    return call<{ entries: Array<SwayTokenLedgerEntry & { fromUserId: number | null; fromAlias: string | null; toUserId: number | null; toAlias: string | null }> }>(
+      `/api/sway/admin/ledger?${qs.toString()}`,
+      {},
+      'super'
+    );
+  },
   adminReviewWithdrawal: (id: number, status: 'paid' | 'rejected', note?: string) =>
     call<{ ok: boolean; withdrawal: SwayWithdrawal }>(`/api/sway/admin/withdrawals/${id}`, {
       method: 'POST',

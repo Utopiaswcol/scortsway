@@ -26,7 +26,7 @@ import { RASCA_LABEL } from '../sway/rasca';
 import { ModelAttributesFields, ModelExtraServicesPicker, ModelListingFields, ModelServicesPicker, NoviaPorUnDiaFields, ScheduleFields, ServiceAudiencesPicker, ServicePlacesPicker, SoloConversarToggle, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
 import { RascaBadge, RascaCreatorEditor, RascaOfferBox, RascaOfferButton, RascaReviewQueue, rascaCreatorHint } from './RascaEspalda';
 import { CreatorOnboarding, GhostSeekScreen, GhostWelcomeScreen, RegisteredOnboarding } from './SwayOnboarding';
-import { PanicCalculatorOverlay, loadPanicCode, savePanicCode } from './PanicCalculator';
+import { PanicCalculatorOverlay, PanicIntroModal, hasSeenPanicIntro, loadPanicCode, savePanicCode } from './PanicCalculator';
 
 const GUEST_ACCOUNT_EVENT = 'sway:need-account';
 
@@ -160,6 +160,7 @@ export const SwayProduct: React.FC = () => {
   const [settings, setSettings] = useState(false);
   const [settingsStart, setSettingsStart] = useState<SettingsPanel>('home');
   const [panicOpen, setPanicOpen] = useState(false);
+  const [panicIntroOpen, setPanicIntroOpen] = useState(false);
   const [noticeUnread, setNoticeUnread] = useState(0);
   const [sheet, setSheet] = useState(false);
   const [sheetOrigin, setSheetOrigin] = useState<'nav' | 'profile'>('nav');
@@ -1002,12 +1003,15 @@ export const SwayProduct: React.FC = () => {
       {!panicOpen && !hardLocked && (
         <button
           type="button"
-          onClick={() => setPanicOpen(true)}
+          onClick={() => {
+            if (hasSeenPanicIntro()) setPanicOpen(true);
+            else setPanicIntroOpen(true);
+          }}
           aria-label="Botón de pánico (Calculadora)"
-          title="Calculadora"
-          className="fixed bottom-[5.25rem] right-3 z-40 flex h-10 w-10 items-center justify-center rounded-full border border-[#b0947a]/25 bg-[#16120f]/75 text-[#f3ebe3]/58 shadow-[0_6px_18px_rgba(0,0,0,0.42)] backdrop-blur-md transition-all hover:border-[#C17A4A]/55 hover:bg-[#1c1612]/90 hover:text-[#f3ebe3]/90 active:scale-95 md:bottom-5 md:right-5"
+          title="Calculadora (Salida rápida)"
+          className="fixed bottom-[5.25rem] right-3 z-40 flex h-10 w-10 items-center justify-center rounded-full border border-red-400/75 bg-red-600 text-white shadow-[0_6px_18px_rgba(220,38,38,0.45)] backdrop-blur-md transition-all hover:border-red-300 hover:bg-red-500 active:scale-95 md:bottom-5 md:right-5"
         >
-          <Calculator className="h-4 w-4" strokeWidth={1.6} aria-hidden />
+          <Calculator className="h-4 w-4" strokeWidth={1.9} aria-hidden />
         </button>
       )}
       {(notices || settings) && (
@@ -1091,6 +1095,14 @@ export const SwayProduct: React.FC = () => {
           onLogout={logout}
         />
       )}
+      <PanicIntroModal
+        open={panicIntroOpen}
+        onClose={() => setPanicIntroOpen(false)}
+        onEnter={() => {
+          setPanicIntroOpen(false);
+          setPanicOpen(true);
+        }}
+      />
       <PanicCalculatorOverlay open={panicOpen} onUnlock={() => setPanicOpen(false)} />
       {sheet && me && canPost && !hardLocked && (
         <Compose
@@ -3517,13 +3529,28 @@ function IntroVideoBlock({ person, onEdit }: { person: SwayPerson; onEdit?: () =
       <button
         type="button"
         onClick={onEdit}
-        className="relative z-10 mt-4 flex w-full items-center justify-between gap-3 rounded-[0.8rem] border border-dashed border-[#C17A4A]/40 px-3.5 py-2.5 text-left"
+        className="group relative z-10 mt-4 flex w-full items-center gap-3.5 overflow-hidden rounded-[0.95rem] border border-[#C17A4A]/45 bg-gradient-to-br from-[#231812] via-[#18120e] to-[#120e0b] p-3.5 text-left shadow-[0_10px_24px_rgba(0,0,0,0.32)] transition-all hover:border-[#C17A4A]/80"
       >
-        <span className="flex min-w-0 items-center gap-2 text-[0.8rem] text-[#f3ebe3]/70">
-          <Video className="h-3.5 w-3.5 shrink-0 text-[#C17A4A]" strokeWidth={1.7} />
-          Sube un vídeo corto de presentación
+        <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-[0.8rem] border border-[#C17A4A]/50 bg-[#C17A4A]/18 text-[#f0c9a6] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
+          <Video className="h-5 w-5 text-[#C17A4A]" strokeWidth={1.8} aria-hidden />
+          <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#C17A4A] text-[#16110d] shadow">
+            <Play className="ml-0.5 h-2.5 w-2.5 fill-current" aria-hidden />
+          </span>
         </span>
-        <span className="shrink-0 text-[0.74rem] text-[#C17A4A]">Subir</span>
+        <span className="min-w-0 flex-1">
+          <span className="inline-flex items-center gap-1.5 text-[0.6rem] font-semibold uppercase tracking-[0.16em] text-[#C17A4A]">
+            VÍDEO DE PRESENTACIÓN · OPCIONAL
+          </span>
+          <span className="mt-0.5 block text-[0.86rem] font-semibold leading-snug text-[#f6dcc4]">
+            Sube un vídeo corto de presentación.
+          </span>
+          <span className="mt-0.5 block text-[0.74rem] leading-snug text-[#f3ebe3]/70">
+            Es opcional, pero los usuarios estarán más interesados en ti.
+          </span>
+        </span>
+        <span className="shrink-0 rounded-[0.55rem] bg-[#C17A4A] px-3 py-1.5 text-[0.74rem] font-semibold text-[#16110d] transition-transform group-hover:scale-[1.03]">
+          Subir
+        </span>
       </button>
     );
   }
@@ -3592,8 +3619,11 @@ function IntroVideoEditor({ person, onSaved }: { person: SwayPerson; onSaved: (p
   };
   return (
     <div className="space-y-2.5">
-      <p className="text-[0.7rem] leading-snug text-[#f3ebe3]/45">
-        Un vídeo corto (MP4, WebM o MOV, hasta {INTRO_VIDEO_MAX_MB} MB) que los visitantes pueden reproducir desde tu perfil.
+      <p className="text-[0.76rem] font-medium leading-snug text-[#f3ebe3]/82">
+        Sube un vídeo corto de presentación. Es opcional, pero los usuarios estarán más interesados en ti.
+      </p>
+      <p className="text-[0.68rem] leading-snug text-[#f3ebe3]/45">
+        Formatos aceptados: MP4, WebM o MOV (hasta {INTRO_VIDEO_MAX_MB} MB).
       </p>
       {person.introVideo && (
         <video key={person.introVideo} src={person.introVideo} controls playsInline preload="metadata" className="block max-h-[45vh] w-full rounded-[0.7rem] bg-black" />
@@ -4676,6 +4706,39 @@ function TokenWalletModal({
   );
 }
 
+/** Botón de impulso en el perfil de la acompañante: rojo con contador en tiempo real cuando está activo. */
+function BoostActionButton({ person, onClick }: { person: SwayPerson; onClick: () => void }) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const untilMs = Date.parse(String(person.boostUntil || ''));
+  const active = Boolean(person.boostActive) || (Number.isFinite(untilMs) && untilMs > nowMs);
+  useEffect(() => {
+    if (!active) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [active, person.boostUntil]);
+  const liveLabel = active ? boostRemainingLabel(person.boostUntil, nowMs) : '';
+  const isLive = Boolean(liveLabel);
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex w-full items-center justify-between gap-2 rounded-[0.75rem] px-3.5 py-2.5 text-left transition-colors ${
+        isLive
+          ? 'border border-red-500/80 bg-red-600/24 text-red-100 shadow-[0_6px_18px_rgba(220,38,38,0.28)] hover:bg-red-600/32'
+          : 'bg-[#C17A4A] text-[#16110d] shadow-[0_6px_18px_rgba(193,122,74,0.28)]'
+      }`}
+    >
+      <span className="inline-flex items-center gap-2 text-[0.88rem] font-semibold">
+        <Sparkles className={`h-4 w-4 shrink-0 ${isLive ? 'text-red-400' : ''}`} strokeWidth={2} aria-hidden />
+        {isLive ? 'Impulso activo' : 'Impulsar'}
+      </span>
+      <span className={`text-[0.74rem] font-medium tabular-nums ${isLive ? 'text-red-200' : 'text-[#16110d]/85'}`}>
+        {isLive ? liveLabel : `${boostCostForCity(person.city)} tokens · ${BOOST_DURATION_HOURS}h`}
+      </span>
+    </button>
+  );
+}
+
 /** Modal «Impulsar» en el perfil de la acompañante (50 tokens / 24 horas). */
 function BoostProfileModal({
   person,
@@ -4703,9 +4766,16 @@ function BoostProfileModal({
       .finally(() => setLoadingWallet(false));
   }, []);
 
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const boostActiveNow = Boolean(person.boostUntil && Date.parse(person.boostUntil) > nowMs);
+  useEffect(() => {
+    if (!boostActiveNow) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [boostActiveNow, person.boostUntil]);
   const hasEnough = balance >= cost;
   const missing = Math.max(0, cost - balance);
-  const activeLabel = person.boostActive ? boostRemainingLabel(person.boostUntil) : '';
+  const activeLabel = boostActiveNow ? boostRemainingLabel(person.boostUntil, nowMs) : '';
   const quickPacks: Array<{ id: string; tokens: number; priceUsd: number; payload: string | { tokens: number } }> = [
     { id: 'b50', tokens: 50, priceUsd: tokenPriceUsd(50), payload: { tokens: 50 } },
     { id: 'p100', tokens: 100, priceUsd: 12, payload: 'p100' },
@@ -4781,9 +4851,9 @@ function BoostProfileModal({
         </div>
 
         {activeLabel && (
-          <div className="mt-3 rounded-[0.8rem] border border-[#C17A4A]/45 bg-[#C17A4A]/14 px-3.5 py-2.5 text-[0.78rem] text-[#f0c9a6]">
-            <p className="font-medium">{activeLabel}</p>
-            <p className="mt-0.5 text-[0.72rem] text-[#f3ebe3]/70">
+          <div className="mt-3 rounded-[0.8rem] border border-red-500/65 bg-red-600/20 px-3.5 py-2.5 text-[0.78rem] text-red-100">
+            <p className="font-semibold tabular-nums text-red-200">{activeLabel}</p>
+            <p className="mt-0.5 text-[0.72rem] text-red-100/80">
               Si impulsas de nuevo, se suman {BOOST_DURATION_HOURS} horas adicionales.
             </p>
           </div>
@@ -6290,6 +6360,15 @@ function AdminTokensPanel() {
                   <p className="text-[0.6rem] uppercase tracking-[0.08em] text-[#f0c9a6]">Margen plataforma</p>
                   <p className="mt-0.5 font-sway text-[1.05rem] text-[#f0c9a6]">${report.summary.platformMarginUsd.toFixed(2)} USD</p>
                 </div>
+                {report.payments && (
+                  <div className="col-span-2 rounded-[0.7rem] border border-[#8ef0bc]/25 bg-[#1c1510]/85 px-2.5 py-2 sm:col-span-3">
+                    <p className="text-[0.6rem] uppercase tracking-[0.08em] text-[#f3ebe3]/52">Pagos recibidos (confirmados)</p>
+                    <p className="mt-0.5 text-xs font-medium text-[#8ef0bc]">
+                      {report.payments.confirmedCount} confirmados · ${report.payments.totalUsd.toFixed(2)} USD · ${report.payments.totalCop.toLocaleString('es-CO')} COP
+                      {report.payments.failedCount > 0 ? ` · ${report.payments.failedCount} rechazados` : ''}
+                    </p>
+                  </div>
+                )}
               </div>
 
               {statusMsg && <p className="text-xs text-[#a8d4b4]">{statusMsg}</p>}
@@ -8083,7 +8162,7 @@ function ClientProfile({
             </>
           )}
           <div className="grid grid-cols-2 gap-2">
-            {onWantPrefs && (
+            {onWantPrefs && level !== 'fantasma' && (
               <button
                 type="button"
                 onClick={() => onWantPrefs()}
@@ -8097,7 +8176,7 @@ function ClientProfile({
               <button
                 type="button"
                 onClick={onSettings}
-                className={`flex min-h-11 items-center justify-center gap-1.5 rounded-[0.8rem] border border-[#b0947a]/25 bg-[#16120f]/90 text-[0.82rem] text-[#f3ebe3]/85 ${onWantPrefs ? '' : 'col-span-2'}`}
+                className={`flex min-h-11 items-center justify-center gap-1.5 rounded-[0.8rem] border border-[#b0947a]/25 bg-[#16120f]/90 text-[0.82rem] text-[#f3ebe3]/85 ${onWantPrefs && level !== 'fantasma' ? '' : 'col-span-2'}`}
               >
                 <Settings className="h-3.5 w-3.5" strokeWidth={1.6} />
                 Ajustes
@@ -8692,23 +8771,7 @@ function ProfileView({
 
       {isModel && mine && !previewAsUser && (
         <div className="relative z-10 mt-3 space-y-2">
-          <button
-            type="button"
-            onClick={() => setBoostOpen(true)}
-            className={`flex w-full items-center justify-between gap-2 rounded-[0.75rem] px-3.5 py-2.5 text-left transition-colors ${
-              person.boostActive
-                ? 'border border-[#C17A4A] bg-[#C17A4A]/22 text-[#f6dcc4]'
-                : 'bg-[#C17A4A] text-[#16110d] shadow-[0_6px_18px_rgba(193,122,74,0.28)]'
-            }`}
-          >
-            <span className="inline-flex items-center gap-2 text-[0.88rem] font-semibold">
-              <Sparkles className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
-              Impulsar
-            </span>
-            <span className={`text-[0.74rem] font-medium ${person.boostActive ? 'text-[#f0c9a6]' : 'text-[#16110d]/85'}`}>
-              {person.boostActive ? boostRemainingLabel(person.boostUntil) : `${boostCostForCity(person.city)} tokens · ${BOOST_DURATION_HOURS}h`}
-            </span>
-          </button>
+          <BoostActionButton person={person} onClick={() => setBoostOpen(true)} />
           <button
             type="button"
             onClick={() => setUserPreviewOpen(true)}
