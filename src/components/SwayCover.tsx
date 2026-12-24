@@ -3,26 +3,26 @@ import { Lock } from 'lucide-react';
 import { SexosferaLockup } from './SexosferaBrand';
 
 interface SwayCoverProps {
-  onEnter: () => void;
-  /** Registro directo como acompañante. */
-  onCreateCompanion?: () => void;
-  /** Registro directo como cliente / busco compañía. */
-  onCreateClient?: () => void;
-  /** Fallback legacy para usos que aún pasan un único onCreate. */
+  /** Iniciar registro normal (pregunta acompañante o usuario). */
   onCreate?: () => void;
+  /** Ir a iniciar sesión. */
+  onLogin?: () => void;
   /** Usuario fantasma: explorar sin cuenta. */
+  onExplore?: () => void;
+  /** Aliases legacy para compatibilidad con usos existentes. */
+  onEnter?: () => void;
   onGuest?: () => void;
 }
 
 export const SwayCover: React.FC<SwayCoverProps> = ({
-  onEnter,
-  onCreateCompanion,
-  onCreateClient,
   onCreate,
+  onLogin,
+  onExplore,
+  onEnter,
   onGuest,
 }) => {
-  const handleCompanion = onCreateCompanion ?? onCreate;
-  const handleClient = onCreateClient ?? onCreate;
+  const handleLogin = onLogin ?? onEnter;
+  const handleExplore = onExplore ?? onGuest;
 
   return (
     <div className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-y-auto overflow-x-hidden bg-[#0c0c0c]">
@@ -62,38 +62,40 @@ export const SwayCover: React.FC<SwayCoverProps> = ({
         <div className="mt-5 phl:mt-3.5 flex w-full max-w-[19rem] flex-col gap-2.5">
           <button
             type="button"
-            onClick={handleCompanion}
-            className="sway-btn sway-btn-primary flex min-h-[3.15rem] w-full font-sway text-[clamp(1.02rem,4.3vw,1.14rem)] font-medium tracking-[0.01em]"
+            onClick={onCreate}
+            className="sway-btn flex min-h-[3.6rem] w-full flex-col gap-0.5 border border-[#d4a07a]/65 bg-[#C17A4A] px-4 py-2.5 text-[#16110d] shadow-[0_8px_22px_rgba(193,122,74,0.28),inset_0_1px_0_rgba(255,236,220,0.28)] hover:bg-[#cc8554]"
           >
-            Soy acompañante
+            <span className="font-sway text-[clamp(1.04rem,4.3vw,1.16rem)] font-semibold leading-tight tracking-[0.01em]">
+              Regístrate
+            </span>
+            <span className="text-[0.72rem] font-medium leading-tight tracking-[0.01em] text-[#16110d]/80">
+              Acompañante o usuario
+            </span>
           </button>
           <button
             type="button"
-            onClick={handleClient}
-            className="sway-btn flex min-h-[3.15rem] w-full border border-[#d4a07a]/75 bg-[#241c17] font-sway text-[clamp(1.02rem,4.3vw,1.14rem)] font-medium tracking-[0.01em] text-[#f7ede3] shadow-[0_8px_22px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,236,220,0.14)] hover:border-[#e0a77c] hover:bg-[#2d231c]"
+            onClick={handleLogin}
+            className="sway-btn flex min-h-[3.6rem] w-full flex-col gap-0.5 border border-[#d4a07a]/75 bg-[#241c17] px-4 py-2.5 text-[#f7ede3] shadow-[0_8px_22px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,236,220,0.14)] hover:border-[#e0a77c] hover:bg-[#2d231c]"
           >
-            Busco compañía
+            <span className="font-sway text-[clamp(1.04rem,4.3vw,1.16rem)] font-medium leading-tight tracking-[0.01em]">
+              Entrar
+            </span>
+            <span className="text-[0.72rem] font-normal leading-tight tracking-[0.01em] text-[#e8ddd4]/74">
+              Exclusivo para usuarios registrados
+            </span>
           </button>
-          {onGuest && (
+          {handleExplore && (
             <button
               type="button"
-              onClick={onGuest}
-              className="sway-btn flex min-h-[3.1rem] w-full border border-[#C17A4A] bg-[#C17A4A]/18 font-sway text-[clamp(1.02rem,4.3vw,1.14rem)] font-medium tracking-[0.01em] text-[#f0c9a6] shadow-[0_10px_24px_rgba(193,122,74,0.2)] hover:bg-[#C17A4A]/26"
+              onClick={handleExplore}
+              className="sway-btn flex min-h-[3.15rem] w-full border border-[#C17A4A] bg-[#C17A4A]/18 font-sway text-[clamp(1.02rem,4.3vw,1.14rem)] font-medium tracking-[0.01em] text-[#f0c9a6] shadow-[0_10px_24px_rgba(193,122,74,0.2)] hover:bg-[#C17A4A]/26"
             >
               Explorar sin cuenta
             </button>
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={onEnter}
-          className="mt-3.5 px-3 py-1 text-[0.84rem] tracking-[0.02em] text-[#e8ddd4]/85 transition-colors hover:text-[#f0c9a6]"
-        >
-          ¿Ya tienes cuenta? <span className="font-medium text-[#d89868] underline decoration-[#C17A4A]/60 underline-offset-4">Entrar</span>
-        </button>
-
-        <p className="mt-2 max-w-[18.5rem] text-center text-[0.7rem] leading-snug text-[#f3ebe3]/62">
+        <p className="mt-3 max-w-[18.5rem] text-center text-[0.7rem] leading-snug text-[#f3ebe3]/62">
           Puedes explorar sin cuenta. El registro es rápido cuando quieras chatear, comentar o guardar.
         </p>
 

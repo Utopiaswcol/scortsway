@@ -473,10 +473,9 @@ export const SwayProduct: React.FC = () => {
     if (gate === 'cover') {
       return (
         <SwayCover
-          onCreateCompanion={() => startSignup('acompanante')}
-          onCreateClient={() => startSignup('cliente')}
-          onEnter={() => setGate('login')}
-          onGuest={() => {
+          onCreate={() => startSignup('')}
+          onLogin={() => setGate('login')}
+          onExplore={() => {
             setDraftKind('');
             setGuestFlow(true);
             setGate(hasGhostWelcomeSeen() ? (hasLegalConsent() ? 'ghost-seek' : 'consent') : 'ghost-welcome');
