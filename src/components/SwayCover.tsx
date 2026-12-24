@@ -4,15 +4,29 @@ import { SexosferaLockup } from './SexosferaBrand';
 
 interface SwayCoverProps {
   onEnter: () => void;
-  onCreate: () => void;
+  /** Registro directo como acompañante. */
+  onCreateCompanion?: () => void;
+  /** Registro directo como cliente / busco compañía. */
+  onCreateClient?: () => void;
+  /** Fallback legacy para usos que aún pasan un único onCreate. */
+  onCreate?: () => void;
   /** Usuario fantasma: explorar sin cuenta. */
   onGuest?: () => void;
 }
 
-export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate, onGuest }) => {
+export const SwayCover: React.FC<SwayCoverProps> = ({
+  onEnter,
+  onCreateCompanion,
+  onCreateClient,
+  onCreate,
+  onGuest,
+}) => {
+  const handleCompanion = onCreateCompanion ?? onCreate;
+  const handleClient = onCreateClient ?? onCreate;
+
   return (
-    <div className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-hidden bg-[#0c0c0c]">
-      <div className="relative w-full shrink-0 overflow-hidden phl:hidden" style={{ aspectRatio: '576 / 520' }}>
+    <div className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-y-auto overflow-x-hidden bg-[#0c0c0c]">
+      <div className="relative w-full max-h-[40svh] shrink-0 overflow-hidden phl:hidden" style={{ aspectRatio: '576 / 520' }}>
         <img
           src="/sway-cover-art.jpg"
           alt=""
@@ -37,48 +51,59 @@ export const SwayCover: React.FC<SwayCoverProps> = ({ onEnter, onCreate, onGuest
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[34%] bg-gradient-to-b from-transparent via-[#0c0c0c]/40 to-[#0c0c0c]" />
       </div>
 
-      <div className="relative z-10 -mt-[5%] flex min-h-0 flex-1 flex-col items-center px-[10.8%] pb-[max(1.4rem,env(safe-area-inset-bottom))] phl:mt-0 phl:pb-[max(0.85rem,env(safe-area-inset-bottom))] phl:pt-5">
+      <div className="relative z-10 -mt-[5%] flex min-h-0 flex-1 flex-col items-center px-[9%] pb-[max(1.25rem,env(safe-area-inset-bottom))] phl:mt-0 phl:pb-[max(0.85rem,env(safe-area-inset-bottom))] phl:pt-4">
         <h1 className="sr-only">Scortsway</h1>
         <SexosferaLockup wordSize="xl" className="mt-1 w-full max-w-[16.5rem]" />
 
-        <p className="mt-[7%] phl:mt-3 font-sway text-[clamp(0.95rem,4.1vw,1.08rem)] font-medium leading-none tracking-[0.02em] text-[#e8ddd4]">
+        <p className="mt-4 phl:mt-2.5 font-sway text-[clamp(0.95rem,4.1vw,1.08rem)] font-medium leading-none tracking-[0.02em] text-[#e8ddd4]">
           Privado. Discreto.
         </p>
 
-        <button
-          type="button"
-          onClick={onCreate}
-          className="sway-btn sway-btn-primary mt-[7.8%] phl:mt-5 flex h-[6.2%] min-h-[3.35rem] w-[56.5%] max-w-[20.3rem] font-sway text-[clamp(1.02rem,4.4vw,1.15rem)] font-medium tracking-[0.01em]"
-        >
-          Crear cuenta
-        </button>
+        <div className="mt-5 phl:mt-3.5 flex w-full max-w-[19rem] flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={handleCompanion}
+            className="sway-btn sway-btn-primary flex min-h-[3.15rem] w-full font-sway text-[clamp(1.02rem,4.3vw,1.14rem)] font-medium tracking-[0.01em]"
+          >
+            Soy acompañante
+          </button>
+          <button
+            type="button"
+            onClick={handleClient}
+            className="sway-btn flex min-h-[3.15rem] w-full border border-[#d4a07a]/75 bg-[#241c17] font-sway text-[clamp(1.02rem,4.3vw,1.14rem)] font-medium tracking-[0.01em] text-[#f7ede3] shadow-[0_8px_22px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,236,220,0.14)] hover:border-[#e0a77c] hover:bg-[#2d231c]"
+          >
+            Busco compañía
+          </button>
+          {onGuest && (
+            <button
+              type="button"
+              onClick={onGuest}
+              className="sway-btn flex min-h-[3.1rem] w-full border border-[#C17A4A] bg-[#C17A4A]/18 font-sway text-[clamp(1.02rem,4.3vw,1.14rem)] font-medium tracking-[0.01em] text-[#f0c9a6] shadow-[0_10px_24px_rgba(193,122,74,0.2)] hover:bg-[#C17A4A]/26"
+            >
+              Explorar sin cuenta
+            </button>
+          )}
+        </div>
+
         <button
           type="button"
           onClick={onEnter}
-          className="sway-btn sway-btn-secondary mt-[2.2%] flex h-[5.6%] min-h-[3.15rem] w-[56.5%] max-w-[20.3rem] font-sway text-[clamp(1.02rem,4.4vw,1.15rem)] font-medium tracking-[0.01em]"
+          className="mt-3.5 px-3 py-1 text-[0.84rem] tracking-[0.02em] text-[#e8ddd4]/85 transition-colors hover:text-[#f0c9a6]"
         >
-          Entrar
+          ¿Ya tienes cuenta? <span className="font-medium text-[#d89868] underline decoration-[#C17A4A]/60 underline-offset-4">Entrar</span>
         </button>
-        {onGuest && (
-          <button
-            type="button"
-            onClick={onGuest}
-            className="sway-btn mt-[2.4%] flex h-[5.6%] min-h-[3.15rem] w-[56.5%] max-w-[20.3rem] border border-[#C17A4A] bg-[#C17A4A]/18 font-sway text-[clamp(1.02rem,4.4vw,1.15rem)] font-medium tracking-[0.01em] text-[#f0c9a6] shadow-[0_10px_24px_rgba(193,122,74,0.2)]"
-          >
-            Explorar sin cuenta
-          </button>
-        )}
-        <p className="mt-3 max-w-[18rem] text-center text-[0.7rem] leading-snug text-[#f3ebe3]/62">
+
+        <p className="mt-2 max-w-[18.5rem] text-center text-[0.7rem] leading-snug text-[#f3ebe3]/62">
           Puedes explorar sin cuenta. El registro es rápido cuando quieras chatear, comentar o guardar.
         </p>
 
-        <div className="mt-auto flex flex-col items-center pt-5 phl:pt-3">
+        <div className="mt-auto flex flex-col items-center pt-4 phl:pt-2.5">
           <p className="flex items-center gap-2 font-sway text-[0.78rem] leading-none text-[#c4b8ae]">
             <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.7} color="#c4b8ae" />
             Privacidad y seguridad garantizadas
           </p>
-          <p className="mt-[0.95rem] text-[0.92rem] tracking-[0.2em] text-[#f3ebe3]/88">+18</p>
-          <span className="mt-[1.05rem] h-px w-[3.4rem] bg-[#b0947a]/85" />
+          <p className="mt-3 text-[0.92rem] tracking-[0.2em] text-[#f3ebe3]/88">+18</p>
+          <span className="mt-3 h-px w-[3.4rem] bg-[#b0947a]/85" />
         </div>
       </div>
     </div>

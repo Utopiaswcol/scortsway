@@ -434,6 +434,8 @@ export const SwayProduct: React.FC = () => {
     setMe(null);
     setDraftType('');
     setDraftAnswers([]);
+    setDraftKind('');
+    setGuestFlow(false);
     setAdaptiveOn(false);
     setMustComplete(false);
     setOpenId(null);
@@ -444,21 +446,38 @@ export const SwayProduct: React.FC = () => {
     setGate('login');
   };
 
+  const startSignup = (preselectedKind: 'acompanante' | 'cliente' | '' = '') => {
+    saveToken('');
+    setMe(null);
+    setDraftType('');
+    setDraftAnswers([]);
+    setDraftKind(preselectedKind);
+    setGuestFlow(false);
+    try { sessionStorage.removeItem(HONESTY_KEY); } catch { /* ignore */ }
+    if (!hasLegalConsent()) {
+      setGate('consent');
+      return;
+    }
+    if (preselectedKind === 'acompanante') {
+      setGate('creator-onboard');
+      return;
+    }
+    if (preselectedKind === 'cliente') {
+      setGate('user-onboard');
+      return;
+    }
+    setGate('kind');
+  };
+
   const preApp = (() => {
     if (gate === 'cover') {
       return (
         <SwayCover
-          onCreate={() => {
-            saveToken('');
-            setMe(null);
-            setDraftType('');
-            setDraftAnswers([]);
-            try { sessionStorage.removeItem(HONESTY_KEY); } catch { /* ignore */ }
-            setGuestFlow(false);
-            setGate('consent');
-          }}
+          onCreateCompanion={() => startSignup('acompanante')}
+          onCreateClient={() => startSignup('cliente')}
           onEnter={() => setGate('login')}
           onGuest={() => {
+            setDraftKind('');
             setGuestFlow(true);
             setGate(hasGhostWelcomeSeen() ? (hasLegalConsent() ? 'ghost-seek' : 'consent') : 'ghost-welcome');
           }}
@@ -474,6 +493,8 @@ export const SwayProduct: React.FC = () => {
               setMe(null);
               setCanSuper(false);
             }
+            setDraftKind('');
+            setGuestFlow(false);
             goBackOr(() => setGate('cover'));
           }}
           onAccept={() => {
@@ -483,6 +504,10 @@ export const SwayProduct: React.FC = () => {
               setGate(routeAfterAuth(me, canSuper));
             } else if (guestFlow) {
               setGate('ghost-seek');
+            } else if (draftKind === 'acompanante') {
+              setGate('creator-onboard');
+            } else if (draftKind === 'cliente') {
+              setGate('user-onboard');
             } else {
               setGate('kind');
             }
@@ -496,6 +521,7 @@ export const SwayProduct: React.FC = () => {
           onBack={() => goBackOr(() => setGate('cover'))}
           onDone={enter}
           onGuest={() => {
+            setDraftKind('');
             setGuestFlow(true);
             setGate(hasGhostWelcomeSeen() ? (hasLegalConsent() ? 'ghost-seek' : 'consent') : 'ghost-welcome');
           }}
@@ -508,16 +534,11 @@ export const SwayProduct: React.FC = () => {
           onBack={() => setGate('cover')}
           onCreate={() => {
             markGhostWelcomeSeen();
-            saveToken('');
-            setMe(null);
-            setDraftType('');
-            setDraftAnswers([]);
-            try { sessionStorage.removeItem(HONESTY_KEY); } catch { /* ignore */ }
-            setGuestFlow(false);
-            setGate(hasLegalConsent() ? 'kind' : 'consent');
+            startSignup('');
           }}
           onContinue={() => {
             markGhostWelcomeSeen();
+            setDraftKind('');
             setGuestFlow(true);
             setGate(hasLegalConsent() ? 'ghost-seek' : 'consent');
           }}
@@ -1109,11 +1130,9 @@ export const SwayProduct: React.FC = () => {
           onClose={() => setGuestAsk(false)}
           onCreate={() => {
             setGuestAsk(false);
-            saveToken('');
-            setMe(null);
             setOpenId(null);
             setChatId(null);
-            setGate('consent');
+            startSignup('');
           }}
         />
       )}
