@@ -10,7 +10,7 @@ import { cityName, sameCity } from '../sway/cityName';
 import { cityCentroid, cityHasSectors, demoSectorFor, parseSector, sectorCentroid } from '../sway/sectors';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
-import { BOOST_DURATION_HOURS, CREATOR_USD_PER_TOKEN, DAILY_RECHARGE_LIMIT_TOKENS, DAILY_RECHARGE_LIMIT_USD, DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MIN_WITHDRAWAL_TOKENS, MIN_WITHDRAWAL_USD, MODEL_TYPES, PAYOUT_HOLD_DAYS, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, TOKEN_CUSTOM_MAX, TOKEN_CUSTOM_MIN, TOKEN_LEDGER_LABELS, TOKEN_PACKS, TOKEN_PRICE_USD, USER_USD_PER_TOKEN, WEEKLY_RECHARGE_LIMIT_TOKENS, WEEKLY_RECHARGE_LIMIT_USD, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, NOVIA_DESC_MAX, NOVIA_DESC_MIN, attributesOf, boostCostForCity, boostHoursLeft, defaultServicesFor, demoAttributesFor, demoAudiencesFor, demoPlacesFor, hasLegacyServiceTags, isSecondaryService, isSoloConversar, memberBadgeFor, memberPrice, membershipPlanMeta, normalizeFeaturedAttrs, noviaOfferReady, parseAttributeFilter, parseAttributes, parseMembershipPlan, parseNoviaDescription, parseNoviaEnabled, parseNoviaPrice, parseServiceAudiences, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, tokenPriceUsd, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type MembershipPlan, type ModelAttributes, type ModelService, type ModelType, type ProfileKind, type ServiceAudience, type ServicePlace, type TokenLedgerKind, type UserLevel } from '../sway/services';
+import { BOOST_DURATION_HOURS, CREATOR_USD_PER_TOKEN, DAILY_RECHARGE_LIMIT_TOKENS, DAILY_RECHARGE_LIMIT_USD, DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MIN_WITHDRAWAL_TOKENS, MIN_WITHDRAWAL_USD, MODEL_TYPES, PAYOUT_ETA_LABEL, PAYOUT_HOLD_DAYS, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, TOKEN_CUSTOM_MAX, TOKEN_CUSTOM_MIN, TOKEN_LEDGER_LABELS, TOKEN_PACKS, TOKEN_PRICE_USD, USER_USD_PER_TOKEN, WEEKLY_RECHARGE_LIMIT_TOKENS, WEEKLY_RECHARGE_LIMIT_USD, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, NOVIA_DESC_MAX, NOVIA_DESC_MIN, attributesOf, boostCostForCity, boostHoursLeft, defaultServicesFor, demoAttributesFor, demoAudiencesFor, demoPlacesFor, getCurrentCutoffWindow, hasLegacyServiceTags, isCutoffDay, isSecondaryService, isSoloConversar, memberBadgeFor, memberPrice, membershipPlanMeta, normalizeFeaturedAttrs, noviaOfferReady, parseAttributeFilter, parseAttributes, parseMembershipPlan, parseNoviaDescription, parseNoviaEnabled, parseNoviaPrice, parseServiceAudiences, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, tokenPriceUsd, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type MembershipPlan, type ModelAttributes, type ModelService, type ModelType, type ProfileKind, type ServiceAudience, type ServicePlace, type TokenLedgerKind, type UserLevel } from '../sway/services';
 import { RASCA_DESC_MIN, RASCA_PHOTOS_MAX, RASCA_PHOTOS_MIN, RASCA_VIDEO_MAX_MB, gradeRascaKnowledge, parseRascaDescription, parseRascaPrice, parseRascaStatus, rascaApproved, rascaDescriptionReady } from '../sway/rasca';
 import { enrichTestAccount, furnishDemoProfiles } from './demoSeed';
 import { sendRecoveryEmail } from './swayMail';
@@ -1984,8 +1984,8 @@ const EXCLUSIVE_MAX_TOKENS = 500;
 const FAN_CLUB_DAYS = 30;
 const MIN_PAYOUT_USD = MIN_WITHDRAWAL_USD;
 
-function holdAvailableIso(days = PAYOUT_HOLD_DAYS): string {
-  return new Date(Date.now() + days * 86_400_000).toISOString();
+function holdAvailableIso(now = new Date()): string {
+  return getCurrentCutoffWindow(now).periodEnd.iso;
 }
 
 function logLedger(entry: {
@@ -2077,7 +2077,7 @@ function ensureWallet(userId: number) {
   db().prepare('INSERT OR IGNORE INTO token_wallets (user_id, balance, earned_tokens) VALUES (?, 0, 0)').run(userId);
 }
 
-function walletOf(userId: number) {
+function walletOf(userId: number, now = new Date()) {
   ensureWallet(userId);
   const row = db().prepare('SELECT balance, earned_tokens FROM token_wallets WHERE user_id = ?').get(userId) as {
     balance: number;
@@ -2087,15 +2087,11 @@ function walletOf(userId: number) {
   const giftTokens = Math.min(balance, giftTokensOf(userId));
   const earnedTokens = Math.max(0, Number(row?.earned_tokens) || 0);
   const earnedUsd = Number((earnedTokens * CREATOR_USD_PER_TOKEN).toFixed(2));
-  const nowIso = new Date().toISOString();
-  const heldRow = db().prepare(
-    `SELECT COALESCE(SUM(tokens), 0) AS n FROM token_ledger
-     WHERE to_user_id = ? AND kind IN ('tip', 'fan_club', 'unlock') AND available_at != '' AND available_at > ?`
-  ).get(userId, nowIso) as { n: number };
-  const heldTokens = Math.min(earnedTokens, Math.max(0, Number(heldRow?.n) || 0));
-  const availableTokens = Math.max(0, earnedTokens - heldTokens);
-  const availableUsd = Number((availableTokens * CREATOR_USD_PER_TOKEN).toFixed(2));
-  const heldUsd = Number((heldTokens * CREATOR_USD_PER_TOKEN).toFixed(2));
+  const cutoff = getCurrentCutoffWindow(now, earnedTokens);
+  const availableTokens = cutoff.eligibleTokens;
+  const availableUsd = cutoff.eligibleUsd;
+  const heldTokens = 0;
+  const heldUsd = 0;
   return {
     balance,
     giftTokens,
@@ -2108,7 +2104,13 @@ function walletOf(userId: number) {
     minPayoutTokens: MIN_WITHDRAWAL_TOKENS,
     minPayoutUsd: MIN_PAYOUT_USD,
     holdDays: PAYOUT_HOLD_DAYS,
-    canRequestPayout: availableTokens >= MIN_WITHDRAWAL_TOKENS,
+    canRequestPayout: cutoff.canRequestPayout,
+    isCutoffToday: cutoff.isCutoffToday,
+    currentCutoffLabel: cutoff.periodEnd.label,
+    nextCutoffDate: cutoff.nextCutoff.iso,
+    nextCutoffLabel: cutoff.nextCutoff.label,
+    nextCutoffs: cutoff.nextCutoffs.map((c) => ({ iso: c.iso, label: c.label })),
+    payoutEta: PAYOUT_ETA_LABEL,
   };
 }
 
@@ -3130,7 +3132,7 @@ function superMode(req: Request, res: Response, next: NextFunction) {
 
 export function mountSway(app: Express) {
   db();
-  app.get('/api/sway/health', (_req, res) => res.json({ ok: true, build: 'sway-232' }));
+  app.get('/api/sway/health', (_req, res) => res.json({ ok: true, build: 'sway-233' }));
 
   app.get('/api/sway/nick', (req, res) => {
     const rl = checkRateLimit('lookup', hashClientIp(req), 45, 60_000);
@@ -5799,8 +5801,22 @@ export function mountSway(app: Express) {
       db().prepare('UPDATE profiles SET payout_method = ?, payout_account = ? WHERE id = ?').run(method, account, me.id);
     }
     const rawTokens = req.body?.tokens;
+    const now = new Date();
     const outcome = withTx(db(), () => {
-      const w = walletOf(me.id);
+      const w = walletOf(me.id, now);
+      const cutoff = getCurrentCutoffWindow(now, w.availableTokens);
+      if (!cutoff.isCutoffToday) {
+        if (w.availableTokens < MIN_WITHDRAWAL_TOKENS) {
+          return {
+            ok: false as const,
+            error: `Hoy no es fecha de corte (próximo corte: ${cutoff.nextCutoff.label}) y necesitas al menos $${MIN_WITHDRAWAL_USD} USD (${MIN_WITHDRAWAL_TOKENS} tokens) para solicitar tu pago.`,
+          };
+        }
+        return {
+          ok: false as const,
+          error: `Hoy no es fecha de corte. Los cortes son el día 14 y el último día de cada mes. Podrás solicitar tu pago el ${cutoff.nextCutoff.label}.`,
+        };
+      }
       const requestedTokens =
         rawTokens !== undefined && rawTokens !== null && rawTokens !== ''
           ? Math.round(Number(rawTokens))
@@ -5808,15 +5824,13 @@ export function mountSway(app: Express) {
       if (!Number.isFinite(requestedTokens) || requestedTokens < MIN_WITHDRAWAL_TOKENS) {
         return {
           ok: false as const,
-          error: `El mínimo de retiro es ${MIN_WITHDRAWAL_TOKENS} tokens ($${MIN_WITHDRAWAL_USD} USD).`,
+          error: `Necesitas al menos $${MIN_WITHDRAWAL_USD} USD (${MIN_WITHDRAWAL_TOKENS} tokens) para solicitar tu pago.`,
         };
       }
       if (requestedTokens > w.availableTokens) {
         return {
           ok: false as const,
-          error: w.heldTokens > 0
-            ? `Tienes ${w.availableTokens} tokens disponibles para retiro (${w.heldTokens} en periodo de retención de ${PAYOUT_HOLD_DAYS} días). Los tokens de regalo no son retirables.`
-            : `Saldo disponible insuficiente para retiro (${w.availableTokens} tokens disponibles).`,
+          error: `Saldo disponible insuficiente para solicitar pago (${w.availableTokens} tokens · $${w.availableUsd.toFixed(2)} USD disponibles). Los tokens de regalo no son retirables.`,
         };
       }
       const usdAmount = Number((requestedTokens * CREATOR_USD_PER_TOKEN).toFixed(2));
@@ -5836,7 +5850,7 @@ export function mountSway(app: Express) {
       );
       db().prepare(
         "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, note) VALUES (?, 'payout', ?, ?, ?)"
-      ).run(me.id, -requestedTokens, usdAmount, `Solicitud de retiro (${requestedTokens} tokens · $${usdAmount.toFixed(2)} USD)`);
+      ).run(me.id, -requestedTokens, usdAmount, `Solicitud de pago (${requestedTokens} tokens · $${usdAmount.toFixed(2)} USD)`);
       logLedger({
         fromUserId: me.id,
         toUserId: null,
@@ -5844,19 +5858,24 @@ export function mountSway(app: Express) {
         tokens: requestedTokens,
         usdUser: 0,
         usdCreator: usdAmount,
-        note: `Solicitud de retiro (${requestedTokens} tokens · $${usdAmount.toFixed(2)} USD)`,
+        note: `Solicitud de pago (${requestedTokens} tokens · $${usdAmount.toFixed(2)} USD · ${PAYOUT_ETA_LABEL})`,
       });
       const withdrawal = db().prepare(
         `SELECT id, creator_id AS creatorId, tokens, usd_amount AS usdAmount, status, method, account, note, reviewed_at AS reviewedAt, created_at AS createdAt
          FROM token_withdrawals WHERE id = ?`
       ).get(Number(inserted.lastInsertRowid));
-      return { ok: true as const, withdrawal, wallet: walletOf(me.id) };
+      return { ok: true as const, withdrawal, wallet: walletOf(me.id, now) };
     });
     if (!outcome.ok) {
       return res.status(400).json({ error: outcome.error });
     }
     logSecurityEvent(me.id, 'payout_request', req);
-    res.json({ ok: true, withdrawal: outcome.withdrawal, wallet: outcome.wallet });
+    res.json({
+      ok: true,
+      withdrawal: outcome.withdrawal,
+      wallet: outcome.wallet,
+      message: `Solicitud de pago en proceso. El dinero llega a tu cuenta en ${PAYOUT_ETA_LABEL}.`,
+    });
   };
 
   app.post('/api/sway/withdrawals', auth, createWithdrawalHandler);

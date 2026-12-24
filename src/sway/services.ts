@@ -498,6 +498,110 @@ export const TOKEN_CUSTOM_MAX = 50000;
 export const MIN_WITHDRAWAL_TOKENS = 900;
 export const MIN_WITHDRAWAL_USD = 45;
 export const PAYOUT_HOLD_DAYS = 10;
+export const PAYOUT_ETA_LABEL = '2 a 5 días';
+
+export const PAYOUT_CUTOFF_MESSAGE_LINES = [
+  'Los cortes son el día 14 y el último día de cada mes.',
+  'Si tienes $45 USD o más, puedes solicitar tu pago.',
+  'El dinero llega a tu cuenta en 2 a 5 días.',
+] as const;
+
+const MONTHS_SHORT_ES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'] as const;
+
+export interface CutoffDateInfo {
+  date: Date;
+  iso: string;
+  label: string;
+}
+
+export interface CutoffWindow {
+  periodStart: CutoffDateInfo;
+  periodEnd: CutoffDateInfo;
+  isCutoffToday: boolean;
+  nextCutoff: CutoffDateInfo;
+  nextCutoffs: [CutoffDateInfo, CutoffDateInfo];
+  eligibleTokens: number;
+  eligibleUsd: number;
+  missingTokens: number;
+  missingUsd: number;
+  meetsMinimum: boolean;
+  canRequestPayout: boolean;
+  minWithdrawalTokens: number;
+  minWithdrawalUsd: number;
+  payoutEta: string;
+}
+
+/** Último día calendario del mes (28, 29, 30 o 31 según mes y año bisiesto). monthIndex es 0–11. */
+export function lastDayOfMonth(year: number, monthIndex: number): number {
+  return new Date(year, monthIndex + 1, 0).getDate();
+}
+
+export function formatCutoffDateEs(date: Date): string {
+  return `${date.getDate()} de ${MONTHS_SHORT_ES[date.getMonth()]}`;
+}
+
+function cutoffInfoFrom(year: number, monthIndex: number, day: number): CutoffDateInfo {
+  const date = new Date(year, monthIndex, day);
+  const y = date.getFullYear();
+  const m = date.getMonth();
+  const d = date.getDate();
+  const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  return { date, iso, label: formatCutoffDateEs(date) };
+}
+
+function nextStrictCutoff(year: number, monthIndex: number, day: number): CutoffDateInfo {
+  const last = lastDayOfMonth(year, monthIndex);
+  if (day < 14) return cutoffInfoFrom(year, monthIndex, 14);
+  if (day < last) return cutoffInfoFrom(year, monthIndex, last);
+  const nextMonth = new Date(year, monthIndex + 1, 14);
+  return cutoffInfoFrom(nextMonth.getFullYear(), nextMonth.getMonth(), 14);
+}
+
+/** True si la fecha corresponde al día 14 o al último día del mes (28, 29, 30 o 31). */
+export function isCutoffDay(date: Date = new Date()): boolean {
+  const day = date.getDate();
+  return day === 14 || day === lastDayOfMonth(date.getFullYear(), date.getMonth());
+}
+
+/** Devuelve las próximas dos fechas de corte formateadas en español (ej. "31 de dic" y "14 de ene"). */
+export function getNextCutoffDates(date: Date = new Date()): [CutoffDateInfo, CutoffDateInfo] {
+  const first = nextStrictCutoff(date.getFullYear(), date.getMonth(), date.getDate());
+  const second = nextStrictCutoff(first.date.getFullYear(), first.date.getMonth(), first.date.getDate());
+  return [first, second];
+}
+
+/** Cierra el periodo en el día 14 o último día del mes y calcula el saldo elegible para pago. */
+export function getCurrentCutoffWindow(date: Date = new Date(), earnedTokens = 0): CutoffWindow {
+  const year = date.getFullYear();
+  const month = date.getMonth();
+  const day = date.getDate();
+  const last = lastDayOfMonth(year, month);
+  const periodStart = day <= 14 ? cutoffInfoFrom(year, month, 1) : cutoffInfoFrom(year, month, 15);
+  const periodEnd = day <= 14 ? cutoffInfoFrom(year, month, 14) : cutoffInfoFrom(year, month, last);
+  const cutoffToday = isCutoffDay(date);
+  const nextCutoffs = getNextCutoffDates(date);
+  const eligibleTokens = Math.max(0, Math.round(Number(earnedTokens) || 0));
+  const eligibleUsd = Number((eligibleTokens * CREATOR_USD_PER_TOKEN).toFixed(2));
+  const missingTokens = Math.max(0, MIN_WITHDRAWAL_TOKENS - eligibleTokens);
+  const missingUsd = Number((missingTokens * CREATOR_USD_PER_TOKEN).toFixed(2));
+  const meetsMinimum = eligibleTokens >= MIN_WITHDRAWAL_TOKENS;
+  return {
+    periodStart,
+    periodEnd,
+    isCutoffToday: cutoffToday,
+    nextCutoff: nextCutoffs[0],
+    nextCutoffs,
+    eligibleTokens,
+    eligibleUsd,
+    missingTokens,
+    missingUsd,
+    meetsMinimum,
+    canRequestPayout: cutoffToday && meetsMinimum,
+    minWithdrawalTokens: MIN_WITHDRAWAL_TOKENS,
+    minWithdrawalUsd: MIN_WITHDRAWAL_USD,
+    payoutEta: PAYOUT_ETA_LABEL,
+  };
+}
 
 export const DAILY_RECHARGE_LIMIT_TOKENS = 5000;
 export const DAILY_RECHARGE_LIMIT_USD = 500;
@@ -529,9 +633,9 @@ export const TOKEN_LEDGER_LABELS: Record<TokenLedgerKind, string> = {
   fan_club: 'Club de fans',
   unlock: 'Contenido exclusivo',
   boost: 'Impulsar perfil',
-  withdrawal_request: 'Solicitud de retiro',
-  withdrawal_paid: 'Retiro pagado',
-  withdrawal_rejected: 'Retiro rechazado (reembolso)',
+  withdrawal_request: 'Solicitud de pago',
+  withdrawal_paid: 'Pago realizado',
+  withdrawal_rejected: 'Pago rechazado (saldo devuelto)',
 };
 
 export function tokenPriceUsd(tokens: number): number {

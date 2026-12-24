@@ -21,7 +21,7 @@ import { validatePassword } from '../sway/passwordRules';
 import { LEGAL_DOCUMENTS, getLegalDocument, type LegalDocId } from '../sway/legalDocs';
 import { SexosferaHeaderBrand } from './SexosferaBrand';
 import { QuitSignupControl } from './QuitSignupControl';
-import { BOOST_DURATION_HOURS, CREATOR_USD_PER_TOKEN, DAILY_RECHARGE_LIMIT_TOKENS, DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, MAX_SERVICE_TAGS, MIN_WITHDRAWAL_TOKENS, MIN_WITHDRAWAL_USD, MODEL_TYPES, MODEL_TYPE_LABELS, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, PAYOUT_HOLD_DAYS, SERVICE_AUDIENCES, SERVICE_AUDIENCE_LABELS, SERVICE_PLACES, SERVICE_PLACE_LABELS, NOVIA_POR_UN_DIA_LABEL, TOKEN_CUSTOM_MAX, TOKEN_CUSTOM_MIN, TOKEN_PACKS, TOKEN_PRICE_USD, USER_USD_PER_TOKEN, WEEKLY_RECHARGE_LIMIT_TOKENS, attributeChipLabel, attributeGender, attributeOptionLabel, attributeOptionsFor, boostCostForCity, boostRemainingLabel, isSoloConversar, normalizeFeaturedAttrs, noviaOfferReady, noviaPriceLabel, serviceAudiencesLabel, suggestedInfoMessageFor, tokenPriceUsd, type AttributeKey, type ModelAttributes, type ServiceAudience, type ServicePlace, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_UNLOCK_DISCOUNT, membershipPlanMeta, nextMemberTier, isMemberTier, memberPrice, GUEST_SIGNUP_MESSAGE, GUEST_PAID_SIGNUP_MESSAGE, WHATSAPP_GUEST_PREFILL, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type MembershipPlan, type ModelSchedule } from '../sway/services';
+import { BOOST_DURATION_HOURS, CREATOR_USD_PER_TOKEN, DAILY_RECHARGE_LIMIT_TOKENS, DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, MAX_SERVICE_TAGS, MIN_WITHDRAWAL_TOKENS, MIN_WITHDRAWAL_USD, MODEL_TYPES, MODEL_TYPE_LABELS, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, PAYOUT_CUTOFF_MESSAGE_LINES, PAYOUT_ETA_LABEL, PAYOUT_HOLD_DAYS, SERVICE_AUDIENCES, SERVICE_AUDIENCE_LABELS, SERVICE_PLACES, SERVICE_PLACE_LABELS, NOVIA_POR_UN_DIA_LABEL, TOKEN_CUSTOM_MAX, TOKEN_CUSTOM_MIN, TOKEN_PACKS, TOKEN_PRICE_USD, USER_USD_PER_TOKEN, WEEKLY_RECHARGE_LIMIT_TOKENS, attributeChipLabel, attributeGender, attributeOptionLabel, attributeOptionsFor, boostCostForCity, boostRemainingLabel, getCurrentCutoffWindow, isSoloConversar, normalizeFeaturedAttrs, noviaOfferReady, noviaPriceLabel, serviceAudiencesLabel, suggestedInfoMessageFor, tokenPriceUsd, type AttributeKey, type ModelAttributes, type ServiceAudience, type ServicePlace, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_UNLOCK_DISCOUNT, membershipPlanMeta, nextMemberTier, isMemberTier, memberPrice, GUEST_SIGNUP_MESSAGE, GUEST_PAID_SIGNUP_MESSAGE, WHATSAPP_GUEST_PREFILL, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type MembershipPlan, type ModelSchedule } from '../sway/services';
 import { RASCA_LABEL } from '../sway/rasca';
 import { ModelAttributesFields, ModelExtraServicesPicker, ModelListingFields, ModelServicesPicker, NoviaPorUnDiaFields, ScheduleFields, ServiceAudiencesPicker, ServicePlacesPicker, SoloConversarToggle, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
 import { RascaBadge, RascaCreatorEditor, RascaOfferBox, RascaOfferButton, RascaReviewQueue, rascaCreatorHint } from './RascaEspalda';
@@ -4484,9 +4484,9 @@ function TokenWalletModal({
       const next = await swayApi.wallet();
       setWallet(next);
       onUpdated?.(res.wallet);
-      setNote('Solicitud de retiro registrada.');
+      setNote(res.message || `Solicitud de pago en proceso. El dinero llega a tu cuenta en ${PAYOUT_ETA_LABEL}.`);
     } catch (err) {
-      setNote(err instanceof Error ? err.message : 'No se pudo solicitar el retiro.');
+      setNote(err instanceof Error ? err.message : 'No se pudo solicitar el pago.');
     } finally {
       setPayoutBusy(false);
     }
@@ -4496,15 +4496,22 @@ function TokenWalletModal({
   const parsedCustom = Number(customQty.replace(/\D/g, '')) || 0;
   const customValid = Number.isInteger(parsedCustom) && parsedCustom >= TOKEN_CUSTOM_MIN && parsedCustom <= TOKEN_CUSTOM_MAX;
   const customUsd = customValid ? tokenPriceUsd(parsedCustom) : 0;
+  const earnedTokens = wallet?.earnedTokens ?? 0;
   const earnedUsd = wallet?.earnedUsd ?? 0;
-  const availableTokens = wallet?.availableTokens ?? 0;
-  const availableUsd = wallet?.availableUsd ?? 0;
-  const heldTokens = wallet?.heldTokens ?? 0;
-  const heldUsd = wallet?.heldUsd ?? 0;
-  const minPayout = wallet?.minPayoutUsd ?? MIN_WITHDRAWAL_USD;
-  const minPayoutTokens = wallet?.minPayoutTokens ?? MIN_WITHDRAWAL_TOKENS;
-  const holdDays = wallet?.holdDays ?? PAYOUT_HOLD_DAYS;
-  const progress = Math.min(100, Math.round((availableTokens / minPayoutTokens) * 100));
+  const availableTokens = wallet?.availableTokens ?? earnedTokens;
+  const availableUsd = wallet?.availableUsd ?? earnedUsd;
+  const cutoff = getCurrentCutoffWindow(new Date(), availableTokens);
+  const isCutoffToday = wallet?.isCutoffToday ?? cutoff.isCutoffToday;
+  const nextCutoffLabel = wallet?.nextCutoffLabel || cutoff.nextCutoff.label;
+  const nextCutoffs = wallet?.nextCutoffs?.length ? wallet.nextCutoffs : cutoff.nextCutoffs;
+  const canRequestPayout = Boolean(wallet?.canRequestPayout ?? cutoff.canRequestPayout);
+  const payoutReason = canRequestPayout
+    ? ''
+    : !cutoff.meetsMinimum && !isCutoffToday
+      ? `Te faltan $${cutoff.missingUsd.toFixed(2)} USD (${cutoff.missingTokens.toLocaleString('es-CO')} tokens) para llegar a $${MIN_WITHDRAWAL_USD} USD. Próximo corte: ${nextCutoffLabel}.`
+      : !cutoff.meetsMinimum
+        ? `Hoy es fecha de corte, pero te faltan $${cutoff.missingUsd.toFixed(2)} USD (${cutoff.missingTokens.toLocaleString('es-CO')} tokens) para llegar al mínimo de $${MIN_WITHDRAWAL_USD} USD.`
+        : `Ya alcanzas el mínimo de $${MIN_WITHDRAWAL_USD} USD. Podrás solicitar tu pago el ${nextCutoffLabel}.`;
 
   const modal = (
     <div
@@ -4613,35 +4620,39 @@ function TokenWalletModal({
         </div>
 
         <div className="mt-4 rounded-[0.85rem] border border-[#b0947a]/18 bg-[#1c1816] px-4 py-3">
-          <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]/80">Saldo de acompañante</p>
+          <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]/80">Mis ingresos</p>
           <div className="mt-1.5 flex items-baseline justify-between gap-2">
             <p className="font-sway text-[1.45rem] leading-none text-[#f3ebe3]">
               ${earnedUsd.toFixed(2)} USD
             </p>
-            <p className="text-[0.74rem] text-[#f3ebe3]/58">{wallet?.earnedTokens ?? 0} tokens ganados</p>
+            <p className="text-[0.74rem] text-[#f3ebe3]/58">{earnedTokens.toLocaleString('es-CO')} tokens</p>
           </div>
-          <p className="mt-1 text-[0.7rem] text-[#f3ebe3]/52">
-            Recibes ${CREATOR_USD_PER_TOKEN.toFixed(2)} USD por token · Disponible: {wallet?.availableTokens ?? 0}t (${(wallet?.availableUsd ?? 0).toFixed(2)}) · En retención ({PAYOUT_HOLD_DAYS}d): {wallet?.heldTokens ?? 0}t.
+          <p className="mt-1 text-[0.7rem] text-[#f3ebe3]/58">
+            Equivalencia: ${CREATOR_USD_PER_TOKEN.toFixed(2)} USD/token · Próximos cortes: {nextCutoffs.map((c) => c.label).join(' y ')}
           </p>
+          <div className="mt-2 space-y-0.5 text-[0.7rem] leading-snug text-[#f3ebe3]/68">
+            {PAYOUT_CUTOFF_MESSAGE_LINES.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
           <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-[0.3rem] bg-white/10">
-            <div className="h-full rounded-[0.3rem] bg-[#C17A4A]" style={{ width: `${Math.min(100, Math.round(((wallet?.availableUsd ?? 0) / MIN_WITHDRAWAL_USD) * 100))}%` }} />
+            <div className="h-full rounded-[0.3rem] bg-[#C17A4A]" style={{ width: `${Math.min(100, Math.round((availableUsd / MIN_WITHDRAWAL_USD) * 100))}%` }} />
           </div>
           <div className="mt-1.5 flex items-center justify-between text-[0.68rem] text-[#f3ebe3]/52">
-            <span>Disponible para retiro</span>
-            <span>Mínimo {MIN_WITHDRAWAL_TOKENS}t (${MIN_WITHDRAWAL_USD} USD)</span>
+            <span>Saldo actual: ${availableUsd.toFixed(2)} USD</span>
+            <span>Mínimo ${MIN_WITHDRAWAL_USD} USD ({MIN_WITHDRAWAL_TOKENS}t)</span>
           </div>
           <button
             type="button"
-            disabled={!wallet?.canRequestPayout || payoutBusy}
+            disabled={!canRequestPayout || payoutBusy}
             onClick={() => void requestPayout()}
-            className="mt-3 flex h-10 w-full items-center justify-center rounded-[0.7rem] border border-[#C17A4A]/40 bg-[#241c18] text-[0.84rem] text-[#f3ebe3] disabled:opacity-40"
+            className="mt-3 flex h-10 w-full items-center justify-center rounded-[0.7rem] bg-[#C17A4A] text-[0.84rem] font-medium text-[#16110d] disabled:bg-[#241c18] disabled:text-[#f3ebe3]/45 disabled:border disabled:border-[#C17A4A]/25"
           >
-            {payoutBusy
-              ? 'Procesando…'
-              : wallet?.canRequestPayout
-                ? `Solicitar retiro ($${(wallet?.availableUsd ?? 0).toFixed(2)} USD)`
-                : `Mínimo ${MIN_WITHDRAWAL_TOKENS} tokens ($${MIN_WITHDRAWAL_USD} USD) disponibles`}
+            {payoutBusy ? 'Procesando…' : 'Solicitar pago'}
           </button>
+          {!canRequestPayout && payoutReason && (
+            <p className="mt-2 text-[0.7rem] leading-snug text-[#f3ebe3]/58">{payoutReason}</p>
+          )}
         </div>
 
         {note && <p className="mt-3 text-center text-[0.8rem] text-[#a8d4b4]">{note}</p>}
@@ -5045,12 +5056,15 @@ function MyFansModal({
 
 function TokenHistoryModal({ onClose }: { onClose: () => void }) {
   const [history, setHistory] = useState<SwayTokenLedgerEntry[] | null>(null);
+  const [wallet, setWallet] = useState<SwayWallet | null>(null);
   const [note, setNote] = useState('');
 
   useEffect(() => {
-    swayApi
-      .tokensHistory()
-      .then((res) => setHistory(res.history || []))
+    Promise.all([swayApi.tokensHistory(), swayApi.wallet().catch(() => null)])
+      .then(([res, w]) => {
+        setHistory(res.history || []);
+        setWallet(w);
+      })
       .catch(() => setNote('No se pudo cargar el historial de tokens.'));
   }, []);
 
@@ -5076,8 +5090,24 @@ function TokenHistoryModal({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         <p className="mt-1.5 text-xs text-[#f3ebe3]/58">
-          Trazabilidad completa: recargas, regalos de membresía, propinas, Club de fans, contenido exclusivo, impulsos y retiros.
+          Recargas, gastos (propinas, Club de Fans, contenido exclusivo e impulsos), fecha y tu saldo actual.
         </p>
+
+        {wallet && (
+          <div className="mt-3 rounded-[0.9rem] border border-[#C17A4A]/30 bg-[#16120f]/85 px-3.5 py-2.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-[0.66rem] uppercase tracking-[0.14em] text-[#C17A4A]/85">Saldo actual</span>
+              <span className="font-sway text-[1.3rem] leading-none text-[#f3ebe3]">
+                {wallet.balance.toLocaleString('es-CO')} tokens
+              </span>
+            </div>
+            {(wallet.giftTokens ?? 0) > 0 && (
+              <p className="mt-1 text-[0.68rem] text-[#f0c9a6]">
+                Incluye {wallet.giftTokens} tokens de regalo (no transferibles · solo uso en la app).
+              </p>
+            )}
+          </div>
+        )}
 
         {note && <p className="mt-3 text-xs text-[#e8a0a0]">{note}</p>}
 
@@ -5096,6 +5126,14 @@ function TokenHistoryModal({ onClose }: { onClose: () => void }) {
               hour: '2-digit',
               minute: '2-digit',
             });
+            const kindTag =
+              tx.kind === 'recharge'
+                ? 'Recarga'
+                : tx.kind === 'gift_membership'
+                  ? 'Regalo · No transferible'
+                  : incoming
+                    ? 'Ingreso'
+                    : 'Gasto';
             return (
               <div
                 key={tx.id}
@@ -5109,16 +5147,9 @@ function TokenHistoryModal({ onClose }: { onClose: () => void }) {
                   {tx.note && <p className="mt-0.5 text-[0.7rem] leading-snug text-[#f3ebe3]/62">{tx.note}</p>}
                   <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[0.66rem] text-[#f3ebe3]/45">
                     <span>{dateStr}</span>
-                    {tx.inHold && (
-                      <span className="rounded bg-[#C17A4A]/20 px-1.5 py-0.5 text-[0.62rem] text-[#f0c9a6]">
-                        En retención
-                      </span>
-                    )}
-                    {tx.kind === 'gift_membership' && (
-                      <span className="rounded bg-[#C17A4A]/18 px-1.5 py-0.5 text-[0.62rem] text-[#f0c9a6]">
-                        No transferible
-                      </span>
-                    )}
+                    <span className="rounded bg-[#C17A4A]/16 px-1.5 py-0.5 text-[0.62rem] text-[#f0c9a6]">
+                      {kindTag}
+                    </span>
                   </div>
                 </div>
                 <span className={`shrink-0 text-sm font-medium tabular-nums ${incoming ? 'text-[#6ee7a8]' : 'text-[#e8a0a0]'}`}>
@@ -5142,6 +5173,7 @@ function PayoutSettingsModal({
   onUpdated?: (wallet: SwayWallet) => void;
 }) {
   const [wallet, setWallet] = useState<SwayWallet | null>(null);
+  const [history, setHistory] = useState<SwayTokenLedgerEntry[] | null>(null);
   const [method, setMethod] = useState('');
   const [account, setAccount] = useState('');
   const [withdrawQty, setWithdrawQty] = useState('');
@@ -5151,29 +5183,44 @@ function PayoutSettingsModal({
   const [errorNote, setErrorNote] = useState('');
 
   useEffect(() => {
-    swayApi
-      .wallet()
-      .then((w) => {
+    Promise.all([swayApi.wallet(), swayApi.tokensHistory().catch(() => ({ history: [] }))])
+      .then(([w, h]) => {
         setWallet(w);
+        setHistory(h.history || []);
         setMethod(w.payoutMethod || '');
         setAccount(w.payoutAccount || '');
-        if ((w.availableTokens ?? 0) > 0) setWithdrawQty(String(w.availableTokens));
+        if ((w.availableTokens ?? w.earnedTokens ?? 0) > 0) {
+          setWithdrawQty(String(w.availableTokens ?? w.earnedTokens));
+        }
       })
-      .catch(() => setErrorNote('No se pudo cargar la configuración de retiro.'));
+      .catch(() => setErrorNote('No se pudo cargar la información de Mis ingresos.'));
   }, []);
 
   const earnedTokens = wallet?.earnedTokens ?? 0;
   const earnedUsd = wallet?.earnedUsd ?? 0;
-  const availableTokens = wallet?.availableTokens ?? 0;
-  const availableUsd = wallet?.availableUsd ?? 0;
-  const heldTokens = wallet?.heldTokens ?? 0;
-  const heldUsd = wallet?.heldUsd ?? 0;
+  const availableTokens = wallet?.availableTokens ?? earnedTokens;
+  const availableUsd = wallet?.availableUsd ?? earnedUsd;
   const minPayout = wallet?.minPayoutUsd ?? MIN_WITHDRAWAL_USD;
   const minPayoutTokens = wallet?.minPayoutTokens ?? MIN_WITHDRAWAL_TOKENS;
-  const holdDays = wallet?.holdDays ?? PAYOUT_HOLD_DAYS;
   const progress = Math.min(100, Math.round((availableTokens / minPayoutTokens) * 100));
+  const cutoff = getCurrentCutoffWindow(new Date(), availableTokens);
+  const isCutoffToday = wallet?.isCutoffToday ?? cutoff.isCutoffToday;
+  const nextCutoffLabel = wallet?.nextCutoffLabel || cutoff.nextCutoff.label;
+  const nextCutoffs = wallet?.nextCutoffs?.length ? wallet.nextCutoffs : cutoff.nextCutoffs;
+  const canRequestPayout = Boolean(wallet?.canRequestPayout ?? cutoff.canRequestPayout);
+  const disabledReason = canRequestPayout
+    ? ''
+    : !cutoff.meetsMinimum && !isCutoffToday
+      ? `Te faltan $${cutoff.missingUsd.toFixed(2)} USD (${cutoff.missingTokens.toLocaleString('es-CO')} tokens) para llegar a $${minPayout} USD. Próximo corte: ${nextCutoffLabel}.`
+      : !cutoff.meetsMinimum
+        ? `Hoy es fecha de corte, pero te faltan $${cutoff.missingUsd.toFixed(2)} USD (${cutoff.missingTokens.toLocaleString('es-CO')} tokens) para llegar al mínimo de $${minPayout} USD.`
+        : `Ya tienes $${availableUsd.toFixed(2)} USD disponibles. Podrás solicitar tu pago el ${nextCutoffLabel}.`;
+
   const methods = ['Nequi', 'Daviplata', 'Bancolombia', 'PayPal', 'Cuenta bancaria'];
   const withdrawals = wallet?.withdrawals || [];
+  const receivedEarnings = (history || []).filter(
+    (tx) => tx.direction === 'in' && (tx.kind === 'tip' || tx.kind === 'fan_club' || tx.kind === 'unlock')
+  );
   const parsedQty = Number(withdrawQty.replace(/\D/g, '')) || availableTokens;
 
   const saveMethod = async () => {
@@ -5186,7 +5233,7 @@ function PayoutSettingsModal({
       const next = await swayApi.wallet();
       setWallet(next);
       onUpdated?.(next);
-      setNote('Método de retiro guardado.');
+      setNote('Método de pago guardado.');
     } catch (err) {
       setErrorNote(err instanceof Error ? err.message : 'No se pudo guardar el método.');
     } finally {
@@ -5195,9 +5242,9 @@ function PayoutSettingsModal({
   };
 
   const requestPayout = async () => {
-    if (payoutBusy || !wallet?.canRequestPayout) return;
+    if (payoutBusy || !canRequestPayout) return;
     if (!method || account.trim().length < 4) {
-      setErrorNote('Configura primero tu método y cuenta de retiro.');
+      setErrorNote('Configura primero tu método y cuenta de pago.');
       return;
     }
     setPayoutBusy(true);
@@ -5209,13 +5256,17 @@ function PayoutSettingsModal({
         method,
         account: account.trim(),
       });
-      const next = await swayApi.wallet();
+      const [next, h] = await Promise.all([swayApi.wallet(), swayApi.tokensHistory().catch(() => ({ history: history || [] }))]);
       setWallet(next);
+      setHistory(h.history || []);
       setWithdrawQty(next.availableTokens ? String(next.availableTokens) : '');
       onUpdated?.(res.wallet);
-      setNote(`Solicitud de retiro registrada por ${res.withdrawal.tokens} tokens ($${res.withdrawal.usdAmount.toFixed(2)} USD).`);
+      setNote(
+        res.message ||
+          `Solicitud de pago en proceso por ${res.withdrawal.tokens.toLocaleString('es-CO')} tokens ($${res.withdrawal.usdAmount.toFixed(2)} USD). El dinero llega a tu cuenta en ${PAYOUT_ETA_LABEL}.`
+      );
     } catch (err) {
-      setErrorNote(err instanceof Error ? err.message : 'No se pudo solicitar el retiro.');
+      setErrorNote(err instanceof Error ? err.message : 'No se pudo solicitar el pago.');
     } finally {
       setPayoutBusy(false);
     }
@@ -5224,7 +5275,7 @@ function PayoutSettingsModal({
   const statusBadge = (status: SwayWithdrawal['status']) => {
     if (status === 'paid') return { label: 'Pagado', cls: 'border-[#3ddc84]/45 bg-[#3ddc84]/14 text-[#8be8b3]' };
     if (status === 'rejected') return { label: 'Rechazado', cls: 'border-[#e8a0a0]/45 bg-[#e8a0a0]/14 text-[#f0b4b4]' };
-    return { label: 'Pendiente', cls: 'border-[#C17A4A]/50 bg-[#C17A4A]/18 text-[#f0c9a6]' };
+    return { label: `En proceso · ${PAYOUT_ETA_LABEL}`, cls: 'border-[#C17A4A]/50 bg-[#C17A4A]/18 text-[#f0c9a6]' };
   };
 
   const modal = (
@@ -5232,6 +5283,7 @@ function PayoutSettingsModal({
       className="sway-dialog-overlay fixed inset-0 z-[120] flex items-center justify-center px-4"
       role="dialog"
       aria-modal="true"
+      aria-labelledby="mis-ingresos-title"
       onClick={onClose}
     >
       <div
@@ -5241,47 +5293,57 @@ function PayoutSettingsModal({
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Coins className="h-5 w-5 text-[#C17A4A]" strokeWidth={1.8} />
-            <h2 className="font-sway text-[1.4rem] leading-none">Billetera y retiros</h2>
+            <h2 id="mis-ingresos-title" className="font-sway text-[1.45rem] leading-none">Mis ingresos</h2>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/25 p-1.5 text-[#f3ebe3]/70">
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="mt-4 rounded-[1rem] border border-[#b0947a]/22 bg-[#16120f]/75 px-4 py-3">
-          <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]/80">Total ganado</p>
+        <div className="mt-4 rounded-[1rem] border border-[#b0947a]/22 bg-[#16120f]/75 px-4 py-3.5">
+          <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]/85">Saldo actual</p>
           <div className="mt-1.5 flex items-baseline justify-between gap-2">
-            <p className="font-sway text-[1.55rem] leading-none text-[#f3ebe3]">${earnedUsd.toFixed(2)} USD</p>
-            <p className="text-xs text-[#f3ebe3]/58">{earnedTokens.toLocaleString('es-CO')} tokens</p>
+            <p className="font-sway text-[1.6rem] leading-none text-[#f3ebe3]">${earnedUsd.toFixed(2)} USD</p>
+            <p className="text-xs text-[#f3ebe3]/68">{earnedTokens.toLocaleString('es-CO')} tokens</p>
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-            <div className="rounded-[0.7rem] border border-[#b0947a]/18 bg-[#100d0b]/85 px-3 py-2">
-              <p className="text-[0.64rem] text-[#f3ebe3]/52">Disponible para retiro</p>
-              <p className="mt-0.5 font-medium text-[#6ee7a8]">
-                {availableTokens.toLocaleString('es-CO')}t · ${availableUsd.toFixed(2)}
-              </p>
-            </div>
-            <div className="rounded-[0.7rem] border border-[#b0947a]/18 bg-[#100d0b]/85 px-3 py-2">
-              <p className="text-[0.64rem] text-[#f3ebe3]/52">En retención ({holdDays} días)</p>
-              <p className="mt-0.5 font-medium text-[#f0c9a6]">
-                {heldTokens.toLocaleString('es-CO')}t · ${heldUsd.toFixed(2)}
-              </p>
-            </div>
-          </div>
-          <p className="mt-2 text-[0.7rem] leading-relaxed text-[#f3ebe3]/55">
-            Cada ingreso tiene una retención de {holdDays} días (entre 7 y 14 días) para protección contra contracargos. Los tokens de regalo no son retirables.
+          <p className="mt-1 text-[0.7rem] text-[#f3ebe3]/55">
+            Equivalencia: ${CREATOR_USD_PER_TOKEN.toFixed(2)} USD por token · Los tokens de regalo no son retirables.
           </p>
-          <div className="mt-2.5 h-2 w-full overflow-hidden rounded-[0.3rem] bg-[#2a221c]">
+
+          <div className="mt-3 rounded-[0.75rem] border border-[#C17A4A]/28 bg-[#100d0b]/85 px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[0.65rem] uppercase tracking-[0.12em] text-[#C17A4A]/90">Próximas fechas de corte</p>
+              {isCutoffToday && (
+                <span className="rounded-full border border-[#3ddc84]/45 bg-[#3ddc84]/14 px-2 py-0.5 text-[0.6rem] font-medium text-[#8be8b3]">
+                  Hoy es corte
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-xs font-medium text-[#f3ebe3]">
+              {nextCutoffs.map((c) => c.label).join(' y ')}
+            </p>
+            <p className="mt-0.5 text-[0.68rem] text-[#f3ebe3]/52">
+              Día 14 y último día de cada mes
+            </p>
+          </div>
+
+          <div className="mt-3 space-y-0.5 rounded-[0.75rem] border border-[#b0947a]/16 bg-[#100d0b]/60 px-3 py-2.5 text-[0.74rem] leading-relaxed text-[#f3ebe3]/80">
+            {PAYOUT_CUTOFF_MESSAGE_LINES.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
+
+          <div className="mt-3 h-2 w-full overflow-hidden rounded-[0.3rem] bg-[#2a221c]">
             <div className="h-full rounded-full bg-[#C17A4A] transition-all" style={{ width: `${progress}%` }} />
           </div>
-          <p className="mt-1.5 text-[0.72rem] text-[#f3ebe3]/58">
-            Mínimo de retiro: {minPayoutTokens} tokens (${minPayout} USD) · Disponible: ${availableUsd.toFixed(2)} USD ({progress}%)
+          <p className="mt-1.5 text-[0.7rem] text-[#f3ebe3]/58">
+            Mínimo para solicitar pago: ${minPayout} USD ({minPayoutTokens} tokens) · Avance: {progress}%
           </p>
         </div>
 
         <div className="mt-4 space-y-3">
           <div>
-            <p className="text-xs font-medium text-[#e0b08a]">Método de retiro</p>
+            <p className="text-xs font-medium text-[#e0b08a]">Método para recibir tu pago</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {methods.map((item) => (
                 <button
@@ -5322,10 +5384,10 @@ function PayoutSettingsModal({
             />
           </div>
 
-          {availableTokens >= minPayoutTokens && (
+          {canRequestPayout && (
             <div>
               <label className="block text-xs text-[#f3ebe3]/75">
-                Tokens a retirar (mín. {minPayoutTokens} · máx. {availableTokens})
+                Tokens a solicitar (mín. {minPayoutTokens} · máx. {availableTokens})
               </label>
               <input
                 inputMode="numeric"
@@ -5335,7 +5397,7 @@ function PayoutSettingsModal({
                 className="mt-1.5 h-10 w-full rounded-xl border border-[#b0947a]/35 bg-[#100e0c] px-3 text-sm text-[#f3ebe3] outline-none focus:border-[#C17A4A]"
               />
               <p className="mt-1 text-[0.7rem] text-[#f0c9a6]">
-                Recibirás ${(Math.max(0, parsedQty) * CREATOR_USD_PER_TOKEN).toFixed(2)} USD
+                Recibirás ${(Math.max(0, parsedQty) * CREATOR_USD_PER_TOKEN).toFixed(2)} USD en {PAYOUT_ETA_LABEL}
               </p>
             </div>
           )}
@@ -5354,19 +5416,65 @@ function PayoutSettingsModal({
             </button>
             <button
               type="button"
-              disabled={payoutBusy || !wallet?.canRequestPayout}
+              disabled={payoutBusy || !canRequestPayout}
               onClick={() => void requestPayout()}
               className="h-10 flex-1 rounded-xl bg-[#C17A4A] text-xs font-medium text-[#16110d] disabled:opacity-40"
             >
-              {payoutBusy ? 'Enviando…' : 'Solicitar retiro'}
+              {payoutBusy ? 'Enviando…' : 'Solicitar pago'}
             </button>
           </div>
+          {!canRequestPayout && disabledReason && (
+            <p className="rounded-[0.75rem] border border-[#b0947a]/18 bg-[#16120f]/75 px-3 py-2 text-[0.72rem] leading-snug text-[#f3ebe3]/68">
+              {disabledReason}
+            </p>
+          )}
         </div>
 
         <div className="mt-5 border-t border-[#b0947a]/18 pt-4">
-          <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]/85">Historial de retiros</p>
+          <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]/85">Ingresos recibidos</p>
+          {history === null ? (
+            <p className="mt-2 text-xs text-[#f3ebe3]/52">Cargando movimientos…</p>
+          ) : receivedEarnings.length === 0 ? (
+            <p className="mt-2 text-xs text-[#f3ebe3]/52">
+              Aún no has recibido tokens por propinas, Club de Fans o contenido exclusivo.
+            </p>
+          ) : (
+            <div className="mt-2 space-y-2">
+              {receivedEarnings.slice(0, 20).map((tx) => {
+                const usd = tx.usdCreator > 0 ? tx.usdCreator : Number((tx.tokens * CREATOR_USD_PER_TOKEN).toFixed(2));
+                const dateStr = new Date(tx.createdAt.includes('T') ? tx.createdAt : `${tx.createdAt.replace(' ', 'T')}Z`).toLocaleDateString('es-CO', {
+                  day: '2-digit',
+                  month: 'short',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                });
+                return (
+                  <div
+                    key={tx.id}
+                    className="flex items-start justify-between gap-2.5 rounded-[0.8rem] border border-[#b0947a]/20 bg-[#16120f]/80 px-3 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium text-[#f3ebe3]">
+                        {tx.label}
+                        {tx.peerAlias ? ` · ${tx.peerAlias}` : ''}
+                      </p>
+                      <p className="mt-0.5 text-[0.68rem] text-[#f3ebe3]/52">{dateStr}</p>
+                    </div>
+                    <div className="shrink-0 text-right tabular-nums">
+                      <p className="font-medium text-[#6ee7a8]">+{tx.tokens.toLocaleString('es-CO')}t</p>
+                      <p className="text-[0.68rem] text-[#f0c9a6]">${usd.toFixed(2)} USD</p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="mt-5 border-t border-[#b0947a]/18 pt-4">
+          <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]/85">Historial de solicitudes y pagos</p>
           {withdrawals.length === 0 ? (
-            <p className="mt-2 text-xs text-[#f3ebe3]/52">Aún no has solicitado retiros.</p>
+            <p className="mt-2 text-xs text-[#f3ebe3]/52">Aún no has solicitado pagos.</p>
           ) : (
             <div className="mt-2 space-y-2">
               {withdrawals.map((w) => {
@@ -6095,7 +6203,7 @@ const VERIFY_REJECT_PRESETS = [
 function withdrawalStatusMeta(status: SwayWithdrawal['status']) {
   if (status === 'paid') return { label: 'Pagado', cls: 'border-[#3ddc84]/45 bg-[#3ddc84]/14 text-[#8be8b3]' };
   if (status === 'rejected') return { label: 'Rechazado', cls: 'border-[#e8a0a0]/45 bg-[#e8a0a0]/14 text-[#f0b4b4]' };
-  return { label: 'Pendiente', cls: 'border-[#C17A4A]/50 bg-[#C17A4A]/18 text-[#f0c9a6]' };
+  return { label: 'En proceso', cls: 'border-[#C17A4A]/50 bg-[#C17A4A]/18 text-[#f0c9a6]' };
 }
 
 /** Panel de economía de tokens y gestión de retiros para el super usuario. */
@@ -8675,51 +8783,84 @@ function ProfileView({
 
       {mine && !hidePaid && (
         <div className="mt-3 space-y-2.5">
-          <div className="sway-card relative rounded-[1.05rem] px-3.5 py-2.5">
-            <div className="flex items-center justify-between gap-2.5">
-              <div className="flex items-center gap-3 min-w-0">
-                <button
-                  type="button"
-                  onClick={() => setWalletOpen(true)}
-                  className="min-w-0 text-left"
-                >
-                  <p className="inline-flex items-center gap-1 text-[0.68rem] font-medium tracking-[0.08em] text-[#C17A4A]">
-                    <Coins className="h-3.5 w-3.5" strokeWidth={1.7} />
-                    TOKENS
-                  </p>
-                  <p className="mt-0.5 font-sway text-[1.15rem] leading-none text-[#f3ebe3]">
-                    {person.tokenBalance ?? 0}t
-                    <span className="ml-2 text-xs font-sans text-[#f3ebe3]/65">
-                      · ${(person.earnedUsd ?? 0).toFixed(2)} ingresos
-                    </span>
-                  </p>
-                </button>
+          {(() => {
+            const earnedTokens = person.earnedTokens ?? 0;
+            const earnedUsd = person.earnedUsd ?? Number((earnedTokens * CREATOR_USD_PER_TOKEN).toFixed(2));
+            const cutoff = getCurrentCutoffWindow(new Date(), earnedTokens);
+            const reason = cutoff.canRequestPayout
+              ? ''
+              : !cutoff.meetsMinimum && !cutoff.isCutoffToday
+                ? `Te faltan $${cutoff.missingUsd.toFixed(2)} USD (${cutoff.missingTokens.toLocaleString('es-CO')} tokens) para llegar a $${MIN_WITHDRAWAL_USD} USD. Próximo corte: ${cutoff.nextCutoff.label}.`
+                : !cutoff.meetsMinimum
+                  ? `Hoy es fecha de corte, pero te faltan $${cutoff.missingUsd.toFixed(2)} USD (${cutoff.missingTokens.toLocaleString('es-CO')} tokens) para llegar al mínimo de $${MIN_WITHDRAWAL_USD} USD.`
+                  : `Ya alcanzas el mínimo de $${MIN_WITHDRAWAL_USD} USD. Podrás solicitar tu pago el ${cutoff.nextCutoff.label}.`;
+            return (
+              <div className="sway-card relative rounded-[1.05rem] px-3.5 py-3">
+                <div className="flex items-center justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <p className="inline-flex items-center gap-1.5 text-[0.68rem] font-medium uppercase tracking-[0.12em] text-[#C17A4A]">
+                      <Coins className="h-3.5 w-3.5" strokeWidth={1.7} />
+                      Mis ingresos
+                    </p>
+                    <p className="mt-0.5 font-sway text-[1.3rem] leading-none text-[#f3ebe3]">
+                      ${earnedUsd.toFixed(2)} USD
+                      <span className="ml-2 text-xs font-sans text-[#f3ebe3]/65">
+                        · {earnedTokens.toLocaleString('es-CO')} tokens
+                      </span>
+                    </p>
+                    <p className="mt-1 text-[0.68rem] text-[#f3ebe3]/52">
+                      Próximos cortes: {cutoff.nextCutoffs.map((c) => c.label).join(' y ')}
+                      {cutoff.isCutoffToday ? ' · Hoy es corte' : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setWalletOpen(true)}
+                    className="shrink-0 rounded-xl border border-[#C17A4A]/45 bg-[#241c18]/80 px-2.5 py-1.5 text-[0.72rem] font-medium text-[#f0c9a6]"
+                  >
+                    {person.tokenBalance ?? 0}t · Recargar
+                  </button>
+                </div>
+
+                <div className="mt-2.5 space-y-0.5 rounded-[0.75rem] border border-[#b0947a]/15 bg-[#120f0d]/70 px-3 py-2 text-[0.7rem] leading-snug text-[#f3ebe3]/72">
+                  {PAYOUT_CUTOFF_MESSAGE_LINES.map((line) => (
+                    <p key={line}>{line}</p>
+                  ))}
+                </div>
+
+                <div className="mt-2.5 flex gap-2">
+                  <button
+                    type="button"
+                    disabled={!cutoff.canRequestPayout}
+                    onClick={() => setPayoutOpen(true)}
+                    className="flex-1 rounded-lg bg-[#C17A4A] px-2.5 py-2 text-[0.74rem] font-medium text-[#16110d] disabled:bg-[#241c18] disabled:text-[#f3ebe3]/45 disabled:border disabled:border-[#C17A4A]/25"
+                  >
+                    Solicitar pago
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPayoutOpen(true)}
+                    className="flex-1 rounded-lg border border-[#C17A4A]/40 bg-[#C17A4A]/12 px-2.5 py-2 text-[0.74rem] font-medium text-[#f0c9a6]"
+                  >
+                    Detalle e historial
+                  </button>
+                </div>
+                {!cutoff.canRequestPayout && reason && (
+                  <p className="mt-1.5 text-[0.68rem] leading-snug text-[#f3ebe3]/58">{reason}</p>
+                )}
+
+                <div className="mt-2 border-t border-[#b0947a]/15 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setHistoryOpen(true)}
+                    className="w-full rounded-lg border border-[#b0947a]/22 bg-[#16120f]/75 px-2.5 py-1.5 text-[0.72rem] font-medium text-[#f3ebe3]/80"
+                  >
+                    Historial de tokens
+                  </button>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setWalletOpen(true)}
-                className="shrink-0 rounded-xl bg-[#C17A4A] px-3 py-1.5 text-xs font-medium text-white"
-              >
-                Recargar
-              </button>
-            </div>
-            <div className="mt-2.5 flex gap-2 border-t border-[#b0947a]/15 pt-2.5">
-              <button
-                type="button"
-                onClick={() => setPayoutOpen(true)}
-                className="flex-1 rounded-lg border border-[#C17A4A]/40 bg-[#C17A4A]/12 px-2.5 py-1.5 text-[0.74rem] font-medium text-[#f0c9a6]"
-              >
-                Billetera / Retiros
-              </button>
-              <button
-                type="button"
-                onClick={() => setHistoryOpen(true)}
-                className="flex-1 rounded-lg border border-[#b0947a]/25 bg-[#16120f]/80 px-2.5 py-1.5 text-[0.74rem] font-medium text-[#f3ebe3]/82"
-              >
-                Historial de tokens
-              </button>
-            </div>
-          </div>
+            );
+          })()}
 
           <div className="sway-card relative rounded-[1.05rem] px-3.5 py-2.5">
             <div className="flex items-center justify-between gap-2.5">
@@ -9781,7 +9922,7 @@ function ProfileView({
                       }}
                       className="flex w-full items-center justify-between rounded-xl border border-[#b0947a]/20 bg-[#16120f]/75 px-4 py-3 text-left text-sm text-[#f3ebe3] hover:border-[#C17A4A]/50"
                     >
-                      <span>Ajustes de pago / retiro</span>
+                      <span>Mis ingresos</span>
                       <ChevronRight className="h-4 w-4 text-[#f3ebe3]/45" />
                     </button>
                     <button

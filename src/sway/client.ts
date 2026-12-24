@@ -246,6 +246,12 @@ export interface SwayWallet {
   minPayoutUsd: number;
   holdDays?: number;
   canRequestPayout: boolean;
+  isCutoffToday?: boolean;
+  currentCutoffLabel?: string;
+  nextCutoffDate?: string;
+  nextCutoffLabel?: string;
+  nextCutoffs?: { iso: string; label: string }[];
+  payoutEta?: string;
   fanClubPrice?: number;
   fanClubEnabled?: boolean;
   fanClubDays?: number;
@@ -855,7 +861,7 @@ export const swayApi = {
   requestPayout: () =>
     call<{ ok: boolean; wallet: SwayWallet }>('/api/sway/payout/request', { method: 'POST' }),
   requestWithdrawal: (body?: { tokens?: number; method?: string; account?: string }) =>
-    call<{ ok: boolean; withdrawal: SwayWithdrawal; wallet: SwayWallet }>('/api/sway/withdrawals', {
+    call<{ ok: boolean; withdrawal: SwayWithdrawal; wallet: SwayWallet; message?: string }>('/api/sway/withdrawals', {
       method: 'POST',
       body: JSON.stringify(body || {}),
     }),
