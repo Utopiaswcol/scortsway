@@ -8,6 +8,7 @@ import type { ProfilePick } from '../sway/questions';
 import { MAX_SERVICE_TAGS, attributeGender, mainServicesReady, noviaOfferReady, type ModelAttributes, type ServicePlace } from '../sway/services';
 import { ModelAttributesFields, ModelListingFields, ModelServicesPicker, NoviaPorUnDiaFields, ServicePlacesPicker, SoloConversarToggle, listingPayload, type ModelListingValue } from './ModelListingFields';
 import { QuitSignupControl } from './QuitSignupControl';
+import { LanguageToggle } from './LanguageToggle';
 
 const AGE_BANDS = [
   { id: '18-24', label: '18–24' },
@@ -32,10 +33,10 @@ type CoupleCompositionId = (typeof COUPLE_COMPOSITIONS)[number]['id'];
 const quizBackdrop =
   'radial-gradient(ellipse 120% 90% at 8% -10%, rgba(193,122,74,0.34) 0%, rgba(48,32,24,0.18) 34%, transparent 60%), linear-gradient(180deg, #1a1614 0%, #1c1816 28%, #12100e 62%, #0c0c0c 100%)';
 
-const softHintClass = 'mt-1.5 text-center text-[0.82rem] leading-snug tracking-[0.02em] text-[#e2c4b0]/78';
+const softHintClass = 'mt-2 text-center text-[0.95rem] leading-snug tracking-[0.01em] text-[#e2c4b0]/82';
 
 const inputClass =
-  'sway-field h-12 w-full rounded-[0.45rem] px-4 text-center font-sway text-[1.05rem] outline-none placeholder:text-[#f3ebe3]/35';
+  'sway-field min-h-[3.25rem] w-full rounded-[0.55rem] px-4 py-3.5 text-center font-sway text-[1.15rem] outline-none placeholder:text-[#f3ebe3]/40';
 
 function softVibrate() {
   try {
@@ -129,7 +130,7 @@ function NickBlock({
 
   return (
     <div className="w-full">
-      <p className="mb-1.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">{label}</p>
+      <p className="mb-2 text-center text-[0.92rem] font-medium tracking-[0.12em] text-[#d8c4a8]/82">{label}</p>
       <input
         value={value}
         onChange={(event) => onChange(event.target.value.replace(/\s/g, ''))}
@@ -139,10 +140,10 @@ function NickBlock({
         className={inputClass}
         placeholder="Tu nick"
       />
-      <p className="mt-1 text-center text-[0.7rem] tracking-[0.04em] text-[#d8c4a8]/55">
+      <p className="mt-1.5 text-center text-[0.9rem] tracking-[0.02em] text-[#d8c4a8]/65">
         3–18 · empieza con letra · sin espacios
       </p>
-      <p className={`mt-1 min-h-[1.15rem] text-center text-sm ${
+      <p className={`mt-1.5 min-h-[1.35rem] text-center text-[0.95rem] ${
         status === 'free' ? 'text-[#9fbf9a]' : status === 'blocked' ? 'text-[#d4a090]' : 'text-[#d8c4a8]/50'
       }`}>
         {hint || '·'}
@@ -154,7 +155,7 @@ function NickBlock({
           softVibrate();
           onConfirm(trimmed);
         }}
-        className="sway-select mx-auto mt-0.5 flex h-10 w-full max-w-[14rem] items-center justify-center font-sway text-[0.98rem] transition-opacity disabled:opacity-35"
+        className="sway-select mx-auto mt-1 flex min-h-[3rem] w-full max-w-[15rem] items-center justify-center px-4 py-2.5 font-sway text-[1.08rem] font-medium transition-opacity disabled:opacity-35"
       >
         {isConfirmed ? 'Nick confirmado' : 'Confirmar Nick'}
       </button>
@@ -176,8 +177,8 @@ function AgePicker({
 }) {
   return (
     <div className="w-full">
-      <p className="mb-2.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">{label}</p>
-      <div className="flex flex-wrap justify-center gap-2">
+      <p className="mb-2.5 text-center text-[0.92rem] font-medium tracking-[0.12em] text-[#d8c4a8]/82">{label}</p>
+      <div className="flex flex-wrap justify-center gap-2.5">
         {AGE_BANDS.map((band) => {
           const on = value === band.id;
           return (
@@ -188,7 +189,7 @@ function AgePicker({
                 softVibrate();
                 onChange(band.id);
               }}
-              className={`sway-select min-h-[2.6rem] min-w-[4.6rem] px-3 py-2 font-sway text-[0.95rem] ${
+              className={`sway-select min-h-[3rem] min-w-[5rem] px-3.5 py-2.5 font-sway text-[1.08rem] ${
                 on ? 'sway-select-on' : ''
               }`}
             >
@@ -410,6 +411,9 @@ export function SwayIdentity({
       style={{ background: quizBackdrop }}
     >
       {onExit && <QuitSignupControl onConfirm={onExit} />}
+      <div className="relative z-20 flex items-center justify-between pt-5 pr-12">
+        <LanguageToggle variant="compact" />
+      </div>
       <div
         className="pointer-events-none absolute inset-0 opacity-[0.2] mix-blend-overlay"
         style={{
@@ -420,19 +424,19 @@ export function SwayIdentity({
 
       <div className="relative pt-10 text-center" style={{ animation: 'swayRise 420ms ease-out' }}>
         <h1
-          className="mx-auto max-w-[18rem] font-sway text-[clamp(1.7rem,6.8vw,2.05rem)] font-medium leading-[1.2] tracking-[0.01em]"
+          className="mx-auto max-w-[20rem] font-sway text-[clamp(1.95rem,7.5vw,2.25rem)] font-medium leading-[1.18] tracking-[0.01em]"
           style={{ textShadow: '0 0 18px rgba(232,238,246,0.18)' }}
         >
           {client ? 'Crea tu acceso' : '¿Cómo quieres que te conozcan?'}
         </h1>
-        <p className="mt-2.5 text-[0.95rem] text-[#f3ebe3]/72">
+        <p className="mt-2.5 text-base leading-relaxed text-[#f3ebe3]/76">
           {client
             ? 'Crea tu cuenta para chatear, comentar y guardar. El registro es rápido.'
             : 'Esto es lo que verán los demás.'}
         </p>
       </div>
 
-      <div className="relative mt-6 space-y-5">
+      <div className="relative mt-6 space-y-6">
         <NickBlock
           label="NICK"
           value={nick}
@@ -447,7 +451,7 @@ export function SwayIdentity({
 
         {couple && (
           <div className="w-full">
-            <p className="mb-2.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">COMPOSICIÓN DE LA PAREJA</p>
+            <p className="mb-2.5 text-center text-[0.92rem] font-medium tracking-[0.12em] text-[#d8c4a8]/82">COMPOSICIÓN DE LA PAREJA</p>
             <div className="grid grid-cols-3 gap-2">
               {COUPLE_COMPOSITIONS.map((item) => {
                 const on = coupleComposition === item.id;
@@ -459,7 +463,7 @@ export function SwayIdentity({
                       softVibrate();
                       setCoupleComposition(item.id);
                     }}
-                    className={`sway-select flex min-h-[2.85rem] items-center justify-center px-2 py-2 text-center font-sway text-[0.86rem] leading-tight ${
+                    className={`sway-select flex min-h-[3.25rem] items-center justify-center px-2.5 py-2.5 text-center font-sway text-[1rem] leading-tight ${
                       on ? 'sway-select-on' : ''
                     }`}
                   >
@@ -473,7 +477,7 @@ export function SwayIdentity({
         )}
 
         <div className="w-full space-y-2.5">
-          <p className="mb-1 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">CORREO</p>
+          <p className="mb-1.5 text-center text-[0.92rem] font-medium tracking-[0.12em] text-[#d8c4a8]/82">CORREO</p>
           <input
             value={email}
             onChange={(event) => {
@@ -500,13 +504,13 @@ export function SwayIdentity({
                     softVibrate();
                     setShowPartnerEmail(true);
                   }}
-                  className="mx-auto block text-center text-[0.82rem] tracking-[0.06em] text-[#d8c4a8]/70 underline-offset-4 transition-colors hover:text-[#f3ebe3] hover:underline"
+                  className="mx-auto block py-1 text-center text-[0.95rem] tracking-[0.04em] text-[#d8c4a8]/78 underline-offset-4 transition-colors hover:text-[#f3ebe3] hover:underline"
                 >
                   Añadir correo de pareja (opcional)
                 </button>
               ) : (
                 <div className="space-y-2.5">
-                  <p className="text-center text-[0.72rem] tracking-[0.12em] text-[#d8c4a8]/65">CORREO DE PAREJA</p>
+                  <p className="text-center text-[0.88rem] font-medium tracking-[0.12em] text-[#d8c4a8]/75">CORREO DE PAREJA</p>
                   <input
                     value={partnerEmail}
                     onChange={(event) => setPartnerEmail(event.target.value)}
@@ -521,7 +525,7 @@ export function SwayIdentity({
                       setShowPartnerEmail(false);
                       setPartnerEmail('');
                     }}
-                    className="mx-auto block text-center text-[0.75rem] tracking-[0.04em] text-[#d8c4a8]/55"
+                    className="mx-auto block py-1 text-center text-[0.9rem] tracking-[0.03em] text-[#d8c4a8]/68"
                   >
                     Quitar correo de pareja
                   </button>
@@ -533,7 +537,7 @@ export function SwayIdentity({
         </div>
 
         <div className="w-full space-y-2.5">
-          <p className="mb-1 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">CLAVE</p>
+          <p className="mb-1.5 text-center text-[0.92rem] font-medium tracking-[0.12em] text-[#d8c4a8]/82">CLAVE</p>
           <input
             value={password}
             onChange={(event) => setPassword(event.target.value)}
@@ -553,11 +557,11 @@ export function SwayIdentity({
           <button
             type="button"
             onClick={() => setShowPassword((on) => !on)}
-            className="mx-auto block text-center text-[0.78rem] tracking-[0.08em] text-[#d8c4a8]/62 transition-colors hover:text-[#e2c4b0]/88"
+            className="mx-auto block py-1 text-center text-[0.95rem] tracking-[0.04em] text-[#d8c4a8]/75 transition-colors hover:text-[#e2c4b0]"
           >
             {showPassword ? 'Ocultar clave' : 'Ver clave'}
           </button>
-          <p className={`min-h-[1.1rem] text-center text-[0.78rem] tracking-[0.08em] ${strengthTone}`}>
+          <p className={`min-h-[1.3rem] text-center text-[0.92rem] tracking-[0.04em] ${strengthTone}`}>
             {strength ? `Fuerza: ${strength}` : '8 caracteres · una mayúscula · un número'}
           </p>
           <Guide show={Boolean(invite(soft.password))}>{invite(soft.password)}</Guide>
@@ -565,7 +569,7 @@ export function SwayIdentity({
 
         {!client && (
           <div className="w-full">
-            <p className="mb-2.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">OPCIONES PRINCIPALES</p>
+            <p className="mb-2.5 text-center text-[0.92rem] font-medium tracking-[0.12em] text-[#d8c4a8]/82">OPCIONES PRINCIPALES</p>
             <div className="mb-3">
               <SoloConversarToggle on={soloConversar} onChange={setSoloConversar} centered />
             </div>
@@ -581,12 +585,12 @@ export function SwayIdentity({
               />
               <Guide show={Boolean(invite(soft.novia))}>{invite(soft.novia)}</Guide>
             </div>
-            <p className="mb-2.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">4 SERVICIOS PRINCIPALES</p>
+            <p className="mb-2.5 text-center text-[0.92rem] font-medium tracking-[0.12em] text-[#d8c4a8]/82">4 SERVICIOS PRINCIPALES</p>
             <ModelServicesPicker value={services} onChange={setServices} onTap={softVibrate} centered locked={soloConversar} />
-            <p className="mt-1 text-center text-[0.68rem] text-[#f3ebe3]/38">Los secundarios los agregas luego desde tu perfil.</p>
+            <p className="mt-1.5 text-center text-sm text-[#f3ebe3]/55">Los secundarios los agregas luego desde tu perfil.</p>
             <Guide show={Boolean(invite(soft.services))}>{invite(soft.services)}</Guide>
             <div className="mt-5">
-              <p className="mb-2 text-center text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">LUGAR DE SERVICIO</p>
+              <p className="mb-2 text-center text-[0.92rem] font-medium tracking-[0.12em] text-[#d8c4a8]/82">LUGAR DE SERVICIO</p>
               <ServicePlacesPicker value={places} onChange={setPlaces} centered />
             </div>
             <div className="mt-5">
@@ -597,7 +601,7 @@ export function SwayIdentity({
                 type="button"
                 aria-expanded={attributesOpen}
                 onClick={() => setAttributesOpen((open) => !open)}
-                className={`sway-chip mx-auto flex items-center gap-1.5 ${attributesOpen || Object.keys(attributes).length > 0 ? 'sway-chip-on' : ''}`}
+                className={`sway-chip mx-auto flex min-h-[2.75rem] items-center gap-1.5 px-4 text-[0.95rem] ${attributesOpen || Object.keys(attributes).length > 0 ? 'sway-chip-on' : ''}`}
               >
                 Mis atributos · opcional{Object.keys(attributes).length > 0 ? ` · ${Object.keys(attributes).length}` : ''} {attributesOpen ? '▴' : '▾'}
               </button>
@@ -629,7 +633,7 @@ export function SwayIdentity({
         )}
 
         <div className="w-full">
-          <p className="mb-1.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">¿DÓNDE ESTÁS?</p>
+          <p className="mb-2 text-center text-[0.92rem] font-medium tracking-[0.12em] text-[#d8c4a8]/82">¿DÓNDE ESTÁS?</p>
           {place ? (
             <button
               type="button"
@@ -637,7 +641,7 @@ export function SwayIdentity({
                 setPlace(null);
                 setPlaceQuery('');
               }}
-              className="sway-select sway-select-on flex h-12 w-full items-center justify-center px-4 text-center font-sway text-[1rem]"
+              className="sway-select sway-select-on flex min-h-[3.25rem] w-full items-center justify-center px-4 py-3.5 text-center font-sway text-[1.12rem]"
             >
               {cityName(place.m)}
             </button>
@@ -651,7 +655,7 @@ export function SwayIdentity({
                 autoComplete="off"
               />
               {suggestions.length > 0 && (
-                <div className="mt-2 overflow-hidden rounded-[0.45rem] border border-[#b0947a]/35 bg-[#120608]/95">
+                <div className="mt-2 overflow-hidden rounded-[0.55rem] border border-[#b0947a]/35 bg-[#120608]/95">
                   {suggestions.map((item) => (
                     <button
                       key={`${item.m}-${item.d}-${item.hint || ''}`}
@@ -661,11 +665,11 @@ export function SwayIdentity({
                         setPlace({ m: item.m, d: item.d });
                         setPlaceQuery('');
                       }}
-                      className="block w-full border-b border-[#b0947a]/15 px-4 py-3 text-left last:border-b-0"
+                      className="block w-full border-b border-[#b0947a]/15 px-4 py-3.5 text-left last:border-b-0"
                     >
-                      <span className="block font-sway text-[0.98rem] text-[#f3ebe3]">{formatPlace(item)}</span>
+                      <span className="block font-sway text-[1.08rem] text-[#f3ebe3]">{formatPlace(item)}</span>
                       {item.hint && (
-                        <span className="mt-0.5 block text-xs text-[#d8c4a8]/65">Incluye {item.hint}</span>
+                        <span className="mt-0.5 block text-sm text-[#d8c4a8]/70">Incluye {item.hint}</span>
                       )}
                     </button>
                   ))}
@@ -679,29 +683,29 @@ export function SwayIdentity({
         )}
 
         <div className="space-y-3.5 border-t border-[#b0947a]/20 pt-5">
-          <p className="text-center text-[0.78rem] tracking-[0.16em] text-[#d8c4a8]/75">CONFIRMACIÓN</p>
-          <div className="space-y-1.5 text-center font-sway text-[1.02rem] leading-relaxed text-[#f3ebe3]/92">
+          <p className="text-center text-[0.92rem] font-medium tracking-[0.14em] text-[#d8c4a8]/82">CONFIRMACIÓN</p>
+          <div className="space-y-1.5 text-center font-sway text-[1.12rem] leading-relaxed text-[#f3ebe3]/92">
             <p>{nickReady ? confirmedNick : '—'}</p>
             {client ? (
-              <p className="text-[0.94rem] text-[#f3ebe3]/75">Usuario registrado</p>
+              <p className="text-base text-[#f3ebe3]/78">Usuario registrado</p>
             ) : couple ? (
               <>
-                <p className="text-[0.94rem] text-[#f3ebe3]/78">
+                <p className="text-base text-[#f3ebe3]/80">
                   {coupleComposition ? `Pareja · ${compositionLabel(coupleComposition)}` : 'Composición: —'}
                 </p>
-                <p className="text-[0.9rem] text-[#f3ebe3]/72">
+                <p className="text-[0.98rem] text-[#f3ebe3]/76">
                   {coupleAgeLabels[0]}: {ageBand ? ageLabel(ageBand) : '—'}
                 </p>
-                <p className="text-[0.9rem] text-[#f3ebe3]/72">
+                <p className="text-[0.98rem] text-[#f3ebe3]/76">
                   {coupleAgeLabels[1]}: {partnerAgeBand ? ageLabel(partnerAgeBand) : '—'}
                 </p>
               </>
             ) : (
-              <p className="text-[0.94rem] text-[#f3ebe3]/75">
+              <p className="text-base text-[#f3ebe3]/78">
                 {ageBand ? ageLabel(ageBand) : '—'}
               </p>
             )}
-            {!client && <p className="text-[0.94rem] text-[#f3ebe3]/75">{place ? cityName(place.m) : '—'}</p>}
+            {!client && <p className="text-base text-[#f3ebe3]/78">{place ? cityName(place.m) : '—'}</p>}
           </div>
 
           {submitHint && <p className={softHintClass}>{submitHint}</p>}
@@ -711,7 +715,7 @@ export function SwayIdentity({
             disabled={busy}
             aria-disabled={!ready || busy}
             onClick={tryContinue}
-            className={`sway-select mx-auto flex min-h-[3.5rem] w-full max-w-[18rem] items-center justify-center font-sway text-[1.2rem] tracking-[0.03em] transition-all duration-300 ${
+            className={`sway-select mx-auto flex min-h-[3.5rem] w-full max-w-[19rem] items-center justify-center font-sway text-[1.25rem] font-medium tracking-[0.03em] transition-all duration-300 ${
               ready && !busy ? 'sway-select-on' : 'opacity-55'
             }`}
           >

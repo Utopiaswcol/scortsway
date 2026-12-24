@@ -24,12 +24,13 @@ import {
   type ServiceAudience,
 } from '../sway/services';
 import { QuitSignupControl, SignupExitConfirmModal } from './QuitSignupControl';
+import { LanguageToggle } from './LanguageToggle';
 
 const quizBackdrop =
   'radial-gradient(ellipse 120% 90% at 8% -10%, rgba(193,122,74,0.34) 0%, rgba(48,32,24,0.18) 34%, transparent 60%), linear-gradient(180deg, #1a1614 0%, #1c1816 28%, #12100e 62%, #0c0c0c 100%)';
 
 const inputClass =
-  'sway-field h-12 w-full rounded-[0.45rem] px-4 text-center font-sway text-[1.05rem] outline-none placeholder:text-[#f3ebe3]/35';
+  'sway-field min-h-[3.25rem] w-full rounded-[0.55rem] px-4 py-3.5 text-center font-sway text-[1.15rem] outline-none placeholder:text-[#f3ebe3]/40';
 
 const TEST_HINT = 'Estas respuestas te ayudan a aparecer mejor en las búsquedas y a recibir más contactos. Puedes editarlas después.';
 
@@ -128,7 +129,7 @@ function StepErrorBanner({ message }: { message: string }) {
   return (
     <div
       role="alert"
-      className="mt-4 flex items-start gap-2 rounded-[0.65rem] border border-[#e08b78]/50 bg-[#2b1714]/90 px-3.5 py-2.5 text-left text-[0.8rem] leading-snug text-[#f5c4b8]"
+      className="mt-4 flex items-start gap-2.5 rounded-[0.65rem] border border-[#e08b78]/50 bg-[#2b1714]/90 px-4 py-3 text-left text-[0.95rem] leading-snug text-[#f5c4b8]"
     >
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#e89a88]" strokeWidth={2} aria-hidden />
       <span>{message}</span>
@@ -189,17 +190,20 @@ function Shell({
   return (
     <div className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-y-auto px-6 pb-10 pt-8 text-[#f3ebe3]" style={{ background: quizBackdrop }}>
       {onExit && <QuitSignupControl onConfirm={onExit} onRequestExit={onRequestExit} />}
-      <div className="flex items-center justify-between pr-12">
+      <div className="flex items-center justify-between gap-2 pr-12">
         {onBack ? (
-          <button type="button" onClick={onBack} className="inline-flex items-center gap-1 rounded-[0.55rem] border border-[#b0947a]/28 bg-[#161311]/70 px-3 py-1.5 text-xs text-[#f3ebe3]/78">
-            <ChevronLeft className="h-3.5 w-3.5" />
+          <button type="button" onClick={onBack} className="inline-flex items-center gap-1 rounded-[0.55rem] border border-[#b0947a]/28 bg-[#161311]/70 px-3.5 py-2 text-sm text-[#f3ebe3]/82">
+            <ChevronLeft className="h-4 w-4" />
             Volver
           </button>
         ) : <span />}
-        <p className="text-[0.68rem] uppercase tracking-[0.16em] text-[#C17A4A]/75">{kicker}</p>
+        <div className="flex items-center gap-2">
+          <p className="text-[0.82rem] font-medium uppercase tracking-[0.14em] text-[#C17A4A]/85">{kicker}</p>
+          <LanguageToggle variant="compact" />
+        </div>
       </div>
-      <h1 className="mt-6 text-center font-sway text-[clamp(1.55rem,6.2vw,1.95rem)] font-medium leading-[1.2] text-[#f3ebe3]">{title}</h1>
-      {hint && <p className="mt-2 text-center text-[0.82rem] leading-relaxed text-[#f3ebe3]/65">{hint}</p>}
+      <h1 className="mt-6 text-center font-sway text-[clamp(1.9rem,7.2vw,2.2rem)] font-medium leading-[1.18] text-[#f3ebe3]">{title}</h1>
+      {hint && <p className="mt-2.5 text-center text-[0.95rem] leading-relaxed text-[#f3ebe3]/72">{hint}</p>}
       <div className="mt-6 flex-1">{children}</div>
       {footer}
     </div>
@@ -216,7 +220,7 @@ function Chip({ on, label, onClick, disabled }: { on: boolean; label: string; on
         softVibrate();
         onClick();
       }}
-      className={`sway-select flex min-h-[2.7rem] items-center justify-center px-3 py-2 text-center font-sway text-[0.95rem] ${on ? 'sway-select-on' : ''} ${disabled ? 'opacity-35' : ''}`}
+      className={`sway-select flex min-h-[3.25rem] items-center justify-center px-3.5 py-3 text-center font-sway text-[1.08rem] ${on ? 'sway-select-on' : ''} ${disabled ? 'opacity-35' : ''}`}
     >
       {label}
     </button>
@@ -353,9 +357,9 @@ function AccountFields({
         : '';
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div>
-        <p className="mb-1.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">NICK</p>
+        <p className="mb-2 text-center text-[0.92rem] font-medium tracking-[0.12em] text-[#d8c4a8]/82">NICK</p>
         <input
           value={nick}
           onChange={(event) => {
@@ -369,16 +373,16 @@ function AccountFields({
           className={`${inputClass} ${nickFieldError ? 'border-[#e08b78]/70' : ''}`}
           placeholder="Tu nick"
         />
-        <p className="mt-1 text-center text-[0.7rem] text-[#d8c4a8]/55">Así te verán en búsquedas y mensajes. 3–18 caracteres, sin espacios.</p>
-        <p className={`mt-1 min-h-[1.1rem] text-center text-sm ${nickFieldError ? 'text-[#f2a898]' : nickOk ? 'text-[#9fbf9a]' : 'text-[#d8c4a8]/55'}`}>
+        <p className="mt-1.5 text-center text-[0.9rem] leading-snug text-[#d8c4a8]/65">Así te verán en búsquedas y mensajes. 3–18 caracteres, sin espacios.</p>
+        <p className={`mt-1.5 min-h-[1.35rem] text-center text-[0.95rem] ${nickFieldError ? 'text-[#f2a898]' : nickOk ? 'text-[#9fbf9a]' : 'text-[#d8c4a8]/55'}`}>
           {nickFieldError || nickHint || '·'}
         </p>
-        <button type="button" disabled={!nickOk || nickReady} onClick={() => setConfirmedNick(nick.trim())} className="sway-select mx-auto mt-1 flex h-10 w-full max-w-[14rem] items-center justify-center font-sway text-[0.95rem] disabled:opacity-35">
+        <button type="button" disabled={!nickOk || nickReady} onClick={() => setConfirmedNick(nick.trim())} className="sway-select mx-auto mt-1 flex min-h-[3rem] w-full max-w-[15rem] items-center justify-center px-4 py-2.5 font-sway text-[1.08rem] font-medium disabled:opacity-35">
           {nickReady ? 'Nick confirmado' : 'Confirmar Nick'}
         </button>
       </div>
       <div>
-        <p className="mb-1.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">CORREO DE RECUPERACIÓN</p>
+        <p className="mb-2 text-center text-[0.92rem] font-medium tracking-[0.12em] text-[#d8c4a8]/82">CORREO DE RECUPERACIÓN</p>
         <input
           value={email}
           onChange={(event) => setEmail(event.target.value)}
@@ -387,11 +391,11 @@ function AccountFields({
           className={`${inputClass} ${emailFieldError ? 'border-[#e08b78]/70' : ''}`}
           placeholder="tu@correo.com"
         />
-        <p className="mt-1 text-center text-[0.7rem] leading-snug text-[#d8c4a8]/55">Lo usamos para recuperar tu cuenta si olvidas la clave. No se muestra en tu perfil.</p>
-        {emailFieldError && <p className="mt-1 text-center text-sm text-[#f2a898]">{emailFieldError}</p>}
+        <p className="mt-1.5 text-center text-[0.9rem] leading-snug text-[#d8c4a8]/65">Lo usamos para recuperar tu cuenta si olvidas la clave. No se muestra en tu perfil.</p>
+        {emailFieldError && <p className="mt-1.5 text-center text-[0.95rem] text-[#f2a898]">{emailFieldError}</p>}
       </div>
       <div>
-        <p className="mb-1.5 text-center text-[0.78rem] tracking-[0.14em] text-[#d8c4a8]/75">CONTRASEÑA</p>
+        <p className="mb-2 text-center text-[0.92rem] font-medium tracking-[0.12em] text-[#d8c4a8]/82">CONTRASEÑA</p>
         <input
           type={showPassword ? 'text' : 'password'}
           value={password}
@@ -407,13 +411,13 @@ function AccountFields({
           onChange={(event) => setPasswordConfirm(event.target.value)}
           autoComplete="new-password"
           aria-invalid={Boolean(confirmFieldError)}
-          className={`${inputClass} mt-2 ${confirmFieldError ? 'border-[#e08b78]/70' : ''}`}
+          className={`${inputClass} mt-2.5 ${confirmFieldError ? 'border-[#e08b78]/70' : ''}`}
           placeholder="Repite la contraseña"
         />
-        <button type="button" onClick={() => setShowPassword((value) => !value)} className="mt-2 w-full text-center text-[0.72rem] text-[#C17A4A]">{showPassword ? 'Ocultar clave' : 'Mostrar clave'}</button>
-        <p className="mt-1 text-center text-[0.7rem] text-[#d8c4a8]/55">Al menos 8 caracteres, una mayúscula y un número. Fortaleza: {strength || '—'}.</p>
-        {passwordFieldError && <p className="mt-1 text-center text-sm text-[#f2a898]">{passwordFieldError}</p>}
-        {confirmFieldError && <p className="mt-1 text-center text-sm text-[#f2a898]">{confirmFieldError}</p>}
+        <button type="button" onClick={() => setShowPassword((value) => !value)} className="mt-2.5 w-full py-1 text-center text-[0.92rem] font-medium text-[#C17A4A]">{showPassword ? 'Ocultar clave' : 'Mostrar clave'}</button>
+        <p className="mt-1 text-center text-[0.9rem] leading-snug text-[#d8c4a8]/65">Al menos 8 caracteres, una mayúscula y un número. Fortaleza: {strength || '—'}.</p>
+        {passwordFieldError && <p className="mt-1.5 text-center text-[0.95rem] text-[#f2a898]">{passwordFieldError}</p>}
+        {confirmFieldError && <p className="mt-1.5 text-center text-[0.95rem] text-[#f2a898]">{confirmFieldError}</p>}
       </div>
     </div>
   );
@@ -467,29 +471,32 @@ export function GhostWelcomeScreen({
       className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-y-auto px-6 pb-10 pt-8 text-[#f3ebe3]"
       style={{ background: quizBackdrop }}
     >
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1 rounded-[0.55rem] border border-[#b0947a]/28 bg-[#161311]/70 px-3 py-1.5 text-xs text-[#f3ebe3]/78"
+          className="inline-flex items-center gap-1 rounded-[0.55rem] border border-[#b0947a]/28 bg-[#161311]/70 px-3.5 py-2 text-sm text-[#f3ebe3]/82"
         >
-          <ChevronLeft className="h-3.5 w-3.5" />
+          <ChevronLeft className="h-4 w-4" />
           Volver
         </button>
-        <p className="text-[0.68rem] uppercase tracking-[0.16em] text-[#C17A4A]/75">EXPLORAR SIN CUENTA</p>
+        <div className="flex items-center gap-2">
+          <p className="text-[0.76rem] font-medium uppercase tracking-[0.14em] text-[#C17A4A]/85">EXPLORAR SIN CUENTA</p>
+          <LanguageToggle variant="compact" />
+        </div>
       </div>
 
       <div className="mt-8 flex flex-1 flex-col justify-center">
         <div className="mx-auto mb-5 h-px w-12 bg-[#C17A4A]/70" aria-hidden />
-        <h1 className="text-center font-sway text-[clamp(1.75rem,7vw,2.2rem)] font-medium leading-[1.15] text-[#f3ebe3]">
+        <h1 className="text-center font-sway text-[clamp(1.95rem,7.5vw,2.25rem)] font-medium leading-[1.15] text-[#f3ebe3]">
           Bienvenido a Scortsway
         </h1>
 
-        <div className="mt-6 space-y-4 rounded-[0.9rem] border border-[#b0947a]/22 bg-[#16120f]/75 px-5 py-5 text-[0.92rem] leading-relaxed text-[#f3ebe3]/85">
+        <div className="mt-6 space-y-4 rounded-[0.9rem] border border-[#b0947a]/22 bg-[#16120f]/75 px-5 py-5 text-base leading-relaxed text-[#f3ebe3]/88">
           <p>
             Aquí encontrarás acompañantes de tu ciudad. Busca tus favoritas, síguelas y contáctalas.
           </p>
-          <p className="text-[#f3ebe3]/78">
+          <p className="text-[#f3ebe3]/80">
             Si quieres una experiencia distinta: envía propinas, sé fan, desbloquea contenido exclusivo o conoce opciones como novia por un día y rascar la espalda.
           </p>
           <p className="font-medium text-[#f0c9a6]">
@@ -497,23 +504,23 @@ export function GhostWelcomeScreen({
           </p>
         </div>
 
-        <div className="mt-7 min-h-[7.25rem]">
+        <div className="mt-7 min-h-[7.75rem]">
           {!ready ? (
             <div className="flex flex-col items-center justify-center py-6 text-center transition-opacity duration-500">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#C17A4A]/80" aria-hidden />
-              <p className="mt-2.5 text-[0.74rem] tracking-[0.06em] text-[#d8c4a8]/55">
+              <p className="mt-2.5 text-[0.92rem] tracking-[0.04em] text-[#d8c4a8]/68">
                 Tómate un momento para leer…
               </p>
             </div>
           ) : (
-            <div className="space-y-2.5 animate-[swayDialogIn_600ms_ease-out]">
+            <div className="space-y-3 animate-[swayDialogIn_600ms_ease-out]">
               <button
                 type="button"
                 onClick={() => {
                   softVibrate();
                   onCreate();
                 }}
-                className="sway-btn sway-btn-primary h-12 w-full text-[0.98rem]"
+                className="sway-btn sway-btn-primary h-[3.25rem] w-full text-base font-medium"
               >
                 Crear cuenta
               </button>
@@ -523,7 +530,7 @@ export function GhostWelcomeScreen({
                   softVibrate();
                   onContinue();
                 }}
-                className="sway-btn flex h-12 w-full border border-[#C17A4A] bg-[#C17A4A]/16 font-sway text-[0.98rem] font-medium text-[#f0c9a6]"
+                className="sway-btn flex h-[3.25rem] w-full border border-[#C17A4A] bg-[#C17A4A]/16 font-sway text-[1.1rem] font-medium text-[#f0c9a6]"
               >
                 Continuar sin cuenta
               </button>
@@ -577,7 +584,7 @@ export function GhostSeekScreen({
   return (
     <Shell kicker="SIN CUENTA" title="¿Qué estás buscando?" hint="Así Explorar abre ya con tu filtro. Puedes cambiarlo después." onBack={onBack}
       footer={(
-        <button type="button" disabled={busy || selected.length === 0} onClick={() => void submit()} className="sway-btn sway-btn-primary mt-6 h-12 w-full text-[0.95rem] disabled:opacity-40">
+        <button type="button" disabled={busy || selected.length === 0} onClick={() => void submit()} className="sway-btn sway-btn-primary mt-6 h-[3.25rem] w-full text-base font-medium disabled:opacity-40">
           {busy ? 'Abriendo…' : 'Ver Explorar'}
         </button>
       )}
@@ -673,7 +680,7 @@ export function RegisteredOnboarding({
     return (
       <>
         <Shell kicker="CUENTA" title="Crea tu acceso" hint="El nick y el correo de recuperación te permiten volver a entrar y cuidar tu cuenta." onBack={requestExit} onExit={confirmExit} onRequestExit={requestExit}
-          footer={<button type="button" onClick={next0} className="sway-btn sway-btn-primary mt-6 h-12 w-full">Continuar</button>}
+          footer={<button type="button" onClick={next0} className="sway-btn sway-btn-primary mt-6 h-[3.25rem] w-full text-base font-medium">Continuar</button>}
         >
           <AccountFields
             nick={nick}
@@ -707,9 +714,9 @@ export function RegisteredOnboarding({
     return (
       <>
         <Shell kicker="PREFERENCIAS" title="¿Qué quiero ver?" hint="Elige qué perfiles quieres en tu Inicio. Puedes marcar varios y cambiarlo cuando quieras en Ajustes." onBack={() => { setError(''); setStep(0); }} onExit={confirmExit} onRequestExit={requestExit}
-          footer={<button type="button" onClick={next1} className="sway-btn sway-btn-primary mt-6 h-12 w-full">Continuar</button>}
+          footer={<button type="button" onClick={next1} className="sway-btn sway-btn-primary mt-6 h-[3.25rem] w-full text-base font-medium">Continuar</button>}
         >
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             {SEEK_OPTIONS.map((item) => <Chip key={item.id} on={seek === item.id} label={item.label} onClick={() => { setSeek(item.id); setError(''); }} />)}
           </div>
           <StepErrorBanner message={error} />
@@ -730,9 +737,9 @@ export function RegisteredOnboarding({
     return (
       <>
         <Shell kicker="PREFERENCIAS" title="¿Qué rango de edad prefieres?" hint="Así priorizamos resultados cercanos a lo que buscas. Puedes cambiarlo después." onBack={() => { setError(''); setStep(1); }} onExit={confirmExit} onRequestExit={requestExit}
-          footer={<button type="button" onClick={next2} className="sway-btn sway-btn-primary mt-6 h-12 w-full">Continuar</button>}
+          footer={<button type="button" onClick={next2} className="sway-btn sway-btn-primary mt-6 h-[3.25rem] w-full text-base font-medium">Continuar</button>}
         >
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             {USER_AGES.map((item) => <Chip key={item.id} on={age === item.id} label={item.label} onClick={() => { setAge(item.id); setError(''); }} />)}
           </div>
           <StepErrorBanner message={error} />
@@ -744,13 +751,13 @@ export function RegisteredOnboarding({
   return (
     <>
       <Shell kicker="PREFERENCIAS" title="¿Qué tipo de compañía te interesa?" hint="Con esto ordenamos Explorar y tu Inicio para que veas primero lo más afín." onBack={() => { setError(''); setStep(2); }} onExit={confirmExit} onRequestExit={requestExit}
-        footer={<button type="button" disabled={busy} onClick={() => void submit()} className="sway-btn sway-btn-primary mt-6 h-12 w-full disabled:opacity-40">{busy ? 'Creando…' : 'Entrar'}</button>}
+        footer={<button type="button" disabled={busy} onClick={() => void submit()} className="sway-btn sway-btn-primary mt-6 h-[3.25rem] w-full text-base font-medium disabled:opacity-40">{busy ? 'Creando…' : 'Entrar'}</button>}
       >
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           {COMPANY_OPTIONS.map((item) => (
-            <button key={item.id} type="button" onClick={() => { softVibrate(); setCompany(item.id); setError(''); }} className={`flex w-full flex-col items-start rounded-[0.7rem] border px-4 py-3 text-left ${company === item.id ? 'border-[#C17A4A] bg-[#C17A4A]/12' : 'border-[#b0947a]/22 bg-[#16120f]/70'}`}>
-              <span className="font-sway text-[1.02rem] text-[#f3ebe3]">{item.label}</span>
-              <span className="mt-0.5 text-[0.74rem] text-[#f3ebe3]/55">{item.hint}</span>
+            <button key={item.id} type="button" onClick={() => { softVibrate(); setCompany(item.id); setError(''); }} className={`flex w-full flex-col items-start rounded-[0.75rem] border px-4 py-3.5 text-left ${company === item.id ? 'border-[#C17A4A] bg-[#C17A4A]/12' : 'border-[#b0947a]/22 bg-[#16120f]/70'}`}>
+              <span className="font-sway text-[1.15rem] text-[#f3ebe3]">{item.label}</span>
+              <span className="mt-1 text-[0.9rem] leading-snug text-[#f3ebe3]/65">{item.hint}</span>
             </button>
           ))}
         </div>
@@ -803,18 +810,18 @@ function SpecialOptionCheckbox({
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center justify-between gap-2">
-          <span className="font-sway text-[1.02rem] leading-tight text-[#f3ebe3]">{title}</span>
+          <span className="font-sway text-[1.15rem] leading-tight text-[#f3ebe3]">{title}</span>
           <span
-            className={`shrink-0 rounded-[0.3rem] border px-1.5 py-0.5 text-[0.62rem] uppercase tracking-[0.08em] ${
+            className={`shrink-0 rounded-[0.35rem] border px-2 py-0.5 text-xs uppercase tracking-[0.06em] ${
               checked
                 ? 'border-[#C17A4A]/60 bg-[#C17A4A]/20 text-[#f6dcc4]'
-                : 'border-[#b0947a]/25 text-[#f3ebe3]/45'
+                : 'border-[#b0947a]/25 text-[#f3ebe3]/55'
             }`}
           >
             {checked ? 'Activa' : 'Marcar'}
           </span>
         </span>
-        <span className="mt-1 block text-[0.74rem] leading-snug text-[#f3ebe3]/60">{description}</span>
+        <span className="mt-1.5 block text-[0.9rem] leading-snug text-[#f3ebe3]/68">{description}</span>
       </span>
     </button>
   );
@@ -977,7 +984,7 @@ export function CreatorOnboarding({
     return (
       <>
         <Shell kicker="ACOMPAÑANTE" title="Crea tu perfil" hint="El nick es cómo te encuentran. El correo de recuperación sirve para volver a tu cuenta." onBack={requestExit} onExit={confirmExit} onRequestExit={requestExit}
-          footer={<button type="button" onClick={next0} className="sway-btn sway-btn-primary mt-6 h-12 w-full">Continuar</button>}
+          footer={<button type="button" onClick={next0} className="sway-btn sway-btn-primary mt-6 h-[3.25rem] w-full text-base font-medium">Continuar</button>}
         >
           <AccountFields
             nick={nick}
@@ -1001,7 +1008,7 @@ export function CreatorOnboarding({
   }
 
   const testFooter = (next: () => void, last = false) => (
-    <button type="button" disabled={busy} onClick={next} className="sway-btn sway-btn-primary mt-6 h-12 w-full disabled:opacity-40">
+    <button type="button" disabled={busy} onClick={next} className="sway-btn sway-btn-primary mt-6 h-[3.25rem] w-full text-base font-medium disabled:opacity-40">
       {last ? (busy ? 'Creando…' : 'Ir a mi perfil') : 'Continuar'}
     </button>
   );
@@ -1024,24 +1031,24 @@ export function CreatorOnboarding({
         <Shell kicker="TU PERFIL" title="Tipo de acompañante" hint="Elige cómo aparecerá tu perfil en Explorar." onBack={() => { setError(''); setStep(0); }} onExit={confirmExit} onRequestExit={requestExit} footer={testFooter(next1)}>
           <div
             role="note"
-            className="mb-4 flex items-start gap-2.5 rounded-[0.7rem] border border-[#C17A4A]/50 bg-[#C17A4A]/12 px-3.5 py-2.5 text-left text-[0.78rem] leading-snug text-[#f6dcc4]"
+            className="mb-4 flex items-start gap-2.5 rounded-[0.7rem] border border-[#C17A4A]/50 bg-[#C17A4A]/12 px-4 py-3 text-left text-[0.95rem] leading-snug text-[#f6dcc4]"
           >
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={2} aria-hidden />
             <span>Selecciona con cuidado. Este dato no se podrá cambiar fácilmente después.</span>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             {CREATOR_TYPES.map((item) => (
               <Chip key={item.id} on={who === item.id} label={item.label} onClick={() => selectCreatorType(item.id)} />
             ))}
           </div>
           {who === 'pareja' && (
-            <div className="mt-4 rounded-[0.75rem] border border-[#C17A4A]/40 bg-[#16120f]/85 p-3.5">
-              <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]">Opciones de pareja activadas</p>
-              <p className="mt-1 text-[0.74rem] leading-snug text-[#f3ebe3]/68">
+            <div className="mt-4 rounded-[0.75rem] border border-[#C17A4A]/40 bg-[#16120f]/85 p-4">
+              <p className="text-[0.82rem] font-medium uppercase tracking-[0.12em] text-[#C17A4A]">Opciones de pareja activadas</p>
+              <p className="mt-1.5 text-[0.9rem] leading-snug text-[#f3ebe3]/75">
                 Habilitamos composición de pareja y los tags de Parejas y Tríos automáticamente en tus servicios.
               </p>
-              <p className="mt-3 mb-2 text-[0.66rem] uppercase tracking-[0.12em] text-[#d8c4a8]/75">Composición</p>
-              <div className="grid grid-cols-1 gap-1.5">
+              <p className="mt-3.5 mb-2 text-[0.82rem] font-medium uppercase tracking-[0.12em] text-[#d8c4a8]/82">Composición</p>
+              <div className="grid grid-cols-1 gap-2">
                 {COUPLE_COMPOSITIONS.map((item) => (
                   <Chip
                     key={item.id}
@@ -1078,10 +1085,10 @@ export function CreatorOnboarding({
           </div>
           {who === 'pareja' && (
             <div className="mt-5">
-              <p className="mb-2 text-center text-[0.72rem] uppercase tracking-[0.14em] text-[#C17A4A]/85">
+              <p className="mb-2.5 text-center text-[0.88rem] font-medium uppercase tracking-[0.12em] text-[#C17A4A]/90">
                 Rango de edad de tu pareja (opcional)
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 {CREATOR_AGES.map((item) => (
                   <Chip
                     key={`partner-${item}`}
@@ -1125,9 +1132,9 @@ export function CreatorOnboarding({
             className={inputClass}
             placeholder="Busca tu ciudad"
           />
-          <div className="mt-2 space-y-1">
+          <div className="mt-2.5 space-y-1.5">
             {suggestions.map((item) => (
-              <button key={`${item.m}-${item.d}`} type="button" onClick={() => { setPlace(item); setPlaceQuery(cityName(item.m)); setError(''); }} className="flex w-full rounded-[0.55rem] border border-[#b0947a]/18 px-3 py-2 text-left text-sm text-[#f3ebe3]/85 hover:border-[#C17A4A]/50">
+              <button key={`${item.m}-${item.d}`} type="button" onClick={() => { setPlace(item); setPlaceQuery(cityName(item.m)); setError(''); }} className="flex w-full rounded-[0.6rem] border border-[#b0947a]/22 px-4 py-3 text-left text-base text-[#f3ebe3]/90 hover:border-[#C17A4A]/50">
                 {formatPlace(item)}
               </button>
             ))}
@@ -1160,7 +1167,7 @@ export function CreatorOnboarding({
               />
             ))}
           </div>
-          <p className="mt-4 text-center text-[0.76rem] text-[#d8c4a8]/70">
+          <p className="mt-4 text-center text-[0.92rem] text-[#d8c4a8]/75">
             Puedes editarlo más adelante.
           </p>
           <StepErrorBanner message={error} />
@@ -1182,11 +1189,11 @@ export function CreatorOnboarding({
       <>
         <Shell kicker="TU PERFIL" title="Servicios principales" hint={`${TEST_HINT} Máximo ${MAX_SERVICE_TAGS}.`} onBack={() => { setError(''); setStep(4); }} onExit={confirmExit} onRequestExit={requestExit} footer={testFooter(next5)}>
           {who === 'pareja' && !soloOn && (
-            <p className="mb-3 rounded-[0.55rem] border border-[#C17A4A]/35 bg-[#C17A4A]/10 px-3 py-2 text-center text-[0.74rem] text-[#f0c9a6]">
+            <p className="mb-3 rounded-[0.55rem] border border-[#C17A4A]/35 bg-[#C17A4A]/10 px-3.5 py-2.5 text-center text-[0.9rem] text-[#f0c9a6]">
               Tags de pareja (Parejas y Tríos) habilitados para tu perfil.
             </p>
           )}
-          {soloOn && <p className="mb-3 text-center text-[0.78rem] text-[#e0b08a]">Solo conversar está activo: los demás servicios quedan en pausa.</p>}
+          {soloOn && <p className="mb-3 text-center text-[0.92rem] text-[#e0b08a]">Solo conversar está activo: los demás servicios quedan en pausa.</p>}
           <div className="grid grid-cols-2 gap-2">
             {availableServices.map((item) => (
               <Chip key={item} on={item === 'Solo conversar' ? soloOn : services.includes(item)} disabled={soloOn && item !== 'Solo conversar'} label={item} onClick={() => toggleService(item)} />
@@ -1247,7 +1254,7 @@ export function CreatorOnboarding({
               <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[0.55rem] border border-[#C17A4A]/40 bg-[#C17A4A]/14 text-[#C17A4A]">
                 <Info className="h-4 w-4" strokeWidth={1.9} aria-hidden />
               </span>
-              <p className="text-[0.8rem] leading-relaxed text-[#f3ebe3]/78">
+              <p className="text-[0.92rem] leading-relaxed text-[#f3ebe3]/82">
                 Más adelante, si te interesa, podrás activar opciones como <span className="text-[#f6dcc4]">Novia por un día</span> o <span className="text-[#f6dcc4]">Ráscame la espalda</span> desde tu perfil.
               </p>
             </div>
@@ -1293,12 +1300,12 @@ export function CreatorOnboarding({
         onRequestExit={requestExit}
         footer={testFooter(() => void submit(), true)}
       >
-        <div className="mb-3.5 flex items-center justify-between gap-2 rounded-[0.75rem] border border-[#C17A4A]/40 bg-gradient-to-r from-[#C17A4A]/18 via-[#C17A4A]/10 to-transparent px-3.5 py-2.5">
+        <div className="mb-3.5 flex items-center justify-between gap-2 rounded-[0.75rem] border border-[#C17A4A]/40 bg-gradient-to-r from-[#C17A4A]/18 via-[#C17A4A]/10 to-transparent px-4 py-3">
           <div className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[0.55rem] border border-[#C17A4A]/50 bg-[#C17A4A]/20 text-[#f0c9a6]">
               <TrendingUp className="h-4 w-4" strokeWidth={2} aria-hidden />
             </span>
-            <p className="text-[0.75rem] leading-snug text-[#f6dcc4]">
+            <p className="text-[0.92rem] leading-snug text-[#f6dcc4]">
               3 formas de sumar <span className="font-medium text-[#f0c9a6]">ingresos extra</span> desde tu perfil
             </p>
           </div>
@@ -1313,21 +1320,21 @@ export function CreatorOnboarding({
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <p className="font-sway text-[1.08rem] font-medium text-[#f3ebe3]">
+                  <p className="font-sway text-[1.2rem] font-medium text-[#f3ebe3]">
                     Club de Fans
                   </p>
-                  <span className="inline-flex items-center gap-1 rounded-[0.35rem] border border-[#C17A4A]/40 bg-[#C17A4A]/12 px-2 py-0.5 text-[0.64rem] font-medium text-[#f0c9a6]">
+                  <span className="inline-flex items-center gap-1 rounded-[0.35rem] border border-[#C17A4A]/40 bg-[#C17A4A]/12 px-2 py-0.5 text-xs font-medium text-[#f0c9a6]">
                     <Coins className="h-3 w-3" strokeWidth={2} aria-hidden />
                     Ingreso mensual
                   </span>
                 </div>
-                <p className="mt-1.5 text-[0.78rem] leading-relaxed text-[#f3ebe3]/72">
+                <p className="mt-1.5 text-[0.92rem] leading-relaxed text-[#f3ebe3]/78">
                   Tus fans pagan una suscripción mensual para ver contenido exclusivo. Tú pones el precio. Cuantos más fans, más ganas.
                 </p>
               </div>
             </div>
             <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#b0947a]/18 pt-3">
-              <span className="text-[0.82rem] font-medium text-[#f0c9a6]">Activar Club de Fans</span>
+              <span className="text-[0.95rem] font-medium text-[#f0c9a6]">Activar Club de Fans</span>
               <button
                 type="button"
                 role="switch"
@@ -1357,21 +1364,21 @@ export function CreatorOnboarding({
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <p className="font-sway text-[1.08rem] font-medium text-[#f3ebe3]">
+                  <p className="font-sway text-[1.2rem] font-medium text-[#f3ebe3]">
                     Venta de contenido
                   </p>
-                  <span className="inline-flex items-center gap-1 rounded-[0.35rem] border border-[#C17A4A]/40 bg-[#C17A4A]/12 px-2 py-0.5 text-[0.64rem] font-medium text-[#f0c9a6]">
+                  <span className="inline-flex items-center gap-1 rounded-[0.35rem] border border-[#C17A4A]/40 bg-[#C17A4A]/12 px-2 py-0.5 text-xs font-medium text-[#f0c9a6]">
                     <Sparkles className="h-3 w-3" strokeWidth={2} aria-hidden />
                     Pago con tokens
                   </span>
                 </div>
-                <p className="mt-1.5 text-[0.78rem] leading-relaxed text-[#f3ebe3]/72">
+                <p className="mt-1.5 text-[0.92rem] leading-relaxed text-[#f3ebe3]/78">
                   Sube fotos y videos exclusivos y véndelos. Los usuarios los compran con tokens. Tú defines el precio.
                 </p>
               </div>
             </div>
             <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#b0947a]/18 pt-3">
-              <span className="text-[0.82rem] font-medium text-[#f0c9a6]">Activar venta de contenido</span>
+              <span className="text-[0.95rem] font-medium text-[#f0c9a6]">Activar venta de contenido</span>
               <button
                 type="button"
                 role="switch"
@@ -1401,21 +1408,21 @@ export function CreatorOnboarding({
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <p className="font-sway text-[1.08rem] font-medium text-[#f3ebe3]">
+                  <p className="font-sway text-[1.2rem] font-medium text-[#f3ebe3]">
                     Propinas
                   </p>
-                  <span className="inline-flex items-center gap-1 rounded-[0.35rem] border border-[#C17A4A]/40 bg-[#C17A4A]/12 px-2 py-0.5 text-[0.64rem] font-medium text-[#f0c9a6]">
+                  <span className="inline-flex items-center gap-1 rounded-[0.35rem] border border-[#C17A4A]/40 bg-[#C17A4A]/12 px-2 py-0.5 text-xs font-medium text-[#f0c9a6]">
                     <HeartHandshake className="h-3 w-3" strokeWidth={2} aria-hidden />
                     Apoyo directo
                   </span>
                 </div>
-                <p className="mt-1.5 text-[0.78rem] leading-relaxed text-[#f3ebe3]/72">
+                <p className="mt-1.5 text-[0.92rem] leading-relaxed text-[#f3ebe3]/78">
                   Los usuarios pueden enviarte propinas en cualquier momento. Un perfil atractivo y activo aumenta las posibilidades.
                 </p>
               </div>
             </div>
             <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#b0947a]/18 pt-3">
-              <span className="text-[0.82rem] font-medium text-[#f0c9a6]">Activar propinas</span>
+              <span className="text-[0.95rem] font-medium text-[#f0c9a6]">Activar propinas</span>
               <button
                 type="button"
                 role="switch"
@@ -1439,7 +1446,7 @@ export function CreatorOnboarding({
           </div>
         </div>
 
-        <p className="mt-4 text-center text-[0.78rem] leading-relaxed text-[#d8c4a8]/78">
+        <p className="mt-4 text-center text-[0.92rem] leading-relaxed text-[#d8c4a8]/82">
           Puedes activar o desactivar estas opciones cuando quieras desde tu perfil. Un perfil bonito y con contenido aumenta tus ingresos.
         </p>
         <StepErrorBanner message={error} />

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Lock } from 'lucide-react';
 import { SexosferaLockup } from './SexosferaBrand';
+import { LanguageToggle } from './LanguageToggle';
 
 interface SwayCoverProps {
   /** Iniciar registro normal (pregunta acompañante o usuario). */
@@ -26,6 +27,9 @@ export const SwayCover: React.FC<SwayCoverProps> = ({
 
   return (
     <div className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-y-auto overflow-x-hidden bg-[#0c0c0c]">
+      <div className="absolute right-4 top-4 z-20">
+        <LanguageToggle variant="compact" />
+      </div>
       <div className="relative w-full max-h-[40svh] shrink-0 overflow-hidden phl:hidden" style={{ aspectRatio: '576 / 520' }}>
         <img
           src="/sway-cover-art.jpg"

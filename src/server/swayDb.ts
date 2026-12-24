@@ -50,6 +50,7 @@ interface ProfileRow {
   token_version?: number;
   suspended?: number;
   suspended_reason?: string;
+  created_at?: string;
   alias: string;
   role: Role;
   profile_type: ProfileType;
@@ -2551,13 +2552,13 @@ function readEmail(value: unknown) {
 }
 
 function rowById(id: number) {
-  return db().prepare(`SELECT u.email, u.is_super, u.token_version, u.suspended, u.suspended_reason, p.* FROM profiles p JOIN users u ON u.id = p.id WHERE p.id = ?`).get(id) as ProfileRow | undefined;
+  return db().prepare(`SELECT u.email, u.is_super, u.token_version, u.suspended, u.suspended_reason, u.created_at, p.* FROM profiles p JOIN users u ON u.id = p.id WHERE p.id = ?`).get(id) as ProfileRow | undefined;
 }
 
-function publicProfile(row: ProfileRow, viewerId?: number) {
+function publicProfile(row: ProfileRow, viewerId?: number, viewerRow?: ProfileRow) {
   const taste = tasteOf(row);
   const mine = viewerId === row.id;
-  const viewer = viewerId && !mine ? rowById(viewerId) : undefined;
+  const viewer = viewerId && !mine ? (viewerRow && viewerRow.id === viewerId ? viewerRow : rowById(viewerId)) : undefined;
   const reading = viewer ? readAffinity(tasteOf(viewer), taste) : readSelf();
   const connected = viewerId ? isConnected(viewerId, row.id) : false;
   const link = viewerId && !mine ? connectionState(viewerId, row.id) : 'none';
@@ -2620,7 +2621,9 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     soloConversar: parseProfileKind(row.profile_kind) === 'acompanante' && isSoloConversar(row.solo_conversar, row.services),
     servicesExtra: parseProfileKind(row.profile_kind) === 'acompanante' && !isSoloConversar(row.solo_conversar, row.services) ? normalizeExtraServices(row.services_extra, parseServices(row.services)) : [],
     languages: parseProfileKind(row.profile_kind) === 'acompanante' ? parseModelLanguages(row.languages) : [],
-    memberSince: String((db().prepare('SELECT created_at FROM users WHERE id = ?').get(row.id) as { created_at?: string } | undefined)?.created_at || ''),
+    memberSince: row.created_at !== undefined
+      ? String(row.created_at || '')
+      : String((db().prepare('SELECT created_at FROM users WHERE id = ?').get(row.id) as { created_at?: string } | undefined)?.created_at || ''),
     ...placeAndAttributesOf(row),
     schedule: parseProfileKind(row.profile_kind) === 'acompanante' ? scheduleOf(row.schedule) : null,
     userLevel: userLevelOf(row),
@@ -3316,7 +3319,7 @@ export function mountSway(app: Express) {
   app.get('/api/sway/health', (_req, res) =>
     res.json({
       ok: true,
-      build: 'sway-237',
+      build: 'sway-238',
       payment: paymentGatewaySummary(),
       mail: getMailStatus(),
       whatsappProvider: activeWhatsappProvider(),
@@ -4026,7 +4029,7 @@ export function mountSway(app: Express) {
     const usePrefs = !explore && req.query.prefs !== '0';
     const seeAll = Boolean(me.is_super) && req.header('x-sway-mode') === 'super';
     const blockedSet = blockedIdsBothWays(me.id);
-    const rows = db().prepare(`SELECT u.email, u.is_super, u.suspended, p.* FROM profiles p JOIN users u ON u.id = p.id
+    const rows = db().prepare(`SELECT u.email, u.is_super, u.suspended, u.created_at, p.* FROM profiles p JOIN users u ON u.id = p.id
       WHERE p.id != ? AND u.suspended = 0 AND (? = '' OR p.role = ?) AND (? = 0 OR p.verified_app = 1) AND (? = 1 OR p.active = 1)`
     ).all(me.id, role, role, verified ? 1 : 0, seeAll ? 1 : 0) as ProfileRow[];
     const [from, to] = Number.isFinite(ageMinQ) && Number.isFinite(ageMaxQ) && ageMinQ > 0 && ageMaxQ > 0
@@ -4041,53 +4044,59 @@ export function mountSway(app: Express) {
     const myAudience = seekGenderFromRole(me.role);
     const seekAgeMin = usePrefs && me.seek_age_min > 0 ? me.seek_age_min : 18;
     const seekAgeMax = usePrefs && me.seek_age_max > 0 ? me.seek_age_max : 70;
-    const people = rows
-      .filter((row) => {
-        if (blockedSet.has(row.id)) return false;
-        if (isOfficial(row)) return false;
-        const rowKind = parseProfileKind(row.profile_kind);
-        if (forceAcompanante && kindFilter !== 'all' && rowKind !== kindFilter) return false;
-        if (city && !sameCity(row.city, city)) return false;
-        if (wantedSector && parseSector(row.city, row.sector) !== wantedSector) return false;
-        if (style) {
-          const styles = parseList(row.styles);
-          if (!styles.includes(style)) return false;
-        }
-        if (wantedSolo && !isSoloConversar(row.solo_conversar, row.services)) return false;
-        if (wantedServices.length > 0) {
-          if (isSoloConversar(row.solo_conversar, row.services)) return false;
-          const offered = [...parseServices(row.services), ...parseServices(row.services_extra)];
-          if (!wantedServices.some((item) => offered.includes(item))) return false;
-        }
-        if (wantedPlaces.length > 0) {
-          const places = parseServicePlaces(row.service_places);
-          if (!wantedPlaces.some((item) => places.includes(item))) return false;
-        }
-        if (wantedAudiences.length > 0) {
-          const serves = parseServiceAudiences(row.serves_audiences);
-          if (!wantedAudiences.some((item) => serves.includes(item))) return false;
-        }
-        if (wantedLanguages.length > 0) {
-          const langs = parseModelLanguages(row.languages);
-          if (!wantedLanguages.some((item) => langs.includes(item))) return false;
-        }
-        if (wantedAttributes.length > 0) {
-          const attributes = attributesOf(row.attributes);
-          if (!wantedAttributes.every(([key, ids]) => ids.includes(attributes[key] || ''))) return false;
-        }
-        if (wantedTypes && !wantedTypes.has(parseModelType(row.model_type, row.profile_type))) return false;
-        if (!(row.age_max >= from && row.age_min <= to)) return false;
-        if (!allowedRoles.has(row.role)) return false;
-        if (!(row.age_max >= seekAgeMin && row.age_min <= seekAgeMax)) return false;
-        if (usePrefs && myAudience) {
-          const visible = parseSeekGenders(row.visible_to);
-          const audience = visible.length > 0 ? visible : parseSeekGenders(row.seek_genders);
-          // Empty audience = legacy open; otherwise target must opt into viewer's role.
-          if (audience.length > 0 && !audience.includes(myAudience)) return false;
-        }
-        return true;
-      })
-      .map((row) => publicProfile(row, me.id))
+    const filteredRows = rows.filter((row) => {
+      if (blockedSet.has(row.id)) return false;
+      if (isOfficial(row)) return false;
+      const rowKind = parseProfileKind(row.profile_kind);
+      if (forceAcompanante && kindFilter !== 'all' && rowKind !== kindFilter) return false;
+      if (wantedTypes && !wantedTypes.has(parseModelType(row.model_type, row.profile_type))) return false;
+      if (city && !sameCity(row.city, city)) return false;
+      if (!(row.age_max >= from && row.age_min <= to)) return false;
+      if (!allowedRoles.has(row.role)) return false;
+      if (!(row.age_max >= seekAgeMin && row.age_min <= seekAgeMax)) return false;
+      if (wantedSector && parseSector(row.city, row.sector) !== wantedSector) return false;
+      if (style) {
+        const styles = parseList(row.styles);
+        if (!styles.includes(style)) return false;
+      }
+      if (wantedSolo && !isSoloConversar(row.solo_conversar, row.services)) return false;
+      if (wantedServices.length > 0) {
+        if (isSoloConversar(row.solo_conversar, row.services)) return false;
+        const offered = [...parseServices(row.services), ...parseServices(row.services_extra)];
+        if (!wantedServices.some((item) => offered.includes(item))) return false;
+      }
+      if (wantedPlaces.length > 0) {
+        const places = parseServicePlaces(row.service_places);
+        if (!wantedPlaces.some((item) => places.includes(item))) return false;
+      }
+      if (wantedAudiences.length > 0) {
+        const serves = parseServiceAudiences(row.serves_audiences);
+        if (!wantedAudiences.some((item) => serves.includes(item))) return false;
+      }
+      if (wantedLanguages.length > 0) {
+        const langs = parseModelLanguages(row.languages);
+        if (!wantedLanguages.some((item) => langs.includes(item))) return false;
+      }
+      if (wantedAttributes.length > 0) {
+        const attributes = attributesOf(row.attributes);
+        if (!wantedAttributes.every(([key, ids]) => ids.includes(attributes[key] || ''))) return false;
+      }
+      if (usePrefs && myAudience) {
+        const visible = parseSeekGenders(row.visible_to);
+        const audience = visible.length > 0 ? visible : parseSeekGenders(row.seek_genders);
+        // Empty audience = legacy open; otherwise target must opt into viewer's role.
+        if (audience.length > 0 && !audience.includes(myAudience)) return false;
+      }
+      return true;
+    });
+    const prefScores = new Map<number, number>();
+    if (explore) {
+      for (const row of filteredRows) {
+        prefScores.set(row.id, companyPrefScore(me, row) + agePrefScore(me, row));
+      }
+    }
+    const people = filteredRows
+      .map((row) => publicProfile(row, me.id, me))
       .sort((a, b) => {
         if (explore) {
           // Impulsadas (24h) → Destacadas (visibilidad pagada) → En línea y Disponible → En línea o Disponible → resto.
@@ -4097,12 +4106,8 @@ export function mountSway(app: Express) {
           if (featured) return featured;
           const statusDiff = exploreStatusRank(b) - exploreStatusRank(a);
           if (statusDiff) return statusDiff;
-          const aRow = rowById(a.id);
-          const bRow = rowById(b.id);
-          if (aRow && bRow) {
-            const pref = (companyPrefScore(me, bRow) + agePrefScore(me, bRow)) - (companyPrefScore(me, aRow) + agePrefScore(me, aRow));
-            if (pref) return pref;
-          }
+          const pref = (prefScores.get(b.id) || 0) - (prefScores.get(a.id) || 0);
+          if (pref) return pref;
           const aCity = sameCity(a.city, me.city) ? 1 : 0;
           const bCity = sameCity(b.city, me.city) ? 1 : 0;
           if (aCity !== bCity) return bCity - aCity;
@@ -7746,13 +7751,13 @@ export function mountSway(app: Express) {
 
   app.get('/api/sway/strip', auth, (req, res) => {
     const me = viewer(req);
-    const rows = db().prepare(`SELECT u.email, u.is_super, p.* FROM profiles p JOIN users u ON u.id = p.id WHERE p.id != ? AND p.active = 1`).all(me.id) as ProfileRow[];
+    const rows = db().prepare(`SELECT u.email, u.is_super, u.created_at, p.* FROM profiles p JOIN users u ON u.id = p.id WHERE p.id != ? AND p.active = 1`).all(me.id) as ProfileRow[];
     const blockedSet = blockedIdsBothWays(me.id);
     const wanted = wantedTypesOf(me);
     // Carrusel: Impulsadas, Destacadas (visibilidad pagada) y modelos activas, solo de los tipos de «Qué quiero ver». Sin afinidad.
     const listed = rows
       .filter((row) => !blockedSet.has(row.id) && !isOfficial(row) && parseProfileKind(row.profile_kind) === 'acompanante' && matchesWantedType(row, wanted))
-      .map((row) => publicProfile(row, me.id));
+      .map((row) => publicProfile(row, me.id, me));
     const boosted = listed.filter((person) => person.boostActive).sort((a, b) => b.id - a.id);
     const featured = listed.filter((person) => !person.boostActive && person.featured).sort((a, b) => b.id - a.id).slice(0, 8);
     const active = listed

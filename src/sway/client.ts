@@ -753,7 +753,7 @@ export const swayApi = {
     seekAgeMax: number;
   }) =>
     call<{ profile: SwayPerson }>('/api/sway/prefs', { method: 'POST', body: JSON.stringify(body) }),
-  people: (query: { city?: string; role?: string; sector?: string; verified?: boolean; style?: string; band?: string; usePrefs?: boolean; kind?: SwayProfileKind | 'all'; services?: string[]; soloConversar?: boolean; lugar?: string[]; audiencias?: ServiceAudience[]; idiomas?: ModelLanguage[]; attrs?: Partial<Record<AttributeKey, string[]>>; ageMin?: number; ageMax?: number; explore?: boolean; tipo?: SwayModelType | ''; tipos?: SwayModelType[] }, mode?: 'user' | 'super') => {
+  people: (query: { city?: string; role?: string; sector?: string; verified?: boolean; style?: string; band?: string; usePrefs?: boolean; kind?: SwayProfileKind | 'all'; services?: string[]; soloConversar?: boolean; lugar?: string[]; audiencias?: ServiceAudience[]; idiomas?: ModelLanguage[]; attrs?: Partial<Record<AttributeKey, string[]>>; ageMin?: number; ageMax?: number; explore?: boolean; tipo?: SwayModelType | ''; tipos?: SwayModelType[] }, mode?: 'user' | 'super', signal?: AbortSignal) => {
     const params = new URLSearchParams();
     if (query.city) params.set('city', query.city);
     if (query.role) params.set('role', query.role);
@@ -777,7 +777,7 @@ export const swayApi = {
     for (const [key, ids] of Object.entries(query.attrs || {})) {
       if (ids?.length) params.set(key, ids.join(','));
     }
-    return call<{ people: SwayPerson[] }>(`/api/sway/people?${params}`, {}, mode);
+    return call<{ people: SwayPerson[] }>(`/api/sway/people?${params}`, { signal }, mode);
   },
   profile: (id: number, asUser = false) => call<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; saved: SwayPost[]; chatOpen: boolean; viewer?: SwayPerson }>(`/api/sway/profiles/${id}${asUser ? '?asUser=1' : ''}`),
   profileEvents: (id: number) =>
@@ -978,8 +978,8 @@ export const swayApi = {
   react: (id: number, kind: 'like' | 'dislike') =>
     call<{ post: SwayPost }>(`/api/sway/posts/${id}/react`, { method: 'POST', body: JSON.stringify({ kind }) }),
   saved: () => call<{ posts: SwayPost[] }>('/api/sway/saved'),
-  savePreferences: (wantTypes: SwayModelType[]) =>
-    call<{ profile: SwayPerson }>('/api/sway/preferences', { method: 'POST', body: JSON.stringify({ wantTypes }) }),
+  savePreferences: (wantTypes: SwayModelType[], signal?: AbortSignal) =>
+    call<{ profile: SwayPerson }>('/api/sway/preferences', { method: 'POST', body: JSON.stringify({ wantTypes }), signal }),
   following: () => call<{ people: SwayFollowedPerson[] }>('/api/sway/following'),
   savePost: (id: number) => call<{ post: SwayPost }>(`/api/sway/posts/${id}/save`, { method: 'POST', body: '{}' }),
   unsavePost: (id: number) => call<{ post: SwayPost }>(`/api/sway/posts/${id}/save`, { method: 'DELETE' }),

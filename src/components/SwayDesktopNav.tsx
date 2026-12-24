@@ -1,6 +1,7 @@
 import React from 'react';
 import { Bell, BookOpen, Home, MessageCircle, Plus, Search, Settings, User } from 'lucide-react';
 import type { MainAppTab, NavAudience } from './BottomNav';
+import { LanguageToggle } from './LanguageToggle';
 
 interface SwayDesktopNavProps {
   activeTab: MainAppTab;
@@ -106,6 +107,9 @@ export const SwayDesktopNav: React.FC<SwayDesktopNavProps> = ({
       </nav>
 
       <div className="shrink-0 border-t border-[#b0947a]/12 px-2 py-3 lg:px-3 phl:hidden">
+        <div className="mb-2 hidden justify-center lg:flex lg:justify-start lg:px-3">
+          <LanguageToggle variant="compact" showIcon />
+        </div>
         <button
           type="button"
           onClick={() => onTab('dual_profile')}

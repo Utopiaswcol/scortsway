@@ -27,6 +27,8 @@ import { LanguagesPicker, ModelAttributesFields, ModelExtraServicesPicker, Model
 import { RascaBadge, RascaCreatorEditor, RascaOfferBox, RascaOfferButton, RascaReviewQueue, rascaCreatorHint } from './RascaEspalda';
 import { CreatorOnboarding, GhostSeekScreen, GhostWelcomeScreen, RegisteredOnboarding } from './SwayOnboarding';
 import { PanicCalculatorOverlay, PanicIntroModal, hasSeenPanicIntro, loadPanicCode, savePanicCode } from './PanicCalculator';
+import { LanguageToggle } from './LanguageToggle';
+import { translateLegalDoc, useI18n } from '../sway/i18n';
 
 const GUEST_ACCOUNT_EVENT = 'sway:need-account';
 
@@ -1157,20 +1159,23 @@ export const SwayProduct: React.FC = () => {
 
 const MEMBERSHIP_DISCOUNT_PCT = Math.round(MEMBERSHIP_UNLOCK_DISCOUNT * 100);
 
+const RECHARGE_BTN_CLASS =
+  'border border-[#e05252]/70 bg-[#b91c1c] text-[#fff5f5] shadow-[0_8px_22px_rgba(185,28,28,0.28)] hover:bg-[#991b1b]';
+
 function GuestSignupSheet({ paid = false, onClose, onCreate }: { paid?: boolean; onClose: () => void; onCreate: () => void }) {
   return (
     <div className="sway-dialog-overlay fixed inset-0 z-[140] flex items-end justify-center px-4 pb-8 md:items-center md:pb-0" role="dialog" aria-modal="true" aria-labelledby="guest-signup-title">
       <div className="sway-dialog w-full max-w-md rounded-[1.1rem] px-5 py-6">
-        <p className="text-[0.64rem] tracking-[0.18em] text-[#C17A4A]">CUENTA</p>
-        <h2 id="guest-signup-title" className="mt-1.5 font-sway text-[1.7rem] leading-tight text-[#f3ebe3]">Crea tu cuenta</h2>
-        <p className="mt-2 text-[0.88rem] leading-relaxed text-[#f3ebe3]/72">{paid ? GUEST_PAID_SIGNUP_MESSAGE : GUEST_SIGNUP_MESSAGE}</p>
-        <p className="mt-2.5 text-[0.78rem] leading-relaxed text-[#f3ebe3]/55">
+        <p className="text-xs font-medium tracking-[0.16em] text-[#C17A4A]">CUENTA</p>
+        <h2 id="guest-signup-title" className="mt-1.5 font-sway text-[1.95rem] leading-tight text-[#f3ebe3]">Crea tu cuenta</h2>
+        <p className="mt-2.5 text-base leading-relaxed text-[#f3ebe3]/78">{paid ? GUEST_PAID_SIGNUP_MESSAGE : GUEST_SIGNUP_MESSAGE}</p>
+        <p className="mt-2.5 text-[0.92rem] leading-relaxed text-[#f3ebe3]/62">
           El registro es rápido. Si prefieres, sigue explorando y crea la cuenta cuando quieras.
         </p>
-        <button type="button" onClick={onCreate} className="sway-btn sway-btn-primary mt-5 h-12 w-full text-[0.95rem]">
+        <button type="button" onClick={onCreate} className="sway-btn sway-btn-primary mt-5 h-[3.25rem] w-full text-base font-medium">
           Crear cuenta
         </button>
-        <button type="button" onClick={onClose} className="sway-btn sway-btn-ghost mt-2 h-11 w-full text-[0.82rem]">
+        <button type="button" onClick={onClose} className="sway-btn sway-btn-ghost mt-2.5 h-12 w-full text-[0.95rem]">
           Seguir mirando
         </button>
       </div>
@@ -1285,33 +1290,33 @@ function Login({
     return (
       <div className="relative flex h-dvh flex-col overflow-y-auto bg-[#0c0c0c] px-6 py-8 text-[#f3ebe3]">
         <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-56" />
-        <button type="button" onClick={goLogin} className="relative text-sm text-[#C17A4A]">Volver a entrar</button>
+        <button type="button" onClick={goLogin} className="relative self-start text-[0.95rem] text-[#C17A4A]">Volver a entrar</button>
         <h1 className="relative mt-8 font-sway text-5xl">Recuperar cuenta</h1>
-        <p className="relative mt-2 text-sm text-[#f3ebe3]/60">
+        <p className="relative mt-2.5 text-base leading-relaxed text-[#f3ebe3]/68">
           Solo correo y nick. Te enviamos las instrucciones a tu correo electrónico.
         </p>
-        <label className="relative mt-8 text-sm text-[#f3ebe3]/60">Correo electrónico</label>
+        <label className="relative mt-8 text-[0.95rem] font-medium text-[#f3ebe3]/75">Correo electrónico</label>
         <input
-          className="sway-field mt-1"
+          className="sway-field mt-1.5 min-h-[3.25rem] px-4 py-3.5 text-base"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           autoComplete="username"
           inputMode="email"
           placeholder="tu@correo.com"
         />
-        <label className="relative mt-4 text-sm text-[#f3ebe3]/60">Nick del perfil</label>
+        <label className="relative mt-5 text-[0.95rem] font-medium text-[#f3ebe3]/75">Nick del perfil</label>
         <input
-          className="sway-field mt-1"
+          className="sway-field mt-1.5 min-h-[3.25rem] px-4 py-3.5 text-base"
           value={nick}
           onChange={(event) => setNick(event.target.value)}
           autoComplete="nickname"
           placeholder="Tu nick"
         />
-        {error && <p className="relative mt-3 text-sm text-[#C17A4A]">{error}</p>}
+        {error && <p className="relative mt-3.5 text-[0.95rem] text-[#C17A4A]">{error}</p>}
         <button
           type="button"
           disabled={busy}
-          className="sway-btn sway-btn-primary relative mt-8 flex h-14 w-full font-sway text-lg disabled:opacity-50"
+          className="sway-btn sway-btn-primary relative mt-8 flex h-[3.5rem] w-full font-sway text-[1.15rem] font-medium disabled:opacity-50"
           onClick={() => void submitRecoverRequest()}
         >
           {busy ? 'Enviando…' : 'Enviar instrucciones al correo'}
@@ -1324,31 +1329,31 @@ function Login({
     return (
       <div className="relative flex h-dvh flex-col overflow-y-auto bg-[#0c0c0c] px-6 py-8 text-[#f3ebe3]">
         <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-56" />
-        <button type="button" onClick={goRecover} className="relative text-sm text-[#C17A4A]">Volver</button>
+        <button type="button" onClick={goRecover} className="relative self-start text-[0.95rem] text-[#C17A4A]">Volver</button>
         <h1 className="relative mt-8 font-sway text-5xl">Código</h1>
-        <p className="relative mt-2 text-sm text-[#f3ebe3]/60">
-          Revisa el correo <span className="text-[#f3ebe3]/85">{email}</span>. Escribe el código y tu clave nueva.
+        <p className="relative mt-2.5 text-base leading-relaxed text-[#f3ebe3]/68">
+          Revisa el correo <span className="text-[#f3ebe3]/90">{email}</span>. Escribe el código y tu clave nueva.
         </p>
-        <label className="relative mt-8 text-sm text-[#f3ebe3]/60">Código del correo</label>
+        <label className="relative mt-8 text-[0.95rem] font-medium text-[#f3ebe3]/75">Código del correo</label>
         <input
-          className="sway-field mt-1"
+          className="sway-field mt-1.5 min-h-[3.25rem] px-4 py-3.5 text-base"
           value={code}
           onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
           inputMode="numeric"
           autoComplete="one-time-code"
           placeholder="6 dígitos"
         />
-        <label className="relative mt-4 text-sm text-[#f3ebe3]/60">Nueva clave</label>
+        <label className="relative mt-5 text-[0.95rem] font-medium text-[#f3ebe3]/75">Nueva clave</label>
         <input
-          className="sway-field mt-1"
+          className="sway-field mt-1.5 min-h-[3.25rem] px-4 py-3.5 text-base"
           type={showPassword ? 'text' : 'password'}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           autoComplete="new-password"
         />
-        <label className="relative mt-4 text-sm text-[#f3ebe3]/60">Confirma la clave</label>
+        <label className="relative mt-5 text-[0.95rem] font-medium text-[#f3ebe3]/75">Confirma la clave</label>
         <input
-          className="sway-field mt-1"
+          className="sway-field mt-1.5 min-h-[3.25rem] px-4 py-3.5 text-base"
           type={showPassword ? 'text' : 'password'}
           value={passwordConfirm}
           onChange={(event) => setPasswordConfirm(event.target.value)}
@@ -1357,16 +1362,16 @@ function Login({
         <button
           type="button"
           onClick={() => setShowPassword((on) => !on)}
-          className="relative mt-2 self-start text-[0.78rem] tracking-[0.08em] text-[#C17A4A]/75"
+          className="relative mt-2.5 self-start py-1 text-[0.92rem] tracking-[0.04em] text-[#C17A4A]/85"
         >
           {showPassword ? 'Ocultar clave' : 'Ver clave'}
         </button>
-        {note && <p className="relative mt-3 text-sm text-[#a8d4b4]">{note}</p>}
-        {error && <p className="relative mt-3 text-sm text-[#C17A4A]">{error}</p>}
+        {note && <p className="relative mt-3.5 text-[0.95rem] text-[#a8d4b4]">{note}</p>}
+        {error && <p className="relative mt-3.5 text-[0.95rem] text-[#C17A4A]">{error}</p>}
         <button
           type="button"
           disabled={busy}
-          className="sway-btn sway-btn-primary relative mt-8 flex h-14 w-full font-sway text-lg disabled:opacity-50"
+          className="sway-btn sway-btn-primary relative mt-8 flex h-[3.5rem] w-full font-sway text-[1.15rem] font-medium disabled:opacity-50"
           onClick={() => void submitRecoverConfirm()}
         >
           {busy ? '…' : 'Guardar clave nueva'}
@@ -1378,33 +1383,36 @@ function Login({
   return (
     <div className="relative flex h-dvh flex-col bg-[#0c0c0c] px-6 py-8 text-[#f3ebe3] phl:px-8 phl:py-4">
       <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-56" />
-      <button type="button" onClick={onBack} className="relative text-sm text-[#C17A4A] phl:self-start">Volver</button>
+      <div className="relative flex items-center justify-between gap-2">
+        <button type="button" onClick={onBack} className="text-[0.95rem] text-[#C17A4A]">Volver</button>
+        <LanguageToggle variant="compact" />
+      </div>
       <h1 className="relative mt-8 font-sway text-5xl phl:mt-2 phl:text-[2.3rem]">Entrar</h1>
-      <p className="relative mt-2 text-sm text-[#f3ebe3]/62 phl:mt-1">Privado. Discreto.</p>
-      <label className="relative mt-8 text-sm text-[#f3ebe3]/62 phl:mt-4">Correo</label>
-      <input className="sway-field mt-1" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" />
-      <label className="relative mt-4 text-sm text-[#f3ebe3]/62 phl:mt-3">Contraseña</label>
-      <input className="sway-field mt-1" type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" />
+      <p className="relative mt-2 text-base text-[#f3ebe3]/68 phl:mt-1">Privado. Discreto.</p>
+      <label className="relative mt-8 text-[0.95rem] font-medium text-[#f3ebe3]/75 phl:mt-4">Correo</label>
+      <input className="sway-field mt-1.5 min-h-[3.25rem] px-4 py-3.5 text-base" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" />
+      <label className="relative mt-5 text-[0.95rem] font-medium text-[#f3ebe3]/75 phl:mt-3">Contraseña</label>
+      <input className="sway-field mt-1.5 min-h-[3.25rem] px-4 py-3.5 text-base" type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" />
       <button
         type="button"
         onClick={() => setShowPassword((on) => !on)}
-        className="relative mt-2 self-start text-[0.78rem] tracking-[0.08em] text-[#C17A4A]/75 transition-colors hover:text-[#C17A4A]"
+        className="relative mt-2.5 self-start py-1 text-[0.92rem] tracking-[0.04em] text-[#C17A4A]/85 transition-colors hover:text-[#C17A4A]"
       >
         {showPassword ? 'Ocultar clave' : 'Ver clave'}
       </button>
       <button
         type="button"
         onClick={goRecover}
-        className="relative mt-3 self-start text-[0.82rem] tracking-[0.04em] text-[#C17A4A] transition-colors hover:text-[#e0a77c]"
+        className="relative mt-2.5 self-start py-1 text-[0.95rem] tracking-[0.02em] text-[#C17A4A] transition-colors hover:text-[#e0a77c]"
       >
         ¿Olvidaste tu clave? Recuperar cuenta
       </button>
-      {note && <p className="relative mt-3 text-sm text-[#a8d4b4]">{note}</p>}
-      {error && <p className="relative mt-3 text-sm text-[#d49262]">{error}</p>}
+      {note && <p className="relative mt-3.5 text-[0.95rem] text-[#a8d4b4]">{note}</p>}
+      {error && <p className="relative mt-3.5 text-[0.95rem] text-[#d49262]">{error}</p>}
       <button
         type="button"
         disabled={busy}
-        className="sway-btn sway-btn-primary relative mt-8 flex h-14 w-full font-sway text-lg disabled:opacity-50 phl:mt-5 phl:h-12 phl:shrink-0"
+        className="sway-btn sway-btn-primary relative mt-8 flex h-[3.5rem] w-full font-sway text-[1.18rem] font-medium disabled:opacity-50 phl:mt-5 phl:h-12 phl:shrink-0"
         onClick={() => void submitLogin()}
       >
         {busy ? '…' : 'Entrar'}
@@ -1414,7 +1422,7 @@ function Login({
           type="button"
           disabled={busy}
           onClick={onGuest}
-          className="sway-btn relative mt-3 flex h-14 w-full border border-[#C17A4A] bg-[#C17A4A]/16 font-sway text-[1.12rem] tracking-[0.02em] text-[#f0c9a6] shadow-[0_10px_24px_rgba(193,122,74,0.18)] disabled:opacity-50 phl:mt-2 phl:h-12"
+          className="sway-btn relative mt-3 flex h-[3.5rem] w-full border border-[#C17A4A] bg-[#C17A4A]/16 font-sway text-[1.15rem] font-medium tracking-[0.02em] text-[#f0c9a6] shadow-[0_10px_24px_rgba(193,122,74,0.18)] disabled:opacity-50 phl:mt-2 phl:h-12"
         >
           Explorar sin cuenta
         </button>
@@ -1497,14 +1505,17 @@ function KindPick({ onExit, onPick }: { onExit: () => void; onPick: (kind: 'acom
       }}
     >
       <QuitSignupControl onConfirm={onExit} />
+      <div className="absolute left-5 top-5 z-20">
+        <LanguageToggle variant="compact" />
+      </div>
       <div className="relative flex flex-1 flex-col items-center justify-center pb-12 pt-10">
         <h1 className="text-center font-sway text-[clamp(2.15rem,8.2vw,2.8rem)] font-medium leading-none tracking-[0.01em] text-[#f3ebe3]">
           ¿Cómo entras?
         </h1>
-        <p className="mt-3 max-w-[18rem] text-center text-sm text-[#f3ebe3]/62">
+        <p className="mt-3.5 max-w-[19rem] text-center text-base leading-relaxed text-[#f3ebe3]/70">
           Las acompañantes aparecen en Explorar. Los clientes buscan con un perfil mínimo.
         </p>
-        <div className="mt-12 flex w-full max-w-[18.5rem] flex-col gap-3.5">
+        <div className="mt-10 flex w-full max-w-[19rem] flex-col gap-3.5">
           {([
             { id: 'acompanante' as const, label: 'Soy acompañante' },
             { id: 'cliente' as const, label: 'Busco compañía' },
@@ -1518,7 +1529,7 @@ function KindPick({ onExit, onPick }: { onExit: () => void; onPick: (kind: 'acom
                   softVibrate();
                   setPicked(item.id);
                 }}
-                className={`sway-select flex min-h-[3.25rem] w-full items-center justify-center font-sway text-[1.08rem] text-[#f3ebe3] ${
+                className={`sway-select flex min-h-[3.5rem] w-full items-center justify-center font-sway text-[1.22rem] text-[#f3ebe3] ${
                   on ? 'sway-select-on' : ''
                 }`}
               >
@@ -1531,7 +1542,7 @@ function KindPick({ onExit, onPick }: { onExit: () => void; onPick: (kind: 'acom
           <button
             type="button"
             onClick={() => onPick(picked)}
-            className="sway-select sway-select-on mt-10 flex h-12 w-full max-w-[18.5rem] items-center justify-center font-sway text-[1.05rem] text-[#f3ebe3]"
+            className="sway-select sway-select-on mt-10 flex h-[3.25rem] w-full max-w-[19rem] items-center justify-center font-sway text-[1.18rem] font-medium text-[#f3ebe3]"
           >
             Continuar
           </button>
@@ -1588,7 +1599,7 @@ function WhoAreYou({ onExit, onPick }: { onExit: () => void; onPick: (type: Prof
         <h1 className="text-center font-sway text-[clamp(2.15rem,8.2vw,2.8rem)] font-medium leading-none tracking-[0.01em] text-[#f3ebe3]">
           ¿Qué eres?
         </h1>
-        <div className="mt-12 flex w-full max-w-[18.5rem] flex-col gap-3.5">
+        <div className="mt-12 flex w-full max-w-[19rem] flex-col gap-3.5">
           {options.map((item) => {
             const on = picked === item.id;
             return (
@@ -1597,7 +1608,7 @@ function WhoAreYou({ onExit, onPick }: { onExit: () => void; onPick: (type: Prof
                 type="button"
                 disabled={busy}
                 onClick={() => choose(item.id)}
-                className={`sway-select flex min-h-[3.25rem] w-full items-center justify-center font-sway text-[1.08rem] text-[#f3ebe3] ${
+                className={`sway-select flex min-h-[3.5rem] w-full items-center justify-center font-sway text-[1.22rem] text-[#f3ebe3] ${
                   on ? 'sway-select-on' : ''
                 }`}
               >
@@ -1611,15 +1622,15 @@ function WhoAreYou({ onExit, onPick }: { onExit: () => void; onPick: (type: Prof
             type="button"
             disabled={busy}
             onClick={() => void confirm()}
-            className="sway-select sway-select-on mt-10 flex h-12 w-full max-w-[18.5rem] items-center justify-center font-sway text-[1.05rem] text-[#f3ebe3] disabled:opacity-50"
+            className="sway-select sway-select-on mt-10 flex h-[3.25rem] w-full max-w-[19rem] items-center justify-center font-sway text-[1.18rem] font-medium text-[#f3ebe3] disabled:opacity-50"
             style={{ animation: 'swayRise 340ms ease-out' }}
           >
             {busy ? '…' : 'Continuar'}
           </button>
         )}
-        {error && <p className="mt-4 text-center text-sm text-[#e0b08a]">{error}</p>}
+        {error && <p className="mt-4 text-center text-[0.95rem] text-[#e0b08a]">{error}</p>}
       </div>
-      <p className="relative pb-8 text-center text-[0.72rem] tracking-[0.06em] text-[#b0947a]/75">
+      <p className="relative pb-8 text-center text-[0.9rem] tracking-[0.04em] text-[#b0947a]/82">
         Esto define tu experiencia
       </p>
       <style>{`@keyframes swayRise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}`}</style>
@@ -2299,7 +2310,10 @@ function Explore({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantKey]);
   const [tipos, setTipos] = useState<SwayModelType[]>(prefTypes);
-  useEffect(() => setTipos(prefTypes), [prefTypes]);
+  const tiposKey = tipos.join(',');
+  useEffect(() => {
+    setTipos((current) => (current.join(',') === prefTypes.join(',') ? current : prefTypes));
+  }, [prefTypes]);
   const toggleTipo = (type: SwayModelType) =>
     setTipos((list) => {
       const next = list.includes(type) ? list.filter((item) => item !== type) : [...list, type];
@@ -2348,6 +2362,7 @@ function Explore({
   const people = useMemo(() => {
     const filtered = fetched.filter(
       (person) =>
+        (tipos.length === 0 || (person.modelType ? tipos.includes(person.modelType) : false)) &&
         (!onlineOnly || person.online) &&
         (!availableOnly || person.available) &&
         (!featuredOnly || person.featured) &&
@@ -2376,7 +2391,7 @@ function Explore({
       ...item.person,
       nearYou: item.km <= 5 || index < 3,
     }));
-  }, [fetched, onlineOnly, availableOnly, featuredOnly, verifiedOnly, sellsOnly, noviaOnly, rascaOnly, near, margin]);
+  }, [fetched, tiposKey, onlineOnly, availableOnly, featuredOnly, verifiedOnly, sellsOnly, noviaOnly, rascaOnly, near, margin]);
   const suggestions = useMemo(() => {
     const seen = new Set<string>();
     const names: string[] = [];
@@ -2437,11 +2452,52 @@ function Explore({
     }
     if (sector && !sectorNamesForCity(picked).includes(sector)) setSector('');
   }, [picked, near]);
+  const exploreBaseKey = [
+    picked,
+    cityHasSectors(picked) ? sector : '',
+    services.join(','),
+    soloTalkOnly ? '1' : '0',
+    lugar.join(','),
+    audiencias.join(','),
+    idiomas.join(','),
+    attrsKey,
+    ageMin,
+    ageMax,
+    mode,
+  ].join('|');
+  const typeCacheRef = useRef<{ baseKey: string; allLoaded: boolean; byType: Map<string, SwayPerson[]> }>({
+    baseKey: '',
+    allLoaded: false,
+    byType: new Map(),
+  });
+  const prevAgeRef = useRef<{ min: number; max: number }>({ min: ageMin, max: ageMax });
   useEffect(() => {
-    let live = true;
-    setLoading(true);
-    // Very short debounce: the age slider fires on every step while dragging; chips feel instant.
-    const timer = window.setTimeout(() => {
+    const controller = new AbortController();
+    const ageChanged = prevAgeRef.current.min !== ageMin || prevAgeRef.current.max !== ageMax;
+    prevAgeRef.current = { min: ageMin, max: ageMax };
+
+    // Optimistic in-memory cache for instant tipo switching under the same base filters.
+    if (typeCacheRef.current.baseKey !== exploreBaseKey) {
+      typeCacheRef.current = { baseKey: exploreBaseKey, allLoaded: false, byType: new Map() };
+    }
+    const cache = typeCacheRef.current;
+    const exactCached = cache.byType.get(tiposKey);
+    const allCached = cache.allLoaded ? cache.byType.get('') : undefined;
+    if (exactCached) {
+      setFetched(exactCached);
+      setLoading(false);
+    } else if (allCached) {
+      const subset = tipos.length === 0
+        ? allCached
+        : allCached.filter((person) => person.modelType && tipos.includes(person.modelType));
+      cache.byType.set(tiposKey, subset);
+      setFetched(subset);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+
+    const runFetch = () => {
       swayApi
         .people({
           city: picked,
@@ -2458,17 +2514,38 @@ function Explore({
           ageMin,
           ageMax: ageMax >= EXPLORE_AGE_CEIL ? 99 : ageMax,
           usePrefs: false,
-        }, mode)
-        .then((data) => { if (live) setFetched(data.people.filter((person) => person.profileKind === 'acompanante')); })
-        .catch(() => { if (live) setFetched([]); })
-        .finally(() => { if (live) setLoading(false); });
-    }, 90);
+        }, mode, controller.signal)
+        .then((data) => {
+          if (controller.signal.aborted) return;
+          const list = data.people.filter((person) => person.profileKind === 'acompanante');
+          if (typeCacheRef.current.baseKey === exploreBaseKey) {
+            typeCacheRef.current.byType.set(tiposKey, list);
+            if (tiposKey === '') typeCacheRef.current.allLoaded = true;
+          }
+          setFetched(list);
+          setLoading(false);
+        })
+        .catch(() => {
+          if (controller.signal.aborted) return;
+          setFetched([]);
+          setLoading(false);
+        });
+    };
+
+    // Only debounce when dragging the age slider; tipo / wantTypes and chip toggles fire immediately.
+    if (ageChanged) {
+      const timer = window.setTimeout(runFetch, 90);
+      return () => {
+        window.clearTimeout(timer);
+        controller.abort();
+      };
+    }
+    runFetch();
     return () => {
-      live = false;
-      window.clearTimeout(timer);
+      controller.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [picked, sector, tipos, services, soloTalkOnly, lugar, audiencias, idiomas, attrsKey, ageMin, ageMax, mode]);
+  }, [exploreBaseKey, tiposKey]);
   const toggleService = (service: string) =>
     setServices((list) => (list.includes(service) ? list.filter((item) => item !== service) : [...list, service]));
   const otherPicked = services.filter((service) => (EXPLORE_OTHER_SERVICES as readonly string[]).includes(service));
@@ -2545,6 +2622,7 @@ function Explore({
               <h1 className="mt-1 font-sway text-[1.7rem] font-medium tracking-[0.03em] text-[#f3ebe3] md:text-[2.4rem] md:leading-none lg:mt-0 phl:mt-0 phl:text-[1.7rem] phl:leading-none">Explorar</h1>
             </div>
             <div className="flex items-center gap-2">
+              <LanguageToggle variant="compact" />
               <button
                 type="button"
                 aria-expanded={filtersOpen}
@@ -4204,7 +4282,8 @@ const COMMUNITY_CLAUSE =
   'Usted afirma conocer a esta persona en persona y haber tenido algún tipo de interacción.';
 
 function LegalDocModal({ docId, onClose }: { docId: LegalDocId; onClose: () => void }) {
-  const doc = getLegalDocument(docId);
+  const { lang } = useI18n();
+  const doc = translateLegalDoc(getLegalDocument(docId), lang);
   const modal = (
     <div
       className="fixed inset-0 z-[130] flex items-center justify-center bg-[#0c0c0c]/78 px-4 backdrop-blur-[4px]"
@@ -4318,28 +4397,28 @@ function LegalConsentScreen({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1 rounded-[0.55rem] border border-[#b0947a]/28 bg-[#161311]/70 px-3 py-1.5 text-xs text-[#f3ebe3]/78"
+          className="inline-flex items-center gap-1 rounded-[0.55rem] border border-[#b0947a]/28 bg-[#161311]/70 px-3.5 py-2 text-sm text-[#f3ebe3]/82"
         >
-          <ChevronLeft className="h-3.5 w-3.5" />
+          <ChevronLeft className="h-4 w-4" />
           Volver
         </button>
-        <p className="text-[0.68rem] uppercase tracking-[0.16em] text-[#C17A4A]/75">Scortsway</p>
+        <p className="text-[0.82rem] font-medium uppercase tracking-[0.14em] text-[#C17A4A]/85">Scortsway</p>
       </div>
 
       <div className="mt-7 text-center">
-        <h1 className="font-sway text-[clamp(1.65rem,6.5vw,2.05rem)] font-medium leading-[1.2] text-[#f3ebe3]">
+        <h1 className="font-sway text-[clamp(1.9rem,7.2vw,2.2rem)] font-medium leading-[1.18] text-[#f3ebe3]">
           Antes de entrar
         </h1>
-        <p className="mt-2 text-sm leading-relaxed text-[#f3ebe3]/65">
+        <p className="mt-2.5 text-base leading-relaxed text-[#f3ebe3]/72">
           Confirma estos consentimientos obligatorios para continuar.
         </p>
       </div>
 
-      <div className="mt-6 space-y-2.5">
+      <div className="mt-6 space-y-3">
         {items.map((item) => (
           <div
             key={item.id}
-            className={`flex items-start gap-3 rounded-[1rem] border px-3.5 py-3 transition-colors ${
+            className={`flex items-start gap-3 rounded-[1rem] border px-4 py-3.5 transition-colors ${
               item.checked
                 ? 'border-[#C17A4A]/65 bg-[#241c18]/80'
                 : 'border-[#b0947a]/22 bg-[#141210]/70'
@@ -4368,7 +4447,7 @@ function LegalConsentScreen({
                   softVibrate();
                   item.toggle();
                 }}
-                className="text-left text-[0.88rem] leading-snug text-[#f3ebe3]/88"
+                className="text-left text-[0.98rem] leading-snug text-[#f3ebe3]/92"
               >
                 {item.label}
               </button>
@@ -4376,7 +4455,7 @@ function LegalConsentScreen({
                 <button
                   type="button"
                   onClick={() => setDocView(item.doc!)}
-                  className="mt-1 block text-[0.74rem] text-[#C17A4A] underline-offset-2 hover:underline"
+                  className="mt-1.5 block text-sm text-[#C17A4A] underline-offset-2 hover:underline"
                 >
                   Leer resumen
                 </button>
@@ -4386,7 +4465,7 @@ function LegalConsentScreen({
         ))}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[0.74rem] text-[#C17A4A]">
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-sm text-[#C17A4A]">
         <button type="button" onClick={() => setDocView('adult')} className="underline-offset-2 hover:underline">
           Aviso de contenido adulto
         </button>
@@ -4397,7 +4476,7 @@ function LegalConsentScreen({
       </div>
 
       <div className="mt-auto pt-6">
-        <p className="mb-3.5 text-center text-[0.78rem] leading-relaxed text-[#c4a48a]/80">
+        <p className="mb-3.5 text-center text-[0.92rem] leading-relaxed text-[#c4a48a]/85">
           Tus datos están protegidos. Solo se usan para mejorar tu experiencia y la afinidad dentro de Scortsway.
         </p>
         <button
@@ -4412,7 +4491,7 @@ function LegalConsentScreen({
             softVibrate();
             onAccept();
           }}
-          className={`sway-btn flex h-12 w-full font-sway text-[1.08rem] tracking-[0.02em] ${
+          className={`sway-btn flex h-[3.25rem] w-full text-base font-medium tracking-[0.02em] ${
             allAccepted
               ? 'sway-btn-primary'
               : 'sway-btn-ghost opacity-85'
@@ -4421,11 +4500,11 @@ function LegalConsentScreen({
           Continuar
         </button>
         {consentError ? (
-          <p role="alert" className="mt-2.5 rounded-[0.55rem] border border-[#e08b78]/45 bg-[#2b1714]/85 px-3 py-2 text-center text-[0.76rem] leading-snug text-[#f5c4b8]">
+          <p role="alert" className="mt-2.5 rounded-[0.55rem] border border-[#e08b78]/45 bg-[#2b1714]/85 px-3.5 py-2.5 text-center text-[0.92rem] leading-snug text-[#f5c4b8]">
             {consentError}
           </p>
         ) : !allAccepted ? (
-          <p className="mt-2.5 text-center text-[0.74rem] text-[#f3ebe3]/48">
+          <p className="mt-2.5 text-center text-[0.9rem] text-[#f3ebe3]/58">
             Debes aceptar todos los puntos obligatorios para continuar.
           </p>
         ) : null}
@@ -4496,9 +4575,11 @@ function BillingNoticeModal({
 function TokenWalletModal({
   onClose,
   onUpdated,
+  showEarnings = false,
 }: {
   onClose: () => void;
   onUpdated?: (wallet: SwayWallet) => void;
+  showEarnings?: boolean;
 }) {
   const [wallet, setWallet] = useState<SwayWallet | null>(null);
   const [busyPack, setBusyPack] = useState<string>('');
@@ -4660,7 +4741,7 @@ function TokenWalletModal({
                 type="button"
                 disabled={!customValid || Boolean(busyPack)}
                 onClick={() => setPendingBuy({ tokens: parsedCustom })}
-                className="h-10 shrink-0 rounded-[0.55rem] bg-[#C17A4A] px-3.5 text-[0.8rem] font-medium text-[#16110d] disabled:opacity-40"
+                className={`h-10 shrink-0 rounded-[0.55rem] px-3.5 text-[0.8rem] font-medium transition-colors disabled:opacity-40 ${RECHARGE_BTN_CLASS}`}
               >
                 {busyPack === 'custom' ? '…' : 'Recargar'}
               </button>
@@ -4678,41 +4759,43 @@ function TokenWalletModal({
           </div>
         </div>
 
-        <div className="mt-4 rounded-[0.85rem] border border-[#b0947a]/18 bg-[#1c1816] px-4 py-3">
-          <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]/80">Mis ingresos</p>
-          <div className="mt-1.5 flex items-baseline justify-between gap-2">
-            <p className="font-sway text-[1.45rem] leading-none text-[#f3ebe3]">
-              ${earnedUsd.toFixed(2)} USD
+        {showEarnings && (
+          <div className="mt-4 rounded-[0.85rem] border border-[#b0947a]/18 bg-[#1c1816] px-4 py-3">
+            <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]/80">Mis ingresos</p>
+            <div className="mt-1.5 flex items-baseline justify-between gap-2">
+              <p className="font-sway text-[1.45rem] leading-none text-[#f3ebe3]">
+                ${earnedUsd.toFixed(2)} USD
+              </p>
+              <p className="text-[0.74rem] text-[#f3ebe3]/58">{earnedTokens.toLocaleString('es-CO')} tokens</p>
+            </div>
+            <p className="mt-1 text-[0.7rem] text-[#f3ebe3]/58">
+              Equivalencia: ${CREATOR_USD_PER_TOKEN.toFixed(2)} USD/token · Próximos cortes: {nextCutoffs.map((c) => c.label).join(' y ')}
             </p>
-            <p className="text-[0.74rem] text-[#f3ebe3]/58">{earnedTokens.toLocaleString('es-CO')} tokens</p>
+            <div className="mt-2 space-y-0.5 text-[0.7rem] leading-snug text-[#f3ebe3]/68">
+              {PAYOUT_CUTOFF_MESSAGE_LINES.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+            </div>
+            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-[0.3rem] bg-white/10">
+              <div className="h-full rounded-[0.3rem] bg-[#C17A4A]" style={{ width: `${Math.min(100, Math.round((availableUsd / MIN_WITHDRAWAL_USD) * 100))}%` }} />
+            </div>
+            <div className="mt-1.5 flex items-center justify-between text-[0.68rem] text-[#f3ebe3]/52">
+              <span>Saldo actual: ${availableUsd.toFixed(2)} USD</span>
+              <span>Mínimo ${MIN_WITHDRAWAL_USD} USD ({MIN_WITHDRAWAL_TOKENS}t)</span>
+            </div>
+            <button
+              type="button"
+              disabled={!canRequestPayout || payoutBusy}
+              onClick={() => void requestPayout()}
+              className="mt-3 flex h-10 w-full items-center justify-center rounded-[0.7rem] bg-[#C17A4A] text-[0.84rem] font-medium text-[#16110d] disabled:bg-[#241c18] disabled:text-[#f3ebe3]/45 disabled:border disabled:border-[#C17A4A]/25"
+            >
+              {payoutBusy ? 'Procesando…' : 'Solicitar pago'}
+            </button>
+            {!canRequestPayout && payoutReason && (
+              <p className="mt-2 text-[0.7rem] leading-snug text-[#f3ebe3]/58">{payoutReason}</p>
+            )}
           </div>
-          <p className="mt-1 text-[0.7rem] text-[#f3ebe3]/58">
-            Equivalencia: ${CREATOR_USD_PER_TOKEN.toFixed(2)} USD/token · Próximos cortes: {nextCutoffs.map((c) => c.label).join(' y ')}
-          </p>
-          <div className="mt-2 space-y-0.5 text-[0.7rem] leading-snug text-[#f3ebe3]/68">
-            {PAYOUT_CUTOFF_MESSAGE_LINES.map((line) => (
-              <p key={line}>{line}</p>
-            ))}
-          </div>
-          <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-[0.3rem] bg-white/10">
-            <div className="h-full rounded-[0.3rem] bg-[#C17A4A]" style={{ width: `${Math.min(100, Math.round((availableUsd / MIN_WITHDRAWAL_USD) * 100))}%` }} />
-          </div>
-          <div className="mt-1.5 flex items-center justify-between text-[0.68rem] text-[#f3ebe3]/52">
-            <span>Saldo actual: ${availableUsd.toFixed(2)} USD</span>
-            <span>Mínimo ${MIN_WITHDRAWAL_USD} USD ({MIN_WITHDRAWAL_TOKENS}t)</span>
-          </div>
-          <button
-            type="button"
-            disabled={!canRequestPayout || payoutBusy}
-            onClick={() => void requestPayout()}
-            className="mt-3 flex h-10 w-full items-center justify-center rounded-[0.7rem] bg-[#C17A4A] text-[0.84rem] font-medium text-[#16110d] disabled:bg-[#241c18] disabled:text-[#f3ebe3]/45 disabled:border disabled:border-[#C17A4A]/25"
-          >
-            {payoutBusy ? 'Procesando…' : 'Solicitar pago'}
-          </button>
-          {!canRequestPayout && payoutReason && (
-            <p className="mt-2 text-[0.7rem] leading-snug text-[#f3ebe3]/58">{payoutReason}</p>
-          )}
-        </div>
+        )}
 
         {note && <p className="mt-3 text-center text-[0.8rem] text-[#a8d4b4]">{note}</p>}
       </div>
@@ -4942,7 +5025,7 @@ function BoostProfileModal({
                 type="button"
                 disabled={!customValid || Boolean(buyBusy)}
                 onClick={() => setPendingBuy({ tokens: parsedCustom })}
-                className="h-10 shrink-0 rounded-[0.55rem] bg-[#C17A4A] px-3 text-[0.78rem] font-medium text-[#16110d] disabled:opacity-40"
+                className={`h-10 shrink-0 rounded-[0.55rem] px-3 text-[0.78rem] font-medium transition-colors disabled:opacity-40 ${RECHARGE_BTN_CLASS}`}
               >
                 {buyBusy && customValid && buyBusy === String(parsedCustom) ? '…' : 'Recargar tokens'}
               </button>
@@ -5082,7 +5165,7 @@ function ExclusiveUnlockModal({
             <button
               type="button"
               onClick={onBuyTokens}
-              className="sway-btn sway-btn-primary h-11 w-full text-[0.95rem]"
+              className={`sway-btn h-11 w-full text-[0.95rem] ${RECHARGE_BTN_CLASS}`}
             >
               Recargar tokens
             </button>
@@ -5771,7 +5854,7 @@ function TipTokensModal({
             <button
               type="button"
               onClick={onBuyTokens}
-              className="flex h-11 w-full items-center justify-center rounded-xl bg-[#C17A4A] text-sm font-medium text-white"
+              className={`flex h-11 w-full items-center justify-center rounded-xl text-sm font-medium transition-colors ${RECHARGE_BTN_CLASS}`}
             >
               Recargar tokens
             </button>
@@ -5881,7 +5964,7 @@ function FanSubscribeModal({
             <button
               type="button"
               onClick={onBuyTokens}
-              className="flex h-11 w-full items-center justify-center rounded-[0.75rem] bg-[#C17A4A] text-[0.95rem] font-medium text-[#16110d]"
+              className={`flex h-11 w-full items-center justify-center rounded-[0.75rem] text-[0.95rem] font-medium transition-colors ${RECHARGE_BTN_CLASS}`}
             >
               Recargar tokens
             </button>
@@ -7867,7 +7950,7 @@ function MembershipCard({
               <button
                 type="button"
                 onClick={onBuyTokens}
-                className="sway-btn sway-btn-primary h-11 text-[0.84rem]"
+                className={`sway-btn h-11 text-[0.84rem] ${RECHARGE_BTN_CLASS}`}
               >
                 Recargar tokens
               </button>
@@ -8049,6 +8132,8 @@ function ClientProfile({
   const [following, setFollowing] = useState<SwayFollowedPerson[] | null>(null);
   const [purchases, setPurchases] = useState<SwayPurchase[] | null>(null);
   const [fanClubs, setFanClubs] = useState<SwayFanClubEntry[] | null>(null);
+  const ghostWantAbortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => ghostWantAbortRef.current?.abort(), []);
   useEffect(() => {
     setGhostWant(person.wantTypes?.length ? person.wantTypes : [...MODEL_TYPES]);
   }, [person.wantTypes?.join(',')]);
@@ -8058,16 +8143,22 @@ function ClientProfile({
       setGhostWantNote('Elige al menos una opción.');
       return;
     }
+    ghostWantAbortRef.current?.abort();
+    const controller = new AbortController();
+    ghostWantAbortRef.current = controller;
     setGhostWantBusy(true);
     setGhostWantNote('');
+    onSelf({ ...person, wantTypes: next });
     try {
-      const res = await swayApi.savePreferences(next);
+      const res = await swayApi.savePreferences(next, controller.signal);
+      if (controller.signal.aborted) return;
       onSelf(res.profile);
       setGhostWantNote('Preferencias actualizadas en Explorar.');
     } catch (err) {
+      if (controller.signal.aborted) return;
       setGhostWantNote(err instanceof Error ? err.message : 'No se pudo guardar.');
     } finally {
-      setGhostWantBusy(false);
+      if (!controller.signal.aborted) setGhostWantBusy(false);
     }
   };
   useEffect(() => {
@@ -8230,7 +8321,7 @@ function ClientProfile({
               </div>
               <MembershipCard person={person} onSelf={onSelf} onBuyTokens={() => setWalletOpen(true)} />
               {!person.membershipActive && (
-                <button type="button" onClick={() => setWalletOpen(true)} className="sway-btn sway-btn-secondary h-11 w-full text-sm text-[#f0c9a6]">
+                <button type="button" onClick={() => setWalletOpen(true)} className={`sway-btn h-11 w-full text-sm ${RECHARGE_BTN_CLASS}`}>
                   {`Tokens: ${person.tokenBalance ?? 0} · Recargar tokens`}
                 </button>
               )}
@@ -8280,6 +8371,7 @@ function ClientProfile({
               </button>
             )}
           </div>
+          <LanguageToggle variant="row" />
           <div className="flex gap-2 pt-2">
             {([
               ['siguiendo', `Siguiendo${following ? ` · ${following.length}` : ''}`],
@@ -8941,7 +9033,7 @@ function ProfileView({
         </button>
       )}
 
-      {mine && !hidePaid && (
+      {mine && isModel && !hidePaid && (
         <div className="mt-3 space-y-2.5">
           {(() => {
             const earnedTokens = person.earnedTokens ?? 0;
@@ -8976,7 +9068,7 @@ function ProfileView({
                   <button
                     type="button"
                     onClick={() => setWalletOpen(true)}
-                    className="shrink-0 rounded-xl border border-[#C17A4A]/45 bg-[#241c18]/80 px-2.5 py-1.5 text-[0.72rem] font-medium text-[#f0c9a6]"
+                    className={`shrink-0 rounded-xl px-2.5 py-1.5 text-[0.72rem] font-medium transition-colors ${RECHARGE_BTN_CLASS}`}
                   >
                     {person.tokenBalance ?? 0}t · Recargar
                   </button>
@@ -10031,6 +10123,7 @@ function ProfileView({
                     </button>
                   </div>
                   <div className="mt-4 space-y-2">
+                    <LanguageToggle variant="row" />
                     {isModel && (
                       <>
                         <p className="pt-1 text-[0.62rem] tracking-[0.16em] text-[#C17A4A]/85">MI PERFIL DE CREADORA</p>
@@ -10074,17 +10167,19 @@ function ProfileView({
                       <span>Historial de tokens</span>
                       <ChevronRight className="h-4 w-4 text-[#f3ebe3]/45" />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setGearMenuOpen(false);
-                        setPayoutOpen(true);
-                      }}
-                      className="flex w-full items-center justify-between rounded-xl border border-[#b0947a]/20 bg-[#16120f]/75 px-4 py-3 text-left text-sm text-[#f3ebe3] hover:border-[#C17A4A]/50"
-                    >
-                      <span>Mis ingresos</span>
-                      <ChevronRight className="h-4 w-4 text-[#f3ebe3]/45" />
-                    </button>
+                    {isModel && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGearMenuOpen(false);
+                          setPayoutOpen(true);
+                        }}
+                        className="flex w-full items-center justify-between rounded-xl border border-[#b0947a]/20 bg-[#16120f]/75 px-4 py-3 text-left text-sm text-[#f3ebe3] hover:border-[#C17A4A]/50"
+                      >
+                        <span>Mis ingresos</span>
+                        <ChevronRight className="h-4 w-4 text-[#f3ebe3]/45" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -10181,7 +10276,7 @@ function ProfileView({
         </CreatorSheet>
       )}
       {historyOpen && mine && <TokenHistoryModal onClose={() => setHistoryOpen(false)} />}
-      {payoutOpen && mine && (
+      {payoutOpen && mine && isModel && (
         <PayoutSettingsModal
           onClose={() => setPayoutOpen(false)}
           onUpdated={(w) => {
@@ -10221,6 +10316,7 @@ function ProfileView({
       )}
       {walletOpen && (
         <TokenWalletModal
+          showEarnings={Boolean(viewer ? viewer.profileKind === 'acompanante' : (mine && isModel))}
           onClose={() => setWalletOpen(false)}
           onUpdated={() => {
             void load();
@@ -11625,7 +11721,10 @@ function Feed({
               <SexosferaHeaderBrand className="lg:hidden phl:hidden" />
               <h1 className="mt-1.5 font-sway text-[1.45rem] font-medium tracking-[0.04em] text-[#f3ebe3]/62 md:text-[2.4rem] md:leading-none md:text-[#f3ebe3] lg:mt-0 phl:mt-0 phl:text-[1.7rem] phl:leading-none phl:text-[#f3ebe3]">Inicio</h1>
             </div>
-            {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
+            <div className="flex shrink-0 items-center gap-2">
+              <LanguageToggle variant="compact" />
+              {onNotify && <NotifyBell unread={noticeUnread} onClick={onNotify} />}
+            </div>
           </div>
           <div
             key={strip.length > 0 ? 'strip-ready' : 'strip-empty'}
@@ -14296,6 +14395,7 @@ function SettingsScreen({
   onProfile: (person: SwayPerson) => void;
   onLogout: () => void;
 }) {
+  const { lang } = useI18n();
   const [panel, setPanel] = useState<SettingsPanel>(initialPanel);
   const [wantTypes, setWantTypes] = useState<SwayModelType[]>(() =>
     person.wantTypes?.length ? person.wantTypes : [...MODEL_TYPES]
@@ -14547,6 +14647,9 @@ function SettingsScreen({
       <div className="mt-3 flex-1 space-y-2 overflow-y-auto px-5 pb-8">
         {panel === 'home' && (
           <>
+            <Section title="IDIOMA">
+              <LanguageToggle variant="row" />
+            </Section>
             {person.profileKind === 'cliente' && (
               <Section title="QUÉ QUIERO VER">
                 <Row label="Qué quiero ver" value={wantTypesSummary(person.wantTypes)} onClick={() => openPanel('want')} />
@@ -14611,13 +14714,16 @@ function SettingsScreen({
               </button>
             </Section>
             <Section title="LEGAL">
-              {LEGAL_DOCUMENTS.map((doc) => (
-                <Row
-                  key={doc.id}
-                  label={doc.title}
-                  onClick={() => openPanel(doc.id === 'privacy' ? 'privacy-policy' : doc.id)}
-                />
-              ))}
+              {LEGAL_DOCUMENTS.map((rawDoc) => {
+                const doc = translateLegalDoc(rawDoc, lang);
+                return (
+                  <Row
+                    key={doc.id}
+                    label={doc.title}
+                    onClick={() => openPanel(doc.id === 'privacy' ? 'privacy-policy' : doc.id)}
+                  />
+                );
+              })}
             </Section>
             {note && panel === 'home' && <p className="text-center text-[0.82rem] text-[#e0b08a]">{note}</p>}
           </>
@@ -14868,7 +14974,8 @@ function SettingsScreen({
         )}
 
         {(panel === 'terms' || panel === 'privacy-policy' || panel === 'sensitive' || panel === 'adult' || panel === 'refunds') && (() => {
-          const doc = getLegalDocument(panel === 'privacy-policy' ? 'privacy' : panel);
+          const rawDoc = getLegalDocument(panel === 'privacy-policy' ? 'privacy' : panel);
+          const doc = translateLegalDoc(rawDoc, lang);
           return (
             <div className="space-y-3">
               <Back title={doc.title} />
