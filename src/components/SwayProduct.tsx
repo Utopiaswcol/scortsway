@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BadgeCheck, BarChart3, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Coins, Crown, Globe, Hand, Heart, Images, LocateFixed, Lock, MapPin, Maximize2, MessagesSquare, Video, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ShieldCheck, SlidersHorizontal, Smile, Sparkles, ThumbsDown, ThumbsUp, Trash2, UserCheck, UserPlus, UserRound, Users, X } from 'lucide-react';
+import { BadgeCheck, BarChart3, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Coins, Crown, Eye, Gift, Globe, Hand, Heart, Images, LocateFixed, Lock, MapPin, Maximize2, MessagesSquare, Video, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ShieldCheck, SlidersHorizontal, Smile, Sparkles, ThumbsDown, ThumbsUp, Trash2, UserCheck, UserPlus, UserRound, Users, X } from 'lucide-react';
 import { BottomNav, type MainAppTab, type NavAudience } from './BottomNav';
 import { SwayDesktopNav } from './SwayDesktopNav';
 import { SwayGateFrame } from './SwayGateFrame';
@@ -7061,11 +7061,13 @@ function ProfileView({
   onWantPrefs,
   onLogout,
   previewAsUser = false,
+  initialData = null,
 }: {
   id: number;
   mode: Mode;
   mine?: boolean;
   previewAsUser?: boolean;
+  initialData?: { profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; saved: SwayPost[]; chatOpen: boolean } | null;
   viewer: SwayPerson | null;
   onBack?: () => void;
   onChat: () => void;
@@ -7080,7 +7082,7 @@ function ProfileView({
   onWantPrefs?: () => void;
   onLogout?: () => void;
 }) {
-  const [data, setData] = useState<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; saved: SwayPost[]; chatOpen: boolean } | null>(null);
+  const [data, setData] = useState<{ profile: SwayPerson; posts: SwayPost[]; liked: SwayPost[]; saved: SwayPost[]; chatOpen: boolean } | null>(initialData);
   const [panel, setPanel] = useState<'posts' | 'galeria' | 'fans' | 'exclusivo' | 'eventos' | 'gusta' | 'guardados' | 'conexiones' | 'invitaciones'>('posts');
   const [editing, setEditing] = useState(false);
   const [blocked, setBlocked] = useState('');
@@ -7116,6 +7118,7 @@ function ProfileView({
   const [fanPriceBusy, setFanPriceBusy] = useState(false);
   const [fanToggleBusy, setFanToggleBusy] = useState(false);
   const [contentSaleBusy, setContentSaleBusy] = useState(false);
+  const [tipsBusy, setTipsBusy] = useState(false);
   const [fanToggleNote, setFanToggleNote] = useState('');
   const [gearMenuOpen, setGearMenuOpen] = useState(false);
   const [creatorSheet, setCreatorSheet] = useState<'' | 'stats' | 'listing' | 'rate' | 'hours' | 'novia' | 'rasca' | 'lugar' | 'attrs' | 'whatsapp' | 'video'>('');
@@ -7163,8 +7166,10 @@ function ProfileView({
     setExclusivePost(null);
     onOverlayChange?.(false);
     load().catch((err) => {
-      setData(null);
-      setBlocked(err instanceof Error ? err.message : 'Completa tu perfil para seguir explorando.');
+      if (!initialData) {
+        setData(null);
+        setBlocked(err instanceof Error ? err.message : 'Completa tu perfil para seguir explorando.');
+      }
     });
   }, [id, previewAsUser]);
   useEffect(() => {
@@ -7525,8 +7530,9 @@ function ProfileView({
         <button
           type="button"
           onClick={() => setUserPreviewOpen(true)}
-          className="relative z-10 mt-3 flex h-10 w-full items-center justify-center rounded-[0.7rem] border border-[#C17A4A]/40 bg-[#C17A4A]/10 text-[0.82rem] text-[#f0c9a6]"
+          className="relative z-10 mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-[0.7rem] border border-[#C17A4A]/50 bg-[#C17A4A]/14 text-[0.84rem] font-medium text-[#f0c9a6] transition-colors hover:border-[#C17A4A] hover:bg-[#C17A4A]/22"
         >
+          <Eye className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.9} aria-hidden />
           Ver cómo me ven los usuarios
         </button>
       )}
@@ -7836,6 +7842,49 @@ function ProfileView({
                 />
               </button>
             </div>
+
+            <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#b0947a]/18 pt-3">
+              <div className="min-w-0">
+                <p className="inline-flex items-center gap-1.5 text-sm font-medium text-[#f3ebe3]">
+                  <Gift className="h-3.5 w-3.5 shrink-0 text-[#C17A4A]" strokeWidth={1.8} />
+                  Propinas
+                  <span className="text-xs font-normal text-[#f3ebe3]/65">
+                    {person.tipsEnabled !== false ? '· Activas' : '· Desactivadas'}
+                  </span>
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={person.tipsEnabled !== false}
+                aria-label="Activar o desactivar propinas"
+                disabled={tipsBusy}
+                onClick={async () => {
+                  const next = person.tipsEnabled === false;
+                  setTipsBusy(true);
+                  try {
+                    const res = await swayApi.updateTips(next);
+                    setData({ ...data, profile: res.profile });
+                    onSelf?.(res.profile);
+                  } catch {
+                    // ignore
+                  } finally {
+                    setTipsBusy(false);
+                  }
+                }}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:opacity-50 ${
+                  person.tipsEnabled !== false
+                    ? 'border-[#C17A4A]/70 bg-[#C17A4A]'
+                    : 'border-[#b0947a]/35 bg-[#16120f]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                    person.tipsEnabled !== false ? 'translate-x-5' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -7865,21 +7914,23 @@ function ProfileView({
                     Renovar
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (viewer?.userLevel === 'fantasma') {
-                      askGuestAccount('paid');
-                      return;
-                    }
-                    setTipNotice('');
-                    setTipOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#C17A4A]/40 bg-[#141210]/80 px-2.5 py-1 text-[0.74rem] text-[#f0d2bc]"
-                >
-                  <Coins className="h-3 w-3 text-[#C17A4A]" strokeWidth={1.8} />
-                  Enviar propina
-                </button>
+                {person.tipsEnabled !== false && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (viewer?.userLevel === 'fantasma') {
+                        askGuestAccount('paid');
+                        return;
+                      }
+                      setTipNotice('');
+                      setTipOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#C17A4A]/40 bg-[#141210]/80 px-2.5 py-1 text-[0.74rem] text-[#f0d2bc]"
+                  >
+                    <Coins className="h-3 w-3 text-[#C17A4A]" strokeWidth={1.8} />
+                    Enviar propina
+                  </button>
+                )}
               </div>
             </div>
           ) : (
@@ -7894,21 +7945,23 @@ function ProfileView({
                   Club de fans · {memberPrice(person.fanClubPrice || 150, Boolean(viewer?.membershipActive))}t / 30d
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  if (viewer?.userLevel === 'fantasma') {
-                    askGuestAccount('paid');
-                    return;
-                  }
-                  setTipNotice('');
-                  setTipOpen(true);
-                }}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[#C17A4A]/42 bg-[#1c1816]/75 px-3.5 text-[0.8rem] font-medium text-[#f0d2bc]"
-              >
-                <Coins className="h-3.5 w-3.5 text-[#C17A4A]" strokeWidth={1.8} />
-                Enviar propina
-              </button>
+              {person.tipsEnabled !== false && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (viewer?.userLevel === 'fantasma') {
+                      askGuestAccount('paid');
+                      return;
+                    }
+                    setTipNotice('');
+                    setTipOpen(true);
+                  }}
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[#C17A4A]/42 bg-[#1c1816]/75 px-3.5 text-[0.8rem] font-medium text-[#f0d2bc]"
+                >
+                  <Coins className="h-3.5 w-3.5 text-[#C17A4A]" strokeWidth={1.8} />
+                  Enviar propina
+                </button>
+              )}
             </div>
           )}
           {person.fanClubEnabled !== false && person.fanClubBio && (
@@ -8869,16 +8922,40 @@ function ProfileView({
         />
       )}
       {userPreviewOpen && mine && (
-        <div className="fixed inset-0 z-[120] overflow-y-auto bg-[#0c0c0c]">
-          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#b0947a]/18 bg-[#0c0c0c]/95 px-4 py-3">
-            <p className="text-[0.78rem] text-[#f3ebe3]/70">Así te ven los usuarios</p>
-            <button type="button" onClick={() => setUserPreviewOpen(false)} className="text-sm text-[#C17A4A]">Cerrar</button>
+        <div className="fixed inset-0 z-[120] overflow-y-auto bg-[#0c0c0c]" role="dialog" aria-modal="true" aria-label="Vista previa del perfil">
+          <div className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-[#C17A4A]/30 bg-[#120f0d]/95 px-4 py-3 backdrop-blur">
+            <div className="flex min-w-0 items-center gap-2">
+              <Eye className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.9} aria-hidden />
+              <p className="truncate text-[0.8rem] font-medium text-[#f3ebe3]/88">Vista previa · Así te ven los usuarios</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setUserPreviewOpen(false)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-[0.55rem] border border-[#C17A4A]/65 bg-[#C17A4A]/18 px-3 py-1.5 text-[0.78rem] font-medium text-[#f6dcc4] transition-colors hover:bg-[#C17A4A]/30"
+            >
+              <X className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden />
+              Volver a mi perfil
+            </button>
           </div>
           <ProfileView
             id={person.id}
             mode={mode}
             mine={false}
             previewAsUser
+            initialData={{
+              ...data,
+              profile: {
+                ...person,
+                self: false,
+                connected: false,
+                connectionStatus: 'none',
+                isFan: false,
+                followedByMe: false,
+              },
+              liked: [],
+              saved: [],
+              chatOpen: false,
+            }}
             viewer={{ ...person, id: 0, profileKind: 'cliente', userLevel: 'registrado', self: false }}
             onChat={() => undefined}
             onBack={() => setUserPreviewOpen(false)}

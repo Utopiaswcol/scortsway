@@ -2942,7 +2942,7 @@ function superMode(req: Request, res: Response, next: NextFunction) {
 
 export function mountSway(app: Express) {
   db();
-  app.get('/api/sway/health', (_req, res) => res.json({ ok: true, build: 'sway-225' }));
+  app.get('/api/sway/health', (_req, res) => res.json({ ok: true, build: 'sway-226' }));
 
   app.get('/api/sway/nick', (req, res) => {
     const rl = checkRateLimit('lookup', hashClientIp(req), 45, 60_000);
@@ -5271,6 +5271,7 @@ export function mountSway(app: Express) {
     const creator = rowById(Number(req.params.id));
     if (!creator || creator.suspended) return res.status(404).json({ error: 'Perfil no encontrado.' });
     if (creator.id === me.id) return res.status(400).json({ error: 'No puedes enviarte tokens a ti mismo.' });
+    if (creator.tips_enabled === 0) return res.status(400).json({ error: 'Este perfil no tiene propinas activas.' });
     if (isBlockedEitherWay(me.id, creator.id)) return res.status(403).json({ error: 'No puedes enviar tokens a este perfil.' });
     const tokens = Math.round(Number(req.body?.tokens));
     if (!Number.isFinite(tokens) || tokens < 5 || tokens > 5000) {
@@ -5321,6 +5322,14 @@ export function mountSway(app: Express) {
     );
     const updated = rowById(me.id)!;
     res.json({ ok: true, contentSaleEnabled: enabled, profile: publicProfile(updated, me.id) });
+  });
+
+  app.post('/api/sway/account/tips', auth, (req, res) => {
+    const me = viewer(req);
+    const enabled = Boolean(req.body?.enabled);
+    db().prepare('UPDATE profiles SET tips_enabled = ? WHERE id = ?').run(enabled ? 1 : 0, me.id);
+    const updated = rowById(me.id)!;
+    res.json({ ok: true, tipsEnabled: enabled, profile: publicProfile(updated, me.id) });
   });
 
   app.post('/api/sway/fan/:id/subscribe', auth, (req, res) => {

@@ -494,6 +494,9 @@ export function GhostWelcomeScreen({
   );
 }
 
+const INDIVIDUAL_SEEK_IDS = ['chica', 'hombre', 'pareja', 'trans'] as const;
+type IndividualSeekId = (typeof INDIVIDUAL_SEEK_IDS)[number];
+
 export function GhostSeekScreen({
   onBack,
   onDone,
@@ -501,20 +504,30 @@ export function GhostSeekScreen({
   onBack: () => void;
   onDone: (session: SwaySession) => void;
 }) {
-  const [picked, setPicked] = useState<(typeof SEEK_OPTIONS)[number]['id'] | ''>('');
+  const [selected, setSelected] = useState<IndividualSeekId[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const submit = async () => {
-    if (busy) return;
-    if (!picked) {
-      setError('Selecciona qué estás buscando para abrir Explorar.');
+  const allSelected = INDIVIDUAL_SEEK_IDS.every((id) => selected.includes(id));
+
+  const toggleOption = (id: (typeof SEEK_OPTIONS)[number]['id']) => {
+    setError('');
+    if (id === 'todas') {
+      setSelected(allSelected ? [] : [...INDIVIDUAL_SEEK_IDS]);
       return;
     }
+    setSelected((current) =>
+      current.includes(id)
+        ? current.filter((item) => item !== id)
+        : INDIVIDUAL_SEEK_IDS.filter((item) => item === id || current.includes(item))
+    );
+  };
+
+  const submit = async () => {
+    if (busy || selected.length === 0) return;
     setBusy(true);
     setError('');
     try {
-      const wantTypes = picked === 'todas' ? ['chica', 'hombre', 'pareja', 'trans'] : [picked];
-      onDone(await swayApi.guest({ wantTypes }));
+      onDone(await swayApi.guest({ wantTypes: selected }));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No pudimos abrir la visita.');
       setBusy(false);
@@ -523,14 +536,19 @@ export function GhostSeekScreen({
   return (
     <Shell kicker="SIN CUENTA" title="¿Qué estás buscando?" hint="Así Explorar abre ya con tu filtro. Puedes cambiarlo después." onBack={onBack}
       footer={(
-        <button type="button" disabled={busy} onClick={() => void submit()} className="sway-btn sway-btn-primary mt-6 h-12 w-full text-[0.95rem] disabled:opacity-40">
+        <button type="button" disabled={busy || selected.length === 0} onClick={() => void submit()} className="sway-btn sway-btn-primary mt-6 h-12 w-full text-[0.95rem] disabled:opacity-40">
           {busy ? 'Abriendo…' : 'Ver Explorar'}
         </button>
       )}
     >
       <div className="grid grid-cols-2 gap-2">
         {SEEK_OPTIONS.map((item) => (
-          <Chip key={item.id} on={picked === item.id} label={item.label} onClick={() => { setPicked(item.id); setError(''); }} />
+          <Chip
+            key={item.id}
+            on={item.id === 'todas' ? allSelected : selected.includes(item.id)}
+            label={item.label}
+            onClick={() => toggleOption(item.id)}
+          />
         ))}
       </div>
       <StepErrorBanner message={error} />
@@ -768,6 +786,7 @@ export function CreatorOnboarding({
   const [contentOffer, setContentOffer] = useState<(typeof CONTENT_OPTIONS)[number]['id'] | ''>('');
   const [fanClubEnabled, setFanClubEnabled] = useState(false);
   const [contentSaleEnabled, setContentSaleEnabled] = useState(false);
+  const [tipsEnabled, setTipsEnabled] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [step0Tried, setStep0Tried] = useState(false);
@@ -860,7 +879,7 @@ export function CreatorOnboarding({
         contentOffer: contentSaleEnabled ? 'si' : contentOffer,
         fanClubEnabled,
         contentSaleEnabled,
-        tipsEnabled: true,
+        tipsEnabled,
       });
       if (rasca && !soloOn) {
         try { sessionStorage.setItem('sway_rasca_onboard', '1'); } catch { /* ignore */ }
@@ -1226,19 +1245,40 @@ export function CreatorOnboarding({
           </div>
         </div>
 
-        <div className="rounded-[0.8rem] border border-[#b0947a]/26 bg-[#16120f]/82 p-4">
-          <div className="flex items-start justify-between gap-2">
-            <p className="inline-flex items-center gap-1.5 font-sway text-[1.08rem] font-medium text-[#f3ebe3]">
-              <Gift className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.9} aria-hidden />
-              Propinas
-            </p>
-            <span className="shrink-0 rounded-[0.35rem] border border-[#C17A4A]/50 bg-[#C17A4A]/18 px-2 py-0.5 text-[0.64rem] uppercase tracking-[0.08em] text-[#f0c9a6]">
-              Activas
-            </span>
+        <div className={`rounded-[0.8rem] border p-4 transition-colors ${tipsEnabled ? 'border-[#C17A4A] bg-[#C17A4A]/14' : 'border-[#b0947a]/26 bg-[#16120f]/82'}`}>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="inline-flex items-center gap-1.5 font-sway text-[1.08rem] font-medium text-[#f3ebe3]">
+                <Gift className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.9} aria-hidden />
+                Propinas
+              </p>
+              <p className="mt-1.5 text-[0.78rem] leading-relaxed text-[#f3ebe3]/72">
+                Los usuarios pueden enviarte propinas en cualquier momento. Un perfil atractivo y activo aumenta las posibilidades.
+              </p>
+            </div>
           </div>
-          <p className="mt-1.5 text-[0.78rem] leading-relaxed text-[#f3ebe3]/72">
-            Los usuarios pueden enviarte propinas en cualquier momento. Un perfil atractivo y activo aumenta las posibilidades.
-          </p>
+          <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#b0947a]/18 pt-3">
+            <span className="text-[0.82rem] font-medium text-[#f0c9a6]">Activar propinas</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={tipsEnabled}
+              aria-label="Activar propinas"
+              onClick={() => {
+                softVibrate();
+                setTipsEnabled((value) => !value);
+              }}
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
+                tipsEnabled ? 'border-[#C17A4A]/75 bg-[#C17A4A]' : 'border-[#b0947a]/35 bg-[#0e0c0a]'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                  tipsEnabled ? 'translate-x-5' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
         </div>
       </div>
 

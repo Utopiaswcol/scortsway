@@ -795,6 +795,11 @@ export const swayApi = {
       method: 'POST',
       body: JSON.stringify({ enabled }),
     }),
+  updateTips: (enabled: boolean) =>
+    call<{ ok: boolean; tipsEnabled: boolean; profile: SwayPerson }>('/api/sway/account/tips', {
+      method: 'POST',
+      body: JSON.stringify({ enabled }),
+    }),
   deletePost: (id: number) =>
     call<{ ok: boolean; id: number }>(`/api/sway/posts/${id}`, { method: 'DELETE' }),
   pinPost: (id: number, pinned?: boolean) =>
