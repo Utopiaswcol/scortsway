@@ -4,14 +4,18 @@ import {
   ATTRIBUTE_KEYS,
   ATTRIBUTE_LABELS,
   MAX_FEATURED_ATTRS,
+  MAX_MODEL_LANGUAGES,
+  MODEL_LANGUAGES,
   SERVICE_AUDIENCES,
   SERVICE_AUDIENCE_LABELS,
   SERVICE_PLACES,
   SERVICE_PLACE_LABELS,
   attributeOptionsFor,
+  languagesTagLabel,
   normalizeFeaturedAttrs,
   type AttributeKey,
   type ModelAttributes,
+  type ModelLanguage,
   type ServiceAudience,
   type ServicePlace,
   MAX_SERVICE_TAGS,
@@ -321,6 +325,56 @@ export function ServiceAudiencesPicker({
         {value.length === 0
           ? 'Selecciona al menos una opción.'
           : 'Puedes editarlo más adelante · se ve en tu perfil y se filtra en Explorar'}
+      </p>
+    </div>
+  );
+}
+
+/** Selector opcional de idiomas (1 o 2) para el perfil público de la acompañante. */
+export function LanguagesPicker({
+  value,
+  onChange,
+  centered = false,
+}: {
+  value: ModelLanguage[];
+  onChange: (next: ModelLanguage[]) => void;
+  centered?: boolean;
+}) {
+  const toggle = (lang: ModelLanguage) => {
+    if (value.includes(lang)) {
+      onChange(value.filter((item) => item !== lang));
+      return;
+    }
+    if (value.length >= MAX_MODEL_LANGUAGES) return;
+    const next = [...value, lang];
+    onChange(MODEL_LANGUAGES.filter((item) => next.includes(item)));
+  };
+  const tagPreview = languagesTagLabel(value);
+  return (
+    <div className="w-full">
+      <div className={`flex flex-wrap gap-2 ${centered ? 'justify-center' : ''}`}>
+        {MODEL_LANGUAGES.map((lang) => {
+          const active = value.includes(lang);
+          const disabled = !active && value.length >= MAX_MODEL_LANGUAGES;
+          return (
+            <button
+              key={lang}
+              type="button"
+              disabled={disabled}
+              aria-pressed={active}
+              onClick={() => toggle(lang)}
+              className={`sway-chip ${active ? 'sway-chip-on' : ''} ${disabled ? 'opacity-40' : ''}`}
+            >
+              {active ? '✓ ' : ''}
+              {lang}
+            </button>
+          );
+        })}
+      </div>
+      <p className={`mt-1.5 text-[0.68rem] text-[#f3ebe3]/48 ${centered ? 'text-center' : ''}`}>
+        {tagPreview
+          ? `Se mostrará en tu perfil: ${tagPreview} (${value.length}/${MAX_MODEL_LANGUAGES})`
+          : `Opcional · elige 1 o 2 idiomas (si no eliges ninguno, no aparece nada).`}
       </p>
     </div>
   );

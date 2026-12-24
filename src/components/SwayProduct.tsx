@@ -21,9 +21,9 @@ import { validatePassword } from '../sway/passwordRules';
 import { LEGAL_DOCUMENTS, getLegalDocument, type LegalDocId } from '../sway/legalDocs';
 import { SexosferaHeaderBrand } from './SexosferaBrand';
 import { QuitSignupControl } from './QuitSignupControl';
-import { BOOST_DURATION_HOURS, CREATOR_USD_PER_TOKEN, DAILY_RECHARGE_LIMIT_TOKENS, DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, MAX_SERVICE_TAGS, MIN_WITHDRAWAL_TOKENS, MIN_WITHDRAWAL_USD, MODEL_TYPES, MODEL_TYPE_LABELS, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, PAYOUT_CUTOFF_MESSAGE_LINES, PAYOUT_ETA_LABEL, PAYOUT_HOLD_DAYS, SERVICE_AUDIENCES, SERVICE_AUDIENCE_LABELS, SERVICE_PLACES, SERVICE_PLACE_LABELS, NOVIA_POR_UN_DIA_LABEL, TOKEN_CUSTOM_MAX, TOKEN_CUSTOM_MIN, TOKEN_PACKS, TOKEN_PRICE_USD, USER_USD_PER_TOKEN, WEEKLY_RECHARGE_LIMIT_TOKENS, attributeChipLabel, attributeGender, attributeOptionLabel, attributeOptionsFor, boostCostForCity, boostRemainingLabel, getCurrentCutoffWindow, isSoloConversar, normalizeFeaturedAttrs, noviaOfferReady, noviaPriceLabel, serviceAudiencesLabel, suggestedInfoMessageFor, tokenPriceUsd, type AttributeKey, type ModelAttributes, type ServiceAudience, type ServicePlace, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_UNLOCK_DISCOUNT, membershipPlanMeta, nextMemberTier, isMemberTier, memberPrice, GUEST_SIGNUP_MESSAGE, GUEST_PAID_SIGNUP_MESSAGE, WHATSAPP_GUEST_PREFILL, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type MembershipPlan, type ModelSchedule } from '../sway/services';
+import { BOOST_DURATION_HOURS, CREATOR_USD_PER_TOKEN, DAILY_RECHARGE_LIMIT_TOKENS, DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, MAX_SERVICE_TAGS, MIN_WITHDRAWAL_TOKENS, MIN_WITHDRAWAL_USD, MODEL_TYPES, MODEL_TYPE_LABELS, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, PAYOUT_CUTOFF_MESSAGE_LINES, PAYOUT_ETA_LABEL, PAYOUT_HOLD_DAYS, SERVICE_AUDIENCES, SERVICE_AUDIENCE_LABELS, SERVICE_PLACES, SERVICE_PLACE_LABELS, NOVIA_POR_UN_DIA_LABEL, TOKEN_CUSTOM_MAX, TOKEN_CUSTOM_MIN, TOKEN_PACKS, TOKEN_PRICE_USD, USER_USD_PER_TOKEN, WEEKLY_RECHARGE_LIMIT_TOKENS, attributeChipLabel, attributeGender, attributeOptionLabel, attributeOptionsFor, boostCostForCity, boostRemainingLabel, getCurrentCutoffWindow, isSoloConversar, languagesTagLabel, normalizeFeaturedAttrs, noviaOfferReady, noviaPriceLabel, serviceAudiencesLabel, suggestedInfoMessageFor, tokenPriceUsd, type AttributeKey, type ModelAttributes, type ModelLanguage, type ServiceAudience, type ServicePlace, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_UNLOCK_DISCOUNT, membershipPlanMeta, nextMemberTier, isMemberTier, memberPrice, GUEST_SIGNUP_MESSAGE, GUEST_PAID_SIGNUP_MESSAGE, WHATSAPP_GUEST_PREFILL, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type MembershipPlan, type ModelSchedule } from '../sway/services';
 import { RASCA_LABEL } from '../sway/rasca';
-import { ModelAttributesFields, ModelExtraServicesPicker, ModelListingFields, ModelServicesPicker, NoviaPorUnDiaFields, ScheduleFields, ServiceAudiencesPicker, ServicePlacesPicker, SoloConversarToggle, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
+import { LanguagesPicker, ModelAttributesFields, ModelExtraServicesPicker, ModelListingFields, ModelServicesPicker, NoviaPorUnDiaFields, ScheduleFields, ServiceAudiencesPicker, ServicePlacesPicker, SoloConversarToggle, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
 import { RascaBadge, RascaCreatorEditor, RascaOfferBox, RascaOfferButton, RascaReviewQueue, rascaCreatorHint } from './RascaEspalda';
 import { CreatorOnboarding, GhostSeekScreen, GhostWelcomeScreen, RegisteredOnboarding } from './SwayOnboarding';
 import { PanicCalculatorOverlay, PanicIntroModal, hasSeenPanicIntro, loadPanicCode, savePanicCode } from './PanicCalculator';
@@ -3724,6 +3724,7 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
   const [soloConversar, setSoloConversar] = useState(personSoloTalk(person));
   const [extraDraft, setExtraDraft] = useState<string[]>(person.servicesExtra || []);
   const [servesAudiences, setServesAudiences] = useState<ServiceAudience[]>(person.servesAudiences || []);
+  const [languages, setLanguages] = useState<ModelLanguage[]>(person.languages || []);
   const [noviaOn, setNoviaOn] = useState(Boolean(person.noviaPorUnDia));
   const [noviaPrice, setNoviaPrice] = useState(person.noviaPrice ? String(person.noviaPrice) : '');
   const [noviaDescription, setNoviaDescription] = useState(person.noviaDescription || '');
@@ -3755,6 +3756,7 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
         services: soloConversar ? [] : services,
         servicesExtra: soloConversar ? [] : extra,
         servesAudiences,
+        languages,
         noviaPorUnDia: noviaOn,
         noviaPrice: Number(noviaPrice) || 0,
         noviaDescription: noviaDescription.trim(),
@@ -3765,6 +3767,7 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
       setSoloConversar(personSoloTalk(result.profile));
       setExtraDraft(result.profile.servicesExtra || []);
       setServesAudiences(result.profile.servesAudiences || []);
+      setLanguages(result.profile.languages || []);
       setNoviaOn(Boolean(result.profile.noviaPorUnDia));
       setNoviaPrice(result.profile.noviaPrice ? String(result.profile.noviaPrice) : '');
       setNoviaDescription(result.profile.noviaDescription || '');
@@ -3791,6 +3794,11 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
               Presta servicio a: {serviceAudiencesLabel(person.servesAudiences || [])}
             </p>
           )}
+          {(person.languages || []).length > 0 && (
+            <p className="mt-0.5 truncate text-[0.7rem] text-[#f0c9a6]/85">
+              Idiomas: {languagesTagLabel(person.languages || [])}
+            </p>
+          )}
           <p className="mt-0.5 truncate text-[0.7rem] text-[#f3ebe3]/45">
             {person.schedule && person.schedule.mode !== 'consultar' ? `Horario: ${scheduleLabel(person.schedule)}` : 'Horarios sin configurar'}
           </p>
@@ -3810,6 +3818,10 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
           <div>
             <p className="mb-2 text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">¿A QUIÉN PRESTAS SERVICIO?</p>
             <ServiceAudiencesPicker value={servesAudiences} onChange={setServesAudiences} />
+          </div>
+          <div>
+            <p className="mb-2 text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">IDIOMAS (OPCIONAL · 1 O 2)</p>
+            <LanguagesPicker value={languages} onChange={setLanguages} />
           </div>
           <div>
             <p className="mb-2 text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">OPCIONES PRINCIPALES</p>
@@ -4961,25 +4973,42 @@ function ExclusiveUnlockModal({
   onUnlocked: (updated: SwayPost) => void;
 }) {
   const [balance, setBalance] = useState<number | null>(null);
+  const [hasMembership, setHasMembership] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
-  const price = post.priceTokens || 50;
+  const listPrice = post.priceTokens || 50;
+  const price = memberPrice(listPrice, hasMembership);
 
   useEffect(() => {
-    swayApi.wallet().then((w) => setBalance(w.balance)).catch(() => setBalance(0));
+    swayApi
+      .wallet()
+      .then((w) => {
+        setBalance(w.balance);
+        setHasMembership(Boolean(w.membershipActive));
+      })
+      .catch(() => setBalance(0));
   }, []);
 
   const hasEnough = balance !== null && balance >= price;
+  const missingTokens = balance !== null && balance < price ? price - balance : 0;
 
   const confirm = async () => {
-    if (busy || !hasEnough) return;
+    if (busy) return;
+    if (!hasEnough) {
+      onBuyTokens();
+      return;
+    }
     setBusy(true);
     setNote('');
     try {
       const res = await swayApi.unlockPost(post.id);
       onUnlocked(res.post);
     } catch (err) {
-      setNote(err instanceof Error ? err.message : 'No se pudo desbloquear.');
+      const msg = err instanceof Error ? err.message : 'No se pudo desbloquear.';
+      setNote(msg);
+      if (/tokens|saldo/i.test(msg)) {
+        swayApi.wallet().then((w) => setBalance(w.balance)).catch(() => {});
+      }
       setBusy(false);
     }
   };
@@ -5001,13 +5030,24 @@ function ExclusiveUnlockModal({
         </div>
         <h2 id="exclusive-unlock-title" className="mt-3 font-sway text-[1.5rem] leading-tight">Contenido exclusivo</h2>
         <p className="mt-2.5 text-[0.86rem] leading-relaxed text-[#f3ebe3]/74">
-          Desbloqueo permanente de <span className="text-[#f3ebe3]">{post.author.alias}</span> por <span className="font-medium text-[#C17A4A]">{price} tokens</span>.
+          Desbloqueo permanente de <span className="text-[#f3ebe3]">{post.author.alias}</span> por{' '}
+          <span className="font-medium text-[#C17A4A]">{price} tokens</span>
+          {hasMembership && price < listPrice ? (
+            <span className="ml-1 text-[0.74rem] text-[#f0c9a6]/80">(15% dto. membresía)</span>
+          ) : null}
+          .
         </p>
 
         <div className="mt-4 rounded-[0.75rem] border border-[#b0947a]/20 bg-[#1c1816] px-4 py-2.5 text-[0.82rem] text-[#f3ebe3]/80">
           Tu saldo:{' '}
           <span className="font-medium text-[#f3ebe3]">{balance === null ? '…' : `${balance} tokens`}</span>
         </div>
+
+        {balance !== null && !hasEnough && (
+          <p className="mt-3 rounded-[0.65rem] border border-[#C17A4A]/40 bg-[#C17A4A]/12 px-3 py-2 text-[0.78rem] leading-snug text-[#f0c9a6]">
+            No tienes suficientes tokens (te faltan {missingTokens}). Recarga tokens para desbloquear este contenido.
+          </p>
+        )}
 
         {note && <p className="mt-3 text-[0.78rem] text-[#e8a0a0]">{note}</p>}
 
@@ -6831,6 +6871,8 @@ function ModelPublicPanel({
   const extra = soloTalk ? [] : person.servicesExtra || [];
   const places = person.places || [];
   const audiences = person.servesAudiences || [];
+  const languages = person.languages || [];
+  const languagesLabel = languagesTagLabel(languages);
   const gender = attributeGender(person.modelType);
   const attributes = ATTRIBUTE_KEYS.filter((key) => person.attributes?.[key]);
   return (
@@ -6907,6 +6949,17 @@ function ModelPublicPanel({
                 {SERVICE_AUDIENCE_LABELS[aud]}
               </span>
             ))}
+          </div>
+        </div>
+      )}
+      {languagesLabel && (
+        <div className="rounded-[0.7rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-3 py-2.5">
+          <p className="text-[0.58rem] tracking-[0.14em] text-[#f3ebe3]/58">IDIOMAS</p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            <span className="inline-flex items-center gap-1.5 rounded-[0.35rem] border border-[#C17A4A]/45 bg-[#C17A4A]/14 px-2.5 py-0.5 text-[0.78rem] font-medium text-[#f0c9a6]">
+              <Globe className="h-3.5 w-3.5 text-[#C17A4A]" strokeWidth={1.8} aria-hidden />
+              {languagesLabel}
+            </span>
           </div>
         </div>
       )}
@@ -8076,9 +8129,31 @@ function ClientProfile({
         </div>
       </div>
       <div className="flex flex-col items-center text-center">
-        {mine ? <OwnProfilePhoto person={person} onSaved={onSelf} /> : <Face person={person} size="h-[6rem] w-[6rem]" />}
-        <h1 className={`mt-3 font-sway text-[2rem] leading-tight ${nickToneClass(person.nickTone) || 'text-[#f3ebe3]'}`}>{person.alias}</h1>
-        <MemberBadgeChip badge={person.memberBadge ?? (level === 'fantasma' ? 'fantasma' : 'registrado')} className="mt-2" />
+        {mine ? (
+          <>
+            <OwnProfilePhoto person={person} onSaved={onSelf} />
+            <h1 className={`mt-3 font-sway text-[2rem] leading-tight ${nickToneClass(person.nickTone) || 'text-[#f3ebe3]'}`}>{person.alias}</h1>
+            <MemberBadgeChip badge={person.memberBadge ?? (level === 'fantasma' ? 'fantasma' : 'registrado')} className="mt-2" />
+          </>
+        ) : (
+          <div className="w-full rounded-[0.95rem] border border-[#b0947a]/20 bg-[#16120f]/92 px-5 py-6 text-center">
+            <h1 className={`font-sway text-[2rem] leading-tight ${nickToneClass(person.nickTone) || 'text-[#f3ebe3]'}`}>{person.alias}</h1>
+            {person.city && (
+              <p className="mt-2 inline-flex items-center justify-center gap-1.5 text-[0.86rem] text-[#f3ebe3]/75">
+                <MapPin className="h-3.5 w-3.5 text-[#C17A4A]" strokeWidth={1.8} aria-hidden />
+                {person.city}
+              </p>
+            )}
+            {person.membershipActive && (
+              <div className="mt-3 flex justify-center">
+                <span className="inline-flex items-center gap-1.5 rounded-[0.45rem] border border-[#C17A4A]/55 bg-[#C17A4A]/16 px-3 py-1 text-[0.76rem] font-medium text-[#f0c9a6]">
+                  <Crown className="h-3.5 w-3.5 text-[#C17A4A]" strokeWidth={1.8} aria-hidden />
+                  Usuario con membresía
+                </span>
+              </div>
+            )}
+          </div>
+        )}
       </div>
       {mine ? (
         <div className="mt-6 space-y-2.5">

@@ -1,4 +1,4 @@
-import type { AttributeKey, ModelAttributes, ModelSchedule, ServiceAudience, ServicePlace } from './services';
+import type { AttributeKey, ModelAttributes, ModelLanguage, ModelSchedule, ServiceAudience, ServicePlace } from './services';
 
 export type SwayProfileType = 'hombre' | 'mujer' | 'pareja' | '';
 
@@ -24,6 +24,8 @@ export interface SwayPerson {
   places?: ServicePlace[];
   /** A quién presta servicio (Mujeres, Hombres, Parejas, Grupos). */
   servesAudiences?: ServiceAudience[];
+  /** Idiomas adicionales que habla la acompañante (máx. 2). */
+  languages?: ModelLanguage[];
   /** Atributos físicos, una opción por atributo. */
   attributes?: ModelAttributes;
   /** Hasta 2 atributos destacados en la tarjeta de Explorar. */
@@ -212,6 +214,7 @@ export interface SwayTokenLedgerEntry {
   direction: 'in' | 'out';
   usdUser: number;
   usdCreator: number;
+  usdPlatform?: number;
   peerId: number | null;
   peerAlias: string;
   note: string;
@@ -643,7 +646,7 @@ export const swayApi = {
     call<{ profile: SwayPerson }>('/api/sway/bio', { method: 'POST', body: JSON.stringify({ bio }) }),
   savePhoto: (photo: string) =>
     call<{ profile: SwayPerson }>('/api/sway/photo', { method: 'POST', body: JSON.stringify({ photo }) }),
-  saveListing: (body: { modelType?: SwayModelType; services?: string[]; servicesExtra?: string[]; soloConversar?: boolean; places?: ServicePlace[]; servesAudiences?: ServiceAudience[]; attributes?: ModelAttributes; featuredAttrs?: AttributeKey[]; schedule?: ModelSchedule; rateMin?: number; rateMax?: number; rateOnRequest?: boolean; whatsapp?: string; autoReply?: string; noviaPorUnDia?: boolean; noviaPrice?: number; noviaDescription?: string; sector?: string }) =>
+  saveListing: (body: { modelType?: SwayModelType; services?: string[]; servicesExtra?: string[]; soloConversar?: boolean; places?: ServicePlace[]; servesAudiences?: ServiceAudience[]; languages?: ModelLanguage[]; attributes?: ModelAttributes; featuredAttrs?: AttributeKey[]; schedule?: ModelSchedule; rateMin?: number; rateMax?: number; rateOnRequest?: boolean; whatsapp?: string; autoReply?: string; noviaPorUnDia?: boolean; noviaPrice?: number; noviaDescription?: string; sector?: string }) =>
     call<{ profile: SwayPerson }>('/api/sway/listing', { method: 'POST', body: JSON.stringify(body) }),
   stats: () => call<SwayStats>('/api/sway/stats'),
   setStatus: (body: { online?: boolean; available?: boolean }) =>

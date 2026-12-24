@@ -143,6 +143,31 @@ export function serviceAudiencesLabel(audiences: readonly ServiceAudience[]): st
   return audiences.map((audience) => SERVICE_AUDIENCE_LABELS[audience]).join(' · ');
 }
 
+/** Idiomas adicionales que habla la acompañante (opcional, máximo 2). */
+export const MODEL_LANGUAGES = ['Inglés', 'Francés', 'Portugués', 'Italiano', 'Alemán'] as const;
+
+export type ModelLanguage = (typeof MODEL_LANGUAGES)[number];
+
+export const MAX_MODEL_LANGUAGES = 2;
+
+export function parseModelLanguages(value: unknown): ModelLanguage[] {
+  const picked = new Set<ModelLanguage>();
+  for (const item of rawList(value)) {
+    const clean = item.trim().toLowerCase();
+    const match = MODEL_LANGUAGES.find((lang) => lang.toLowerCase() === clean);
+    if (match) picked.add(match);
+    if (picked.size >= MAX_MODEL_LANGUAGES) break;
+  }
+  return MODEL_LANGUAGES.filter((lang) => picked.has(lang)).slice(0, MAX_MODEL_LANGUAGES);
+}
+
+/** Etiqueta pública de idiomas: 1 idioma -> "Bilingüe · Inglés", 2 idiomas -> "Inglés · Francés", 0 -> "". */
+export function languagesTagLabel(languages: readonly ModelLanguage[]): string {
+  if (!languages || languages.length === 0) return '';
+  if (languages.length === 1) return `Bilingüe · ${languages[0]}`;
+  return `${languages[0]} · ${languages[1]}`;
+}
+
 export function demoAudiencesFor(id: number, modelType?: unknown): ServiceAudience[] {
   if (modelType === 'pareja') {
     const couplePicks: ServiceAudience[][] = [

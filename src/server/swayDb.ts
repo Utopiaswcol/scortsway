@@ -10,7 +10,7 @@ import { cityName, sameCity } from '../sway/cityName';
 import { cityCentroid, cityHasSectors, demoSectorFor, parseSector, sectorCentroid } from '../sway/sectors';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
-import { BOOST_DURATION_HOURS, CREATOR_USD_PER_TOKEN, DAILY_RECHARGE_LIMIT_TOKENS, DAILY_RECHARGE_LIMIT_USD, DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MIN_WITHDRAWAL_TOKENS, MIN_WITHDRAWAL_USD, MODEL_TYPES, PAYOUT_ETA_LABEL, PAYOUT_HOLD_DAYS, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, TOKEN_CUSTOM_MAX, TOKEN_CUSTOM_MIN, TOKEN_LEDGER_LABELS, TOKEN_PACKS, TOKEN_PRICE_USD, USER_USD_PER_TOKEN, WEEKLY_RECHARGE_LIMIT_TOKENS, WEEKLY_RECHARGE_LIMIT_USD, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, NOVIA_DESC_MAX, NOVIA_DESC_MIN, attributesOf, boostCostForCity, boostHoursLeft, defaultServicesFor, demoAttributesFor, demoAudiencesFor, demoPlacesFor, getCurrentCutoffWindow, hasLegacyServiceTags, isCutoffDay, isSecondaryService, isSoloConversar, memberBadgeFor, memberPrice, membershipPlanMeta, normalizeFeaturedAttrs, noviaOfferReady, parseAttributeFilter, parseAttributes, parseMembershipPlan, parseNoviaDescription, parseNoviaEnabled, parseNoviaPrice, parseServiceAudiences, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, tokenPriceUsd, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type MembershipPlan, type ModelAttributes, type ModelService, type ModelType, type ProfileKind, type ServiceAudience, type ServicePlace, type TokenLedgerKind, type UserLevel } from '../sway/services';
+import { BOOST_DURATION_HOURS, CREATOR_USD_PER_TOKEN, DAILY_RECHARGE_LIMIT_TOKENS, DAILY_RECHARGE_LIMIT_USD, DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MIN_WITHDRAWAL_TOKENS, MIN_WITHDRAWAL_USD, MODEL_TYPES, PAYOUT_ETA_LABEL, PAYOUT_HOLD_DAYS, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, TOKEN_CUSTOM_MAX, TOKEN_CUSTOM_MIN, TOKEN_LEDGER_LABELS, TOKEN_PACKS, TOKEN_PRICE_USD, USER_USD_PER_TOKEN, WEEKLY_RECHARGE_LIMIT_TOKENS, WEEKLY_RECHARGE_LIMIT_USD, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, NOVIA_DESC_MAX, NOVIA_DESC_MIN, attributesOf, boostCostForCity, boostHoursLeft, defaultServicesFor, demoAttributesFor, demoAudiencesFor, demoPlacesFor, getCurrentCutoffWindow, hasLegacyServiceTags, isCutoffDay, isSecondaryService, isSoloConversar, memberBadgeFor, memberPrice, membershipPlanMeta, normalizeFeaturedAttrs, noviaOfferReady, parseAttributeFilter, parseAttributes, parseMembershipPlan, parseModelLanguages, parseNoviaDescription, parseNoviaEnabled, parseNoviaPrice, parseServiceAudiences, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, tokenPriceUsd, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type MembershipPlan, type ModelAttributes, type ModelLanguage, type ModelService, type ModelType, type ProfileKind, type ServiceAudience, type ServicePlace, type TokenLedgerKind, type UserLevel } from '../sway/services';
 import { RASCA_DESC_MIN, RASCA_PHOTOS_MAX, RASCA_PHOTOS_MIN, RASCA_VIDEO_MAX_MB, gradeRascaKnowledge, parseRascaDescription, parseRascaPrice, parseRascaStatus, rascaApproved, rascaDescriptionReady } from '../sway/rasca';
 import { enrichTestAccount, furnishDemoProfiles } from './demoSeed';
 import { activePaymentProvider, validatePaymentIntent } from './paymentProvider';
@@ -119,6 +119,7 @@ interface ProfileRow {
   services_extra?: string;
   service_places?: string;
   serves_audiences?: string;
+  languages?: string;
   attributes?: string;
   featured_attrs?: string;
   schedule?: string;
@@ -871,6 +872,7 @@ function migrate() {
   add('services_extra', "services_extra TEXT NOT NULL DEFAULT '[]'");
   add('service_places', "service_places TEXT NOT NULL DEFAULT '[]'");
   add('serves_audiences', "serves_audiences TEXT NOT NULL DEFAULT '[]'");
+  add('languages', "languages TEXT NOT NULL DEFAULT '[]'");
   add('attributes', "attributes TEXT NOT NULL DEFAULT '{}'");
   add('featured_attrs', "featured_attrs TEXT NOT NULL DEFAULT '[]'");
   add('attributes_seeded', 'attributes_seeded INTEGER NOT NULL DEFAULT 0');
@@ -1155,8 +1157,10 @@ function migrate() {
       to_user_id INTEGER,
       kind TEXT NOT NULL,
       tokens INTEGER NOT NULL,
+      user_tokens INTEGER NOT NULL DEFAULT 0,
       usd_user REAL NOT NULL DEFAULT 0,
       usd_creator REAL NOT NULL DEFAULT 0,
+      usd_platform REAL NOT NULL DEFAULT 0,
       note TEXT NOT NULL DEFAULT '',
       available_at TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -1259,6 +1263,9 @@ function migrate() {
     CREATE INDEX IF NOT EXISTS idx_security_audit_user ON security_audit_logs(user_id, id DESC);
     CREATE INDEX IF NOT EXISTS idx_security_audit_event ON security_audit_logs(event, created_at DESC);
   `);
+  const ledgerCols = new Set((db().prepare('PRAGMA table_info(token_ledger)').all() as { name: string }[]).map((c) => c.name));
+  if (!ledgerCols.has('user_tokens')) db().exec('ALTER TABLE token_ledger ADD COLUMN user_tokens INTEGER NOT NULL DEFAULT 0');
+  if (!ledgerCols.has('usd_platform')) db().exec('ALTER TABLE token_ledger ADD COLUMN usd_platform REAL NOT NULL DEFAULT 0');
   db().exec(`
     CREATE TABLE IF NOT EXISTS conversation_pins (
       user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
@@ -2012,21 +2019,32 @@ function logLedger(entry: {
   toUserId?: number | null;
   kind: TokenLedgerKind;
   tokens: number;
+  userTokens?: number;
   usdUser?: number;
   usdCreator?: number;
+  usdPlatform?: number;
   note?: string;
   availableAt?: string;
 }): number {
+  const tokens = Math.round(Number(entry.tokens) || 0);
+  const userTokens = entry.userTokens !== undefined ? Math.round(Number(entry.userTokens) || 0) : tokens;
+  const usdUser = Number((entry.usdUser || 0).toFixed(2));
+  const usdCreator = Number((entry.usdCreator || 0).toFixed(2));
+  const isSpendKind = entry.kind === 'unlock' || entry.kind === 'tip' || entry.kind === 'fan_club' || entry.kind === 'boost';
+  const computedPlatform = isSpendKind ? Math.max(0, Number((usdUser - usdCreator).toFixed(2))) : 0;
+  const usdPlatform = entry.usdPlatform !== undefined ? Number(Math.max(0, entry.usdPlatform).toFixed(2)) : computedPlatform;
   const info = db().prepare(
-    `INSERT INTO token_ledger (from_user_id, to_user_id, kind, tokens, usd_user, usd_creator, note, available_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO token_ledger (from_user_id, to_user_id, kind, tokens, user_tokens, usd_user, usd_creator, usd_platform, note, available_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     entry.fromUserId ?? null,
     entry.toUserId ?? null,
     entry.kind,
-    Math.round(Number(entry.tokens) || 0),
-    Number((entry.usdUser || 0).toFixed(2)),
-    Number((entry.usdCreator || 0).toFixed(2)),
+    tokens,
+    userTokens,
+    usdUser,
+    usdCreator,
+    usdPlatform,
     String(entry.note || '').slice(0, 240),
     entry.availableAt || ''
   );
@@ -2468,6 +2486,7 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     services: parseProfileKind(row.profile_kind) === 'acompanante' && !isSoloConversar(row.solo_conversar, row.services) ? normalizeModelServices(row.services) : [],
     soloConversar: parseProfileKind(row.profile_kind) === 'acompanante' && isSoloConversar(row.solo_conversar, row.services),
     servicesExtra: parseProfileKind(row.profile_kind) === 'acompanante' && !isSoloConversar(row.solo_conversar, row.services) ? normalizeExtraServices(row.services_extra, parseServices(row.services)) : [],
+    languages: parseProfileKind(row.profile_kind) === 'acompanante' ? parseModelLanguages(row.languages) : [],
     ...placeAndAttributesOf(row),
     schedule: parseProfileKind(row.profile_kind) === 'acompanante' ? scheduleOf(row.schedule) : null,
     userLevel: userLevelOf(row),
@@ -2894,10 +2913,11 @@ function limitedProfileView(profile: ReturnType<typeof publicProfile>, mine: boo
     // Perfil de modelo: público completo (las visibilidades se aplican por post).
     return { ...profile, limited: false, bars: [], reason: '', because: '' };
   }
-  // Perfil de cliente: solo nick, nivel y foto opcional.
+  // Perfil de cliente visto por acompañante/otro usuario: solo nick, ciudad (si tiene) y si tiene membresía activa.
   return {
     ...profile,
     limited: true,
+    photo: '',
     bio: '',
     stylePhrases: [] as string[],
     seeks: [] as string[],
@@ -2908,7 +2928,12 @@ function limitedProfileView(profile: ReturnType<typeof publicProfile>, mine: boo
     reason: '',
     because: '',
     bars: [],
-    city: '',
+    city: profile.city || '',
+    membershipActive: Boolean(profile.membershipActive),
+    memberBadge: null,
+    tokenBalance: 0,
+    giftTokens: 0,
+    wantTypes: [] as ModelType[],
     gallery: [] as { id: number; url: string; caption?: string }[],
     galleryOpen: false,
     galleryCount: 0,
@@ -3153,7 +3178,7 @@ function superMode(req: Request, res: Response, next: NextFunction) {
 
 export function mountSway(app: Express) {
   db();
-  app.get('/api/sway/health', (_req, res) => res.json({ ok: true, build: 'sway-234' }));
+  app.get('/api/sway/health', (_req, res) => res.json({ ok: true, build: 'sway-235' }));
 
   app.get('/api/sway/nick', (req, res) => {
     const rl = checkRateLimit('lookup', hashClientIp(req), 45, 60_000);
@@ -4093,16 +4118,18 @@ export function mountSway(app: Express) {
     if (body.sector !== undefined && String(body.sector || '').trim() && !nextSector) {
       return res.status(400).json({ error: 'Elige un sector de tu ciudad.', field: 'sector' });
     }
+    const languages = body.languages === undefined ? parseModelLanguages(me.languages) : parseModelLanguages(body.languages);
     // Un número nuevo (o borrado) pierde la verificación hasta confirmar el código otra vez.
     if (whatsapp !== String(me.whatsapp || '')) {
       db().prepare(`UPDATE profiles SET whatsapp_verified = 0, whatsapp_code = '', whatsapp_code_expires = '' WHERE id = ?`).run(me.id);
     }
-    db().prepare('UPDATE profiles SET services = ?, services_extra = ?, solo_conversar = ?, service_places = ?, serves_audiences = ?, attributes = ?, featured_attrs = ?, schedule = ?, model_type = ?, rate_min = ?, rate_max = ?, rate_on_request = ?, whatsapp = ?, auto_reply = ?, novia_por_un_dia = ?, novia_price = ?, novia_description = ?, sector = ? WHERE id = ?').run(
+    db().prepare('UPDATE profiles SET services = ?, services_extra = ?, solo_conversar = ?, service_places = ?, serves_audiences = ?, languages = ?, attributes = ?, featured_attrs = ?, schedule = ?, model_type = ?, rate_min = ?, rate_max = ?, rate_on_request = ?, whatsapp = ?, auto_reply = ?, novia_por_un_dia = ?, novia_price = ?, novia_description = ?, sector = ? WHERE id = ?').run(
       JSON.stringify(services),
       JSON.stringify(servicesExtra),
       soloConversar ? 1 : 0,
       JSON.stringify(extras.extras.places),
       JSON.stringify(extras.extras.servesAudiences),
+      JSON.stringify(languages),
       JSON.stringify(extras.extras.attributes),
       JSON.stringify(extras.extras.featuredAttrs),
       schedule,
@@ -5302,21 +5329,26 @@ export function mountSway(app: Express) {
       db().prepare(
         "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'post_earn', ?, ?, ?, ?)"
       ).run(post.author_id, listPrice, Number((listPrice * CREATOR_USD_PER_TOKEN).toFixed(2)), me.id, `Desbloqueo exclusivo por ${me.alias}`);
+      const usdUser = tokenPriceUsd(price);
+      const usdCreator = Number((listPrice * CREATOR_USD_PER_TOKEN).toFixed(2));
+      const usdPlatform = Math.max(0, Number((usdUser - usdCreator).toFixed(2)));
       logLedger({
         fromUserId: me.id,
         toUserId: post.author_id,
         kind: 'unlock',
         tokens: listPrice,
-        usdUser: tokenPriceUsd(price),
-        usdCreator: Number((listPrice * CREATOR_USD_PER_TOKEN).toFixed(2)),
-        note: `Contenido exclusivo de ${author?.alias || 'creador'}`,
+        userTokens: price,
+        usdUser,
+        usdCreator,
+        usdPlatform,
+        note: `Contenido exclusivo de ${author?.alias || 'acompañante'}`,
         availableAt: holdAvailableIso(),
       });
       return { ok: true as const, wallet: walletOf(me.id) };
     });
     if (!outcome.ok) {
       return res.status(402).json({
-        error: `Necesitas ${price} tokens para desbloquear este contenido.`,
+        error: `No tienes suficientes tokens para comprar este contenido. Necesitas ${price} tokens.`,
         needTokens: price,
         balance: outcome.balance,
       });
@@ -6049,7 +6081,8 @@ export function mountSway(app: Express) {
     if (isGhost(me)) return res.json({ history: [] });
     const rows = db().prepare(
       `SELECT id, from_user_id AS fromUserId, to_user_id AS toUserId, kind, tokens,
-              usd_user AS usdUser, usd_creator AS usdCreator, note, available_at AS availableAt, created_at AS createdAt
+              user_tokens AS userTokens, usd_user AS usdUser, usd_creator AS usdCreator,
+              usd_platform AS usdPlatform, note, available_at AS availableAt, created_at AS createdAt
        FROM token_ledger
        WHERE from_user_id = ? OR to_user_id = ?
        ORDER BY id DESC LIMIT 80`
@@ -6059,8 +6092,10 @@ export function mountSway(app: Express) {
       toUserId: number | null;
       kind: string;
       tokens: number;
+      userTokens: number;
       usdUser: number;
       usdCreator: number;
+      usdPlatform: number;
       note: string;
       availableAt: string;
       createdAt: string;
@@ -6081,14 +6116,16 @@ export function mountSway(app: Express) {
       const availMs = Date.parse(String(row.availableAt || ''));
       const inHold = isIncoming && Number.isFinite(availMs) && availMs > nowMs;
       const label = TOKEN_LEDGER_LABELS[row.kind as TokenLedgerKind] || row.kind;
+      const effectiveTokens = isIncoming ? row.tokens : (row.userTokens > 0 ? row.userTokens : row.tokens);
       return {
         id: row.id,
         kind: row.kind,
         label,
-        tokens: row.tokens,
+        tokens: effectiveTokens,
         direction: isIncoming ? ('in' as const) : ('out' as const),
         usdUser: row.usdUser,
         usdCreator: row.usdCreator,
+        usdPlatform: row.usdPlatform,
         peerId,
         peerAlias: aliasOf(peerId),
         note: row.note,
@@ -6161,7 +6198,8 @@ export function mountSway(app: Express) {
     const limit = Math.max(1, Math.min(500, Math.round(Number(req.query.limit) || 120)));
     const baseQuery = `SELECT l.id, l.from_user_id AS fromUserId, pf.alias AS fromAlias,
               l.to_user_id AS toUserId, pt.alias AS toAlias,
-              l.kind, l.tokens, l.usd_user AS usdUser, l.usd_creator AS usdCreator,
+              l.kind, l.tokens, l.user_tokens AS userTokens, l.usd_user AS usdUser,
+              l.usd_creator AS usdCreator, l.usd_platform AS usdPlatform,
               l.note, l.available_at AS availableAt, l.created_at AS createdAt
        FROM token_ledger l
        LEFT JOIN profiles pf ON pf.id = l.from_user_id
@@ -6966,26 +7004,38 @@ export function mountSway(app: Express) {
       });
     }
 
-    // Me gusta agrupados por publicación.
-    const likes = db().prepare(`SELECT r.post_id AS postId, r.user_id AS id, p.alias, p.photo, r.created_at AS at, po.body AS postBody
-      FROM reactions r JOIN posts po ON po.id = r.post_id JOIN profiles p ON p.id = r.user_id
-      WHERE po.author_id = ? AND r.user_id != ? AND r.kind = 'like'
-      ORDER BY r.created_at DESC, r.rowid DESC LIMIT 200`).all(me.id, me.id) as (Actor & { postId: number; at: string; postBody: string })[];
-    const likePosts = new Map<number, (Actor & { postId: number; at: string; postBody: string })[]>();
-    for (const row of likes) {
-      if (!allowed(row.id)) continue;
-      likePosts.set(row.postId, [...(likePosts.get(row.postId) || []), row]);
-    }
-    for (const [postId, group] of [...likePosts].slice(0, 12)) {
-      const first = group[0];
-      const actors = group.slice(0, 3).map(({ id, alias, photo }) => ({ id, alias, photo }));
-      push({
-        id: `l${postId}-${group.length}`, kind: 'like', category: 'likes', fromId: first.id, alias: first.alias, photo: first.photo,
-        lead: groupLead(actors, group.length),
-        text: group.length > 1 ? 'dieron me gusta a tu publicación' : 'le dio me gusta a tu publicación',
-        detail: short(first.postBody, 56), at: group.map((row) => row.at).filter(Boolean).sort().pop() || '',
-        actors, count: group.length, target: { type: 'post', id: postId },
-      });
+    // Me gusta agrupados por publicación (notificación simple solo para la acompañante).
+    if (meKind === 'acompanante') {
+      const likes = db().prepare(`SELECT r.post_id AS postId, r.user_id AS id, p.alias, p.photo, r.created_at AS at
+        FROM reactions r JOIN posts po ON po.id = r.post_id JOIN profiles p ON p.id = r.user_id
+        WHERE po.author_id = ? AND r.user_id != ? AND r.kind = 'like'
+        ORDER BY r.created_at DESC, r.rowid DESC LIMIT 200`).all(me.id, me.id) as (Actor & { postId: number; at: string })[];
+      const likePosts = new Map<number, (Actor & { postId: number; at: string })[]>();
+      for (const row of likes) {
+        if (!allowed(row.id)) continue;
+        likePosts.set(row.postId, [...(likePosts.get(row.postId) || []), row]);
+      }
+      for (const [postId, group] of [...likePosts].slice(0, 12)) {
+        const first = group[0];
+        const actors = group.slice(0, 3).map(({ id, alias, photo }) => ({ id, alias, photo }));
+        push({
+          id: `l${postId}-${group.length}`,
+          kind: 'like',
+          category: 'likes',
+          fromId: first.id,
+          alias: first.alias,
+          photo: first.photo,
+          lead: group.length > 1 ? '' : first.alias,
+          text: group.length > 1
+            ? `${group.length} personas han dado me gusta a tu publicación`
+            : 'dio me gusta a tu publicación',
+          detail: '',
+          at: group.map((row) => row.at).filter(Boolean).sort().pop() || '',
+          actors,
+          count: group.length,
+          target: { type: 'post', id: postId },
+        });
+      }
     }
 
     // Comentarios y respuestas.
