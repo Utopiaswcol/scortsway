@@ -488,21 +488,55 @@ export function parseEducationArea(value: unknown): EducationArea | null {
   return (EDUCATION_AREAS as string[]).includes(raw) ? (raw as EducationArea) : null;
 }
 
-/** Precio de compra de tokens: 1 token = $0.5 USD. */
-export const TOKEN_PRICE_USD = 0.5;
+/** Economía unificada de tokens: ~$0.10 USD usuario / $0.05 USD acompañante. */
+export const USER_USD_PER_TOKEN = 0.1;
+export const CREATOR_USD_PER_TOKEN = 0.05;
+export const TOKEN_PRICE_USD = USER_USD_PER_TOKEN;
 export const TOKEN_CUSTOM_MIN = 1;
 export const TOKEN_CUSTOM_MAX = 50000;
 
+export const MIN_WITHDRAWAL_TOKENS = 900;
+export const MIN_WITHDRAWAL_USD = 45;
+export const PAYOUT_HOLD_DAYS = 10;
+
+export const DAILY_RECHARGE_LIMIT_TOKENS = 5000;
+export const DAILY_RECHARGE_LIMIT_USD = 500;
+export const WEEKLY_RECHARGE_LIMIT_TOKENS = 15000;
+export const WEEKLY_RECHARGE_LIMIT_USD = 1500;
+
 export const TOKEN_PACKS = [
-  { id: 'p100', label: '100 tokens', tokens: 100, priceUsd: 50, unitPrice: '$0.50' },
-  { id: 'p250', label: '250 tokens', tokens: 250, priceUsd: 125, unitPrice: '$0.50' },
-  { id: 'p500', label: '500 tokens', tokens: 500, priceUsd: 250, unitPrice: '$0.50' },
-  { id: 'p1000', label: '1000 tokens', tokens: 1000, priceUsd: 500, unitPrice: '$0.50' },
+  { id: 'p100', label: '100 tokens', tokens: 100, priceUsd: 12, unitPrice: '$0.12' },
+  { id: 'p500', label: '500 tokens', tokens: 500, priceUsd: 50, unitPrice: '$0.10' },
+  { id: 'p1000', label: '1.000 tokens', tokens: 1000, priceUsd: 90, unitPrice: '$0.09' },
+  { id: 'p2500', label: '2.500 tokens', tokens: 2500, priceUsd: 200, unitPrice: '$0.08' },
 ] as const;
+
+export type TokenLedgerKind =
+  | 'recharge'
+  | 'gift_membership'
+  | 'tip'
+  | 'fan_club'
+  | 'unlock'
+  | 'boost'
+  | 'withdrawal_request'
+  | 'withdrawal_paid'
+  | 'withdrawal_rejected';
+
+export const TOKEN_LEDGER_LABELS: Record<TokenLedgerKind, string> = {
+  recharge: 'Recarga de tokens',
+  gift_membership: 'Regalo de membresía',
+  tip: 'Propina',
+  fan_club: 'Club de fans',
+  unlock: 'Contenido exclusivo',
+  boost: 'Impulsar perfil',
+  withdrawal_request: 'Solicitud de retiro',
+  withdrawal_paid: 'Retiro pagado',
+  withdrawal_rejected: 'Retiro rechazado (reembolso)',
+};
 
 export function tokenPriceUsd(tokens: number): number {
   const n = Math.max(0, Math.round(Number(tokens) || 0));
-  return Number((n * TOKEN_PRICE_USD).toFixed(2));
+  return Number((n * USER_USD_PER_TOKEN).toFixed(2));
 }
 
 /** Impulso de perfil (acompañante): 50 tokens por 24 horas. Preparado para precios por ciudad. */

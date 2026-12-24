@@ -458,7 +458,7 @@ export function GhostWelcomeScreen({
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setReady(true), 5500);
+    const timer = window.setTimeout(() => setReady(true), 2500);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -487,13 +487,13 @@ export function GhostWelcomeScreen({
 
         <div className="mt-6 space-y-4 rounded-[0.9rem] border border-[#b0947a]/22 bg-[#16120f]/75 px-5 py-5 text-[0.92rem] leading-relaxed text-[#f3ebe3]/85">
           <p>
-            Acá encontrarás acompañantes de tu ciudad. Busca tus favoritas y conócelas.
+            Aquí encontrarás acompañantes de tu ciudad. Busca tus favoritas, síguelas y contáctalas.
           </p>
           <p className="text-[#f3ebe3]/78">
-            Si quieres más, regístrate gratis y podrás comentar sus publicaciones, seguirlas, ver contenido exclusivo, enviar propinas y unirte a su Club de Fans.
+            Si quieres una experiencia distinta: envía propinas, sé fan, desbloquea contenido exclusivo o conoce opciones como novia por un día y rascar la espalda.
           </p>
-          <p className="text-[#e8d5c2]/82">
-            También descubrirás servicios únicos como Novia por un día, Ráscame la espalda o Solo conversar.
+          <p className="font-medium text-[#f0c9a6]">
+            Registro rápido, anónimo y seguro.
           </p>
         </div>
 

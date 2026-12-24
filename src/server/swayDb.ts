@@ -10,7 +10,7 @@ import { cityName, sameCity } from '../sway/cityName';
 import { cityCentroid, cityHasSectors, demoSectorFor, parseSector, sectorCentroid } from '../sway/sectors';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
-import { BOOST_DURATION_HOURS, DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MODEL_TYPES, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, TOKEN_CUSTOM_MAX, TOKEN_CUSTOM_MIN, TOKEN_PACKS, TOKEN_PRICE_USD, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, NOVIA_DESC_MAX, NOVIA_DESC_MIN, attributesOf, boostCostForCity, boostHoursLeft, defaultServicesFor, demoAttributesFor, demoAudiencesFor, demoPlacesFor, hasLegacyServiceTags, isSecondaryService, isSoloConversar, memberBadgeFor, memberPrice, membershipPlanMeta, normalizeFeaturedAttrs, noviaOfferReady, parseAttributeFilter, parseAttributes, parseMembershipPlan, parseNoviaDescription, parseNoviaEnabled, parseNoviaPrice, parseServiceAudiences, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, tokenPriceUsd, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type MembershipPlan, type ModelAttributes, type ModelService, type ModelType, type ProfileKind, type ServiceAudience, type ServicePlace, type UserLevel } from '../sway/services';
+import { BOOST_DURATION_HOURS, CREATOR_USD_PER_TOKEN, DAILY_RECHARGE_LIMIT_TOKENS, DAILY_RECHARGE_LIMIT_USD, DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MIN_WITHDRAWAL_TOKENS, MIN_WITHDRAWAL_USD, MODEL_TYPES, PAYOUT_HOLD_DAYS, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, TOKEN_CUSTOM_MAX, TOKEN_CUSTOM_MIN, TOKEN_LEDGER_LABELS, TOKEN_PACKS, TOKEN_PRICE_USD, USER_USD_PER_TOKEN, WEEKLY_RECHARGE_LIMIT_TOKENS, WEEKLY_RECHARGE_LIMIT_USD, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, NOVIA_DESC_MAX, NOVIA_DESC_MIN, attributesOf, boostCostForCity, boostHoursLeft, defaultServicesFor, demoAttributesFor, demoAudiencesFor, demoPlacesFor, hasLegacyServiceTags, isSecondaryService, isSoloConversar, memberBadgeFor, memberPrice, membershipPlanMeta, normalizeFeaturedAttrs, noviaOfferReady, parseAttributeFilter, parseAttributes, parseMembershipPlan, parseNoviaDescription, parseNoviaEnabled, parseNoviaPrice, parseServiceAudiences, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, tokenPriceUsd, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type MembershipPlan, type ModelAttributes, type ModelService, type ModelType, type ProfileKind, type ServiceAudience, type ServicePlace, type TokenLedgerKind, type UserLevel } from '../sway/services';
 import { RASCA_DESC_MIN, RASCA_PHOTOS_MAX, RASCA_PHOTOS_MIN, RASCA_VIDEO_MAX_MB, gradeRascaKnowledge, parseRascaDescription, parseRascaPrice, parseRascaStatus, rascaApproved, rascaDescriptionReady } from '../sway/rasca';
 import { enrichTestAccount, furnishDemoProfiles } from './demoSeed';
 import { sendRecoveryEmail } from './swayMail';
@@ -104,6 +104,7 @@ interface ProfileRow {
   rate_on_request?: number;
   featured?: number;
   boost_until?: string;
+  gift_tokens?: number;
   whatsapp?: string;
   auto_reply?: string;
   want_types?: string;
@@ -909,6 +910,7 @@ function migrate() {
   add('auto_reply', "auto_reply TEXT NOT NULL DEFAULT ''");
   add('want_types', "want_types TEXT NOT NULL DEFAULT '[]'");
   add('boost_until', "boost_until TEXT NOT NULL DEFAULT ''");
+  add('gift_tokens', 'gift_tokens INTEGER NOT NULL DEFAULT 0');
   // Estados que la modelo controla: «En línea» (manual, se combina con actividad real) y «Disponible».
   const statusIsNew = !names.has('available');
   add('online_toggle', 'online_toggle INTEGER NOT NULL DEFAULT 1');
@@ -1146,6 +1148,35 @@ function migrate() {
       status TEXT NOT NULL DEFAULT 'pending',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+    CREATE TABLE IF NOT EXISTS token_ledger (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      from_user_id INTEGER,
+      to_user_id INTEGER,
+      kind TEXT NOT NULL,
+      tokens INTEGER NOT NULL,
+      usd_user REAL NOT NULL DEFAULT 0,
+      usd_creator REAL NOT NULL DEFAULT 0,
+      note TEXT NOT NULL DEFAULT '',
+      available_at TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_token_ledger_from ON token_ledger(from_user_id, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_token_ledger_to ON token_ledger(to_user_id, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_token_ledger_kind ON token_ledger(kind, created_at);
+    CREATE TABLE IF NOT EXISTS token_withdrawals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      creator_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      tokens INTEGER NOT NULL,
+      usd_amount REAL NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      method TEXT NOT NULL DEFAULT '',
+      account TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '',
+      reviewed_at TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_token_withdrawals_creator ON token_withdrawals(creator_id, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_token_withdrawals_status ON token_withdrawals(status, id DESC);
     CREATE TABLE IF NOT EXISTS post_unlocks (
       user_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
       post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
@@ -1951,8 +1982,75 @@ const FAN_CLUB_MAX_TOKENS = 500;
 const EXCLUSIVE_MIN_TOKENS = 20;
 const EXCLUSIVE_MAX_TOKENS = 500;
 const FAN_CLUB_DAYS = 30;
-const CREATOR_USD_PER_TOKEN = 0.05;
-const MIN_PAYOUT_USD = 50;
+const MIN_PAYOUT_USD = MIN_WITHDRAWAL_USD;
+
+function holdAvailableIso(days = PAYOUT_HOLD_DAYS): string {
+  return new Date(Date.now() + days * 86_400_000).toISOString();
+}
+
+function logLedger(entry: {
+  fromUserId?: number | null;
+  toUserId?: number | null;
+  kind: TokenLedgerKind;
+  tokens: number;
+  usdUser?: number;
+  usdCreator?: number;
+  note?: string;
+  availableAt?: string;
+}) {
+  db().prepare(
+    `INSERT INTO token_ledger (from_user_id, to_user_id, kind, tokens, usd_user, usd_creator, note, available_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    entry.fromUserId ?? null,
+    entry.toUserId ?? null,
+    entry.kind,
+    Math.round(Number(entry.tokens) || 0),
+    Number((entry.usdUser || 0).toFixed(2)),
+    Number((entry.usdCreator || 0).toFixed(2)),
+    String(entry.note || '').slice(0, 240),
+    entry.availableAt || ''
+  );
+}
+
+function giftTokensOf(userId: number): number {
+  const row = db().prepare('SELECT gift_tokens FROM profiles WHERE id = ?').get(userId) as { gift_tokens?: number } | undefined;
+  return Math.max(0, Number(row?.gift_tokens) || 0);
+}
+
+/** Descuenta tokens del saldo gastable consumiendo primero los tokens de regalo (no transferibles). */
+function spendUserTokens(userId: number, amount: number): { ok: true; giftUsed: number } | { ok: false; balance: number } {
+  ensureWallet(userId);
+  const wRow = db().prepare('SELECT balance FROM token_wallets WHERE user_id = ?').get(userId) as { balance: number } | undefined;
+  const balance = Math.max(0, Number(wRow?.balance) || 0);
+  if (balance < amount) return { ok: false, balance };
+  const currentGift = Math.min(balance, giftTokensOf(userId));
+  const giftUsed = Math.min(currentGift, amount);
+  db().prepare("UPDATE token_wallets SET balance = balance - ?, updated_at = datetime('now') WHERE user_id = ?").run(amount, userId);
+  if (giftUsed > 0) {
+    db().prepare('UPDATE profiles SET gift_tokens = MAX(0, COALESCE(gift_tokens, 0) - ?) WHERE id = ?').run(giftUsed, userId);
+  }
+  return { ok: true, giftUsed };
+}
+
+function rechargeUsageOf(userId: number) {
+  const dayRow = db().prepare(
+    "SELECT COALESCE(SUM(tokens), 0) AS n FROM token_ledger WHERE to_user_id = ? AND kind = 'recharge' AND created_at >= datetime('now', '-1 day')"
+  ).get(userId) as { n: number };
+  const weekRow = db().prepare(
+    "SELECT COALESCE(SUM(tokens), 0) AS n FROM token_ledger WHERE to_user_id = ? AND kind = 'recharge' AND created_at >= datetime('now', '-7 days')"
+  ).get(userId) as { n: number };
+  const dailyTokens = Math.max(0, Number(dayRow?.n) || 0);
+  const weeklyTokens = Math.max(0, Number(weekRow?.n) || 0);
+  return {
+    dailyTokens,
+    weeklyTokens,
+    dailyLimit: DAILY_RECHARGE_LIMIT_TOKENS,
+    weeklyLimit: WEEKLY_RECHARGE_LIMIT_TOKENS,
+    dailyRemaining: Math.max(0, DAILY_RECHARGE_LIMIT_TOKENS - dailyTokens),
+    weeklyRemaining: Math.max(0, WEEKLY_RECHARGE_LIMIT_TOKENS - weeklyTokens),
+  };
+}
 
 function hasPostUnlock(userId: number, postId: number): boolean {
   const row = db().prepare('SELECT 1 AS ok FROM post_unlocks WHERE user_id = ? AND post_id = ?').get(userId, postId) as { ok: number } | undefined;
@@ -1986,14 +2084,31 @@ function walletOf(userId: number) {
     earned_tokens: number;
   };
   const balance = Math.max(0, Number(row?.balance) || 0);
+  const giftTokens = Math.min(balance, giftTokensOf(userId));
   const earnedTokens = Math.max(0, Number(row?.earned_tokens) || 0);
   const earnedUsd = Number((earnedTokens * CREATOR_USD_PER_TOKEN).toFixed(2));
+  const nowIso = new Date().toISOString();
+  const heldRow = db().prepare(
+    `SELECT COALESCE(SUM(tokens), 0) AS n FROM token_ledger
+     WHERE to_user_id = ? AND kind IN ('tip', 'fan_club', 'unlock') AND available_at != '' AND available_at > ?`
+  ).get(userId, nowIso) as { n: number };
+  const heldTokens = Math.min(earnedTokens, Math.max(0, Number(heldRow?.n) || 0));
+  const availableTokens = Math.max(0, earnedTokens - heldTokens);
+  const availableUsd = Number((availableTokens * CREATOR_USD_PER_TOKEN).toFixed(2));
+  const heldUsd = Number((heldTokens * CREATOR_USD_PER_TOKEN).toFixed(2));
   return {
     balance,
+    giftTokens,
     earnedTokens,
     earnedUsd,
+    availableTokens,
+    availableUsd,
+    heldTokens,
+    heldUsd,
+    minPayoutTokens: MIN_WITHDRAWAL_TOKENS,
     minPayoutUsd: MIN_PAYOUT_USD,
-    canRequestPayout: earnedUsd >= MIN_PAYOUT_USD,
+    holdDays: PAYOUT_HOLD_DAYS,
+    canRequestPayout: availableTokens >= MIN_WITHDRAWAL_TOKENS,
   };
 }
 
@@ -2434,8 +2549,8 @@ function publicProfile(row: ProfileRow, viewerId?: number) {
     ...(mine ? (() => {
       const w = walletOf(row.id);
       // El fantasma no compra ni gasta: siempre ve 0 tokens.
-      if (isGhost(row)) return { tokenBalance: 0, earnedTokens: 0, earnedUsd: 0 };
-      return { tokenBalance: w.balance, earnedTokens: w.earnedTokens, earnedUsd: w.earnedUsd };
+      if (isGhost(row)) return { tokenBalance: 0, giftTokens: 0, earnedTokens: 0, earnedUsd: 0 };
+      return { tokenBalance: w.balance, giftTokens: w.giftTokens, earnedTokens: w.earnedTokens, earnedUsd: w.earnedUsd };
     })() : {}),
   };
 }
@@ -2512,9 +2627,19 @@ function grantMembership(
   if (source === 'compra' && giftTokens > 0) {
     ensureWallet(userId);
     db().prepare("UPDATE token_wallets SET balance = balance + ?, updated_at = datetime('now') WHERE user_id = ?").run(giftTokens, userId);
+    db().prepare('UPDATE profiles SET gift_tokens = COALESCE(gift_tokens, 0) + ? WHERE id = ?').run(giftTokens, userId);
     db().prepare(
       "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, note) VALUES (?, 'buy', ?, 0, ?)"
-    ).run(userId, giftTokens, `Regalo de membresía: ${giftTokens} tokens`);
+    ).run(userId, giftTokens, `Regalo de membresía: ${giftTokens} tokens (no transferibles)`);
+    logLedger({
+      fromUserId: null,
+      toUserId: userId,
+      kind: 'gift_membership',
+      tokens: giftTokens,
+      usdUser: 0,
+      usdCreator: 0,
+      note: `Regalo de membresía (${giftTokens} tokens · no transferibles, solo uso en la app)`,
+    });
   }
   return expires.toISOString();
 }
@@ -3005,7 +3130,7 @@ function superMode(req: Request, res: Response, next: NextFunction) {
 
 export function mountSway(app: Express) {
   db();
-  app.get('/api/sway/health', (_req, res) => res.json({ ok: true, build: 'sway-231' }));
+  app.get('/api/sway/health', (_req, res) => res.json({ ok: true, build: 'sway-232' }));
 
   app.get('/api/sway/nick', (req, res) => {
     const rl = checkRateLimit('lookup', hashClientIp(req), 45, 60_000);
@@ -5103,10 +5228,9 @@ export function mountSway(app: Express) {
     const author = rowById(post.author_id);
     const outcome = withTx(db(), () => {
       if (hasPostUnlock(me.id, post.id)) return { ok: true as const, wallet: walletOf(me.id) };
-      const w = walletOf(me.id);
-      if (w.balance < price) return { ok: false as const, balance: w.balance };
+      const spent = spendUserTokens(me.id, price);
+      if (!spent.ok) return { ok: false as const, balance: spent.balance };
       ensureWallet(post.author_id);
-      db().prepare("UPDATE token_wallets SET balance = balance - ?, updated_at = datetime('now') WHERE user_id = ?").run(price, me.id);
       // La modelo recibe el precio de lista; el 15% de membresía lo absorbe la app.
       db().prepare("UPDATE token_wallets SET earned_tokens = earned_tokens + ?, updated_at = datetime('now') WHERE user_id = ?").run(listPrice, post.author_id);
       db().prepare('INSERT OR IGNORE INTO post_unlocks (user_id, post_id, tokens) VALUES (?, ?, ?)').run(me.id, post.id, price);
@@ -5120,6 +5244,16 @@ export function mountSway(app: Express) {
       db().prepare(
         "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'post_earn', ?, ?, ?, ?)"
       ).run(post.author_id, listPrice, Number((listPrice * CREATOR_USD_PER_TOKEN).toFixed(2)), me.id, `Desbloqueo exclusivo por ${me.alias}`);
+      logLedger({
+        fromUserId: me.id,
+        toUserId: post.author_id,
+        kind: 'unlock',
+        tokens: listPrice,
+        usdUser: tokenPriceUsd(price),
+        usdCreator: Number((listPrice * CREATOR_USD_PER_TOKEN).toFixed(2)),
+        note: `Contenido exclusivo de ${author?.alias || 'creador'}`,
+        availableAt: holdAvailableIso(),
+      });
       return { ok: true as const, wallet: walletOf(me.id) };
     });
     if (!outcome.ok) {
@@ -5249,21 +5383,33 @@ export function mountSway(app: Express) {
     const payouts = db().prepare(
       'SELECT id, tokens, usd_amount AS usdAmount, status, created_at AS createdAt FROM payout_requests WHERE creator_id = ? ORDER BY id DESC LIMIT 10'
     ).all(me.id);
+    const withdrawals = db().prepare(
+      `SELECT id, creator_id AS creatorId, tokens, usd_amount AS usdAmount, status, method, account, note, reviewed_at AS reviewedAt, created_at AS createdAt
+       FROM token_withdrawals WHERE creator_id = ? ORDER BY id DESC LIMIT 20`
+    ).all(me.id);
     const ghost = isGhost(me);
     res.json({
       ...w,
       balance: ghost ? 0 : w.balance,
+      giftTokens: ghost ? 0 : w.giftTokens,
       earnedTokens: ghost ? 0 : w.earnedTokens,
       earnedUsd: ghost ? 0 : w.earnedUsd,
+      availableTokens: ghost ? 0 : w.availableTokens,
+      availableUsd: ghost ? 0 : w.availableUsd,
+      heldTokens: ghost ? 0 : w.heldTokens,
+      heldUsd: ghost ? 0 : w.heldUsd,
       fanClubPrice: fanClubPriceOf(me),
       fanClubEnabled: fanClubEnabledOf(me),
       fanClubDays: FAN_CLUB_DAYS,
       creatorUsdPerToken: CREATOR_USD_PER_TOKEN,
+      userUsdPerToken: USER_USD_PER_TOKEN,
       payoutMethod: String(me.payout_method || ''),
       payoutAccount: String(me.payout_account || ''),
       packs: TOKEN_PACKS,
+      rechargeLimits: ghost ? undefined : rechargeUsageOf(me.id),
       transactions: ghost ? [] : transactions,
       payouts: ghost ? [] : payouts,
+      withdrawals: ghost ? [] : withdrawals,
       membershipActive: membershipActive(me),
       membershipUntil: membershipActive(me) ? String(me.membership_until || '') : '',
       membershipPlan: membershipPlanOf(me),
@@ -5308,11 +5454,32 @@ export function mountSway(app: Express) {
       if (found) pack = { ...found };
     }
     if (!pack) return res.status(400).json({ error: 'Paquete o cantidad de tokens inválida.' });
+    const limits = rechargeUsageOf(me.id);
+    if (limits.dailyTokens + pack.tokens > DAILY_RECHARGE_LIMIT_TOKENS) {
+      return res.status(400).json({
+        error: `Superas el límite diario de recarga (${DAILY_RECHARGE_LIMIT_TOKENS.toLocaleString('es-CO')} tokens / $${DAILY_RECHARGE_LIMIT_USD} USD en 24h). Te quedan ${limits.dailyRemaining.toLocaleString('es-CO')} tokens disponibles hoy.`,
+      });
+    }
+    if (limits.weeklyTokens + pack.tokens > WEEKLY_RECHARGE_LIMIT_TOKENS) {
+      return res.status(400).json({
+        error: `Superas el límite semanal de recarga (${WEEKLY_RECHARGE_LIMIT_TOKENS.toLocaleString('es-CO')} tokens / $${WEEKLY_RECHARGE_LIMIT_USD.toLocaleString('es-CO')} USD en 7 días). Te quedan ${limits.weeklyRemaining.toLocaleString('es-CO')} tokens disponibles esta semana.`,
+      });
+    }
     ensureWallet(me.id);
     db().prepare("UPDATE token_wallets SET balance = balance + ?, updated_at = datetime('now') WHERE user_id = ?").run(pack.tokens, me.id);
+    const rechargeNote = `Recarga de ${pack.tokens} tokens ($${pack.priceUsd.toFixed(2)} USD)`;
     db().prepare(
       "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, note) VALUES (?, 'buy', ?, ?, ?)"
-    ).run(me.id, pack.tokens, pack.priceUsd, `Recarga de ${pack.tokens} tokens ($${pack.priceUsd.toFixed(2)} USD)`);
+    ).run(me.id, pack.tokens, pack.priceUsd, rechargeNote);
+    logLedger({
+      fromUserId: null,
+      toUserId: me.id,
+      kind: 'recharge',
+      tokens: pack.tokens,
+      usdUser: pack.priceUsd,
+      usdCreator: 0,
+      note: rechargeNote,
+    });
     const fresh = rowById(me.id);
     const member = membershipActive(fresh);
     const until = member ? String(fresh?.membership_until || '') : '';
@@ -5339,20 +5506,27 @@ export function mountSway(app: Express) {
     }
     const cost = boostCostForCity(me.city);
     const outcome = withTx(db(), () => {
-      ensureWallet(me.id);
-      const balance = tokenBalanceOf(me.id);
-      if (balance < cost) {
-        return { ok: false as const, balance };
+      const spent = spendUserTokens(me.id, cost);
+      if (!spent.ok) {
+        return { ok: false as const, balance: spent.balance };
       }
       const fresh = rowById(me.id);
       const now = Date.now();
       const currentUntil = Date.parse(String(fresh?.boost_until || ''));
       const baseMs = Number.isFinite(currentUntil) && currentUntil > now ? currentUntil : now;
       const nextUntil = new Date(baseMs + BOOST_DURATION_HOURS * 3_600_000).toISOString();
-      db().prepare("UPDATE token_wallets SET balance = balance - ?, updated_at = datetime('now') WHERE user_id = ?").run(cost, me.id);
       db().prepare(
         "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, note) VALUES (?, 'boost', ?, ?, ?)"
       ).run(me.id, -cost, tokenPriceUsd(cost), `Impulso de perfil (${BOOST_DURATION_HOURS} horas)`);
+      logLedger({
+        fromUserId: me.id,
+        toUserId: null,
+        kind: 'boost',
+        tokens: cost,
+        usdUser: tokenPriceUsd(cost),
+        usdCreator: 0,
+        note: `Impulso de perfil (${BOOST_DURATION_HOURS} horas)`,
+      });
       db().prepare('UPDATE profiles SET boost_until = ? WHERE id = ?').run(nextUntil, me.id);
       return { ok: true as const, boostUntil: nextUntil, wallet: walletOf(me.id) };
     });
@@ -5495,19 +5669,28 @@ export function mountSway(app: Express) {
     }
     const message = String(req.body?.message || '').trim().slice(0, 140);
     const outcome = withTx(db(), () => {
-      const w = walletOf(me.id);
-      if (w.balance < tokens) return { ok: false as const, balance: w.balance };
+      const spent = spendUserTokens(me.id, tokens);
+      if (!spent.ok) return { ok: false as const, balance: spent.balance };
       ensureWallet(creator.id);
-      db().prepare("UPDATE token_wallets SET balance = balance - ?, updated_at = datetime('now') WHERE user_id = ?").run(tokens, me.id);
       db().prepare("UPDATE token_wallets SET earned_tokens = earned_tokens + ?, updated_at = datetime('now') WHERE user_id = ?").run(tokens, creator.id);
       const spendNote = message ? `Propina a ${creator.alias}: ${message}` : `Propina a ${creator.alias}`;
       const earnNote = message ? `Propina de ${me.alias}: ${message}` : `Propina de ${me.alias}`;
       db().prepare(
         "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'tip_spend', ?, ?, ?, ?)"
-      ).run(me.id, -tokens, Number((tokens * 0.1).toFixed(2)), creator.id, spendNote);
+      ).run(me.id, -tokens, tokenPriceUsd(tokens), creator.id, spendNote);
       db().prepare(
         "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'tip_earn', ?, ?, ?, ?)"
       ).run(creator.id, tokens, Number((tokens * CREATOR_USD_PER_TOKEN).toFixed(2)), me.id, earnNote);
+      logLedger({
+        fromUserId: me.id,
+        toUserId: creator.id,
+        kind: 'tip',
+        tokens,
+        usdUser: tokenPriceUsd(tokens),
+        usdCreator: Number((tokens * CREATOR_USD_PER_TOKEN).toFixed(2)),
+        note: message ? `Propina: ${message}` : `Propina a ${creator.alias}`,
+        availableAt: holdAvailableIso(),
+      });
       return { ok: true as const, wallet: walletOf(me.id) };
     });
     if (!outcome.ok) {
@@ -5559,13 +5742,12 @@ export function mountSway(app: Express) {
     const listPrice = fanClubPriceOf(creator);
     const price = memberPrice(listPrice, membershipActive(me));
     const outcome = withTx(db(), () => {
-      const w = walletOf(me.id);
-      if (w.balance < price) return { ok: false as const, balance: w.balance };
+      const spent = spendUserTokens(me.id, price);
+      if (!spent.ok) return { ok: false as const, balance: spent.balance };
       ensureWallet(creator.id);
       const current = activeFanMembership(me.id, creator.id);
       const baseMs = current.active && current.expiresAt ? Math.max(Date.now(), Date.parse(current.expiresAt)) : Date.now();
       const expiresAt = new Date(baseMs + FAN_CLUB_DAYS * 24 * 60 * 60 * 1000).toISOString();
-      db().prepare("UPDATE token_wallets SET balance = balance - ?, updated_at = datetime('now') WHERE user_id = ?").run(price, me.id);
       db().prepare("UPDATE token_wallets SET earned_tokens = earned_tokens + ?, updated_at = datetime('now') WHERE user_id = ?").run(listPrice, creator.id);
       db().prepare(
         `INSERT INTO fan_memberships (fan_id, creator_id, expires_at, updated_at)
@@ -5574,10 +5756,20 @@ export function mountSway(app: Express) {
       ).run(me.id, creator.id, expiresAt);
       db().prepare(
         "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'fan_spend', ?, ?, ?, ?)"
-      ).run(me.id, -price, Number((price * 0.1).toFixed(2)), creator.id, `Club de fans de ${creator.alias} (30 días)`);
+      ).run(me.id, -price, tokenPriceUsd(price), creator.id, `Club de fans de ${creator.alias} (30 días)`);
       db().prepare(
         "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'fan_earn', ?, ?, ?, ?)"
       ).run(creator.id, listPrice, Number((listPrice * CREATOR_USD_PER_TOKEN).toFixed(2)), me.id, `Nuevo fan: ${me.alias} (30 días)`);
+      logLedger({
+        fromUserId: me.id,
+        toUserId: creator.id,
+        kind: 'fan_club',
+        tokens: listPrice,
+        usdUser: tokenPriceUsd(price),
+        usdCreator: Number((listPrice * CREATOR_USD_PER_TOKEN).toFixed(2)),
+        note: `Club de fans de ${creator.alias} (30 días)`,
+        availableAt: holdAvailableIso(),
+      });
       return { ok: true as const, expiresAt, wallet: walletOf(me.id) };
     });
     if (!outcome.ok) {
@@ -5595,28 +5787,254 @@ export function mountSway(app: Express) {
     });
   });
 
-  app.post('/api/sway/payout/request', auth, (req, res) => {
+  const createWithdrawalHandler = (req: Request, res: Response) => {
     const me = viewer(req);
+    if (isGhost(me)) return ghostBlock(res, true);
+    if (parseProfileKind(me.profile_kind) !== 'acompanante') {
+      return res.status(403).json({ error: 'Solo las acompañantes pueden solicitar retiros.' });
+    }
+    const method = String(req.body?.method || me.payout_method || '').trim();
+    const account = String(req.body?.account || me.payout_account || '').trim().slice(0, 120);
+    if (method && account.length >= 4) {
+      db().prepare('UPDATE profiles SET payout_method = ?, payout_account = ? WHERE id = ?').run(method, account, me.id);
+    }
+    const rawTokens = req.body?.tokens;
     const outcome = withTx(db(), () => {
       const w = walletOf(me.id);
-      if (w.earnedUsd < MIN_PAYOUT_USD) return { ok: false as const };
+      const requestedTokens =
+        rawTokens !== undefined && rawTokens !== null && rawTokens !== ''
+          ? Math.round(Number(rawTokens))
+          : w.availableTokens;
+      if (!Number.isFinite(requestedTokens) || requestedTokens < MIN_WITHDRAWAL_TOKENS) {
+        return {
+          ok: false as const,
+          error: `El mínimo de retiro es ${MIN_WITHDRAWAL_TOKENS} tokens ($${MIN_WITHDRAWAL_USD} USD).`,
+        };
+      }
+      if (requestedTokens > w.availableTokens) {
+        return {
+          ok: false as const,
+          error: w.heldTokens > 0
+            ? `Tienes ${w.availableTokens} tokens disponibles para retiro (${w.heldTokens} en periodo de retención de ${PAYOUT_HOLD_DAYS} días). Los tokens de regalo no son retirables.`
+            : `Saldo disponible insuficiente para retiro (${w.availableTokens} tokens disponibles).`,
+        };
+      }
+      const usdAmount = Number((requestedTokens * CREATOR_USD_PER_TOKEN).toFixed(2));
+      const inserted = db().prepare(
+        `INSERT INTO token_withdrawals (creator_id, tokens, usd_amount, status, method, account, note)
+         VALUES (?, ?, ?, 'pending', ?, ?, '')`
+      ).run(me.id, requestedTokens, usdAmount, method || String(me.payout_method || ''), account || String(me.payout_account || ''));
       db().prepare('INSERT INTO payout_requests (creator_id, tokens, usd_amount, status) VALUES (?, ?, ?, ?)').run(
         me.id,
-        w.earnedTokens,
-        w.earnedUsd,
+        requestedTokens,
+        usdAmount,
         'pending'
       );
-      db().prepare("UPDATE token_wallets SET earned_tokens = 0, updated_at = datetime('now') WHERE user_id = ?").run(me.id);
+      db().prepare("UPDATE token_wallets SET earned_tokens = MAX(0, earned_tokens - ?), updated_at = datetime('now') WHERE user_id = ?").run(
+        requestedTokens,
+        me.id
+      );
       db().prepare(
         "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, note) VALUES (?, 'payout', ?, ?, ?)"
-      ).run(me.id, -w.earnedTokens, w.earnedUsd, 'Solicitud de retiro registrada');
-      return { ok: true as const, wallet: walletOf(me.id) };
+      ).run(me.id, -requestedTokens, usdAmount, `Solicitud de retiro (${requestedTokens} tokens · $${usdAmount.toFixed(2)} USD)`);
+      logLedger({
+        fromUserId: me.id,
+        toUserId: null,
+        kind: 'withdrawal_request',
+        tokens: requestedTokens,
+        usdUser: 0,
+        usdCreator: usdAmount,
+        note: `Solicitud de retiro (${requestedTokens} tokens · $${usdAmount.toFixed(2)} USD)`,
+      });
+      const withdrawal = db().prepare(
+        `SELECT id, creator_id AS creatorId, tokens, usd_amount AS usdAmount, status, method, account, note, reviewed_at AS reviewedAt, created_at AS createdAt
+         FROM token_withdrawals WHERE id = ?`
+      ).get(Number(inserted.lastInsertRowid));
+      return { ok: true as const, withdrawal, wallet: walletOf(me.id) };
     });
     if (!outcome.ok) {
-      return res.status(400).json({ error: `El mínimo de retiro es $${MIN_PAYOUT_USD} USD (${Math.round(MIN_PAYOUT_USD / CREATOR_USD_PER_TOKEN)} tokens).` });
+      return res.status(400).json({ error: outcome.error });
     }
     logSecurityEvent(me.id, 'payout_request', req);
-    res.json({ ok: true, wallet: outcome.wallet });
+    res.json({ ok: true, withdrawal: outcome.withdrawal, wallet: outcome.wallet });
+  };
+
+  app.post('/api/sway/withdrawals', auth, createWithdrawalHandler);
+  app.post('/api/sway/payout/request', auth, createWithdrawalHandler);
+
+  /** Trazabilidad completa: historial de movimientos de tokens para usuario o acompañante. */
+  app.get('/api/sway/tokens/history', auth, (req, res) => {
+    const me = viewer(req);
+    if (isGhost(me)) return res.json({ history: [] });
+    const rows = db().prepare(
+      `SELECT id, from_user_id AS fromUserId, to_user_id AS toUserId, kind, tokens,
+              usd_user AS usdUser, usd_creator AS usdCreator, note, available_at AS availableAt, created_at AS createdAt
+       FROM token_ledger
+       WHERE from_user_id = ? OR to_user_id = ?
+       ORDER BY id DESC LIMIT 80`
+    ).all(me.id, me.id) as {
+      id: number;
+      fromUserId: number | null;
+      toUserId: number | null;
+      kind: string;
+      tokens: number;
+      usdUser: number;
+      usdCreator: number;
+      note: string;
+      availableAt: string;
+      createdAt: string;
+    }[];
+    const nowMs = Date.now();
+    const aliasCache = new Map<number, string>();
+    const aliasOf = (uid: number | null) => {
+      if (!uid) return '';
+      if (aliasCache.has(uid)) return aliasCache.get(uid)!;
+      const r = rowById(uid);
+      const name = r?.alias || '';
+      aliasCache.set(uid, name);
+      return name;
+    };
+    const history = rows.map((row) => {
+      const isIncoming = row.toUserId === me.id && row.fromUserId !== me.id;
+      const peerId = isIncoming ? row.fromUserId : row.toUserId;
+      const availMs = Date.parse(String(row.availableAt || ''));
+      const inHold = isIncoming && Number.isFinite(availMs) && availMs > nowMs;
+      const label = TOKEN_LEDGER_LABELS[row.kind as TokenLedgerKind] || row.kind;
+      return {
+        id: row.id,
+        kind: row.kind,
+        label,
+        tokens: row.tokens,
+        direction: isIncoming ? ('in' as const) : ('out' as const),
+        usdUser: row.usdUser,
+        usdCreator: row.usdCreator,
+        peerId,
+        peerAlias: aliasOf(peerId),
+        note: row.note,
+        availableAt: row.availableAt,
+        inHold,
+        createdAt: row.createdAt,
+      };
+    });
+    res.json({ history });
+  });
+
+  /** Panel Super: reporte de economía de tokens y lista de retiros. */
+  app.get('/api/sway/admin/tokens-report', auth, (req, res) => {
+    const me = viewer(req);
+    if (!me.is_super) return res.status(403).json({ error: 'Solo el super usuario puede ver este reporte.' });
+    const nowIso = new Date().toISOString();
+    const spendableRow = db().prepare('SELECT COALESCE(SUM(balance), 0) AS n FROM token_wallets').get() as { n: number };
+    const giftRow = db().prepare('SELECT COALESCE(SUM(gift_tokens), 0) AS n FROM profiles').get() as { n: number };
+    const earnedRow = db().prepare('SELECT COALESCE(SUM(earned_tokens), 0) AS n FROM token_wallets').get() as { n: number };
+    const holdRow = db().prepare(
+      `SELECT COALESCE(SUM(tokens), 0) AS n FROM token_ledger
+       WHERE kind IN ('tip', 'fan_club', 'unlock') AND available_at != '' AND available_at > ?`
+    ).get(nowIso) as { n: number };
+    const rechargedRow = db().prepare(
+      "SELECT COALESCE(SUM(usd_user), 0) AS usd FROM token_ledger WHERE kind = 'recharge'"
+    ).get() as { usd: number };
+    const creatorAccruedRow = db().prepare(
+      "SELECT COALESCE(SUM(usd_creator), 0) AS usd FROM token_ledger WHERE kind IN ('tip', 'fan_club', 'unlock')"
+    ).get() as { usd: number };
+    const totalSpendableTokens = Math.max(0, Number(spendableRow?.n) || 0);
+    const totalGiftTokens = Math.max(0, Number(giftRow?.n) || 0);
+    const totalCompanionEarnedTokens = Math.max(0, Number(earnedRow?.n) || 0);
+    const totalInHoldTokens = Math.min(totalCompanionEarnedTokens, Math.max(0, Number(holdRow?.n) || 0));
+    const totalRechargedUsd = Number((Number(rechargedRow?.usd) || 0).toFixed(2));
+    const totalCreatorOwedUsd = Number((totalCompanionEarnedTokens * CREATOR_USD_PER_TOKEN).toFixed(2));
+    const platformMarginUsd = Number(Math.max(0, totalRechargedUsd - (Number(creatorAccruedRow?.usd) || 0)).toFixed(2));
+    const withdrawals = db().prepare(
+      `SELECT w.id, w.creator_id AS creatorId, p.alias AS creatorAlias, p.city AS creatorCity,
+              w.tokens, w.usd_amount AS usdAmount, w.status, w.method, w.account, w.note,
+              w.reviewed_at AS reviewedAt, w.created_at AS createdAt
+       FROM token_withdrawals w
+       JOIN profiles p ON p.id = w.creator_id
+       ORDER BY CASE w.status WHEN 'pending' THEN 0 ELSE 1 END, w.id DESC
+       LIMIT 60`
+    ).all();
+    res.json({
+      summary: {
+        totalSpendableTokens,
+        totalGiftTokens,
+        totalCompanionEarnedTokens,
+        totalInHoldTokens,
+        totalRechargedUsd,
+        totalCreatorOwedUsd,
+        platformMarginUsd,
+      },
+      withdrawals,
+    });
+  });
+
+  /** Panel Super: aprobar (marcar pagado) o rechazar un retiro (devuelve tokens al saldo de la acompañante). */
+  app.post('/api/sway/admin/withdrawals/:id', auth, (req, res) => {
+    const me = viewer(req);
+    if (!me.is_super) return res.status(403).json({ error: 'Solo el super usuario puede revisar retiros.' });
+    const id = Number(req.params.id);
+    const status = String(req.body?.status || '').trim().toLowerCase();
+    const note = String(req.body?.note || '').trim().slice(0, 200);
+    if (status !== 'paid' && status !== 'rejected') {
+      return res.status(400).json({ error: 'Estado inválido (usa paid o rejected).' });
+    }
+    const outcome = withTx(db(), () => {
+      const row = db().prepare('SELECT * FROM token_withdrawals WHERE id = ?').get(id) as {
+        id: number;
+        creator_id: number;
+        tokens: number;
+        usd_amount: number;
+        status: string;
+      } | undefined;
+      if (!row) return { ok: false as const, code: 404, error: 'Solicitud de retiro no encontrada.' };
+      if (row.status !== 'pending') {
+        return { ok: false as const, code: 400, error: 'Esta solicitud ya fue procesada.' };
+      }
+      db().prepare("UPDATE token_withdrawals SET status = ?, note = ?, reviewed_at = datetime('now') WHERE id = ?").run(
+        status,
+        note,
+        id
+      );
+      if (status === 'paid') {
+        logLedger({
+          fromUserId: null,
+          toUserId: row.creator_id,
+          kind: 'withdrawal_paid',
+          tokens: row.tokens,
+          usdUser: 0,
+          usdCreator: row.usd_amount,
+          note: note || `Retiro #${row.id} pagado ($${Number(row.usd_amount).toFixed(2)} USD)`,
+        });
+      } else {
+        ensureWallet(row.creator_id);
+        db().prepare("UPDATE token_wallets SET earned_tokens = earned_tokens + ?, updated_at = datetime('now') WHERE user_id = ?").run(
+          row.tokens,
+          row.creator_id
+        );
+        db().prepare(
+          "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, note) VALUES (?, 'payout_refund', ?, ?, ?)"
+        ).run(row.creator_id, row.tokens, row.usd_amount, note || `Retiro #${row.id} rechazado · saldo devuelto`);
+        logLedger({
+          fromUserId: null,
+          toUserId: row.creator_id,
+          kind: 'withdrawal_rejected',
+          tokens: row.tokens,
+          usdUser: 0,
+          usdCreator: row.usd_amount,
+          note: note || `Retiro #${row.id} rechazado · tokens devueltos al saldo`,
+        });
+      }
+      const updated = db().prepare(
+        `SELECT w.id, w.creator_id AS creatorId, p.alias AS creatorAlias, p.city AS creatorCity,
+                w.tokens, w.usd_amount AS usdAmount, w.status, w.method, w.account, w.note,
+                w.reviewed_at AS reviewedAt, w.created_at AS createdAt
+         FROM token_withdrawals w JOIN profiles p ON p.id = w.creator_id WHERE w.id = ?`
+      ).get(id);
+      return { ok: true as const, withdrawal: updated };
+    });
+    if (!outcome.ok) {
+      return res.status(outcome.code).json({ error: outcome.error });
+    }
+    res.json({ ok: true, withdrawal: outcome.withdrawal });
   });
 
   app.delete('/api/sway/posts/:id', auth, (req, res) => {

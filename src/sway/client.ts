@@ -176,6 +176,7 @@ export interface SwayPerson {
   rascaStatus?: 'none' | 'pending' | 'approved' | 'rejected';
   rascaReviewNote?: string;
   tokenBalance?: number;
+  giftTokens?: number;
   earnedTokens?: number;
   earnedUsd?: number;
 }
@@ -188,11 +189,62 @@ export interface SwayTokenPack {
   unitPrice: string;
 }
 
+export interface SwayWithdrawal {
+  id: number;
+  creatorId?: number;
+  creatorAlias?: string;
+  creatorCity?: string;
+  tokens: number;
+  usdAmount: number;
+  status: 'pending' | 'paid' | 'rejected';
+  method: string;
+  account: string;
+  note: string;
+  reviewedAt?: string;
+  createdAt: string;
+}
+
+export interface SwayTokenLedgerEntry {
+  id: number;
+  kind: string;
+  label: string;
+  tokens: number;
+  direction: 'in' | 'out';
+  usdUser: number;
+  usdCreator: number;
+  peerId: number | null;
+  peerAlias: string;
+  note: string;
+  availableAt: string;
+  inHold: boolean;
+  createdAt: string;
+}
+
+export interface SwayAdminTokensReport {
+  summary: {
+    totalSpendableTokens: number;
+    totalGiftTokens: number;
+    totalCompanionEarnedTokens: number;
+    totalInHoldTokens: number;
+    totalRechargedUsd: number;
+    totalCreatorOwedUsd: number;
+    platformMarginUsd: number;
+  };
+  withdrawals: SwayWithdrawal[];
+}
+
 export interface SwayWallet {
   balance: number;
+  giftTokens?: number;
   earnedTokens: number;
   earnedUsd: number;
+  availableTokens?: number;
+  availableUsd?: number;
+  heldTokens?: number;
+  heldUsd?: number;
+  minPayoutTokens?: number;
   minPayoutUsd: number;
+  holdDays?: number;
   canRequestPayout: boolean;
   fanClubPrice?: number;
   fanClubEnabled?: boolean;
@@ -200,9 +252,19 @@ export interface SwayWallet {
   payoutMethod?: string;
   payoutAccount?: string;
   creatorUsdPerToken?: number;
+  userUsdPerToken?: number;
   packs?: SwayTokenPack[];
+  rechargeLimits?: {
+    dailyTokens: number;
+    weeklyTokens: number;
+    dailyLimit: number;
+    weeklyLimit: number;
+    dailyRemaining: number;
+    weeklyRemaining: number;
+  };
   transactions?: { id: number; kind: string; tokens: number; usdAmount: number; peerId?: number | null; note: string; createdAt: string }[];
   payouts?: { id: number; tokens: number; usdAmount: number; status: string; createdAt: string }[];
+  withdrawals?: SwayWithdrawal[];
   membershipActive?: boolean;
   membershipUntil?: string;
   membershipPlan?: '' | 'monthly' | 'semester';
@@ -792,6 +854,20 @@ export const swayApi = {
     }),
   requestPayout: () =>
     call<{ ok: boolean; wallet: SwayWallet }>('/api/sway/payout/request', { method: 'POST' }),
+  requestWithdrawal: (body?: { tokens?: number; method?: string; account?: string }) =>
+    call<{ ok: boolean; withdrawal: SwayWithdrawal; wallet: SwayWallet }>('/api/sway/withdrawals', {
+      method: 'POST',
+      body: JSON.stringify(body || {}),
+    }),
+  tokensHistory: () =>
+    call<{ history: SwayTokenLedgerEntry[] }>('/api/sway/tokens/history'),
+  adminTokensReport: () =>
+    call<SwayAdminTokensReport>('/api/sway/admin/tokens-report', {}, 'super'),
+  adminReviewWithdrawal: (id: number, status: 'paid' | 'rejected', note?: string) =>
+    call<{ ok: boolean; withdrawal: SwayWithdrawal }>(`/api/sway/admin/withdrawals/${id}`, {
+      method: 'POST',
+      body: JSON.stringify({ status, note: note || '' }),
+    }, 'super'),
   savePayoutSettings: (method: string, account: string) =>
     call<{ ok: boolean; payoutMethod: string; payoutAccount: string }>('/api/sway/payout/settings', {
       method: 'POST',

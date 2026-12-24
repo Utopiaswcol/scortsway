@@ -218,6 +218,8 @@ export function PanicCalculatorOverlay({
   const btnOp = `${btnBase} bg-[#3b6ea5] text-white hover:bg-[#467db8]`;
   const btnEq = `${btnBase} bg-[#2f855a] text-white hover:bg-[#389968]`;
 
+  const returnCode = loadPanicCode();
+
   const view = (
     <div
       className="fixed inset-0 z-[9999] flex flex-col bg-[#111315] text-[#f4f5f7]"
@@ -268,6 +270,10 @@ export function PanicCalculatorOverlay({
           <button type="button" onClick={pressDot} className={btnNum} aria-label="Punto decimal">.</button>
           <button type="button" onClick={pressEquals} className={btnEq} aria-label="Igual">=</button>
         </div>
+
+        <p className="mt-4 text-center text-[0.7rem] tracking-wide text-[#8d949e]/60">
+          Escribe {loadPanicCode()} = y regresas a la app.
+        </p>
       </div>
     </div>
   );

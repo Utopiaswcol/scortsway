@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BadgeCheck, BarChart3, Bell, Bookmark, Check, CheckCheck, ChevronLeft, ChevronRight, Coins, Crown, Eye, Gift, Globe, Hand, Heart, Images, LocateFixed, Lock, MapPin, Maximize2, MessagesSquare, Video, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ShieldCheck, SlidersHorizontal, Smile, Sparkles, ThumbsDown, ThumbsUp, Trash2, UserCheck, UserPlus, UserRound, Users, X } from 'lucide-react';
+import { BadgeCheck, BarChart3, Bell, Bookmark, Calculator, Check, CheckCheck, ChevronLeft, ChevronRight, Coins, Crown, Eye, Gift, Globe, Hand, Heart, Images, LocateFixed, Lock, MapPin, Maximize2, MessagesSquare, Video, MessageCircle, MoreHorizontal, Paperclip, Pencil, Pin, Play, Plus, Search, Settings, ShieldCheck, SlidersHorizontal, Smile, Sparkles, ThumbsDown, ThumbsUp, Trash2, UserCheck, UserPlus, UserRound, Users, X } from 'lucide-react';
 import { BottomNav, type MainAppTab, type NavAudience } from './BottomNav';
 import { SwayDesktopNav } from './SwayDesktopNav';
 import { SwayGateFrame } from './SwayGateFrame';
@@ -9,7 +9,7 @@ import { Inbox, Notices, SafetyActionSheet, clockTime, dayKey, dayLabel, type Sh
 import { SwayCover, SwayMural } from './SwayCover';
 import { SwayIdentity } from './SwayIdentity';
 import { SwayPrefs, type SeekGender } from './SwayPrefs';
-import { loadToken, saveToken, swayApi, type SwayComment, type SwayStats, type SwayEvent, type SwayFanClubEntry, type SwayFollowedPerson, type SwayInboxThread, type SwayMessage, type SwayMessageMedia, type SwayModelType, type SwayPerson, type SwayPost, type SwayPostMedia, type SwayProfileType, type SwayPurchase, type SwayWallet, type SwayMemberBadge } from '../sway/client';
+import { loadToken, saveToken, swayApi, type SwayAdminTokensReport, type SwayComment, type SwayStats, type SwayEvent, type SwayFanClubEntry, type SwayFollowedPerson, type SwayInboxThread, type SwayMessage, type SwayMessageMedia, type SwayModelType, type SwayPerson, type SwayPost, type SwayPostMedia, type SwayProfileType, type SwayPurchase, type SwayTokenLedgerEntry, type SwayWallet, type SwayWithdrawal, type SwayMemberBadge } from '../sway/client';
 import { BONDS, INTERESTS, LIMITS, PRACTICES, bondLabel, readAffinity, type Taste } from '../sway/affinity';
 import { questionsFor } from '../sway/questions';
 import { questionsForAdaptive } from '../sway/adaptive';
@@ -21,7 +21,7 @@ import { validatePassword } from '../sway/passwordRules';
 import { LEGAL_DOCUMENTS, getLegalDocument, type LegalDocId } from '../sway/legalDocs';
 import { SexosferaHeaderBrand } from './SexosferaBrand';
 import { QuitSignupControl } from './QuitSignupControl';
-import { BOOST_DURATION_HOURS, DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, MAX_SERVICE_TAGS, MODEL_TYPES, MODEL_TYPE_LABELS, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, SERVICE_AUDIENCES, SERVICE_AUDIENCE_LABELS, SERVICE_PLACES, SERVICE_PLACE_LABELS, NOVIA_POR_UN_DIA_LABEL, TOKEN_CUSTOM_MAX, TOKEN_CUSTOM_MIN, TOKEN_PACKS, TOKEN_PRICE_USD, attributeChipLabel, attributeGender, attributeOptionLabel, attributeOptionsFor, boostCostForCity, boostRemainingLabel, isSoloConversar, normalizeFeaturedAttrs, noviaOfferReady, noviaPriceLabel, serviceAudiencesLabel, suggestedInfoMessageFor, tokenPriceUsd, type AttributeKey, type ModelAttributes, type ServiceAudience, type ServicePlace, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_UNLOCK_DISCOUNT, membershipPlanMeta, nextMemberTier, isMemberTier, memberPrice, GUEST_SIGNUP_MESSAGE, GUEST_PAID_SIGNUP_MESSAGE, WHATSAPP_GUEST_PREFILL, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type MembershipPlan, type ModelSchedule } from '../sway/services';
+import { BOOST_DURATION_HOURS, CREATOR_USD_PER_TOKEN, DAILY_RECHARGE_LIMIT_TOKENS, DEFAULT_SCHEDULE, EXPLORE_MAIN_SERVICES, EXPLORE_OTHER_SERVICES, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, MAX_SERVICE_TAGS, MIN_WITHDRAWAL_TOKENS, MIN_WITHDRAWAL_USD, MODEL_TYPES, MODEL_TYPE_LABELS, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, PAYOUT_HOLD_DAYS, SERVICE_AUDIENCES, SERVICE_AUDIENCE_LABELS, SERVICE_PLACES, SERVICE_PLACE_LABELS, NOVIA_POR_UN_DIA_LABEL, TOKEN_CUSTOM_MAX, TOKEN_CUSTOM_MIN, TOKEN_PACKS, TOKEN_PRICE_USD, USER_USD_PER_TOKEN, WEEKLY_RECHARGE_LIMIT_TOKENS, attributeChipLabel, attributeGender, attributeOptionLabel, attributeOptionsFor, boostCostForCity, boostRemainingLabel, isSoloConversar, normalizeFeaturedAttrs, noviaOfferReady, noviaPriceLabel, serviceAudiencesLabel, suggestedInfoMessageFor, tokenPriceUsd, type AttributeKey, type ModelAttributes, type ServiceAudience, type ServicePlace, USER_LEVEL_LABELS, MEMBER_BADGE_LABELS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_UNLOCK_DISCOUNT, membershipPlanMeta, nextMemberTier, isMemberTier, memberPrice, GUEST_SIGNUP_MESSAGE, GUEST_PAID_SIGNUP_MESSAGE, WHATSAPP_GUEST_PREFILL, WANT_TYPE_LABELS, WHATSAPP_VISIBILITY_LABELS, mainServicesReady, normalizeExtraServices, parseModelType, parseSchedule, parseUserLevel, rateLabel, scheduleLabel, type MembershipPlan, type ModelSchedule } from '../sway/services';
 import { RASCA_LABEL } from '../sway/rasca';
 import { ModelAttributesFields, ModelExtraServicesPicker, ModelListingFields, ModelServicesPicker, NoviaPorUnDiaFields, ScheduleFields, ServiceAudiencesPicker, ServicePlacesPicker, SoloConversarToggle, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
 import { RascaBadge, RascaCreatorEditor, RascaOfferBox, RascaOfferButton, RascaReviewQueue, rascaCreatorHint } from './RascaEspalda';
@@ -65,23 +65,6 @@ type Mode = 'user' | 'super';
 type ProfilePick = Exclude<SwayProfileType, ''>;
 
 const LEGAL_CONSENT_KEY = 'sway_legal_consent_v1';
-const GHOST_WELCOME_KEY = 'sway_ghost_welcome_seen_v1';
-
-function hasGhostWelcomeSeen() {
-  try {
-    return Boolean(sessionStorage.getItem(GHOST_WELCOME_KEY));
-  } catch {
-    return false;
-  }
-}
-
-function markGhostWelcomeSeen() {
-  try {
-    sessionStorage.setItem(GHOST_WELCOME_KEY, '1');
-  } catch {
-    /* ignore */
-  }
-}
 
 function hasLegalConsent() {
   try {
@@ -492,7 +475,7 @@ export const SwayProduct: React.FC = () => {
           onExplore={() => {
             setDraftKind('');
             setGuestFlow(true);
-            setGate(hasGhostWelcomeSeen() ? (hasLegalConsent() ? 'ghost-seek' : 'consent') : 'ghost-welcome');
+            setGate(hasLegalConsent() ? 'ghost-welcome' : 'consent');
           }}
         />
       );
@@ -516,7 +499,7 @@ export const SwayProduct: React.FC = () => {
               navReplaceNextRef.current = true;
               setGate(routeAfterAuth(me, canSuper));
             } else if (guestFlow) {
-              setGate('ghost-seek');
+              setGate('ghost-welcome');
             } else if (draftKind === 'acompanante') {
               setGate('creator-onboard');
             } else if (draftKind === 'cliente') {
@@ -536,7 +519,7 @@ export const SwayProduct: React.FC = () => {
           onGuest={() => {
             setDraftKind('');
             setGuestFlow(true);
-            setGate(hasGhostWelcomeSeen() ? (hasLegalConsent() ? 'ghost-seek' : 'consent') : 'ghost-welcome');
+            setGate(hasLegalConsent() ? 'ghost-welcome' : 'consent');
           }}
         />
       );
@@ -546,14 +529,13 @@ export const SwayProduct: React.FC = () => {
         <GhostWelcomeScreen
           onBack={() => setGate('cover')}
           onCreate={() => {
-            markGhostWelcomeSeen();
+            setGuestFlow(false);
             startSignup('');
           }}
           onContinue={() => {
-            markGhostWelcomeSeen();
             setDraftKind('');
             setGuestFlow(true);
-            setGate(hasLegalConsent() ? 'ghost-seek' : 'consent');
+            setGate('ghost-seek');
           }}
         />
       );
@@ -878,7 +860,6 @@ export const SwayProduct: React.FC = () => {
             setSettings(true);
           }}
           onPropose={canPost ? () => openCompose('nav') : undefined}
-          onPanic={() => setPanicOpen(true)}
         />
       )}
       <main className={`relative h-full min-w-0 flex-1 overflow-y-auto scroll-smooth ${hardLocked ? 'pointer-events-none select-none blur-[2px]' : ''}`}>
@@ -1015,9 +996,19 @@ export const SwayProduct: React.FC = () => {
           onNotify={() => setNotices(true)}
           doorActive={sheet}
           onPropose={canPost ? () => openCompose('nav') : undefined}
-          onPanic={() => setPanicOpen(true)}
           className="md:hidden phl:hidden"
         />
+      )}
+      {!panicOpen && !hardLocked && (
+        <button
+          type="button"
+          onClick={() => setPanicOpen(true)}
+          aria-label="Botón de pánico (Calculadora)"
+          title="Calculadora"
+          className="fixed bottom-[5.25rem] right-3 z-40 flex h-10 w-10 items-center justify-center rounded-full border border-[#b0947a]/25 bg-[#16120f]/75 text-[#f3ebe3]/58 shadow-[0_6px_18px_rgba(0,0,0,0.42)] backdrop-blur-md transition-all hover:border-[#C17A4A]/55 hover:bg-[#1c1612]/90 hover:text-[#f3ebe3]/90 active:scale-95 md:bottom-5 md:right-5"
+        >
+          <Calculator className="h-4 w-4" strokeWidth={1.6} aria-hidden />
+        </button>
       )}
       {(notices || settings) && (
         <button
@@ -2708,6 +2699,7 @@ function Explore({
               onClose={() => setMainExplain(null)}
             />
           )}
+          {mode === 'super' && <AdminTokensPanel />}
           {mode === 'super' && <RascaReviewQueue />}
           {mode === 'super' && <VerifyReviewQueue />}
           <div className={filtersOpen ? '' : 'phl:hidden'}>
@@ -4488,7 +4480,7 @@ function TokenWalletModal({
     setPayoutBusy(true);
     setNote('');
     try {
-      const res = await swayApi.requestPayout();
+      const res = await swayApi.requestWithdrawal();
       const next = await swayApi.wallet();
       setWallet(next);
       onUpdated?.(res.wallet);
@@ -4505,8 +4497,14 @@ function TokenWalletModal({
   const customValid = Number.isInteger(parsedCustom) && parsedCustom >= TOKEN_CUSTOM_MIN && parsedCustom <= TOKEN_CUSTOM_MAX;
   const customUsd = customValid ? tokenPriceUsd(parsedCustom) : 0;
   const earnedUsd = wallet?.earnedUsd ?? 0;
-  const minPayout = wallet?.minPayoutUsd ?? 50;
-  const progress = Math.min(100, Math.round((earnedUsd / minPayout) * 100));
+  const availableTokens = wallet?.availableTokens ?? 0;
+  const availableUsd = wallet?.availableUsd ?? 0;
+  const heldTokens = wallet?.heldTokens ?? 0;
+  const heldUsd = wallet?.heldUsd ?? 0;
+  const minPayout = wallet?.minPayoutUsd ?? MIN_WITHDRAWAL_USD;
+  const minPayoutTokens = wallet?.minPayoutTokens ?? MIN_WITHDRAWAL_TOKENS;
+  const holdDays = wallet?.holdDays ?? PAYOUT_HOLD_DAYS;
+  const progress = Math.min(100, Math.round((availableTokens / minPayoutTokens) * 100));
 
   const modal = (
     <div
@@ -4535,14 +4533,21 @@ function TokenWalletModal({
           <p className="mt-1 font-sway text-[1.85rem] leading-none text-[#f3ebe3]">
             {wallet ? `${wallet.balance} tokens` : '…'}
           </p>
-          <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/65">1 token = ${TOKEN_PRICE_USD.toFixed(2)} USD</p>
+          <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/65">
+            Referencia: ~${USER_USD_PER_TOKEN.toFixed(2)} USD por token
+          </p>
+          {(wallet?.giftTokens ?? 0) > 0 && (
+            <p className="mt-1.5 rounded-[0.55rem] border border-[#C17A4A]/30 bg-[#C17A4A]/10 px-2.5 py-1.5 text-[0.72rem] text-[#f0c9a6]">
+              Incluye {wallet?.giftTokens} tokens de regalo (no transferibles · solo uso en la app).
+            </p>
+          )}
           {wallet?.membershipActive && wallet.membershipUntil ? (
             <p className="mt-1.5 text-[0.76rem] leading-snug text-[#e0b08a]">
               Tu membresía sigue activa hasta el {membershipDate(wallet.membershipUntil)}. Recargar tokens no la renueva ni la vuelve a cobrar.
             </p>
           ) : (
             <p className="mt-1.5 text-[0.76rem] leading-snug text-[#f3ebe3]/62">
-              Recarga tokens para Club de fans, propinas y desbloquear contenido.
+              Recarga tokens para Club de fans, propinas, contenido exclusivo e impulso.
             </p>
           )}
         </div>
@@ -4561,7 +4566,10 @@ function TokenWalletModal({
                 onClick={() => setPendingBuy(pack.id)}
                 className="flex flex-col items-start justify-between rounded-[0.8rem] border border-[#C17A4A]/32 bg-[#1c1510] px-3 py-3 text-left transition-colors hover:border-[#C17A4A]/65 disabled:opacity-50"
               >
-                <span className="font-sway text-[1.15rem] leading-none text-[#f3ebe3]">{pack.tokens} tokens</span>
+                <span className="font-sway text-[1.15rem] leading-none text-[#f3ebe3]">{pack.tokens.toLocaleString('es-CO')} tokens</span>
+                {'unitPrice' in pack && pack.unitPrice && (
+                  <span className="mt-1 text-[0.65rem] text-[#f3ebe3]/52">{pack.unitPrice}/token</span>
+                )}
                 <span className="mt-2 inline-flex rounded-[0.45rem] bg-[#C17A4A] px-2.5 py-1 text-[0.78rem] font-medium text-[#16110d]">
                   {busyPack === pack.id ? '…' : `$${pack.priceUsd} USD`}
                 </span>
@@ -4593,27 +4601,34 @@ function TokenWalletModal({
             </div>
             <p className="mt-1.5 text-[0.74rem] text-[#f0c9a6]">
               {customValid
-                ? `${parsedCustom} tokens = $${customUsd.toFixed(2)} USD`
-                : `Escribe cualquier cantidad (${TOKEN_CUSTOM_MIN} a ${TOKEN_CUSTOM_MAX}) · 1 token = $0.50 USD`}
+                ? `${parsedCustom.toLocaleString('es-CO')} tokens = $${customUsd.toFixed(2)} USD`
+                : `Escribe cualquier cantidad (${TOKEN_CUSTOM_MIN} a ${TOKEN_CUSTOM_MAX}) · 1 token = $${USER_USD_PER_TOKEN.toFixed(2)} USD`}
             </p>
+            {wallet?.rechargeLimits && (
+              <p className="mt-1 text-[0.68rem] text-[#f3ebe3]/48">
+                Límites de seguridad: {wallet.rechargeLimits.dailyRemaining.toLocaleString('es-CO')} / {DAILY_RECHARGE_LIMIT_TOKENS.toLocaleString('es-CO')} tokens hoy · {wallet.rechargeLimits.weeklyRemaining.toLocaleString('es-CO')} / {WEEKLY_RECHARGE_LIMIT_TOKENS.toLocaleString('es-CO')} esta semana.
+              </p>
+            )}
           </div>
         </div>
 
         <div className="mt-4 rounded-[0.85rem] border border-[#b0947a]/18 bg-[#1c1816] px-4 py-3">
-          <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]/80">Saldo de creador</p>
+          <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]/80">Saldo de acompañante</p>
           <div className="mt-1.5 flex items-baseline justify-between gap-2">
             <p className="font-sway text-[1.45rem] leading-none text-[#f3ebe3]">
               ${earnedUsd.toFixed(2)} USD
             </p>
-            <p className="text-[0.74rem] text-[#f3ebe3]/58">{wallet?.earnedTokens ?? 0} tokens recibidos</p>
+            <p className="text-[0.74rem] text-[#f3ebe3]/58">{wallet?.earnedTokens ?? 0} tokens ganados</p>
           </div>
-          <p className="mt-1 text-[0.7rem] text-[#f3ebe3]/48">Recibes $0.05 por cada token gastado en tu Club de fans.</p>
+          <p className="mt-1 text-[0.7rem] text-[#f3ebe3]/52">
+            Recibes ${CREATOR_USD_PER_TOKEN.toFixed(2)} USD por token · Disponible: {wallet?.availableTokens ?? 0}t (${(wallet?.availableUsd ?? 0).toFixed(2)}) · En retención ({PAYOUT_HOLD_DAYS}d): {wallet?.heldTokens ?? 0}t.
+          </p>
           <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-[0.3rem] bg-white/10">
-            <div className="h-full rounded-[0.3rem] bg-[#C17A4A]" style={{ width: `${progress}%` }} />
+            <div className="h-full rounded-[0.3rem] bg-[#C17A4A]" style={{ width: `${Math.min(100, Math.round(((wallet?.availableUsd ?? 0) / MIN_WITHDRAWAL_USD) * 100))}%` }} />
           </div>
           <div className="mt-1.5 flex items-center justify-between text-[0.68rem] text-[#f3ebe3]/52">
-            <span>Progreso para retiro</span>
-            <span>Mínimo ${minPayout} USD</span>
+            <span>Disponible para retiro</span>
+            <span>Mínimo {MIN_WITHDRAWAL_TOKENS}t (${MIN_WITHDRAWAL_USD} USD)</span>
           </div>
           <button
             type="button"
@@ -4621,7 +4636,11 @@ function TokenWalletModal({
             onClick={() => void requestPayout()}
             className="mt-3 flex h-10 w-full items-center justify-center rounded-[0.7rem] border border-[#C17A4A]/40 bg-[#241c18] text-[0.84rem] text-[#f3ebe3] disabled:opacity-40"
           >
-            {payoutBusy ? 'Procesando…' : wallet?.canRequestPayout ? 'Solicitar retiro' : `Faltan $${Math.max(0, minPayout - earnedUsd).toFixed(2)} USD para retirar`}
+            {payoutBusy
+              ? 'Procesando…'
+              : wallet?.canRequestPayout
+                ? `Solicitar retiro ($${(wallet?.availableUsd ?? 0).toFixed(2)} USD)`
+                : `Mínimo ${MIN_WITHDRAWAL_TOKENS} tokens ($${MIN_WITHDRAWAL_USD} USD) disponibles`}
           </button>
         </div>
 
@@ -4662,7 +4681,7 @@ function BoostProfileModal({
   const [boostBusy, setBoostBusy] = useState(false);
   const [buyBusy, setBuyBusy] = useState('');
   const [customQty, setCustomQty] = useState('');
-  const [pendingBuy, setPendingBuy] = useState<{ tokens: number } | null>(null);
+  const [pendingBuy, setPendingBuy] = useState<string | { tokens: number } | null>(null);
   const [note, setNote] = useState('');
   const [errorNote, setErrorNote] = useState('');
 
@@ -4676,10 +4695,10 @@ function BoostProfileModal({
   const hasEnough = balance >= cost;
   const missing = Math.max(0, cost - balance);
   const activeLabel = person.boostActive ? boostRemainingLabel(person.boostUntil) : '';
-  const quickPacks = [
-    { id: 'b50', tokens: 50, priceUsd: tokenPriceUsd(50) },
-    { id: 'b100', tokens: 100, priceUsd: tokenPriceUsd(100) },
-    { id: 'b250', tokens: 250, priceUsd: tokenPriceUsd(250) },
+  const quickPacks: Array<{ id: string; tokens: number; priceUsd: number; payload: string | { tokens: number } }> = [
+    { id: 'b50', tokens: 50, priceUsd: tokenPriceUsd(50), payload: { tokens: 50 } },
+    { id: 'p100', tokens: 100, priceUsd: 12, payload: 'p100' },
+    { id: 'p500', tokens: 500, priceUsd: 50, payload: 'p500' },
   ];
   const parsedCustom = Number(customQty.replace(/\D/g, '')) || 0;
   const customValid = Number.isInteger(parsedCustom) && parsedCustom >= TOKEN_CUSTOM_MIN && parsedCustom <= TOKEN_CUSTOM_MAX;
@@ -4702,13 +4721,14 @@ function BoostProfileModal({
     }
   };
 
-  const executeBuyTokens = async (tokens: number) => {
+  const executeBuyTokens = async (payload: string | { tokens: number }) => {
     if (buyBusy) return;
-    setBuyBusy(String(tokens));
+    const key = typeof payload === 'string' ? payload : String(payload.tokens);
+    setBuyBusy(key);
     setErrorNote('');
     setNote('');
     try {
-      const res = await swayApi.buyTokens({ tokens });
+      const res = await swayApi.buyTokens(payload);
       setBalance(res.wallet.balance);
       setCustomQty('');
       onBoosted({ ...person, tokenBalance: res.wallet.balance });
@@ -4790,12 +4810,12 @@ function BoostProfileModal({
                   key={pack.id}
                   type="button"
                   disabled={Boolean(buyBusy)}
-                  onClick={() => setPendingBuy({ tokens: pack.tokens })}
+                  onClick={() => setPendingBuy(pack.payload)}
                   className="flex flex-col items-center justify-center rounded-[0.7rem] border border-[#C17A4A]/35 bg-[#1c1510] px-2 py-2.5 text-center transition-colors hover:border-[#C17A4A]/70 disabled:opacity-50"
                 >
                   <span className="font-sway text-[1rem] leading-none text-[#f3ebe3]">{pack.tokens}t</span>
                   <span className="mt-1 text-[0.7rem] font-medium text-[#C17A4A]">
-                    {buyBusy === String(pack.tokens) ? '…' : `$${pack.priceUsd} USD`}
+                    {buyBusy === (typeof pack.payload === 'string' ? pack.payload : String(pack.payload.tokens)) ? '…' : `$${pack.priceUsd} USD`}
                   </span>
                 </button>
               ))}
@@ -4841,7 +4861,7 @@ function BoostProfileModal({
         onConfirm={() => {
           const next = pendingBuy;
           setPendingBuy(null);
-          if (next) void executeBuyTokens(next.tokens);
+          if (next) void executeBuyTokens(next);
         }}
       />
     </>
@@ -5024,17 +5044,17 @@ function MyFansModal({
 }
 
 function TokenHistoryModal({ onClose }: { onClose: () => void }) {
-  const [wallet, setWallet] = useState<SwayWallet | null>(null);
+  const [history, setHistory] = useState<SwayTokenLedgerEntry[] | null>(null);
   const [note, setNote] = useState('');
 
   useEffect(() => {
     swayApi
-      .wallet()
-      .then(setWallet)
+      .tokensHistory()
+      .then((res) => setHistory(res.history || []))
       .catch(() => setNote('No se pudo cargar el historial de tokens.'));
   }, []);
 
-  const txs = wallet?.transactions || [];
+  const rows = history || [];
   const modal = (
     <div
       className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c0c0c]/78 px-4 backdrop-blur-[4px]"
@@ -5055,32 +5075,54 @@ function TokenHistoryModal({ onClose }: { onClose: () => void }) {
             <X className="h-4 w-4" />
           </button>
         </div>
-        <p className="mt-1.5 text-xs text-[#f3ebe3]/58">Compras, gastos en contenido, propinas e ingresos por Club de fans.</p>
+        <p className="mt-1.5 text-xs text-[#f3ebe3]/58">
+          Trazabilidad completa: recargas, regalos de membresía, propinas, Club de fans, contenido exclusivo, impulsos y retiros.
+        </p>
 
         {note && <p className="mt-3 text-xs text-[#e8a0a0]">{note}</p>}
 
         <div className="mt-4 space-y-2">
-          {!wallet && !note && <p className="py-5 text-center text-sm text-[#f3ebe3]/50">Cargando…</p>}
-          {wallet && txs.length === 0 && (
+          {history === null && !note && <p className="py-5 text-center text-sm text-[#f3ebe3]/50">Cargando…</p>}
+          {history !== null && rows.length === 0 && (
             <p className="rounded-[0.95rem] border border-[#b0947a]/18 bg-[#16120f]/65 px-4 py-5 text-center text-sm text-[#f3ebe3]/55">
               Aún no tienes movimientos de tokens.
             </p>
           )}
-          {txs.map((tx) => {
-            const positive = tx.tokens > 0;
+          {rows.map((tx) => {
+            const incoming = tx.direction === 'in';
+            const dateStr = new Date(tx.createdAt.includes('T') ? tx.createdAt : `${tx.createdAt.replace(' ', 'T')}Z`).toLocaleDateString('es-CO', {
+              day: '2-digit',
+              month: 'short',
+              hour: '2-digit',
+              minute: '2-digit',
+            });
             return (
               <div
                 key={tx.id}
-                className="flex items-center justify-between gap-3 rounded-[0.9rem] border border-[#b0947a]/20 bg-[#16120f]/75 px-3.5 py-2.5"
+                className="flex items-start justify-between gap-3 rounded-[0.9rem] border border-[#b0947a]/20 bg-[#16120f]/75 px-3.5 py-2.5"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs leading-snug text-[#f3ebe3]/88">{tx.note || tx.kind}</p>
-                  <p className="mt-0.5 text-[0.68rem] text-[#f3ebe3]/45">
-                    {new Date(tx.createdAt).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                  <p className="text-xs font-medium leading-snug text-[#f3ebe3]/92">
+                    {tx.label}
+                    {tx.peerAlias ? ` · ${tx.peerAlias}` : ''}
                   </p>
+                  {tx.note && <p className="mt-0.5 text-[0.7rem] leading-snug text-[#f3ebe3]/62">{tx.note}</p>}
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[0.66rem] text-[#f3ebe3]/45">
+                    <span>{dateStr}</span>
+                    {tx.inHold && (
+                      <span className="rounded bg-[#C17A4A]/20 px-1.5 py-0.5 text-[0.62rem] text-[#f0c9a6]">
+                        En retención
+                      </span>
+                    )}
+                    {tx.kind === 'gift_membership' && (
+                      <span className="rounded bg-[#C17A4A]/18 px-1.5 py-0.5 text-[0.62rem] text-[#f0c9a6]">
+                        No transferible
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <span className={`shrink-0 text-sm font-medium tabular-nums ${positive ? 'text-[#6ee7a8]' : 'text-[#e8a0a0]'}`}>
-                  {positive ? `+${tx.tokens}t` : `${tx.tokens}t`}
+                <span className={`shrink-0 text-sm font-medium tabular-nums ${incoming ? 'text-[#6ee7a8]' : 'text-[#e8a0a0]'}`}>
+                  {incoming ? `+${tx.tokens}t` : `-${tx.tokens}t`}
                 </span>
               </div>
             );
@@ -5102,9 +5144,11 @@ function PayoutSettingsModal({
   const [wallet, setWallet] = useState<SwayWallet | null>(null);
   const [method, setMethod] = useState('');
   const [account, setAccount] = useState('');
+  const [withdrawQty, setWithdrawQty] = useState('');
   const [saving, setSaving] = useState(false);
   const [payoutBusy, setPayoutBusy] = useState(false);
   const [note, setNote] = useState('');
+  const [errorNote, setErrorNote] = useState('');
 
   useEffect(() => {
     swayApi
@@ -5113,19 +5157,30 @@ function PayoutSettingsModal({
         setWallet(w);
         setMethod(w.payoutMethod || '');
         setAccount(w.payoutAccount || '');
+        if ((w.availableTokens ?? 0) > 0) setWithdrawQty(String(w.availableTokens));
       })
-      .catch(() => setNote('No se pudo cargar la configuración de retiro.'));
+      .catch(() => setErrorNote('No se pudo cargar la configuración de retiro.'));
   }, []);
 
+  const earnedTokens = wallet?.earnedTokens ?? 0;
   const earnedUsd = wallet?.earnedUsd ?? 0;
-  const minPayout = wallet?.minPayoutUsd ?? 50;
-  const progress = Math.min(100, Math.round((earnedUsd / minPayout) * 100));
+  const availableTokens = wallet?.availableTokens ?? 0;
+  const availableUsd = wallet?.availableUsd ?? 0;
+  const heldTokens = wallet?.heldTokens ?? 0;
+  const heldUsd = wallet?.heldUsd ?? 0;
+  const minPayout = wallet?.minPayoutUsd ?? MIN_WITHDRAWAL_USD;
+  const minPayoutTokens = wallet?.minPayoutTokens ?? MIN_WITHDRAWAL_TOKENS;
+  const holdDays = wallet?.holdDays ?? PAYOUT_HOLD_DAYS;
+  const progress = Math.min(100, Math.round((availableTokens / minPayoutTokens) * 100));
   const methods = ['Nequi', 'Daviplata', 'Bancolombia', 'PayPal', 'Cuenta bancaria'];
+  const withdrawals = wallet?.withdrawals || [];
+  const parsedQty = Number(withdrawQty.replace(/\D/g, '')) || availableTokens;
 
   const saveMethod = async () => {
     if (saving) return;
     setSaving(true);
     setNote('');
+    setErrorNote('');
     try {
       await swayApi.savePayoutSettings(method, account.trim());
       const next = await swayApi.wallet();
@@ -5133,7 +5188,7 @@ function PayoutSettingsModal({
       onUpdated?.(next);
       setNote('Método de retiro guardado.');
     } catch (err) {
-      setNote(err instanceof Error ? err.message : 'No se pudo guardar el método.');
+      setErrorNote(err instanceof Error ? err.message : 'No se pudo guardar el método.');
     } finally {
       setSaving(false);
     }
@@ -5142,23 +5197,34 @@ function PayoutSettingsModal({
   const requestPayout = async () => {
     if (payoutBusy || !wallet?.canRequestPayout) return;
     if (!method || account.trim().length < 4) {
-      setNote('Configura primero tu método y cuenta de retiro.');
+      setErrorNote('Configura primero tu método y cuenta de retiro.');
       return;
     }
     setPayoutBusy(true);
     setNote('');
+    setErrorNote('');
     try {
-      await swayApi.savePayoutSettings(method, account.trim());
-      const res = await swayApi.requestPayout();
+      const res = await swayApi.requestWithdrawal({
+        tokens: parsedQty,
+        method,
+        account: account.trim(),
+      });
       const next = await swayApi.wallet();
       setWallet(next);
+      setWithdrawQty(next.availableTokens ? String(next.availableTokens) : '');
       onUpdated?.(res.wallet);
-      setNote('Solicitud de retiro registrada.');
+      setNote(`Solicitud de retiro registrada por ${res.withdrawal.tokens} tokens ($${res.withdrawal.usdAmount.toFixed(2)} USD).`);
     } catch (err) {
-      setNote(err instanceof Error ? err.message : 'No se pudo solicitar el retiro.');
+      setErrorNote(err instanceof Error ? err.message : 'No se pudo solicitar el retiro.');
     } finally {
       setPayoutBusy(false);
     }
+  };
+
+  const statusBadge = (status: SwayWithdrawal['status']) => {
+    if (status === 'paid') return { label: 'Pagado', cls: 'border-[#3ddc84]/45 bg-[#3ddc84]/14 text-[#8be8b3]' };
+    if (status === 'rejected') return { label: 'Rechazado', cls: 'border-[#e8a0a0]/45 bg-[#e8a0a0]/14 text-[#f0b4b4]' };
+    return { label: 'Pendiente', cls: 'border-[#C17A4A]/50 bg-[#C17A4A]/18 text-[#f0c9a6]' };
   };
 
   const modal = (
@@ -5169,13 +5235,13 @@ function PayoutSettingsModal({
       onClick={onClose}
     >
       <div
-        className="sway-dialog max-h-[86dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] px-5 py-5 text-[#f3ebe3]"
+        className="sway-dialog max-h-[88dvh] w-full phl:max-h-[92dvh] max-w-sm overflow-y-auto rounded-[1.25rem] px-5 py-5 text-[#f3ebe3]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Coins className="h-5 w-5 text-[#C17A4A]" strokeWidth={1.8} />
-            <h2 className="font-sway text-[1.4rem] leading-none">Ajustes de pago / retiro</h2>
+            <h2 className="font-sway text-[1.4rem] leading-none">Billetera y retiros</h2>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/25 p-1.5 text-[#f3ebe3]/70">
             <X className="h-4 w-4" />
@@ -5183,16 +5249,33 @@ function PayoutSettingsModal({
         </div>
 
         <div className="mt-4 rounded-[1rem] border border-[#b0947a]/22 bg-[#16120f]/75 px-4 py-3">
-          <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]/80">Saldo de creador</p>
+          <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]/80">Total ganado</p>
           <div className="mt-1.5 flex items-baseline justify-between gap-2">
             <p className="font-sway text-[1.55rem] leading-none text-[#f3ebe3]">${earnedUsd.toFixed(2)} USD</p>
-            <p className="text-xs text-[#f3ebe3]/58">{wallet?.earnedTokens ?? 0} tokens recibidos</p>
+            <p className="text-xs text-[#f3ebe3]/58">{earnedTokens.toLocaleString('es-CO')} tokens</p>
           </div>
+          <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+            <div className="rounded-[0.7rem] border border-[#b0947a]/18 bg-[#100d0b]/85 px-3 py-2">
+              <p className="text-[0.64rem] text-[#f3ebe3]/52">Disponible para retiro</p>
+              <p className="mt-0.5 font-medium text-[#6ee7a8]">
+                {availableTokens.toLocaleString('es-CO')}t · ${availableUsd.toFixed(2)}
+              </p>
+            </div>
+            <div className="rounded-[0.7rem] border border-[#b0947a]/18 bg-[#100d0b]/85 px-3 py-2">
+              <p className="text-[0.64rem] text-[#f3ebe3]/52">En retención ({holdDays} días)</p>
+              <p className="mt-0.5 font-medium text-[#f0c9a6]">
+                {heldTokens.toLocaleString('es-CO')}t · ${heldUsd.toFixed(2)}
+              </p>
+            </div>
+          </div>
+          <p className="mt-2 text-[0.7rem] leading-relaxed text-[#f3ebe3]/55">
+            Cada ingreso tiene una retención de {holdDays} días (entre 7 y 14 días) para protección contra contracargos. Los tokens de regalo no son retirables.
+          </p>
           <div className="mt-2.5 h-2 w-full overflow-hidden rounded-[0.3rem] bg-[#2a221c]">
             <div className="h-full rounded-full bg-[#C17A4A] transition-all" style={{ width: `${progress}%` }} />
           </div>
           <p className="mt-1.5 text-[0.72rem] text-[#f3ebe3]/58">
-            Progreso hacia el mínimo de retiro: ${earnedUsd.toFixed(2)} / ${minPayout} USD ({progress}%)
+            Mínimo de retiro: {minPayoutTokens} tokens (${minPayout} USD) · Disponible: ${availableUsd.toFixed(2)} USD ({progress}%)
           </p>
         </div>
 
@@ -5207,6 +5290,7 @@ function PayoutSettingsModal({
                   onClick={() => {
                     setMethod(item);
                     setNote('');
+                    setErrorNote('');
                   }}
                   className={`rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
                     method === item
@@ -5231,13 +5315,33 @@ function PayoutSettingsModal({
               onChange={(e) => {
                 setAccount(e.target.value);
                 setNote('');
+                setErrorNote('');
               }}
               placeholder="Ej. 3001234567 o correo@ejemplo.com"
               className="mt-1.5 h-10 w-full rounded-xl border border-[#C17A4A]/45 bg-[#100e0c] px-3 text-sm text-[#f3ebe3] outline-none placeholder:text-[#f3ebe3]/35 focus:border-[#C17A4A]"
             />
           </div>
 
+          {availableTokens >= minPayoutTokens && (
+            <div>
+              <label className="block text-xs text-[#f3ebe3]/75">
+                Tokens a retirar (mín. {minPayoutTokens} · máx. {availableTokens})
+              </label>
+              <input
+                inputMode="numeric"
+                value={withdrawQty}
+                onChange={(e) => setWithdrawQty(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder={String(availableTokens)}
+                className="mt-1.5 h-10 w-full rounded-xl border border-[#b0947a]/35 bg-[#100e0c] px-3 text-sm text-[#f3ebe3] outline-none focus:border-[#C17A4A]"
+              />
+              <p className="mt-1 text-[0.7rem] text-[#f0c9a6]">
+                Recibirás ${(Math.max(0, parsedQty) * CREATOR_USD_PER_TOKEN).toFixed(2)} USD
+              </p>
+            </div>
+          )}
+
           {note && <p className="text-xs text-[#a8d4b4]">{note}</p>}
+          {errorNote && <p className="text-xs text-[#e8a0a0]">{errorNote}</p>}
 
           <div className="flex gap-2">
             <button
@@ -5252,11 +5356,48 @@ function PayoutSettingsModal({
               type="button"
               disabled={payoutBusy || !wallet?.canRequestPayout}
               onClick={() => void requestPayout()}
-              className="h-10 flex-1 rounded-xl bg-[#C17A4A] text-xs font-medium text-white disabled:opacity-40"
+              className="h-10 flex-1 rounded-xl bg-[#C17A4A] text-xs font-medium text-[#16110d] disabled:opacity-40"
             >
-              {payoutBusy ? 'Enviando…' : `Solicitar retiro`}
+              {payoutBusy ? 'Enviando…' : 'Solicitar retiro'}
             </button>
           </div>
+        </div>
+
+        <div className="mt-5 border-t border-[#b0947a]/18 pt-4">
+          <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]/85">Historial de retiros</p>
+          {withdrawals.length === 0 ? (
+            <p className="mt-2 text-xs text-[#f3ebe3]/52">Aún no has solicitado retiros.</p>
+          ) : (
+            <div className="mt-2 space-y-2">
+              {withdrawals.map((w) => {
+                const badge = statusBadge(w.status);
+                return (
+                  <div
+                    key={w.id}
+                    className="rounded-[0.8rem] border border-[#b0947a]/20 bg-[#16120f]/80 px-3 py-2.5 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium text-[#f3ebe3]">
+                        {w.tokens.toLocaleString('es-CO')}t · ${w.usdAmount.toFixed(2)} USD
+                      </span>
+                      <span className={`rounded-full border px-2 py-0.5 text-[0.64rem] font-medium ${badge.cls}`}>
+                        {badge.label}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[0.68rem] text-[#f3ebe3]/55">
+                      {w.method ? `${w.method} · ${w.account}` : 'Método guardado'} ·{' '}
+                      {new Date(w.createdAt.includes('T') ? w.createdAt : `${w.createdAt.replace(' ', 'T')}Z`).toLocaleDateString('es-CO', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                    </p>
+                    {w.note && <p className="mt-1 text-[0.7rem] text-[#f0c9a6]">{w.note}</p>}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -5951,7 +6092,165 @@ const VERIFY_REJECT_PRESETS = [
   'Documento no válido o con reflejo',
 ] as const;
 
-/** Panel de revisión de verificaciones para el super usuario. */
+function withdrawalStatusMeta(status: SwayWithdrawal['status']) {
+  if (status === 'paid') return { label: 'Pagado', cls: 'border-[#3ddc84]/45 bg-[#3ddc84]/14 text-[#8be8b3]' };
+  if (status === 'rejected') return { label: 'Rechazado', cls: 'border-[#e8a0a0]/45 bg-[#e8a0a0]/14 text-[#f0b4b4]' };
+  return { label: 'Pendiente', cls: 'border-[#C17A4A]/50 bg-[#C17A4A]/18 text-[#f0c9a6]' };
+}
+
+/** Panel de economía de tokens y gestión de retiros para el super usuario. */
+function AdminTokensPanel() {
+  const [open, setOpen] = useState(false);
+  const [report, setReport] = useState<SwayAdminTokensReport | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [notes, setNotes] = useState<Record<number, string>>({});
+  const [statusMsg, setStatusMsg] = useState('');
+
+  const load = () => {
+    swayApi
+      .adminTokensReport()
+      .then(setReport)
+      .catch(() => setStatusMsg('No se pudo cargar el reporte de economía.'));
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const review = async (id: number, status: 'paid' | 'rejected') => {
+    if (busyId !== null) return;
+    setBusyId(id);
+    setStatusMsg('');
+    try {
+      await swayApi.adminReviewWithdrawal(id, status, notes[id] || '');
+      setStatusMsg(status === 'paid' ? `Retiro #${id} marcado como pagado.` : `Retiro #${id} rechazado y tokens devueltos.`);
+      load();
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'No se pudo actualizar el retiro.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const pendingCount = (report?.withdrawals || []).filter((w) => w.status === 'pending').length;
+
+  return (
+    <div className="mb-3 rounded-[0.95rem] border border-[#C17A4A]/35 bg-[#16120f]/95 px-3.5 py-3">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center justify-between gap-2 text-left"
+      >
+        <span className="inline-flex items-center gap-2 text-[0.74rem] font-semibold uppercase tracking-[0.12em] text-[#C17A4A]">
+          <Coins className="h-3.5 w-3.5" strokeWidth={1.8} />
+          Economía de tokens y retiros
+        </span>
+        <span className="text-[0.72rem] text-[#f0c9a6]">
+          {pendingCount > 0 ? `${pendingCount} pendientes · ` : ''}
+          {open ? 'Ocultar' : 'Abrir'}
+        </span>
+      </button>
+
+      {open && (
+        <div className="mt-3 space-y-3 border-t border-[#b0947a]/18 pt-3">
+          {report ? (
+            <>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <div className="rounded-[0.7rem] border border-[#b0947a]/20 bg-[#1c1510]/85 px-2.5 py-2">
+                  <p className="text-[0.6rem] uppercase tracking-[0.08em] text-[#f3ebe3]/52">Saldo usuarios</p>
+                  <p className="mt-0.5 font-sway text-[1.05rem] text-[#f3ebe3]">{report.summary.totalSpendableTokens.toLocaleString('es-CO')}t</p>
+                </div>
+                <div className="rounded-[0.7rem] border border-[#b0947a]/20 bg-[#1c1510]/85 px-2.5 py-2">
+                  <p className="text-[0.6rem] uppercase tracking-[0.08em] text-[#f3ebe3]/52">Regalo (no transf.)</p>
+                  <p className="mt-0.5 font-sway text-[1.05rem] text-[#f0c9a6]">{report.summary.totalGiftTokens.toLocaleString('es-CO')}t</p>
+                </div>
+                <div className="rounded-[0.7rem] border border-[#b0947a]/20 bg-[#1c1510]/85 px-2.5 py-2">
+                  <p className="text-[0.6rem] uppercase tracking-[0.08em] text-[#f3ebe3]/52">Ganado acompañantes</p>
+                  <p className="mt-0.5 font-sway text-[1.05rem] text-[#f3ebe3]">
+                    {report.summary.totalCompanionEarnedTokens.toLocaleString('es-CO')}t (${report.summary.totalCreatorOwedUsd.toFixed(2)})
+                  </p>
+                </div>
+                <div className="rounded-[0.7rem] border border-[#b0947a]/20 bg-[#1c1510]/85 px-2.5 py-2">
+                  <p className="text-[0.6rem] uppercase tracking-[0.08em] text-[#f3ebe3]/52">En retención</p>
+                  <p className="mt-0.5 font-sway text-[1.05rem] text-[#e0b08a]">{report.summary.totalInHoldTokens.toLocaleString('es-CO')}t</p>
+                </div>
+                <div className="rounded-[0.7rem] border border-[#b0947a]/20 bg-[#1c1510]/85 px-2.5 py-2">
+                  <p className="text-[0.6rem] uppercase tracking-[0.08em] text-[#f3ebe3]/52">Recargado total</p>
+                  <p className="mt-0.5 font-sway text-[1.05rem] text-[#8ef0bc]">${report.summary.totalRechargedUsd.toFixed(2)} USD</p>
+                </div>
+                <div className="rounded-[0.7rem] border border-[#C17A4A]/35 bg-[#C17A4A]/12 px-2.5 py-2">
+                  <p className="text-[0.6rem] uppercase tracking-[0.08em] text-[#f0c9a6]">Margen plataforma</p>
+                  <p className="mt-0.5 font-sway text-[1.05rem] text-[#f0c9a6]">${report.summary.platformMarginUsd.toFixed(2)} USD</p>
+                </div>
+              </div>
+
+              {statusMsg && <p className="text-xs text-[#a8d4b4]">{statusMsg}</p>}
+
+              <div className="space-y-2">
+                <p className="text-[0.66rem] uppercase tracking-[0.12em] text-[#f3ebe3]/60">Solicitudes de retiro</p>
+                {report.withdrawals.length === 0 ? (
+                  <p className="text-xs text-[#f3ebe3]/50">Sin solicitudes de retiro registradas.</p>
+                ) : (
+                  report.withdrawals.map((w) => {
+                    const st = withdrawalStatusMeta(w.status);
+                    return (
+                      <div key={w.id} className="rounded-[0.8rem] border border-[#b0947a]/22 bg-[#14100d] p-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-medium text-[#f3ebe3]">
+                            #{w.id} · {w.creatorAlias || `ID ${w.creatorId}`} · {w.tokens}t (${Number(w.usdAmount).toFixed(2)} USD)
+                          </span>
+                          <span className={`rounded-full border px-2 py-0.5 text-[0.62rem] font-medium ${st.cls}`}>
+                            {st.label}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[0.68rem] text-[#f3ebe3]/55">
+                          {[w.method, w.account, w.creatorCity].filter(Boolean).join(' · ') || 'Sin método registrado'}
+                        </p>
+                        {w.note && <p className="mt-1 text-[0.68rem] text-[#e0b08a]">{w.note}</p>}
+                        {w.status === 'pending' && (
+                          <div className="mt-2.5 space-y-2">
+                            <input
+                              type="text"
+                              value={notes[w.id] || ''}
+                              onChange={(e) => setNotes((prev) => ({ ...prev, [w.id]: e.target.value }))}
+                              placeholder="Nota opcional (comprobante o motivo)"
+                              className="h-8 w-full rounded-lg border border-[#b0947a]/25 bg-[#1a1512] px-2.5 text-xs text-[#f3ebe3] outline-none placeholder:text-[#f3ebe3]/35"
+                            />
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                disabled={busyId === w.id}
+                                onClick={() => void review(w.id, 'paid')}
+                                className="h-8 flex-1 rounded-lg bg-[#2f855a] text-xs font-medium text-white disabled:opacity-50"
+                              >
+                                {busyId === w.id ? '…' : 'Marcar pagado'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busyId === w.id}
+                                onClick={() => void review(w.id, 'rejected')}
+                                className="h-8 flex-1 rounded-lg border border-[#e8a0a0]/40 bg-[#e8a0a0]/12 text-xs font-medium text-[#f0b4b4] disabled:opacity-50"
+                              >
+                                {busyId === w.id ? '…' : 'Rechazar y devolver'}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </>
+          ) : (
+            <p className="text-xs text-[#f3ebe3]/55">Cargando reporte…</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function VerifyReviewQueue() {
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<'pending' | 'approved' | 'rejected'>('pending');
@@ -7481,6 +7780,7 @@ function ClientProfile({
   onOverlayChange?: (open: boolean) => void;
 }) {
   const [walletOpen, setWalletOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [ghostWant, setGhostWant] = useState<SwayModelType[]>(() =>
@@ -7622,8 +7922,24 @@ function ClientProfile({
           ) : (
             <>
               <div className="rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-4 py-3.5">
-                <p className="text-[0.66rem] tracking-[0.14em] text-[#C17A4A]">TUS TOKENS</p>
-                <p className="mt-1 font-sway text-[1.45rem] leading-none text-[#f3ebe3]">{person.tokenBalance ?? 0}</p>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[0.66rem] tracking-[0.14em] text-[#C17A4A]">TUS TOKENS</p>
+                    <p className="mt-1 font-sway text-[1.45rem] leading-none text-[#f3ebe3]">{person.tokenBalance ?? 0}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setHistoryOpen(true)}
+                    className="rounded-[0.55rem] border border-[#C17A4A]/40 bg-[#C17A4A]/12 px-2.5 py-1.5 text-[0.72rem] font-medium text-[#f0c9a6]"
+                  >
+                    Historial de tokens
+                  </button>
+                </div>
+                {(person.giftTokens ?? 0) > 0 && (
+                  <p className="mt-1.5 text-[0.72rem] text-[#f0c9a6]">
+                    Incluye {person.giftTokens} tokens de regalo (no transferibles · solo uso en la app).
+                  </p>
+                )}
                 <p className="mt-1.5 text-[0.78rem] leading-relaxed text-[#f3ebe3]/68">
                   Recarga tokens para Club de fans, propinas y desbloquear contenido.
                 </p>
@@ -7774,9 +8090,10 @@ function ClientProfile({
       {walletOpen && (
         <TokenWalletModal
           onClose={() => setWalletOpen(false)}
-          onUpdated={(w) => onSelf({ ...person, tokenBalance: w.balance })}
+          onUpdated={(w) => onSelf({ ...person, tokenBalance: w.balance, giftTokens: w.giftTokens })}
         />
       )}
+      {historyOpen && <TokenHistoryModal onClose={() => setHistoryOpen(false)} />}
     </div>
   );
 }
@@ -8384,6 +8701,22 @@ function ProfileView({
                 className="shrink-0 rounded-xl bg-[#C17A4A] px-3 py-1.5 text-xs font-medium text-white"
               >
                 Recargar
+              </button>
+            </div>
+            <div className="mt-2.5 flex gap-2 border-t border-[#b0947a]/15 pt-2.5">
+              <button
+                type="button"
+                onClick={() => setPayoutOpen(true)}
+                className="flex-1 rounded-lg border border-[#C17A4A]/40 bg-[#C17A4A]/12 px-2.5 py-1.5 text-[0.74rem] font-medium text-[#f0c9a6]"
+              >
+                Billetera / Retiros
+              </button>
+              <button
+                type="button"
+                onClick={() => setHistoryOpen(true)}
+                className="flex-1 rounded-lg border border-[#b0947a]/25 bg-[#16120f]/80 px-2.5 py-1.5 text-[0.74rem] font-medium text-[#f3ebe3]/82"
+              >
+                Historial de tokens
               </button>
             </div>
           </div>
@@ -11040,6 +11373,7 @@ function Feed({
               </button>
             ))}
           </div>
+          {mode === 'super' && <AdminTokensPanel />}
           {mode === 'super' && <VerifyReviewQueue />}
           {tab !== 'eventos' && onCompose && (
             <button
@@ -13993,7 +14327,7 @@ function SettingsScreen({
             <Back title="Botón de pánico" />
             <div className="sway-card space-y-3 rounded-[1rem] px-4 py-4">
               <p className="text-[0.82rem] leading-relaxed text-[#f3ebe3]/75">
-                El ícono de calculadora en la barra inferior abre una calculadora discreta a pantalla completa. Para regresar a la app, escribe tu código numérico y presiona <span className="font-medium text-[#f0c9a6]">=</span>.
+                El botón discreto de calculadora en la esquina inferior derecha abre una calculadora a pantalla completa. Para regresar a la app, escribe tu código numérico y presiona <span className="font-medium text-[#f0c9a6]">=</span>.
               </p>
               <div>
                 <label htmlFor="panic-code-input" className="mb-1.5 block text-[0.68rem] uppercase tracking-[0.14em] text-[#d8c4a8]/75">
