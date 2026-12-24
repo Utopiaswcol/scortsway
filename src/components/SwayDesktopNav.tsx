@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, BookOpen, Home, MessageCircle, Plus, Search, Settings, User } from 'lucide-react';
+import { Bell, BookOpen, Calculator, Home, MessageCircle, Plus, Search, Settings, User } from 'lucide-react';
 import type { MainAppTab, NavAudience } from './BottomNav';
 
 interface SwayDesktopNavProps {
@@ -15,6 +15,7 @@ interface SwayDesktopNavProps {
   onNotify?: () => void;
   onSettings?: () => void;
   onPropose?: () => void;
+  onPanic?: () => void;
 }
 
 /**
@@ -34,6 +35,7 @@ export const SwayDesktopNav: React.FC<SwayDesktopNavProps> = ({
   onNotify,
   onSettings,
   onPropose,
+  onPanic,
 }) => {
   const overlay = noticesOpen || settingsOpen || composeOpen;
   const item = (key: string, label: string, Icon: typeof Home, on: boolean, onClick: () => void, badge = 0) => (
@@ -88,6 +90,7 @@ export const SwayDesktopNav: React.FC<SwayDesktopNavProps> = ({
         {onNotify && item('notices', 'Notificaciones', Bell, noticesOpen, onNotify, noticeUnread)}
         {item('profile', 'Perfil', User, !overlay && activeTab === 'dual_profile', () => onTab('dual_profile'))}
         {onSettings && item('settings', 'Ajustes', Settings, settingsOpen, onSettings)}
+        {onPanic && item('calc', 'Calculadora', Calculator, false, onPanic)}
 
         {onPropose && (
           <button

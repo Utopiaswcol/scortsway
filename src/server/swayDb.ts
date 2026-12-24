@@ -10,7 +10,7 @@ import { cityName, sameCity } from '../sway/cityName';
 import { cityCentroid, cityHasSectors, demoSectorFor, parseSector, sectorCentroid } from '../sway/sectors';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
-import { DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MODEL_TYPES, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, NOVIA_DESC_MAX, NOVIA_DESC_MIN, attributesOf, defaultServicesFor, demoAttributesFor, demoPlacesFor, hasLegacyServiceTags, isSecondaryService, isSoloConversar, memberBadgeFor, memberPrice, membershipPlanMeta, normalizeFeaturedAttrs, noviaOfferReady, parseAttributeFilter, parseAttributes, parseMembershipPlan, parseNoviaDescription, parseNoviaEnabled, parseNoviaPrice, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type MembershipPlan, type ModelAttributes, type ModelService, type ModelType, type ProfileKind, type ServicePlace, type UserLevel } from '../sway/services';
+import { DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MODEL_TYPES, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, TOKEN_CUSTOM_MAX, TOKEN_CUSTOM_MIN, TOKEN_PACKS, TOKEN_PRICE_USD, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, NOVIA_DESC_MAX, NOVIA_DESC_MIN, attributesOf, defaultServicesFor, demoAttributesFor, demoAudiencesFor, demoPlacesFor, hasLegacyServiceTags, isSecondaryService, isSoloConversar, memberBadgeFor, memberPrice, membershipPlanMeta, normalizeFeaturedAttrs, noviaOfferReady, parseAttributeFilter, parseAttributes, parseMembershipPlan, parseNoviaDescription, parseNoviaEnabled, parseNoviaPrice, parseServiceAudiences, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, tokenPriceUsd, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type MembershipPlan, type ModelAttributes, type ModelService, type ModelType, type ProfileKind, type ServiceAudience, type ServicePlace, type UserLevel } from '../sway/services';
 import { RASCA_DESC_MIN, RASCA_PHOTOS_MAX, RASCA_PHOTOS_MIN, RASCA_VIDEO_MAX_MB, gradeRascaKnowledge, parseRascaDescription, parseRascaPrice, parseRascaStatus, rascaApproved, rascaDescriptionReady } from '../sway/rasca';
 import { enrichTestAccount, furnishDemoProfiles } from './demoSeed';
 import { sendRecoveryEmail } from './swayMail';
@@ -115,6 +115,7 @@ interface ProfileRow {
   live_links?: string;
   services_extra?: string;
   service_places?: string;
+  serves_audiences?: string;
   attributes?: string;
   featured_attrs?: string;
   schedule?: string;
@@ -416,6 +417,7 @@ function db() {
   seedDemoWhatsapp();
   seedDemoZones();
   seedDemoAttributes();
+  seedDemoAudiences();
   seedShowcaseDemo();
   seedNoviaDemo();
   seedRascaDemo();
@@ -682,6 +684,42 @@ function seedDemoAttributes() {
 }
 
 /**
+ * Demo accounts only: populates «¿A quién prestas servicio?» and sample «Despedida de solteros» tags
+ * when empty so Explorar filters immediately return real matches. Idempotent.
+ */
+function seedDemoAudiences() {
+  const demos = db().prepare(`SELECT p.id, p.model_type, p.profile_type, p.serves_audiences, p.services, p.services_extra, p.solo_conversar
+    FROM profiles p JOIN users u ON u.id = p.id
+    WHERE p.profile_kind = 'acompanante' AND (${DEMO_CREATOR_EMAILS_SQL} OR u.email = ?)`).all(TEST_EMAIL) as {
+      id: number;
+      model_type: string;
+      profile_type: string;
+      serves_audiences: string;
+      services: string;
+      services_extra: string;
+      solo_conversar: number;
+    }[];
+  const stampAud = db().prepare('UPDATE profiles SET serves_audiences = ? WHERE id = ?');
+  const stampExtra = db().prepare('UPDATE profiles SET services_extra = ? WHERE id = ?');
+  const hasDespedida = demos.some((row) => {
+    const offered = [...parseServices(row.services), ...parseServices(row.services_extra)];
+    return offered.includes('Despedida de solteros');
+  });
+  for (const row of demos) {
+    const current = parseServiceAudiences(row.serves_audiences);
+    if (current.length === 0) {
+      const mtype = parseModelType(row.model_type, row.profile_type);
+      stampAud.run(JSON.stringify(demoAudiencesFor(row.id, mtype)), row.id);
+    }
+    if (!hasDespedida && !isSoloConversar(row.solo_conversar, row.services) && row.id % 6 === 0) {
+      const main = normalizeModelServices(row.services);
+      const extra = normalizeExtraServices([...parseServices(row.services_extra), 'Despedida de solteros'], main);
+      stampExtra.run(JSON.stringify(extra), row.id);
+    }
+  }
+}
+
+/**
  * Demo accounts only: models without 4 suggested main tags get them completed (secondary ones move to
  * secondary), plus secondary tags and a sample schedule. Runs on every boot (fresh databases are seeded after
  * migrate); models already at 4 suggested main tags are untouched.
@@ -829,6 +867,7 @@ function migrate() {
   // que antes se guardaban como tag («A domicilio», «Sitio propio», «Hoteles»).
   add('services_extra', "services_extra TEXT NOT NULL DEFAULT '[]'");
   add('service_places', "service_places TEXT NOT NULL DEFAULT '[]'");
+  add('serves_audiences', "serves_audiences TEXT NOT NULL DEFAULT '[]'");
   add('attributes', "attributes TEXT NOT NULL DEFAULT '{}'");
   add('featured_attrs', "featured_attrs TEXT NOT NULL DEFAULT '[]'");
   add('attributes_seeded', 'attributes_seeded INTEGER NOT NULL DEFAULT 0');
@@ -1927,11 +1966,12 @@ function fanClubPriceOf(row: Pick<ProfileRow, 'fan_club_price'>): number {
 function fanClubEnabledOf(row: Pick<ProfileRow, 'fan_club_enabled'>): boolean {
   return row.fan_club_enabled === undefined || row.fan_club_enabled === null ? true : Boolean(row.fan_club_enabled);
 }
-const TOKEN_PACKS = [
-  { id: 'small', label: 'Pequeño', tokens: 100, priceUsd: 9.99, unitPrice: '$0.10' },
-  { id: 'medium', label: 'Medio', tokens: 500, priceUsd: 44.99, unitPrice: '$0.09' },
-  { id: 'large', label: 'Grande', tokens: 1000, priceUsd: 79.99, unitPrice: '$0.08' },
-] as const;
+
+const LEGACY_PACK_ALIASES: Record<string, string> = {
+  small: 'p100',
+  medium: 'p500',
+  large: 'p1000',
+};
 
 function ensureWallet(userId: number) {
   db().prepare('INSERT OR IGNORE INTO token_wallets (user_id, balance, earned_tokens) VALUES (?, 0, 0)').run(userId);
@@ -2579,21 +2619,22 @@ function exploreStatusRank(person: { online?: boolean; available?: boolean }) {
   return (person.online ? 1 : 0) + (person.available ? 1 : 0);
 }
 
-/** Lugar de servicio, atributos físicos y los (máx. 2) destacados en la tarjeta. Solo modelos. */
+/** Lugar de servicio, audiencias, atributos físicos y los (máx. 2) destacados en la tarjeta. Solo modelos. */
 function placeAndAttributesOf(row: ProfileRow) {
-  if (parseProfileKind(row.profile_kind) !== 'acompanante') return { places: [] as ServicePlace[], attributes: {} as ModelAttributes, featuredAttrs: [] as AttributeKey[] };
+  if (parseProfileKind(row.profile_kind) !== 'acompanante') return { places: [] as ServicePlace[], servesAudiences: [] as ServiceAudience[], attributes: {} as ModelAttributes, featuredAttrs: [] as AttributeKey[] };
   const attributes = attributesOf(row.attributes);
   return {
     places: parseServicePlaces(row.service_places),
+    servesAudiences: parseServiceAudiences(row.serves_audiences),
     attributes,
     featuredAttrs: normalizeFeaturedAttrs(row.featured_attrs, attributes),
   };
 }
 
-type ProfileExtras = { places: ServicePlace[]; attributes: ModelAttributes; featuredAttrs: AttributeKey[] };
+type ProfileExtras = { places: ServicePlace[]; servesAudiences: ServiceAudience[]; attributes: ModelAttributes; featuredAttrs: AttributeKey[] };
 
 /**
- * Lugar, atributos y destacados que envía la creadora. Valores fuera de lista = error. Lo que no venga se conserva;
+ * Lugar, audiencias, atributos y destacados que envía la creadora. Valores fuera de lista = error. Lo que no venga se conserva;
  * si quita un atributo destacado, el destacado se cae solo.
  */
 function parseProfileExtras(body: Record<string, unknown>, current?: ProfileRow): { ok: true; extras: ProfileExtras } | { ok: false; error: string; field: string } {
@@ -2603,6 +2644,16 @@ function parseProfileExtras(body: Record<string, unknown>, current?: ProfileRow)
       return { ok: false, error: 'Lugar de servicio no válido.', field: 'places' };
     }
     places = parseServicePlaces(body.places);
+  }
+  let servesAudiences = parseServiceAudiences(current?.serves_audiences);
+  if (body.servesAudiences !== undefined) {
+    if (!Array.isArray(body.servesAudiences) || body.servesAudiences.some((item) => parseServiceAudiences([item]).length === 0)) {
+      return { ok: false, error: 'Audiencia no válida.', field: 'servesAudiences' };
+    }
+    servesAudiences = parseServiceAudiences(body.servesAudiences);
+    if (servesAudiences.length === 0) {
+      return { ok: false, error: 'Selecciona al menos una opción en «¿A quién prestas servicio?».', field: 'servesAudiences' };
+    }
   }
   let attributes = attributesOf(current?.attributes);
   if (body.attributes !== undefined) {
@@ -2621,7 +2672,7 @@ function parseProfileExtras(body: Record<string, unknown>, current?: ProfileRow)
       return { ok: false, error: 'Solo puedes destacar atributos que ya elegiste.', field: 'featuredAttrs' };
     }
   }
-  return { ok: true, extras: { places, attributes, featuredAttrs } };
+  return { ok: true, extras: { places, servesAudiences, attributes, featuredAttrs } };
 }
 
 /** Directory listing fields. Clients never carry type, rate or featured. */
@@ -2942,7 +2993,7 @@ function superMode(req: Request, res: Response, next: NextFunction) {
 
 export function mountSway(app: Express) {
   db();
-  app.get('/api/sway/health', (_req, res) => res.json({ ok: true, build: 'sway-228' }));
+  app.get('/api/sway/health', (_req, res) => res.json({ ok: true, build: 'sway-230' }));
 
   app.get('/api/sway/nick', (req, res) => {
     const rl = checkRateLimit('lookup', hashClientIp(req), 45, 60_000);
@@ -3166,6 +3217,10 @@ export function mountSway(app: Express) {
     const city = String(body.city || '').trim();
     const department = String(body.department || '').trim();
     if (!city || !department) return res.status(400).json({ error: 'Elige dónde estás.', field: 'place' });
+    const signupAudiences = parseServiceAudiences(body.servesAudiences);
+    if (onboarding && signupAudiences.length === 0) {
+      return res.status(400).json({ error: 'Selecciona a quién prestas servicio para continuar.', field: 'servesAudiences' });
+    }
     const questions = questionsFor(type as ProfilePick);
     const rawAnswers = Array.isArray(body.answers) ? body.answers.map((item: unknown) => Number(item)) : [];
     if (!onboarding && (rawAnswers.length !== questions.length || rawAnswers.some((item: number) => !Number.isInteger(item) || item < 0 || item > 3))) {
@@ -3247,8 +3302,9 @@ export function mountSway(app: Express) {
       );
       // Paso opcional del registro: lo que no esté en la lista se descarta sin frenar la cuenta.
       const signupAttributes = attributesOf(body.attributes);
-      db().prepare('UPDATE profiles SET service_places = ?, attributes = ?, featured_attrs = ? WHERE id = ?').run(
+      db().prepare('UPDATE profiles SET service_places = ?, serves_audiences = ?, attributes = ?, featured_attrs = ? WHERE id = ?').run(
         JSON.stringify(parseServicePlaces(body.places)),
+        JSON.stringify(signupAudiences),
         JSON.stringify(signupAttributes),
         JSON.stringify(normalizeFeaturedAttrs(body.featuredAttrs, signupAttributes)),
         id
@@ -3278,6 +3334,7 @@ export function mountSway(app: Express) {
           services,
           soloConversar,
           places: parseServicePlaces(body.places),
+          servesAudiences: signupAudiences,
           noviaPorUnDia,
           rascaInterest,
           contentOffer,
@@ -3621,6 +3678,7 @@ export function mountSway(app: Express) {
     const tipoList = tipoQuery.split(',').map((item) => item.trim()).filter((item) => (MODEL_TYPES as readonly string[]).includes(item));
     const wantedTypes = tipoQuery && tipoQuery !== 'todas' && tipoList.length > 0 && tipoList.length < MODEL_TYPES.length ? new Set(tipoList) : null;
     const wantedPlaces = parseServicePlaces(String(req.query.lugar || ''));
+    const wantedAudiences = parseServiceAudiences(String(req.query.audiencia || req.query.audiences || ''));
     // Apariencia: varias opciones por atributo (cualquiera vale); entre atributos deben cumplirse todos.
     const wantedAttributes = ATTRIBUTE_KEYS
       .map((key) => [key, parseAttributeFilter(String(req.query[key] || ''), key)] as const)
@@ -3667,6 +3725,10 @@ export function mountSway(app: Express) {
         if (wantedPlaces.length > 0) {
           const places = parseServicePlaces(row.service_places);
           if (!wantedPlaces.some((item) => places.includes(item))) return false;
+        }
+        if (wantedAudiences.length > 0) {
+          const serves = parseServiceAudiences(row.serves_audiences);
+          if (!wantedAudiences.some((item) => serves.includes(item))) return false;
         }
         if (wantedAttributes.length > 0) {
           const attributes = attributesOf(row.attributes);
@@ -3839,11 +3901,12 @@ export function mountSway(app: Express) {
     if (whatsapp !== String(me.whatsapp || '')) {
       db().prepare(`UPDATE profiles SET whatsapp_verified = 0, whatsapp_code = '', whatsapp_code_expires = '' WHERE id = ?`).run(me.id);
     }
-    db().prepare('UPDATE profiles SET services = ?, services_extra = ?, solo_conversar = ?, service_places = ?, attributes = ?, featured_attrs = ?, schedule = ?, model_type = ?, rate_min = ?, rate_max = ?, rate_on_request = ?, whatsapp = ?, auto_reply = ?, novia_por_un_dia = ?, novia_price = ?, novia_description = ?, sector = ? WHERE id = ?').run(
+    db().prepare('UPDATE profiles SET services = ?, services_extra = ?, solo_conversar = ?, service_places = ?, serves_audiences = ?, attributes = ?, featured_attrs = ?, schedule = ?, model_type = ?, rate_min = ?, rate_max = ?, rate_on_request = ?, whatsapp = ?, auto_reply = ?, novia_por_un_dia = ?, novia_price = ?, novia_description = ?, sector = ? WHERE id = ?').run(
       JSON.stringify(services),
       JSON.stringify(servicesExtra),
       soloConversar ? 1 : 0,
       JSON.stringify(extras.extras.places),
+      JSON.stringify(extras.extras.servesAudiences),
       JSON.stringify(extras.extras.attributes),
       JSON.stringify(extras.extras.featuredAttrs),
       schedule,
@@ -4994,6 +5057,23 @@ export function mountSway(app: Express) {
     }
     if (post.visibility !== 'exclusive') return res.status(400).json({ error: 'Este contenido no requiere desbloqueo individual.' });
     if (post.author_id === me.id || hasPostUnlock(me.id, post.id)) {
+      if (post.author_id !== me.id) {
+        const author = rowById(post.author_id);
+        const unlockRow = db().prepare('SELECT tokens, created_at FROM post_unlocks WHERE user_id = ? AND post_id = ?').get(me.id, post.id) as { tokens: number; created_at: string } | undefined;
+        db().prepare(
+          `INSERT OR IGNORE INTO content_purchases (buyer_id, creator_id, post_id, creator_alias, body, media, tokens, purchased_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))`
+        ).run(
+          me.id,
+          post.author_id,
+          post.id,
+          author?.alias || '',
+          post.body || '',
+          JSON.stringify(parsePostMedia(post)),
+          unlockRow?.tokens ?? (Number(post.price_tokens) || 50),
+          unlockRow?.created_at || null,
+        );
+      }
       return res.json({ ok: true, post: postCard(post, me.id), wallet: walletOf(me.id) });
     }
     const listPrice = Math.max(EXCLUSIVE_MIN_TOKENS, Number(post.price_tokens) || 50);
@@ -5014,7 +5094,7 @@ export function mountSway(app: Express) {
       ).run(me.id, post.author_id, post.id, author?.alias || '', post.body || '', JSON.stringify(parsePostMedia(post)), price);
       db().prepare(
         "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'post_spend', ?, ?, ?, ?)"
-      ).run(me.id, -price, Number((price * 0.1).toFixed(2)), post.author_id, `Contenido exclusivo de ${author?.alias || 'creador'}`);
+      ).run(me.id, -price, tokenPriceUsd(price), post.author_id, `Contenido exclusivo de ${author?.alias || 'creador'}`);
       db().prepare(
         "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, peer_id, note) VALUES (?, 'post_earn', ?, ?, ?, ?)"
       ).run(post.author_id, listPrice, Number((listPrice * CREATOR_USD_PER_TOKEN).toFixed(2)), me.id, `Desbloqueo exclusivo por ${me.alias}`);
@@ -5030,9 +5110,46 @@ export function mountSway(app: Express) {
     res.json({ ok: true, post: postCard(post, me.id), wallet: outcome.wallet });
   });
 
+  const fanClubsOf = (userId: number) =>
+    db().prepare(
+      `SELECT f.creator_id AS id, p.alias, p.photo, f.expires_at AS expiresAt
+       FROM fan_memberships f
+       JOIN profiles p ON p.id = f.creator_id
+       WHERE f.fan_id = ? AND f.expires_at > ?
+       ORDER BY f.expires_at DESC`
+    ).all(userId, new Date().toISOString()) as { id: number; alias: string; photo: string; expiresAt: string }[];
+
   /** «Mis compras»: todo lo desbloqueado por el usuario, permanente y con enlace al perfil de la creadora. */
   app.get('/api/sway/purchases', auth, (req, res) => {
     const me = viewer(req);
+    // Sincroniza cualquier desbloqueo previo en post_unlocks que falte en content_purchases.
+    const missingUnlocks = db().prepare(
+      `SELECT u.post_id AS postId, u.tokens, u.created_at AS createdAt
+       FROM post_unlocks u
+       LEFT JOIN content_purchases c ON c.buyer_id = u.user_id AND c.post_id = u.post_id
+       WHERE u.user_id = ? AND c.id IS NULL`
+    ).all(me.id) as { postId: number; tokens: number; createdAt: string }[];
+    if (missingUnlocks.length > 0) {
+      const insertMissing = db().prepare(
+        `INSERT OR IGNORE INTO content_purchases (buyer_id, creator_id, post_id, creator_alias, body, media, tokens, purchased_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      );
+      for (const item of missingUnlocks) {
+        const post = db().prepare('SELECT * FROM posts WHERE id = ?').get(item.postId) as PostRow | undefined;
+        if (!post) continue;
+        const author = rowById(post.author_id);
+        insertMissing.run(
+          me.id,
+          post.author_id,
+          post.id,
+          author?.alias || '',
+          post.body || '',
+          JSON.stringify(parsePostMedia(post)),
+          item.tokens,
+          item.createdAt,
+        );
+      }
+    }
     const rows = db().prepare(
       `SELECT c.id, c.post_id AS postId, c.creator_id AS creatorId, c.creator_alias AS creatorAlias,
               c.body, c.media, c.tokens, c.purchased_at AS purchasedAt,
@@ -5045,6 +5162,7 @@ export function mountSway(app: Express) {
       id: number; postId: number; creatorId: number; creatorAlias: string; body: string; media: string;
       tokens: number; purchasedAt: string; liveAlias: string | null; creatorPhoto: string | null;
     }[];
+    const updateMedia = db().prepare('UPDATE content_purchases SET media = ? WHERE id = ?');
     const purchases = rows.map((row) => {
       let media: PostMediaItem[] = [];
       try {
@@ -5054,6 +5172,16 @@ export function mountSway(app: Express) {
         }
       } catch {
         media = [];
+      }
+      if (media.length === 0) {
+        const livePost = db().prepare('SELECT * FROM posts WHERE id = ?').get(row.postId) as PostRow | undefined;
+        if (livePost) {
+          const parsed = parsePostMedia(livePost);
+          if (parsed.length > 0) {
+            media = parsed;
+            updateMedia.run(JSON.stringify(parsed), row.id);
+          }
+        }
       }
       return {
         id: row.id,
@@ -5070,7 +5198,12 @@ export function mountSway(app: Express) {
         },
       };
     });
-    res.json({ purchases });
+    res.json({ purchases, fanClubs: fanClubsOf(me.id) });
+  });
+
+  app.get('/api/sway/my-fan-clubs', auth, (req, res) => {
+    const me = viewer(req);
+    res.json({ fanClubs: fanClubsOf(me.id) });
   });
 
   app.get('/api/sway/my-fans', auth, (req, res) => {
@@ -5131,14 +5264,33 @@ export function mountSway(app: Express) {
   app.post('/api/sway/tokens/buy', auth, (req, res) => {
     const me = viewer(req);
     if (isGhost(me)) return ghostBlock(res, true);
-    const packId = String(req.body?.packId || '');
-    const pack = TOKEN_PACKS.find((item) => item.id === packId);
-    if (!pack) return res.status(400).json({ error: 'Paquete de tokens inválido.' });
+    let pack: { id: string; label: string; tokens: number; priceUsd: number; unitPrice: string } | undefined;
+    const rawTokens = req.body?.tokens;
+    if (rawTokens !== undefined && rawTokens !== null && rawTokens !== '') {
+      const qty = Number(rawTokens);
+      if (!Number.isInteger(qty) || qty < TOKEN_CUSTOM_MIN || qty > TOKEN_CUSTOM_MAX) {
+        return res.status(400).json({ error: `Ingresa una cantidad válida de tokens (${TOKEN_CUSTOM_MIN} a ${TOKEN_CUSTOM_MAX}).` });
+      }
+      const priceUsd = tokenPriceUsd(qty);
+      pack = {
+        id: `custom_${qty}`,
+        label: `${qty} tokens`,
+        tokens: qty,
+        priceUsd,
+        unitPrice: `$${TOKEN_PRICE_USD.toFixed(2)}`,
+      };
+    } else {
+      const rawId = String(req.body?.packId || '');
+      const normalizedId = LEGACY_PACK_ALIASES[rawId] || rawId;
+      const found = TOKEN_PACKS.find((item) => item.id === normalizedId);
+      if (found) pack = { ...found };
+    }
+    if (!pack) return res.status(400).json({ error: 'Paquete o cantidad de tokens inválida.' });
     ensureWallet(me.id);
     db().prepare("UPDATE token_wallets SET balance = balance + ?, updated_at = datetime('now') WHERE user_id = ?").run(pack.tokens, me.id);
     db().prepare(
       "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, note) VALUES (?, 'buy', ?, ?, ?)"
-    ).run(me.id, pack.tokens, pack.priceUsd, `Compra paquete ${pack.label} (${pack.tokens} tokens)`);
+    ).run(me.id, pack.tokens, pack.priceUsd, `Compra de ${pack.tokens} tokens ($${pack.priceUsd.toFixed(2)} USD)`);
     const fresh = rowById(me.id);
     const member = membershipActive(fresh);
     const until = member ? String(fresh?.membership_until || '') : '';

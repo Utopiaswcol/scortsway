@@ -4,12 +4,15 @@ import {
   ATTRIBUTE_KEYS,
   ATTRIBUTE_LABELS,
   MAX_FEATURED_ATTRS,
+  SERVICE_AUDIENCES,
+  SERVICE_AUDIENCE_LABELS,
   SERVICE_PLACES,
   SERVICE_PLACE_LABELS,
   attributeOptionsFor,
   normalizeFeaturedAttrs,
   type AttributeKey,
   type ModelAttributes,
+  type ServiceAudience,
   type ServicePlace,
   MAX_SERVICE_TAGS,
   MODEL_TYPES,
@@ -279,6 +282,45 @@ export function ServicePlacesPicker({ value, onChange, centered = false }: { val
       </div>
       <p className={`mt-1.5 text-[0.68rem] text-[#f3ebe3]/40 ${centered ? 'text-center' : ''}`}>
         {value.length === 0 ? 'Sin elegir: tu perfil dirá «A consultar».' : 'Puedes marcar varios · se ve en tu tarjeta y en tu perfil'}
+      </p>
+    </div>
+  );
+}
+
+/** A quién presta servicio la acompañante (Mujeres, Hombres, Parejas, Grupos). */
+export function ServiceAudiencesPicker({
+  value,
+  onChange,
+  centered = false,
+}: {
+  value: ServiceAudience[];
+  onChange: (next: ServiceAudience[]) => void;
+  centered?: boolean;
+}) {
+  const toggle = (audience: ServiceAudience) => {
+    const next = value.includes(audience) ? value.filter((item) => item !== audience) : [...value, audience];
+    onChange(SERVICE_AUDIENCES.filter((item) => next.includes(item)));
+  };
+  return (
+    <div className="w-full">
+      <div className={`flex flex-wrap gap-2 ${centered ? 'justify-center' : ''}`}>
+        {SERVICE_AUDIENCES.map((audience) => (
+          <button
+            key={audience}
+            type="button"
+            aria-pressed={value.includes(audience)}
+            onClick={() => toggle(audience)}
+            className={`sway-chip ${value.includes(audience) ? 'sway-chip-on' : ''}`}
+          >
+            {value.includes(audience) ? '✓ ' : ''}
+            {SERVICE_AUDIENCE_LABELS[audience]}
+          </button>
+        ))}
+      </div>
+      <p className={`mt-1.5 text-[0.68rem] ${value.length === 0 ? 'text-[#e0b08a]' : 'text-[#f3ebe3]/45'} ${centered ? 'text-center' : ''}`}>
+        {value.length === 0
+          ? 'Selecciona al menos una opción.'
+          : 'Puedes editarlo más adelante · se ve en tu perfil y se filtra en Explorar'}
       </p>
     </div>
   );

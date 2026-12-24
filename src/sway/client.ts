@@ -1,4 +1,4 @@
-import type { AttributeKey, ModelAttributes, ModelSchedule, ServicePlace } from './services';
+import type { AttributeKey, ModelAttributes, ModelSchedule, ServiceAudience, ServicePlace } from './services';
 
 export type SwayProfileType = 'hombre' | 'mujer' | 'pareja' | '';
 
@@ -22,6 +22,8 @@ export interface SwayPerson {
   servicesExtra?: string[];
   /** Lugar de servicio (campo propio, varios). */
   places?: ServicePlace[];
+  /** A quién presta servicio (Mujeres, Hombres, Parejas, Grupos). */
+  servesAudiences?: ServiceAudience[];
   /** Atributos físicos, una opción por atributo. */
   attributes?: ModelAttributes;
   /** Hasta 2 atributos destacados en la tarjeta de Explorar. */
@@ -175,7 +177,7 @@ export interface SwayPerson {
 }
 
 export interface SwayTokenPack {
-  id: 'small' | 'medium' | 'large';
+  id: string;
   label: string;
   tokens: number;
   priceUsd: number;
@@ -250,6 +252,13 @@ export interface SwayPurchase {
   tokens: number;
   purchasedAt: string;
   creator: { id: number; alias: string; photo: string; active: boolean };
+}
+
+export interface SwayFanClubEntry {
+  id: number;
+  alias: string;
+  photo: string;
+  expiresAt: string;
 }
 
 export interface SwayComment {
@@ -546,7 +555,7 @@ export const swayApi = {
     call<{ profile: SwayPerson }>('/api/sway/bio', { method: 'POST', body: JSON.stringify({ bio }) }),
   savePhoto: (photo: string) =>
     call<{ profile: SwayPerson }>('/api/sway/photo', { method: 'POST', body: JSON.stringify({ photo }) }),
-  saveListing: (body: { modelType?: SwayModelType; services?: string[]; servicesExtra?: string[]; soloConversar?: boolean; places?: ServicePlace[]; attributes?: ModelAttributes; featuredAttrs?: AttributeKey[]; schedule?: ModelSchedule; rateMin?: number; rateMax?: number; rateOnRequest?: boolean; whatsapp?: string; autoReply?: string; noviaPorUnDia?: boolean; noviaPrice?: number; noviaDescription?: string; sector?: string }) =>
+  saveListing: (body: { modelType?: SwayModelType; services?: string[]; servicesExtra?: string[]; soloConversar?: boolean; places?: ServicePlace[]; servesAudiences?: ServiceAudience[]; attributes?: ModelAttributes; featuredAttrs?: AttributeKey[]; schedule?: ModelSchedule; rateMin?: number; rateMax?: number; rateOnRequest?: boolean; whatsapp?: string; autoReply?: string; noviaPorUnDia?: boolean; noviaPrice?: number; noviaDescription?: string; sector?: string }) =>
     call<{ profile: SwayPerson }>('/api/sway/listing', { method: 'POST', body: JSON.stringify(body) }),
   stats: () => call<SwayStats>('/api/sway/stats'),
   setStatus: (body: { online?: boolean; available?: boolean }) =>
@@ -563,7 +572,8 @@ export const swayApi = {
   /** Sector / zona of a model in the 4 big cities. Empty clears it. */
   saveSector: (sector: string) =>
     call<{ profile: SwayPerson }>('/api/sway/sector', { method: 'POST', body: JSON.stringify({ sector }) }),
-  purchases: () => call<{ purchases: SwayPurchase[] }>('/api/sway/purchases'),
+  purchases: () => call<{ purchases: SwayPurchase[]; fanClubs?: SwayFanClubEntry[] }>('/api/sway/purchases'),
+  myFanClubs: () => call<{ fanClubs: SwayFanClubEntry[] }>('/api/sway/my-fan-clubs'),
   infoRequest: (id: number) =>
     call<{ ok: boolean; already: boolean; reply: string }>(`/api/sway/info-request/${id}`, { method: 'POST', body: '{}' }),
   guest: (body?: { wantTypes?: string[] }) =>
@@ -650,7 +660,7 @@ export const swayApi = {
     seekAgeMax: number;
   }) =>
     call<{ profile: SwayPerson }>('/api/sway/prefs', { method: 'POST', body: JSON.stringify(body) }),
-  people: (query: { city?: string; role?: string; sector?: string; verified?: boolean; style?: string; band?: string; usePrefs?: boolean; kind?: SwayProfileKind | 'all'; services?: string[]; soloConversar?: boolean; lugar?: string[]; attrs?: Partial<Record<AttributeKey, string[]>>; ageMin?: number; ageMax?: number; explore?: boolean; tipo?: SwayModelType | ''; tipos?: SwayModelType[] }, mode?: 'user' | 'super') => {
+  people: (query: { city?: string; role?: string; sector?: string; verified?: boolean; style?: string; band?: string; usePrefs?: boolean; kind?: SwayProfileKind | 'all'; services?: string[]; soloConversar?: boolean; lugar?: string[]; audiencias?: ServiceAudience[]; attrs?: Partial<Record<AttributeKey, string[]>>; ageMin?: number; ageMax?: number; explore?: boolean; tipo?: SwayModelType | ''; tipos?: SwayModelType[] }, mode?: 'user' | 'super') => {
     const params = new URLSearchParams();
     if (query.city) params.set('city', query.city);
     if (query.role) params.set('role', query.role);
@@ -669,6 +679,7 @@ export const swayApi = {
     if (query.tipos?.length) params.set('tipo', query.tipos.join(','));
     else if (query.tipo) params.set('tipo', query.tipo);
     if (query.lugar?.length) params.set('lugar', query.lugar.join(','));
+    if (query.audiencias?.length) params.set('audiencia', query.audiencias.join(','));
     for (const [key, ids] of Object.entries(query.attrs || {})) {
       if (ids?.length) params.set(key, ids.join(','));
     }
@@ -743,7 +754,7 @@ export const swayApi = {
     call<{ ok: boolean }>(`/api/sway/education/${id}`, { method: 'DELETE' }, 'super'),
   buyMembership: (plan: 'monthly' | 'semester' = 'semester') =>
     call<SwayMembership & { ok: boolean }>('/api/sway/membership/buy', { method: 'POST', body: JSON.stringify({ plan }) }),
-  buyTokens: (packId: 'small' | 'medium' | 'large') =>
+  buyTokens: (input: string | { packId?: string; tokens?: number }) =>
     call<{
       ok: boolean;
       pack: SwayTokenPack;
@@ -754,7 +765,7 @@ export const swayApi = {
       membershipNote?: string;
     }>('/api/sway/tokens/buy', {
       method: 'POST',
-      body: JSON.stringify({ packId }),
+      body: JSON.stringify(typeof input === 'string' ? { packId: input } : input),
     }),
   subscribeFan: (creatorId: number) =>
     call<{ ok: boolean; expiresAt: string; wallet: SwayWallet; profile: SwayPerson }>(`/api/sway/fan/${creatorId}/subscribe`, {

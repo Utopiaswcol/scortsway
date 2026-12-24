@@ -1,13 +1,29 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Check, ChevronLeft, Crown, Gift, Sparkles } from 'lucide-react';
+import {
+  AlertTriangle,
+  Camera,
+  Check,
+  ChevronLeft,
+  Coins,
+  Crown,
+  Gift,
+  HeartHandshake,
+  Info,
+  Sparkles,
+  TrendingUp,
+} from 'lucide-react';
 import { swayApi, type SwaySession } from '../sway/client';
 import { cityName } from '../sway/cityName';
 import { formatPlace, searchColombiaPlaces } from '../sway/colombiaPlaces';
 import { validateNick } from '../sway/nickRules';
 import { passwordStrength, validatePassword } from '../sway/passwordRules';
-import { MAX_SERVICE_TAGS } from '../sway/services';
-import { RASCA_LABEL, RASCA_SERVICE_BLURB } from '../sway/rasca';
-import { QuitSignupControl } from './QuitSignupControl';
+import {
+  MAX_SERVICE_TAGS,
+  SERVICE_AUDIENCES,
+  SERVICE_AUDIENCE_LABELS,
+  type ServiceAudience,
+} from '../sway/services';
+import { QuitSignupControl, SignupExitConfirmModal } from './QuitSignupControl';
 
 const quizBackdrop =
   'radial-gradient(ellipse 120% 90% at 8% -10%, rgba(193,122,74,0.34) 0%, rgba(48,32,24,0.18) 34%, transparent 60%), linear-gradient(180deg, #1a1614 0%, #1c1816 28%, #12100e 62%, #0c0c0c 100%)';
@@ -18,10 +34,10 @@ const inputClass =
 const TEST_HINT = 'Estas respuestas te ayudan a aparecer mejor en las búsquedas y a recibir más contactos. Puedes editarlas después.';
 
 const CREATOR_TYPES = [
-  { id: 'mujer', label: 'Mujer' },
-  { id: 'hombre', label: 'Hombre' },
-  { id: 'pareja', label: 'Pareja' },
-  { id: 'trans', label: 'Trans' },
+  { id: 'mujer', label: 'Soy mujer' },
+  { id: 'hombre', label: 'Soy hombre' },
+  { id: 'pareja', label: 'Soy pareja' },
+  { id: 'trans', label: 'Soy trans' },
 ] as const;
 
 const COUPLE_COMPOSITIONS = [
@@ -39,6 +55,7 @@ const CREATOR_SERVICES = [
   'Encuentro suave',
   'Masajes',
   'Cenas y eventos',
+  'Despedida de solteros',
   'Acompañamiento',
   'Videollamada',
   'Viajes',
@@ -119,12 +136,44 @@ function StepErrorBanner({ message }: { message: string }) {
   );
 }
 
+function useSignupBackGuard(onExit: () => void) {
+  const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
+
+  useEffect(() => {
+    const win = window as Window & { __swaySignupBackGuard?: (() => void) | null };
+    try {
+      window.history.pushState({ swaySignupGuard: 1 }, '');
+    } catch {
+      /* ignore */
+    }
+    const openModal = () => setExitConfirmOpen(true);
+    win.__swaySignupBackGuard = openModal;
+    return () => {
+      if (win.__swaySignupBackGuard === openModal) {
+        win.__swaySignupBackGuard = null;
+      }
+    };
+  }, []);
+
+  const requestExit = () => setExitConfirmOpen(true);
+  const cancelExit = () => setExitConfirmOpen(false);
+  const confirmExit = () => {
+    const win = window as Window & { __swaySignupBackGuard?: (() => void) | null };
+    win.__swaySignupBackGuard = null;
+    setExitConfirmOpen(false);
+    onExit();
+  };
+
+  return { exitConfirmOpen, requestExit, cancelExit, confirmExit };
+}
+
 function Shell({
   kicker,
   title,
   hint,
   onBack,
   onExit,
+  onRequestExit,
   children,
   footer,
 }: {
@@ -133,13 +182,14 @@ function Shell({
   hint?: string;
   onBack?: () => void;
   onExit?: () => void;
+  onRequestExit?: () => void;
   children: React.ReactNode;
   footer?: React.ReactNode;
 }) {
   return (
     <div className="relative mx-auto flex h-dvh min-h-[100svh] w-full max-w-md flex-col overflow-y-auto px-6 pb-10 pt-8 text-[#f3ebe3]" style={{ background: quizBackdrop }}>
-      {onExit && <QuitSignupControl onConfirm={onExit} />}
-      <div className="flex items-center justify-between">
+      {onExit && <QuitSignupControl onConfirm={onExit} onRequestExit={onRequestExit} />}
+      <div className="flex items-center justify-between pr-12">
         {onBack ? (
           <button type="button" onClick={onBack} className="inline-flex items-center gap-1 rounded-[0.55rem] border border-[#b0947a]/28 bg-[#161311]/70 px-3 py-1.5 text-xs text-[#f3ebe3]/78">
             <ChevronLeft className="h-3.5 w-3.5" />
@@ -448,46 +498,37 @@ export function GhostWelcomeScreen({
         </div>
 
         <div className="mt-7 min-h-[7.25rem]">
-          {!ready && (
+          {!ready ? (
             <div className="flex flex-col items-center justify-center py-6 text-center transition-opacity duration-500">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#C17A4A]/80" aria-hidden />
               <p className="mt-2.5 text-[0.74rem] tracking-[0.06em] text-[#d8c4a8]/55">
                 Tómate un momento para leer…
               </p>
             </div>
+          ) : (
+            <div className="space-y-2.5 animate-[swayDialogIn_600ms_ease-out]">
+              <button
+                type="button"
+                onClick={() => {
+                  softVibrate();
+                  onCreate();
+                }}
+                className="sway-btn sway-btn-primary h-12 w-full text-[0.98rem]"
+              >
+                Crear cuenta
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  softVibrate();
+                  onContinue();
+                }}
+                className="sway-btn flex h-12 w-full border border-[#C17A4A] bg-[#C17A4A]/16 font-sway text-[0.98rem] font-medium text-[#f0c9a6]"
+              >
+                Continuar sin cuenta
+              </button>
+            </div>
           )}
-
-          <div
-            aria-hidden={!ready}
-            className={`space-y-2.5 transition-all duration-700 ease-out ${
-              ready ? 'translate-y-0 opacity-100' : 'pointer-events-none h-0 translate-y-2 overflow-hidden opacity-0'
-            }`}
-          >
-            <button
-              type="button"
-              disabled={!ready}
-              tabIndex={ready ? 0 : -1}
-              onClick={() => {
-                softVibrate();
-                onCreate();
-              }}
-              className="sway-btn sway-btn-primary h-12 w-full text-[0.98rem]"
-            >
-              Crear cuenta
-            </button>
-            <button
-              type="button"
-              disabled={!ready}
-              tabIndex={ready ? 0 : -1}
-              onClick={() => {
-                softVibrate();
-                onContinue();
-              }}
-              className="sway-btn flex h-12 w-full border border-[#C17A4A] bg-[#C17A4A]/16 font-sway text-[0.98rem] font-medium text-[#f0c9a6]"
-            >
-              Continuar sin cuenta
-            </button>
-          </div>
         </div>
       </div>
     </div>
@@ -576,6 +617,7 @@ export function RegisteredOnboarding({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [step0Tried, setStep0Tried] = useState(false);
+  const { exitConfirmOpen, requestExit, cancelExit, confirmExit } = useSignupBackGuard(onExit);
 
   const submit = async () => {
     if (busy) return;
@@ -609,6 +651,14 @@ export function RegisteredOnboarding({
     }
   };
 
+  const exitModal = (
+    <SignupExitConfirmModal
+      open={exitConfirmOpen}
+      onCancel={cancelExit}
+      onConfirm={confirmExit}
+    />
+  );
+
   if (step === 0) {
     const next0 = () => {
       setStep0Tried(true);
@@ -621,25 +671,28 @@ export function RegisteredOnboarding({
       setStep(1);
     };
     return (
-      <Shell kicker="CUENTA" title="Crea tu acceso" hint="El nick y el correo de recuperación te permiten volver a entrar y cuidar tu cuenta." onExit={onExit}
-        footer={<button type="button" onClick={next0} className="sway-btn sway-btn-primary mt-6 h-12 w-full">Continuar</button>}
-      >
-        <AccountFields
-          nick={nick}
-          setNick={(v) => { setNick(v); setError(''); }}
-          confirmedNick={confirmedNick}
-          setConfirmedNick={(v) => { setConfirmedNick(v); setError(''); }}
-          email={email}
-          setEmail={(v) => { setEmail(v); setError(''); }}
-          password={password}
-          setPassword={(v) => { setPassword(v); setError(''); }}
-          passwordConfirm={passwordConfirm}
-          setPasswordConfirm={(v) => { setPasswordConfirm(v); setError(''); }}
-          onEmailTakenChange={setEmailTaken}
-          showValidation={step0Tried}
-        />
-        <StepErrorBanner message={error} />
-      </Shell>
+      <>
+        <Shell kicker="CUENTA" title="Crea tu acceso" hint="El nick y el correo de recuperación te permiten volver a entrar y cuidar tu cuenta." onBack={requestExit} onExit={confirmExit} onRequestExit={requestExit}
+          footer={<button type="button" onClick={next0} className="sway-btn sway-btn-primary mt-6 h-12 w-full">Continuar</button>}
+        >
+          <AccountFields
+            nick={nick}
+            setNick={(v) => { setNick(v); setError(''); }}
+            confirmedNick={confirmedNick}
+            setConfirmedNick={(v) => { setConfirmedNick(v); setError(''); }}
+            email={email}
+            setEmail={(v) => { setEmail(v); setError(''); }}
+            password={password}
+            setPassword={(v) => { setPassword(v); setError(''); }}
+            passwordConfirm={passwordConfirm}
+            setPasswordConfirm={(v) => { setPasswordConfirm(v); setError(''); }}
+            onEmailTakenChange={setEmailTaken}
+            showValidation={step0Tried}
+          />
+          <StepErrorBanner message={error} />
+        </Shell>
+        {exitModal}
+      </>
     );
   }
   if (step === 1) {
@@ -652,14 +705,17 @@ export function RegisteredOnboarding({
       setStep(2);
     };
     return (
-      <Shell kicker="PREFERENCIAS" title="¿Qué quiero ver?" hint="Elige qué perfiles quieres en tu Inicio. Puedes marcar varios y cambiarlo cuando quieras en Ajustes." onBack={() => { setError(''); setStep(0); }} onExit={onExit}
-        footer={<button type="button" onClick={next1} className="sway-btn sway-btn-primary mt-6 h-12 w-full">Continuar</button>}
-      >
-        <div className="grid grid-cols-2 gap-2">
-          {SEEK_OPTIONS.map((item) => <Chip key={item.id} on={seek === item.id} label={item.label} onClick={() => { setSeek(item.id); setError(''); }} />)}
-        </div>
-        <StepErrorBanner message={error} />
-      </Shell>
+      <>
+        <Shell kicker="PREFERENCIAS" title="¿Qué quiero ver?" hint="Elige qué perfiles quieres en tu Inicio. Puedes marcar varios y cambiarlo cuando quieras en Ajustes." onBack={() => { setError(''); setStep(0); }} onExit={confirmExit} onRequestExit={requestExit}
+          footer={<button type="button" onClick={next1} className="sway-btn sway-btn-primary mt-6 h-12 w-full">Continuar</button>}
+        >
+          <div className="grid grid-cols-2 gap-2">
+            {SEEK_OPTIONS.map((item) => <Chip key={item.id} on={seek === item.id} label={item.label} onClick={() => { setSeek(item.id); setError(''); }} />)}
+          </div>
+          <StepErrorBanner message={error} />
+        </Shell>
+        {exitModal}
+      </>
     );
   }
   if (step === 2) {
@@ -672,30 +728,36 @@ export function RegisteredOnboarding({
       setStep(3);
     };
     return (
-      <Shell kicker="PREFERENCIAS" title="¿Qué rango de edad prefieres?" hint="Así priorizamos resultados cercanos a lo que buscas. Puedes cambiarlo después." onBack={() => { setError(''); setStep(1); }} onExit={onExit}
-        footer={<button type="button" onClick={next2} className="sway-btn sway-btn-primary mt-6 h-12 w-full">Continuar</button>}
-      >
-        <div className="grid grid-cols-2 gap-2">
-          {USER_AGES.map((item) => <Chip key={item.id} on={age === item.id} label={item.label} onClick={() => { setAge(item.id); setError(''); }} />)}
-        </div>
-        <StepErrorBanner message={error} />
-      </Shell>
+      <>
+        <Shell kicker="PREFERENCIAS" title="¿Qué rango de edad prefieres?" hint="Así priorizamos resultados cercanos a lo que buscas. Puedes cambiarlo después." onBack={() => { setError(''); setStep(1); }} onExit={confirmExit} onRequestExit={requestExit}
+          footer={<button type="button" onClick={next2} className="sway-btn sway-btn-primary mt-6 h-12 w-full">Continuar</button>}
+        >
+          <div className="grid grid-cols-2 gap-2">
+            {USER_AGES.map((item) => <Chip key={item.id} on={age === item.id} label={item.label} onClick={() => { setAge(item.id); setError(''); }} />)}
+          </div>
+          <StepErrorBanner message={error} />
+        </Shell>
+        {exitModal}
+      </>
     );
   }
   return (
-    <Shell kicker="PREFERENCIAS" title="¿Qué tipo de compañía te interesa?" hint="Con esto ordenamos Explorar y tu Inicio para que veas primero lo más afín." onBack={() => { setError(''); setStep(2); }} onExit={onExit}
-      footer={<button type="button" disabled={busy} onClick={() => void submit()} className="sway-btn sway-btn-primary mt-6 h-12 w-full disabled:opacity-40">{busy ? 'Creando…' : 'Entrar'}</button>}
-    >
-      <div className="space-y-2">
-        {COMPANY_OPTIONS.map((item) => (
-          <button key={item.id} type="button" onClick={() => { softVibrate(); setCompany(item.id); setError(''); }} className={`flex w-full flex-col items-start rounded-[0.7rem] border px-4 py-3 text-left ${company === item.id ? 'border-[#C17A4A] bg-[#C17A4A]/12' : 'border-[#b0947a]/22 bg-[#16120f]/70'}`}>
-            <span className="font-sway text-[1.02rem] text-[#f3ebe3]">{item.label}</span>
-            <span className="mt-0.5 text-[0.74rem] text-[#f3ebe3]/55">{item.hint}</span>
-          </button>
-        ))}
-      </div>
-      <StepErrorBanner message={error} />
-    </Shell>
+    <>
+      <Shell kicker="PREFERENCIAS" title="¿Qué tipo de compañía te interesa?" hint="Con esto ordenamos Explorar y tu Inicio para que veas primero lo más afín." onBack={() => { setError(''); setStep(2); }} onExit={confirmExit} onRequestExit={requestExit}
+        footer={<button type="button" disabled={busy} onClick={() => void submit()} className="sway-btn sway-btn-primary mt-6 h-12 w-full disabled:opacity-40">{busy ? 'Creando…' : 'Entrar'}</button>}
+      >
+        <div className="space-y-2">
+          {COMPANY_OPTIONS.map((item) => (
+            <button key={item.id} type="button" onClick={() => { softVibrate(); setCompany(item.id); setError(''); }} className={`flex w-full flex-col items-start rounded-[0.7rem] border px-4 py-3 text-left ${company === item.id ? 'border-[#C17A4A] bg-[#C17A4A]/12' : 'border-[#b0947a]/22 bg-[#16120f]/70'}`}>
+              <span className="font-sway text-[1.02rem] text-[#f3ebe3]">{item.label}</span>
+              <span className="mt-0.5 text-[0.74rem] text-[#f3ebe3]/55">{item.hint}</span>
+            </button>
+          ))}
+        </div>
+        <StepErrorBanner message={error} />
+      </Shell>
+      {exitModal}
+    </>
   );
 }
 
@@ -778,10 +840,9 @@ export function CreatorOnboarding({
   const [partnerAgeBand, setPartnerAgeBand] = useState<(typeof CREATOR_AGES)[number] | ''>('');
   const [placeQuery, setPlaceQuery] = useState('');
   const [place, setPlace] = useState<{ m: string; d: string } | null>(null);
+  const [servesAudiences, setServesAudiences] = useState<ServiceAudience[]>([]);
   const [services, setServices] = useState<string[]>([]);
   const [placeChoice, setPlaceChoice] = useState<(typeof PLACE_OPTIONS)[number]['id'] | ''>('');
-  const [novia, setNovia] = useState(false);
-  const [rasca, setRasca] = useState(false);
   const [soloTalk, setSoloTalk] = useState(false);
   const [contentOffer, setContentOffer] = useState<(typeof CONTENT_OPTIONS)[number]['id'] | ''>('');
   const [fanClubEnabled, setFanClubEnabled] = useState(false);
@@ -790,6 +851,7 @@ export function CreatorOnboarding({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [step0Tried, setStep0Tried] = useState(false);
+  const { exitConfirmOpen, requestExit, cancelExit, confirmExit } = useSignupBackGuard(onExit);
   const suggestions = useMemo(() => (place ? [] : searchColombiaPlaces(placeQuery, 8)), [placeQuery, place]);
   const soloOn = soloTalk || services.includes('Solo conversar');
   const availableServices = useMemo(
@@ -814,6 +876,14 @@ export function CreatorOnboarding({
     }
   };
 
+  const toggleAudience = (audience: ServiceAudience) => {
+    setError('');
+    setServesAudiences((current) => {
+      const next = current.includes(audience) ? current.filter((item) => item !== audience) : [...current, audience];
+      return SERVICE_AUDIENCES.filter((item) => next.includes(item));
+    });
+  };
+
   const toggleService = (service: string) => {
     setError('');
     if (soloOn && service !== 'Solo conversar') return;
@@ -821,10 +891,6 @@ export function CreatorOnboarding({
       const next = !soloOn;
       setSoloTalk(next);
       setServices(next ? [] : services.filter((item) => item !== 'Solo conversar'));
-      if (next) {
-        setNovia(false);
-        setRasca(false);
-      }
       return;
     }
     setServices((list) => {
@@ -843,7 +909,7 @@ export function CreatorOnboarding({
       setError('Indica si ofreces contenido (Sí, No o Más adelante) para finalizar tu registro.');
       return;
     }
-    if (!who || !ageBand || !place || !placeChoice || (!soloOn && services.length === 0)) {
+    if (!who || !ageBand || !place || servesAudiences.length === 0 || !placeChoice || (!soloOn && services.length === 0)) {
       setError('Falta completar un paso anterior del registro. Revisa tus respuestas.');
       return;
     }
@@ -868,28 +934,34 @@ export function CreatorOnboarding({
         city: place.m,
         department: place.d,
         onboarding: true,
+        servesAudiences,
         services: cleanServices,
         servicesExtra: coupleExtras,
         soloConversar: soloOn,
         places: placesFromChoice(placeChoice),
-        noviaPorUnDia: novia && !soloOn,
-        noviaPrice: novia && !soloOn ? 50000 : 0,
-        noviaDescription: novia && !soloOn ? 'Novia por un día: compañía cercana, conversación y un plan acordado.' : '',
-        rascaInterest: rasca && !soloOn,
+        noviaPorUnDia: false,
+        noviaPrice: 0,
+        noviaDescription: '',
+        rascaInterest: false,
         contentOffer: contentSaleEnabled ? 'si' : contentOffer,
         fanClubEnabled,
         contentSaleEnabled,
         tipsEnabled,
       });
-      if (rasca && !soloOn) {
-        try { sessionStorage.setItem('sway_rasca_onboard', '1'); } catch { /* ignore */ }
-      }
-      onDone(session, { rascaInterest: rasca && !soloOn });
+      onDone(session, { rascaInterest: false });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo crear la cuenta.');
       setBusy(false);
     }
   };
+
+  const exitModal = (
+    <SignupExitConfirmModal
+      open={exitConfirmOpen}
+      onCancel={cancelExit}
+      onConfirm={confirmExit}
+    />
+  );
 
   if (step === 0) {
     const next0 = () => {
@@ -903,25 +975,28 @@ export function CreatorOnboarding({
       setStep(1);
     };
     return (
-      <Shell kicker="ACOMPAÑANTE" title="Crea tu perfil" hint="El nick es cómo te encuentran. El correo de recuperación sirve para volver a tu cuenta." onExit={onExit}
-        footer={<button type="button" onClick={next0} className="sway-btn sway-btn-primary mt-6 h-12 w-full">Continuar</button>}
-      >
-        <AccountFields
-          nick={nick}
-          setNick={(v) => { setNick(v); setError(''); }}
-          confirmedNick={confirmedNick}
-          setConfirmedNick={(v) => { setConfirmedNick(v); setError(''); }}
-          email={email}
-          setEmail={(v) => { setEmail(v); setError(''); }}
-          password={password}
-          setPassword={(v) => { setPassword(v); setError(''); }}
-          passwordConfirm={passwordConfirm}
-          setPasswordConfirm={(v) => { setPasswordConfirm(v); setError(''); }}
-          onEmailTakenChange={setEmailTaken}
-          showValidation={step0Tried}
-        />
-        <StepErrorBanner message={error} />
-      </Shell>
+      <>
+        <Shell kicker="ACOMPAÑANTE" title="Crea tu perfil" hint="El nick es cómo te encuentran. El correo de recuperación sirve para volver a tu cuenta." onBack={requestExit} onExit={confirmExit} onRequestExit={requestExit}
+          footer={<button type="button" onClick={next0} className="sway-btn sway-btn-primary mt-6 h-12 w-full">Continuar</button>}
+        >
+          <AccountFields
+            nick={nick}
+            setNick={(v) => { setNick(v); setError(''); }}
+            confirmedNick={confirmedNick}
+            setConfirmedNick={(v) => { setConfirmedNick(v); setError(''); }}
+            email={email}
+            setEmail={(v) => { setEmail(v); setError(''); }}
+            password={password}
+            setPassword={(v) => { setPassword(v); setError(''); }}
+            passwordConfirm={passwordConfirm}
+            setPasswordConfirm={(v) => { setPasswordConfirm(v); setError(''); }}
+            onEmailTakenChange={setEmailTaken}
+            showValidation={step0Tried}
+          />
+          <StepErrorBanner message={error} />
+        </Shell>
+        {exitModal}
+      </>
     );
   }
 
@@ -934,7 +1009,7 @@ export function CreatorOnboarding({
   if (step === 1) {
     const next1 = () => {
       if (!who) {
-        setError('Selecciona tu tipo de acompañante (Mujer, Hombre, Pareja o Trans) para continuar.');
+        setError('Selecciona tu tipo de acompañante (Soy mujer, Soy hombre, Soy pareja o Soy trans) para continuar.');
         return;
       }
       if (who === 'pareja' && !coupleComposition) {
@@ -945,40 +1020,43 @@ export function CreatorOnboarding({
       setStep(2);
     };
     return (
-      <Shell kicker="TU PERFIL" title="Tipo de acompañante" hint="Elige cómo aparecerá tu perfil en Explorar." onBack={() => { setError(''); setStep(0); }} onExit={onExit} footer={testFooter(next1)}>
-        <div
-          role="note"
-          className="mb-4 flex items-start gap-2.5 rounded-[0.7rem] border border-[#C17A4A]/50 bg-[#C17A4A]/12 px-3.5 py-2.5 text-left text-[0.78rem] leading-snug text-[#f6dcc4]"
-        >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={2} aria-hidden />
-          <span>Selecciona con cuidado. Este dato no se podrá cambiar fácilmente después.</span>
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          {CREATOR_TYPES.map((item) => (
-            <Chip key={item.id} on={who === item.id} label={item.label} onClick={() => selectCreatorType(item.id)} />
-          ))}
-        </div>
-        {who === 'pareja' && (
-          <div className="mt-4 rounded-[0.75rem] border border-[#C17A4A]/40 bg-[#16120f]/85 p-3.5">
-            <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]">Opciones de pareja activadas</p>
-            <p className="mt-1 text-[0.74rem] leading-snug text-[#f3ebe3]/68">
-              Habilitamos composición de pareja y los tags de Parejas y Tríos automáticamente en tus servicios.
-            </p>
-            <p className="mt-3 mb-2 text-[0.66rem] uppercase tracking-[0.12em] text-[#d8c4a8]/75">Composición</p>
-            <div className="grid grid-cols-1 gap-1.5">
-              {COUPLE_COMPOSITIONS.map((item) => (
-                <Chip
-                  key={item.id}
-                  on={coupleComposition === item.id}
-                  label={item.label}
-                  onClick={() => { setCoupleComposition(item.id); setError(''); }}
-                />
-              ))}
-            </div>
+      <>
+        <Shell kicker="TU PERFIL" title="Tipo de acompañante" hint="Elige cómo aparecerá tu perfil en Explorar." onBack={() => { setError(''); setStep(0); }} onExit={confirmExit} onRequestExit={requestExit} footer={testFooter(next1)}>
+          <div
+            role="note"
+            className="mb-4 flex items-start gap-2.5 rounded-[0.7rem] border border-[#C17A4A]/50 bg-[#C17A4A]/12 px-3.5 py-2.5 text-left text-[0.78rem] leading-snug text-[#f6dcc4]"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={2} aria-hidden />
+            <span>Selecciona con cuidado. Este dato no se podrá cambiar fácilmente después.</span>
           </div>
-        )}
-        <StepErrorBanner message={error} />
-      </Shell>
+          <div className="grid grid-cols-2 gap-2">
+            {CREATOR_TYPES.map((item) => (
+              <Chip key={item.id} on={who === item.id} label={item.label} onClick={() => selectCreatorType(item.id)} />
+            ))}
+          </div>
+          {who === 'pareja' && (
+            <div className="mt-4 rounded-[0.75rem] border border-[#C17A4A]/40 bg-[#16120f]/85 p-3.5">
+              <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]">Opciones de pareja activadas</p>
+              <p className="mt-1 text-[0.74rem] leading-snug text-[#f3ebe3]/68">
+                Habilitamos composición de pareja y los tags de Parejas y Tríos automáticamente en tus servicios.
+              </p>
+              <p className="mt-3 mb-2 text-[0.66rem] uppercase tracking-[0.12em] text-[#d8c4a8]/75">Composición</p>
+              <div className="grid grid-cols-1 gap-1.5">
+                {COUPLE_COMPOSITIONS.map((item) => (
+                  <Chip
+                    key={item.id}
+                    on={coupleComposition === item.id}
+                    label={item.label}
+                    onClick={() => { setCoupleComposition(item.id); setError(''); }}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+          <StepErrorBanner message={error} />
+        </Shell>
+        {exitModal}
+      </>
     );
   }
   if (step === 2) {
@@ -991,31 +1069,34 @@ export function CreatorOnboarding({
       setStep(3);
     };
     return (
-      <Shell kicker="TU PERFIL" title="Rango de edad" hint={TEST_HINT} onBack={() => { setError(''); setStep(1); }} onExit={onExit} footer={testFooter(next2)}>
-        <div className="grid grid-cols-2 gap-2">
-          {CREATOR_AGES.map((item) => (
-            <Chip key={item} on={ageBand === item} label={item} onClick={() => { setAgeBand(item); setError(''); }} />
-          ))}
-        </div>
-        {who === 'pareja' && (
-          <div className="mt-5">
-            <p className="mb-2 text-center text-[0.72rem] uppercase tracking-[0.14em] text-[#C17A4A]/85">
-              Rango de edad de tu pareja (opcional)
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              {CREATOR_AGES.map((item) => (
-                <Chip
-                  key={`partner-${item}`}
-                  on={(partnerAgeBand || ageBand) === item}
-                  label={item}
-                  onClick={() => { setPartnerAgeBand(item); setError(''); }}
-                />
-              ))}
-            </div>
+      <>
+        <Shell kicker="TU PERFIL" title="Rango de edad" hint={TEST_HINT} onBack={() => { setError(''); setStep(1); }} onExit={confirmExit} onRequestExit={requestExit} footer={testFooter(next2)}>
+          <div className="grid grid-cols-2 gap-2">
+            {CREATOR_AGES.map((item) => (
+              <Chip key={item} on={ageBand === item} label={item} onClick={() => { setAgeBand(item); setError(''); }} />
+            ))}
           </div>
-        )}
-        <StepErrorBanner message={error} />
-      </Shell>
+          {who === 'pareja' && (
+            <div className="mt-5">
+              <p className="mb-2 text-center text-[0.72rem] uppercase tracking-[0.14em] text-[#C17A4A]/85">
+                Rango de edad de tu pareja (opcional)
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {CREATOR_AGES.map((item) => (
+                  <Chip
+                    key={`partner-${item}`}
+                    on={(partnerAgeBand || ageBand) === item}
+                    label={item}
+                    onClick={() => { setPartnerAgeBand(item); setError(''); }}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+          <StepErrorBanner message={error} />
+        </Shell>
+        {exitModal}
+      </>
     );
   }
   if (step === 3) {
@@ -1032,265 +1113,338 @@ export function CreatorOnboarding({
       setStep(4);
     };
     return (
-      <Shell kicker="TU PERFIL" title="Ciudad principal" hint={`${TEST_HINT} La ciudad ayuda a que te encuentren cerca.`} onBack={() => { setError(''); setStep(2); }} onExit={onExit} footer={testFooter(next3)}>
-        <input
-          value={place ? formatPlace(place) : placeQuery}
-          onChange={(event) => {
-            setPlace(null);
-            setPlaceQuery(event.target.value);
-            setError('');
-          }}
-          className={inputClass}
-          placeholder="Busca tu ciudad"
-        />
-        <div className="mt-2 space-y-1">
-          {suggestions.map((item) => (
-            <button key={`${item.m}-${item.d}`} type="button" onClick={() => { setPlace(item); setPlaceQuery(cityName(item.m)); setError(''); }} className="flex w-full rounded-[0.55rem] border border-[#b0947a]/18 px-3 py-2 text-left text-sm text-[#f3ebe3]/85 hover:border-[#C17A4A]/50">
-              {formatPlace(item)}
-            </button>
-          ))}
-        </div>
-        <StepErrorBanner message={error} />
-      </Shell>
+      <>
+        <Shell kicker="TU PERFIL" title="Ciudad principal" hint={`${TEST_HINT} La ciudad ayuda a que te encuentren cerca.`} onBack={() => { setError(''); setStep(2); }} onExit={confirmExit} onRequestExit={requestExit} footer={testFooter(next3)}>
+          <input
+            value={place ? formatPlace(place) : placeQuery}
+            onChange={(event) => {
+              setPlace(null);
+              setPlaceQuery(event.target.value);
+              setError('');
+            }}
+            className={inputClass}
+            placeholder="Busca tu ciudad"
+          />
+          <div className="mt-2 space-y-1">
+            {suggestions.map((item) => (
+              <button key={`${item.m}-${item.d}`} type="button" onClick={() => { setPlace(item); setPlaceQuery(cityName(item.m)); setError(''); }} className="flex w-full rounded-[0.55rem] border border-[#b0947a]/18 px-3 py-2 text-left text-sm text-[#f3ebe3]/85 hover:border-[#C17A4A]/50">
+                {formatPlace(item)}
+              </button>
+            ))}
+          </div>
+          <StepErrorBanner message={error} />
+        </Shell>
+        {exitModal}
+      </>
     );
   }
   if (step === 4) {
     const next4 = () => {
-      if (!soloOn && services.length === 0) {
-        setError('Selecciona al menos un servicio principal (o activa «Solo conversar») para continuar.');
+      if (servesAudiences.length === 0) {
+        setError('Selecciona al menos una opción en «¿A quién prestas servicio?» para continuar.');
         return;
       }
       setError('');
       setStep(5);
     };
     return (
-      <Shell kicker="TU PERFIL" title="Servicios principales" hint={`${TEST_HINT} Máximo ${MAX_SERVICE_TAGS}.`} onBack={() => { setError(''); setStep(3); }} onExit={onExit} footer={testFooter(next4)}>
-        {who === 'pareja' && !soloOn && (
-          <p className="mb-3 rounded-[0.55rem] border border-[#C17A4A]/35 bg-[#C17A4A]/10 px-3 py-2 text-center text-[0.74rem] text-[#f0c9a6]">
-            Tags de pareja (Parejas y Tríos) habilitados para tu perfil.
+      <>
+        <Shell kicker="TU PERFIL" title="¿A quién prestas servicio?" hint="Puedes elegir una o varias opciones." onBack={() => { setError(''); setStep(3); }} onExit={confirmExit} onRequestExit={requestExit} footer={testFooter(next4)}>
+          <div className="grid grid-cols-2 gap-2">
+            {SERVICE_AUDIENCES.map((audience) => (
+              <Chip
+                key={audience}
+                on={servesAudiences.includes(audience)}
+                label={SERVICE_AUDIENCE_LABELS[audience]}
+                onClick={() => toggleAudience(audience)}
+              />
+            ))}
+          </div>
+          <p className="mt-4 text-center text-[0.76rem] text-[#d8c4a8]/70">
+            Puedes editarlo más adelante.
           </p>
-        )}
-        {soloOn && <p className="mb-3 text-center text-[0.78rem] text-[#e0b08a]">Solo conversar está activo: los demás servicios quedan en pausa.</p>}
-        <div className="grid grid-cols-2 gap-2">
-          {availableServices.map((item) => (
-            <Chip key={item} on={item === 'Solo conversar' ? soloOn : services.includes(item)} disabled={soloOn && item !== 'Solo conversar'} label={item} onClick={() => toggleService(item)} />
-          ))}
-        </div>
-        <StepErrorBanner message={error} />
-      </Shell>
+          <StepErrorBanner message={error} />
+        </Shell>
+        {exitModal}
+      </>
     );
   }
   if (step === 5) {
     const next5 = () => {
-      if (!placeChoice) {
-        setError('Selecciona el lugar donde ofreces tu servicio para continuar.');
+      if (!soloOn && services.length === 0) {
+        setError('Selecciona al menos un servicio principal (o activa «Solo conversar») para continuar.');
         return;
       }
       setError('');
       setStep(6);
     };
     return (
-      <Shell kicker="TU PERFIL" title="Lugar de servicio" hint={TEST_HINT} onBack={() => { setError(''); setStep(4); }} onExit={onExit} footer={testFooter(next5)}>
-        <div className="space-y-2">
-          {PLACE_OPTIONS.map((item) => (
-            <Chip key={item.id} on={placeChoice === item.id} label={item.label} onClick={() => { setPlaceChoice(item.id); setError(''); }} />
-          ))}
-        </div>
-        <StepErrorBanner message={error} />
-      </Shell>
+      <>
+        <Shell kicker="TU PERFIL" title="Servicios principales" hint={`${TEST_HINT} Máximo ${MAX_SERVICE_TAGS}.`} onBack={() => { setError(''); setStep(4); }} onExit={confirmExit} onRequestExit={requestExit} footer={testFooter(next5)}>
+          {who === 'pareja' && !soloOn && (
+            <p className="mb-3 rounded-[0.55rem] border border-[#C17A4A]/35 bg-[#C17A4A]/10 px-3 py-2 text-center text-[0.74rem] text-[#f0c9a6]">
+              Tags de pareja (Parejas y Tríos) habilitados para tu perfil.
+            </p>
+          )}
+          {soloOn && <p className="mb-3 text-center text-[0.78rem] text-[#e0b08a]">Solo conversar está activo: los demás servicios quedan en pausa.</p>}
+          <div className="grid grid-cols-2 gap-2">
+            {availableServices.map((item) => (
+              <Chip key={item} on={item === 'Solo conversar' ? soloOn : services.includes(item)} disabled={soloOn && item !== 'Solo conversar'} label={item} onClick={() => toggleService(item)} />
+            ))}
+          </div>
+          <StepErrorBanner message={error} />
+        </Shell>
+        {exitModal}
+      </>
     );
   }
   if (step === 6) {
+    const next6 = () => {
+      if (!placeChoice) {
+        setError('Selecciona el lugar donde ofreces tu servicio para continuar.');
+        return;
+      }
+      setError('');
+      setStep(7);
+    };
     return (
-      <Shell kicker="TU PERFIL" title="Opciones especiales" hint="Marca las casillas que quieras activar en tu perfil." onBack={() => { setError(''); setStep(5); }} onExit={onExit} footer={testFooter(() => { setError(''); setStep(7); })}>
-        <div className="space-y-2.5" role="group" aria-label="Opciones especiales">
-          <SpecialOptionCheckbox
-            checked={novia && !soloOn}
-            disabled={soloOn}
-            title="Novia por un día"
-            description="Compañía cercana para un plan, una cita o un día juntos. Puedes completar precio y detalle después."
-            onToggle={() => setNovia((value) => !value)}
-          />
-          <SpecialOptionCheckbox
-            checked={rasca && !soloOn}
-            disabled={soloOn}
-            title={RASCA_LABEL}
-            description={`${RASCA_SERVICE_BLURB} Si la activas, te llevamos a la solicitud con guía de seguridad. No se aprueba sola.`}
-            onToggle={() => setRasca((value) => !value)}
-          />
-          <SpecialOptionCheckbox
-            checked={soloOn}
-            title="Solo conversar"
-            description="Si la activas, se bloquean y desactivan los demás servicios. Tu perfil queda en modo conversación."
-            onToggle={() => {
-              const next = !soloOn;
-              setSoloTalk(next);
-              if (next) {
-                setServices([]);
-                setNovia(false);
-                setRasca(false);
-              } else if (who === 'pareja') {
-                setServices(['Parejas']);
-              }
-            }}
-          />
-        </div>
-        <p className="mt-4 text-center text-[0.76rem] text-[#d8c4a8]/70">
-          Puedes editar estas opciones luego en tu perfil.
-        </p>
-      </Shell>
+      <>
+        <Shell kicker="TU PERFIL" title="Lugar de servicio" hint={TEST_HINT} onBack={() => { setError(''); setStep(5); }} onExit={confirmExit} onRequestExit={requestExit} footer={testFooter(next6)}>
+          <div className="space-y-2">
+            {PLACE_OPTIONS.map((item) => (
+              <Chip key={item.id} on={placeChoice === item.id} label={item.label} onClick={() => { setPlaceChoice(item.id); setError(''); }} />
+            ))}
+          </div>
+          <StepErrorBanner message={error} />
+        </Shell>
+        {exitModal}
+      </>
     );
   }
   if (step === 7) {
-    const next7 = () => {
+    return (
+      <>
+        <Shell kicker="TU PERFIL" title="Opciones especiales" hint="Configura si tu perfil será solo conversación." onBack={() => { setError(''); setStep(6); }} onExit={confirmExit} onRequestExit={requestExit} footer={testFooter(() => { setError(''); setStep(8); })}>
+          <div className="space-y-3" role="group" aria-label="Opciones especiales">
+            <SpecialOptionCheckbox
+              checked={soloOn}
+              title="Solo conversar"
+              description="Si la activas, se bloquean y desactivan los demás servicios. Tu perfil queda en modo conversación."
+              onToggle={() => {
+                const next = !soloOn;
+                setSoloTalk(next);
+                if (next) {
+                  setServices([]);
+                } else if (who === 'pareja') {
+                  setServices(['Parejas']);
+                }
+              }}
+            />
+            <div
+              role="note"
+              className="flex items-start gap-3 rounded-[0.75rem] border border-[#C17A4A]/35 bg-[#16120f]/80 px-4 py-3.5 text-left"
+            >
+              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[0.55rem] border border-[#C17A4A]/40 bg-[#C17A4A]/14 text-[#C17A4A]">
+                <Info className="h-4 w-4" strokeWidth={1.9} aria-hidden />
+              </span>
+              <p className="text-[0.8rem] leading-relaxed text-[#f3ebe3]/78">
+                Más adelante, si te interesa, podrás activar opciones como <span className="text-[#f6dcc4]">Novia por un día</span> o <span className="text-[#f6dcc4]">Ráscame la espalda</span> desde tu perfil.
+              </p>
+            </div>
+          </div>
+        </Shell>
+        {exitModal}
+      </>
+    );
+  }
+  if (step === 8) {
+    const next8 = () => {
       if (!contentOffer) {
         setError('Indica si ofreces contenido (Sí, No o Más adelante) para continuar.');
         return;
       }
       setContentSaleEnabled(contentOffer === 'si');
       setError('');
-      setStep(8);
+      setStep(9);
     };
     return (
-      <Shell kicker="TU PERFIL" title="¿Ofreces contenido (fotos/videos)?" hint={TEST_HINT} onBack={() => { setError(''); setStep(6); }} onExit={onExit} footer={testFooter(next7)}>
-        <div className="grid grid-cols-3 gap-2">
-          {CONTENT_OPTIONS.map((item) => (
-            <Chip key={item.id} on={contentOffer === item.id} label={item.label} onClick={() => { setContentOffer(item.id); setError(''); }} />
-          ))}
-        </div>
-        <StepErrorBanner message={error} />
-      </Shell>
+      <>
+        <Shell kicker="TU PERFIL" title="¿Ofreces contenido (fotos/videos)?" hint={TEST_HINT} onBack={() => { setError(''); setStep(7); }} onExit={confirmExit} onRequestExit={requestExit} footer={testFooter(next8)}>
+          <div className="grid grid-cols-3 gap-2">
+            {CONTENT_OPTIONS.map((item) => (
+              <Chip key={item.id} on={contentOffer === item.id} label={item.label} onClick={() => { setContentOffer(item.id); setError(''); }} />
+            ))}
+          </div>
+          <StepErrorBanner message={error} />
+        </Shell>
+        {exitModal}
+      </>
     );
   }
 
   return (
-    <Shell
-      kicker="PASO FINAL"
-      title="Gana más con Scortsway"
-      hint="Scortsway es una plataforma de acompañantes. Además puedes ganar dinero extra con contenido, fans y propinas."
-      onBack={() => { setError(''); setStep(7); }}
-      onExit={onExit}
-      footer={testFooter(() => void submit(), true)}
-    >
-      <div className="space-y-3">
-        <div className={`rounded-[0.8rem] border p-4 transition-colors ${fanClubEnabled ? 'border-[#C17A4A] bg-[#C17A4A]/14' : 'border-[#b0947a]/26 bg-[#16120f]/82'}`}>
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="inline-flex items-center gap-1.5 font-sway text-[1.08rem] font-medium text-[#f3ebe3]">
-                <Crown className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.9} aria-hidden />
-                Club de Fans
-              </p>
-              <p className="mt-1.5 text-[0.78rem] leading-relaxed text-[#f3ebe3]/72">
-                Tus fans pagan una suscripción mensual para ver contenido exclusivo. Tú pones el precio. Cuantos más fans, más ganas.
-              </p>
+    <>
+      <Shell
+        kicker="PASO FINAL"
+        title="Gana más con Scortsway"
+        hint="Scortsway es una plataforma de acompañantes. Además puedes ganar dinero extra con contenido, fans y propinas."
+        onBack={() => { setError(''); setStep(8); }}
+        onExit={confirmExit}
+        onRequestExit={requestExit}
+        footer={testFooter(() => void submit(), true)}
+      >
+        <div className="mb-3.5 flex items-center justify-between gap-2 rounded-[0.75rem] border border-[#C17A4A]/40 bg-gradient-to-r from-[#C17A4A]/18 via-[#C17A4A]/10 to-transparent px-3.5 py-2.5">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[0.55rem] border border-[#C17A4A]/50 bg-[#C17A4A]/20 text-[#f0c9a6]">
+              <TrendingUp className="h-4 w-4" strokeWidth={2} aria-hidden />
+            </span>
+            <p className="text-[0.75rem] leading-snug text-[#f6dcc4]">
+              3 formas de sumar <span className="font-medium text-[#f0c9a6]">ingresos extra</span> desde tu perfil
+            </p>
+          </div>
+          <Coins className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.9} aria-hidden />
+        </div>
+
+        <div className="space-y-3">
+          <div className={`rounded-[0.8rem] border p-4 transition-colors ${fanClubEnabled ? 'border-[#C17A4A] bg-[#C17A4A]/14' : 'border-[#b0947a]/26 bg-[#16120f]/82'}`}>
+            <div className="flex items-start gap-3">
+              <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.65rem] border border-[#C17A4A]/45 bg-[#C17A4A]/16 text-[#C17A4A]">
+                <Crown className="h-5 w-5" strokeWidth={1.85} aria-hidden />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <p className="font-sway text-[1.08rem] font-medium text-[#f3ebe3]">
+                    Club de Fans
+                  </p>
+                  <span className="inline-flex items-center gap-1 rounded-[0.35rem] border border-[#C17A4A]/40 bg-[#C17A4A]/12 px-2 py-0.5 text-[0.64rem] font-medium text-[#f0c9a6]">
+                    <Coins className="h-3 w-3" strokeWidth={2} aria-hidden />
+                    Ingreso mensual
+                  </span>
+                </div>
+                <p className="mt-1.5 text-[0.78rem] leading-relaxed text-[#f3ebe3]/72">
+                  Tus fans pagan una suscripción mensual para ver contenido exclusivo. Tú pones el precio. Cuantos más fans, más ganas.
+                </p>
+              </div>
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#b0947a]/18 pt-3">
+              <span className="text-[0.82rem] font-medium text-[#f0c9a6]">Activar Club de Fans</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={fanClubEnabled}
+                aria-label="Activar Club de Fans"
+                onClick={() => {
+                  softVibrate();
+                  setFanClubEnabled((value) => !value);
+                }}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
+                  fanClubEnabled ? 'border-[#C17A4A]/75 bg-[#C17A4A]' : 'border-[#b0947a]/35 bg-[#0e0c0a]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                    fanClubEnabled ? 'translate-x-5' : 'translate-x-1'
+                  }`}
+                />
+              </button>
             </div>
           </div>
-          <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#b0947a]/18 pt-3">
-            <span className="text-[0.82rem] font-medium text-[#f0c9a6]">Activar Club de Fans</span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={fanClubEnabled}
-              aria-label="Activar Club de Fans"
-              onClick={() => {
-                softVibrate();
-                setFanClubEnabled((value) => !value);
-              }}
-              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
-                fanClubEnabled ? 'border-[#C17A4A]/75 bg-[#C17A4A]' : 'border-[#b0947a]/35 bg-[#0e0c0a]'
-              }`}
-            >
-              <span
-                className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
-                  fanClubEnabled ? 'translate-x-5' : 'translate-x-1'
+
+          <div className={`rounded-[0.8rem] border p-4 transition-colors ${contentSaleEnabled ? 'border-[#C17A4A] bg-[#C17A4A]/14' : 'border-[#b0947a]/26 bg-[#16120f]/82'}`}>
+            <div className="flex items-start gap-3">
+              <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.65rem] border border-[#C17A4A]/45 bg-[#C17A4A]/16 text-[#C17A4A]">
+                <Camera className="h-5 w-5" strokeWidth={1.85} aria-hidden />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <p className="font-sway text-[1.08rem] font-medium text-[#f3ebe3]">
+                    Venta de contenido
+                  </p>
+                  <span className="inline-flex items-center gap-1 rounded-[0.35rem] border border-[#C17A4A]/40 bg-[#C17A4A]/12 px-2 py-0.5 text-[0.64rem] font-medium text-[#f0c9a6]">
+                    <Sparkles className="h-3 w-3" strokeWidth={2} aria-hidden />
+                    Pago con tokens
+                  </span>
+                </div>
+                <p className="mt-1.5 text-[0.78rem] leading-relaxed text-[#f3ebe3]/72">
+                  Sube fotos y videos exclusivos y véndelos. Los usuarios los compran con tokens. Tú defines el precio.
+                </p>
+              </div>
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#b0947a]/18 pt-3">
+              <span className="text-[0.82rem] font-medium text-[#f0c9a6]">Activar venta de contenido</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={contentSaleEnabled}
+                aria-label="Activar venta de contenido"
+                onClick={() => {
+                  softVibrate();
+                  setContentSaleEnabled((value) => !value);
+                }}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
+                  contentSaleEnabled ? 'border-[#C17A4A]/75 bg-[#C17A4A]' : 'border-[#b0947a]/35 bg-[#0e0c0a]'
                 }`}
-              />
-            </button>
+              >
+                <span
+                  className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                    contentSaleEnabled ? 'translate-x-5' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
+          <div className={`rounded-[0.8rem] border p-4 transition-colors ${tipsEnabled ? 'border-[#C17A4A] bg-[#C17A4A]/14' : 'border-[#b0947a]/26 bg-[#16120f]/82'}`}>
+            <div className="flex items-start gap-3">
+              <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.65rem] border border-[#C17A4A]/45 bg-[#C17A4A]/16 text-[#C17A4A]">
+                <Gift className="h-5 w-5" strokeWidth={1.85} aria-hidden />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <p className="font-sway text-[1.08rem] font-medium text-[#f3ebe3]">
+                    Propinas
+                  </p>
+                  <span className="inline-flex items-center gap-1 rounded-[0.35rem] border border-[#C17A4A]/40 bg-[#C17A4A]/12 px-2 py-0.5 text-[0.64rem] font-medium text-[#f0c9a6]">
+                    <HeartHandshake className="h-3 w-3" strokeWidth={2} aria-hidden />
+                    Apoyo directo
+                  </span>
+                </div>
+                <p className="mt-1.5 text-[0.78rem] leading-relaxed text-[#f3ebe3]/72">
+                  Los usuarios pueden enviarte propinas en cualquier momento. Un perfil atractivo y activo aumenta las posibilidades.
+                </p>
+              </div>
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#b0947a]/18 pt-3">
+              <span className="text-[0.82rem] font-medium text-[#f0c9a6]">Activar propinas</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={tipsEnabled}
+                aria-label="Activar propinas"
+                onClick={() => {
+                  softVibrate();
+                  setTipsEnabled((value) => !value);
+                }}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
+                  tipsEnabled ? 'border-[#C17A4A]/75 bg-[#C17A4A]' : 'border-[#b0947a]/35 bg-[#0e0c0a]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                    tipsEnabled ? 'translate-x-5' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
           </div>
         </div>
 
-        <div className={`rounded-[0.8rem] border p-4 transition-colors ${contentSaleEnabled ? 'border-[#C17A4A] bg-[#C17A4A]/14' : 'border-[#b0947a]/26 bg-[#16120f]/82'}`}>
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="inline-flex items-center gap-1.5 font-sway text-[1.08rem] font-medium text-[#f3ebe3]">
-                <Sparkles className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.9} aria-hidden />
-                Venta de contenido
-              </p>
-              <p className="mt-1.5 text-[0.78rem] leading-relaxed text-[#f3ebe3]/72">
-                Sube fotos y videos exclusivos y véndelos. Los usuarios los compran con tokens. Tú defines el precio.
-              </p>
-            </div>
-          </div>
-          <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#b0947a]/18 pt-3">
-            <span className="text-[0.82rem] font-medium text-[#f0c9a6]">Activar venta de contenido</span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={contentSaleEnabled}
-              aria-label="Activar venta de contenido"
-              onClick={() => {
-                softVibrate();
-                setContentSaleEnabled((value) => !value);
-              }}
-              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
-                contentSaleEnabled ? 'border-[#C17A4A]/75 bg-[#C17A4A]' : 'border-[#b0947a]/35 bg-[#0e0c0a]'
-              }`}
-            >
-              <span
-                className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
-                  contentSaleEnabled ? 'translate-x-5' : 'translate-x-1'
-                }`}
-              />
-            </button>
-          </div>
-        </div>
-
-        <div className={`rounded-[0.8rem] border p-4 transition-colors ${tipsEnabled ? 'border-[#C17A4A] bg-[#C17A4A]/14' : 'border-[#b0947a]/26 bg-[#16120f]/82'}`}>
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="inline-flex items-center gap-1.5 font-sway text-[1.08rem] font-medium text-[#f3ebe3]">
-                <Gift className="h-4 w-4 shrink-0 text-[#C17A4A]" strokeWidth={1.9} aria-hidden />
-                Propinas
-              </p>
-              <p className="mt-1.5 text-[0.78rem] leading-relaxed text-[#f3ebe3]/72">
-                Los usuarios pueden enviarte propinas en cualquier momento. Un perfil atractivo y activo aumenta las posibilidades.
-              </p>
-            </div>
-          </div>
-          <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#b0947a]/18 pt-3">
-            <span className="text-[0.82rem] font-medium text-[#f0c9a6]">Activar propinas</span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={tipsEnabled}
-              aria-label="Activar propinas"
-              onClick={() => {
-                softVibrate();
-                setTipsEnabled((value) => !value);
-              }}
-              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
-                tipsEnabled ? 'border-[#C17A4A]/75 bg-[#C17A4A]' : 'border-[#b0947a]/35 bg-[#0e0c0a]'
-              }`}
-            >
-              <span
-                className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
-                  tipsEnabled ? 'translate-x-5' : 'translate-x-1'
-                }`}
-              />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <p className="mt-4 text-center text-[0.78rem] leading-relaxed text-[#d8c4a8]/78">
-        Puedes activar o desactivar estas opciones cuando quieras desde tu perfil. Un perfil bonito y con contenido aumenta tus ingresos.
-      </p>
-      {rasca && !soloOn && (
-        <p className="mt-3 text-center text-[0.76rem] leading-relaxed text-[#e0b08a]">
-          Al terminar abriremos la solicitud de Ráscame la espalda: fotos, guía de seguridad y prueba de conocimiento.
+        <p className="mt-4 text-center text-[0.78rem] leading-relaxed text-[#d8c4a8]/78">
+          Puedes activar o desactivar estas opciones cuando quieras desde tu perfil. Un perfil bonito y con contenido aumenta tus ingresos.
         </p>
-      )}
-      <StepErrorBanner message={error} />
-    </Shell>
+        <StepErrorBanner message={error} />
+      </Shell>
+      {exitModal}
+    </>
   );
 }

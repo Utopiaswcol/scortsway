@@ -3,6 +3,7 @@
 export const MODEL_SERVICES = [
   'Acompañamiento',
   'Cenas y eventos',
+  'Despedida de solteros',
   'Novia por un día',
   'Masajes',
   'Encuentro suave',
@@ -37,6 +38,7 @@ const LEGACY_SERVICE_NAMES: Record<string, ModelService> = {
 export const PRIMARY_SERVICES = [
   'Acompañamiento',
   'Cenas y eventos',
+  'Despedida de solteros',
   'Novia por un día',
   'Masajes',
   'Encuentro suave',
@@ -57,7 +59,7 @@ export function isSecondaryService(service: string): boolean {
  * Explorar · Servicios, por importancia. Los más explícitos se abren con «Otros».
  * Filtra sobre principales + secundarios de cada modelo.
  */
-export const EXPLORE_MAIN_SERVICES = ['Encuentro completo', 'Encuentro suave', 'Masajes', 'Cenas y eventos', 'Acompañamiento', 'Show privado', 'Videollamada', 'Viajes'] as const satisfies readonly ModelService[];
+export const EXPLORE_MAIN_SERVICES = ['Encuentro completo', 'Encuentro suave', 'Masajes', 'Cenas y eventos', 'Despedida de solteros', 'Acompañamiento', 'Show privado', 'Videollamada', 'Viajes'] as const satisfies readonly ModelService[];
 export const EXPLORE_OTHER_SERVICES = ['Tríos', 'Parejas', 'Oral', 'Anal', 'Juego de roles', 'Fetichismo', 'Dominación', 'BDSM', 'Orgías', 'Otros'] as const satisfies readonly ModelService[];
 
 /** Lugar de servicio: campo propio de la creadora (varios a la vez), nunca un tag. */
@@ -114,6 +116,54 @@ export function hasLegacyServiceTags(value: unknown): boolean {
 
 export function servicePlacesLabel(places: readonly ServicePlace[]): string {
   return places.map((place) => SERVICE_PLACE_LABELS[place]).join(' · ');
+}
+
+/** A quién presta servicio la acompañante (varios a la vez). */
+export const SERVICE_AUDIENCES = ['mujeres', 'hombres', 'parejas', 'grupos'] as const;
+
+export type ServiceAudience = (typeof SERVICE_AUDIENCES)[number];
+
+export const SERVICE_AUDIENCE_LABELS: Record<ServiceAudience, string> = {
+  mujeres: 'Mujeres',
+  hombres: 'Hombres',
+  parejas: 'Parejas',
+  grupos: 'Grupos',
+};
+
+export function parseServiceAudiences(value: unknown): ServiceAudience[] {
+  const picked = new Set<ServiceAudience>();
+  for (const item of rawList(value)) {
+    const id = item.toLowerCase();
+    if ((SERVICE_AUDIENCES as readonly string[]).includes(id)) picked.add(id as ServiceAudience);
+  }
+  return SERVICE_AUDIENCES.filter((audience) => picked.has(audience));
+}
+
+export function serviceAudiencesLabel(audiences: readonly ServiceAudience[]): string {
+  return audiences.map((audience) => SERVICE_AUDIENCE_LABELS[audience]).join(' · ');
+}
+
+export function demoAudiencesFor(id: number, modelType?: unknown): ServiceAudience[] {
+  if (modelType === 'pareja') {
+    const couplePicks: ServiceAudience[][] = [
+      ['parejas', 'mujeres'],
+      ['parejas', 'hombres'],
+      ['parejas', 'mujeres', 'hombres'],
+      ['parejas', 'grupos'],
+    ];
+    return couplePicks[Math.abs(id) % couplePicks.length];
+  }
+  const picks: ServiceAudience[][] = [
+    ['hombres'],
+    ['hombres', 'parejas'],
+    ['hombres', 'mujeres'],
+    ['hombres', 'mujeres', 'parejas'],
+    ['hombres', 'parejas', 'grupos'],
+    ['mujeres', 'parejas'],
+    ['hombres', 'grupos'],
+    ['mujeres', 'hombres', 'parejas', 'grupos'],
+  ];
+  return picks[Math.abs(id) % picks.length];
 }
 
 /** Legacy service name. No longer a selectable tag: maps to the «Modo solo conversar» flag. */
@@ -438,6 +488,23 @@ export function parseEducationArea(value: unknown): EducationArea | null {
   return (EDUCATION_AREAS as string[]).includes(raw) ? (raw as EducationArea) : null;
 }
 
+/** Precio de compra de tokens: 1 token = $0.5 USD. */
+export const TOKEN_PRICE_USD = 0.5;
+export const TOKEN_CUSTOM_MIN = 1;
+export const TOKEN_CUSTOM_MAX = 50000;
+
+export const TOKEN_PACKS = [
+  { id: 'p100', label: '100 tokens', tokens: 100, priceUsd: 50, unitPrice: '$0.50' },
+  { id: 'p250', label: '250 tokens', tokens: 250, priceUsd: 125, unitPrice: '$0.50' },
+  { id: 'p500', label: '500 tokens', tokens: 500, priceUsd: 250, unitPrice: '$0.50' },
+  { id: 'p1000', label: '1000 tokens', tokens: 1000, priceUsd: 500, unitPrice: '$0.50' },
+] as const;
+
+export function tokenPriceUsd(tokens: number): number {
+  const n = Math.max(0, Math.round(Number(tokens) || 0));
+  return Number((n * TOKEN_PRICE_USD).toFixed(2));
+}
+
 /** Membresía Caballero: mensual o 6 meses. Opcional; no bloquea contenido. */
 export type MembershipPlan = 'monthly' | 'semester';
 
@@ -563,6 +630,7 @@ export const INFO_MESSAGE_MAX = 280;
 const SERVICE_PHRASES: Partial<Record<ModelService, string>> = {
   'Masajes': 'masajes',
   'Cenas y eventos': 'cenas y eventos',
+  'Despedida de solteros': 'despedidas de solteros',
   'Videollamada': 'videollamadas',
   'Novia por un día': 'Novia por un día',
   'Acompañamiento': 'acompañamiento',

@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Home, MessageCircle, Plus, Search, User } from 'lucide-react';
+import { BookOpen, Calculator, Home, MessageCircle, Plus, Search, User } from 'lucide-react';
 import { haptics } from '../services/hapticsService';
 
 export type MainAppTab =
@@ -29,6 +29,7 @@ interface BottomNavProps {
   onLeave?: () => void;
   onHome?: () => void;
   onInicio?: () => void;
+  onPanic?: () => void;
   doorActive?: boolean;
   className?: string;
 }
@@ -41,6 +42,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   onLeave,
   onHome,
   onInicio,
+  onPanic,
   doorActive = false,
   className = ''
 }) => {
@@ -101,6 +103,22 @@ export const BottomNav: React.FC<BottomNavProps> = ({
         )}
         {item('chat', 'Mensajes', MessageCircle)}
         {item('dual_profile', 'Perfil', User)}
+        {onPanic && (
+          <button
+            type="button"
+            onClick={() => {
+              haptics.selection();
+              onPanic();
+            }}
+            aria-label="Calculadora"
+            title="Calculadora"
+            className="flex flex-1 flex-col items-center gap-0.5 py-1"
+          >
+            <Calculator className="h-[1.15rem] w-[1.15rem] text-[#f3ebe3]/52 transition-colors hover:text-[#f3ebe3]/80" strokeWidth={1.25} />
+            <span className="text-[9px] tracking-[0.04em] text-[#f3ebe3]/44">Calc</span>
+            <span className="mt-0.5 h-px w-3 rounded-full bg-transparent" />
+          </button>
+        )}
       </div>
     </nav>
   );
