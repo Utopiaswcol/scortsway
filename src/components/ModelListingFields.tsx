@@ -65,7 +65,7 @@ export function SoloConversarToggle({
       >
         <span className="min-w-0 flex-1">
           <span className="block text-[0.86rem] font-medium leading-tight text-[#f6dcc4]">Modo solo conversar</span>
-          <span className="block truncate text-[0.66rem] leading-tight text-[#f3ebe3]/45">
+          <span className="block truncate text-[0.66rem] leading-tight text-[#f3ebe3]/74">
             {on ? 'Activo · los tags de servicio quedan bloqueados' : 'Solo ofrece conversación, sin otros servicios'}
           </span>
         </span>
@@ -116,7 +116,7 @@ export function NoviaPorUnDiaFields({
       >
         <span className="min-w-0 flex-1">
           <span className="block text-[0.86rem] font-medium leading-tight text-[#f6dcc4]">{NOVIA_POR_UN_DIA_LABEL}</span>
-          <span className="block truncate text-[0.66rem] leading-tight text-[#f3ebe3]/45">
+          <span className="block truncate text-[0.66rem] leading-tight text-[#f3ebe3]/74">
             {on ? 'Activa · indica precio y qué incluye' : 'Oferta aparte, con precio y descripción'}
           </span>
         </span>
@@ -142,8 +142,8 @@ export function NoviaPorUnDiaFields({
           </label>
           <div>
             <div className="mb-1.5 flex items-center justify-between gap-3">
-              <p className="text-[0.68rem] tracking-[0.14em] text-[#f3ebe3]/45">QUÉ INCLUYE</p>
-              <span className="tabular-nums text-[0.7rem] text-[#f3ebe3]/40">{description.trim().length}/{NOVIA_DESC_MAX}</span>
+              <p className="text-[0.68rem] tracking-[0.14em] text-[#f3ebe3]/74">QUÉ INCLUYE</p>
+              <span className="tabular-nums text-[0.7rem] text-[#f3ebe3]/72">{description.trim().length}/{NOVIA_DESC_MAX}</span>
             </div>
             <textarea
               className="sway-field h-20 py-3"
@@ -210,11 +210,11 @@ export function ModelServicesPicker({
         })}
       </div>
       {locked ? (
-        <p className={`mt-1.5 text-[0.68rem] text-[#f3ebe3]/40 ${centered ? 'text-center' : ''}`}>
+        <p className={`mt-1.5 text-[0.68rem] text-[#f3ebe3]/72 ${centered ? 'text-center' : ''}`}>
           Tags bloqueados mientras el modo solo conversar esté activo.
         </p>
       ) : (
-        <p className={`mt-1.5 text-[0.68rem] ${clean.length === MAX_SERVICE_TAGS ? 'text-[#9fe3b8]/80' : 'text-[#f3ebe3]/45'} ${centered ? 'text-center' : ''}`}>
+        <p className={`mt-1.5 text-[0.68rem] ${clean.length === MAX_SERVICE_TAGS ? 'text-[#9fe3b8]/80' : 'text-[#f3ebe3]/74'} ${centered ? 'text-center' : ''}`}>
           {clean.length === MAX_SERVICE_TAGS
             ? `Listo · ${MAX_SERVICE_TAGS}/${MAX_SERVICE_TAGS} principales · toca uno marcado para cambiarlo`
             : `Elige ${MAX_SERVICE_TAGS} principales · ${clean.length}/${MAX_SERVICE_TAGS}`}
@@ -240,7 +240,7 @@ export function ModelExtraServicesPicker({
 }) {
   const options = [...SECONDARY_SERVICES, ...PRIMARY_SERVICES].filter((service) => service !== SOLO_CONVERSAR && !main.includes(service));
   if (locked) {
-    return <p className={`text-[0.7rem] text-[#f3ebe3]/40 ${centered ? 'text-center' : ''}`}>Con el modo solo conversar no hay tags secundarios.</p>;
+    return <p className={`text-[0.7rem] text-[#f3ebe3]/72 ${centered ? 'text-center' : ''}`}>Con el modo solo conversar no hay tags secundarios.</p>;
   }
   return (
     <div className="w-full">
@@ -261,7 +261,7 @@ export function ModelExtraServicesPicker({
           );
         })}
       </div>
-      <p className={`mt-1.5 text-[0.68rem] text-[#f3ebe3]/40 ${centered ? 'text-center' : ''}`}>
+      <p className={`mt-1.5 text-[0.68rem] text-[#f3ebe3]/72 ${centered ? 'text-center' : ''}`}>
         Opcional · {value.length} {value.length === 1 ? 'secundario' : 'secundarios'} · solo se ven en tu perfil
       </p>
     </div>
@@ -284,7 +284,7 @@ export function ServicePlacesPicker({ value, onChange, centered = false }: { val
           </button>
         ))}
       </div>
-      <p className={`mt-1.5 text-[0.68rem] text-[#f3ebe3]/40 ${centered ? 'text-center' : ''}`}>
+      <p className={`mt-1.5 text-[0.68rem] text-[#f3ebe3]/72 ${centered ? 'text-center' : ''}`}>
         {value.length === 0 ? 'Sin elegir: tu perfil dirá «A consultar».' : 'Puedes marcar varios · se ve en tu tarjeta y en tu perfil'}
       </p>
     </div>
@@ -321,7 +321,7 @@ export function ServiceAudiencesPicker({
           </button>
         ))}
       </div>
-      <p className={`mt-1.5 text-[0.68rem] ${value.length === 0 ? 'text-[#e0b08a]' : 'text-[#f3ebe3]/45'} ${centered ? 'text-center' : ''}`}>
+      <p className={`mt-1.5 text-[0.68rem] ${value.length === 0 ? 'text-[#e0b08a]' : 'text-[#f3ebe3]/74'} ${centered ? 'text-center' : ''}`}>
         {value.length === 0
           ? 'Selecciona al menos una opción.'
           : 'Puedes editarlo más adelante · se ve en tu perfil y se filtra en Explorar'}
@@ -371,7 +371,7 @@ export function LanguagesPicker({
           );
         })}
       </div>
-      <p className={`mt-1.5 text-[0.68rem] text-[#f3ebe3]/48 ${centered ? 'text-center' : ''}`}>
+      <p className={`mt-1.5 text-[0.68rem] text-[#f3ebe3]/74 ${centered ? 'text-center' : ''}`}>
         {tagPreview
           ? `Se mostrará en tu perfil: ${tagPreview} (${value.length}/${MAX_MODEL_LANGUAGES})`
           : `Opcional · elige 1 o 2 idiomas (si no eliges ninguno, no aparece nada).`}
@@ -465,7 +465,7 @@ export function ModelAttributesFields({
           </div>
         );
       })}
-      <p className={`text-[0.68rem] text-[#f3ebe3]/40 ${centered ? 'text-center' : ''}`}>
+      <p className={`text-[0.68rem] text-[#f3ebe3]/72 ${centered ? 'text-center' : ''}`}>
         Todo es opcional · toca una opción marcada para quitarla · se usan en los filtros de Explorar
       </p>
     </div>
@@ -534,7 +534,7 @@ export function ScheduleFields({ value, onChange, centered = false }: { value: M
           )}
         </>
       )}
-      <p className={`text-[0.72rem] ${valid.ok ? 'text-[#f3ebe3]/45' : 'text-[#e0b08a]'} ${centered ? 'text-center' : ''}`}>
+      <p className={`text-[0.72rem] ${valid.ok ? 'text-[#f3ebe3]/74' : 'text-[#e0b08a]'} ${centered ? 'text-center' : ''}`}>
         {valid.ok === false ? (
           valid.error
         ) : (
@@ -601,7 +601,7 @@ export function ModelListingFields({
                 Dato fijo
               </span>
             </div>
-            <p className="mt-1.5 text-[0.72rem] text-[#f3ebe3]/52">Para cambiarlo contacta a soporte.</p>
+            <p className="mt-1.5 text-[0.72rem] text-[#f3ebe3]/76">Para cambiarlo contacta a soporte.</p>
           </div>
         ) : (
           <div className={`flex flex-wrap gap-2 ${centered ? 'justify-center' : ''}`}>
@@ -678,7 +678,7 @@ export function ModelListingFields({
             A consultar
           </button>
         </div>
-        <p className={`mt-1.5 text-[0.72rem] text-[#f3ebe3]/45 ${centered ? 'text-center' : ''}`}>
+        <p className={`mt-1.5 text-[0.72rem] text-[#f3ebe3]/74 ${centered ? 'text-center' : ''}`}>
           En tu perfil: <span className="text-[#f0c9a6]">{preview}</span>
         </p>
       </div>

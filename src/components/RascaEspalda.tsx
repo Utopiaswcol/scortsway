@@ -186,7 +186,7 @@ function RascaOfferModal({
           <div>
             <p className="text-[0.64rem] tracking-[0.16em] text-[#C17A4A]">SERVICIO EXCLUSIVO</p>
             <p id="rasca-offer-title" className="mt-1 font-sway text-[1.45rem] leading-tight text-[#f3ebe3]">{RASCA_LABEL}</p>
-            <p className="mt-1 text-[0.76rem] text-[#f3ebe3]/52">{person.alias}</p>
+            <p className="mt-1 text-[0.76rem] text-[#f3ebe3]/76">{person.alias}</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-[0.5rem] border border-[#b0947a]/25 p-2 text-[#f3ebe3]/70">
             <X className="h-4 w-4" />
@@ -202,11 +202,11 @@ function RascaOfferModal({
           <p className="mt-1 font-sway text-[1.4rem] leading-none text-[#f0c9a6]">{rascaPriceLabel(person.rascaPrice)}</p>
         </div>
         <div className="mt-3.5">
-          <p className="text-[0.62rem] tracking-[0.14em] text-[#f3ebe3]/45">CÓMO LO OFRECE</p>
+          <p className="text-[0.62rem] tracking-[0.14em] text-[#f3ebe3]/74">CÓMO LO OFRECE</p>
           <p className="mt-1.5 whitespace-pre-line text-[0.9rem] leading-relaxed text-[#f3ebe3]/82">{person.rascaDescription || RASCA_SERVICE_BLURB}</p>
         </div>
         <div className="mt-3.5 rounded-[0.8rem] border border-[#b0947a]/18 bg-[#1c1816] px-3.5 py-3">
-          <p className="text-[0.62rem] tracking-[0.14em] text-[#f3ebe3]/45">PARA TU TRANQUILIDAD</p>
+          <p className="text-[0.62rem] tracking-[0.14em] text-[#f3ebe3]/74">PARA TU TRANQUILIDAD</p>
           <ul className="mt-2 space-y-1.5">
             {RASCA_VISITOR_SAFETY.map((line) => (
               <li key={line} className="text-[0.78rem] leading-snug text-[#f3ebe3]/72">· {line}</li>
@@ -214,7 +214,7 @@ function RascaOfferModal({
           </ul>
         </div>
         {mine ? (
-          <p className="mt-4 text-center text-[0.74rem] text-[#f3ebe3]/45">Así lo ven quienes abren tu perfil.</p>
+          <p className="mt-4 text-center text-[0.74rem] text-[#f3ebe3]/74">Así lo ven quienes abren tu perfil.</p>
         ) : (
           <div className="mt-3">
             <ContactActions person={person} viewer={viewer} chatOpen={chatOpen} onChat={onChat} />
@@ -537,8 +537,8 @@ function OfferFields({
       </label>
       <div>
         <div className="mb-1.5 flex items-center justify-between gap-3">
-          <p className="text-[0.68rem] tracking-[0.14em] text-[#f3ebe3]/45">DESCRIPCIÓN DEL SERVICIO</p>
-          <span className="tabular-nums text-[0.7rem] text-[#f3ebe3]/40">{description.trim().length}/{RASCA_DESC_MAX}</span>
+          <p className="text-[0.68rem] tracking-[0.14em] text-[#f3ebe3]/74">DESCRIPCIÓN DEL SERVICIO</p>
+          <span className="tabular-nums text-[0.7rem] text-[#f3ebe3]/72">{description.trim().length}/{RASCA_DESC_MAX}</span>
         </div>
         <textarea
           className="sway-field h-24 py-3"
@@ -610,13 +610,13 @@ export function RascaReviewQueue() {
       >
         <span>
           <span className="block text-[0.86rem] font-medium text-[#f6dcc4]">Revisión · {RASCA_LABEL}</span>
-          <span className="block text-[0.66rem] text-[#f3ebe3]/45">Solicitudes pendientes de creadoras</span>
+          <span className="block text-[0.66rem] text-[#f3ebe3]/74">Solicitudes pendientes de creadoras</span>
         </span>
         <span aria-hidden>{open ? '▴' : '▾'}</span>
       </button>
       {open && (
         <div className="mt-2 space-y-3">
-          {items.length === 0 && <p className="text-[0.74rem] text-[#f3ebe3]/50">No hay solicitudes pendientes.</p>}
+          {items.length === 0 && <p className="text-[0.74rem] text-[#f3ebe3]/76">No hay solicitudes pendientes.</p>}
           {items.map((item) => (
             <div key={item.id} className="rounded-[0.8rem] border border-[#C17A4A]/28 bg-[#16120f]/90 px-3 py-3">
               <p className="font-sway text-[1.05rem] text-[#f3ebe3]">{item.alias}</p>

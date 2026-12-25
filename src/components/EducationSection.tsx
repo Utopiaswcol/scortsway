@@ -45,7 +45,7 @@ export function EducationSection({ bell, canManage = false }: { bell?: React.Rea
         <div>
           <p className="text-[0.68rem] tracking-[0.14em] text-[#C17A4A]/70">PARA CREADORAS</p>
           <h1 className="mt-2 font-sway text-[2.55rem] leading-none tracking-[0.02em] text-[#f3ebe3] phl:mt-1 phl:text-[1.7rem]">Educación</h1>
-          <p className="mt-2 text-sm text-[#f3ebe3]/48 phl:mt-1 phl:text-[0.78rem]">Guías cortas para trabajar segura, crecer y cuidarte.</p>
+          <p className="mt-2 text-sm text-[#f3ebe3]/74 phl:mt-1 phl:text-[0.78rem]">Guías cortas para trabajar segura, crecer y cuidarte.</p>
         </div>
         {bell}
       </div>
@@ -86,10 +86,10 @@ export function EducationSection({ bell, canManage = false }: { bell?: React.Rea
       )}
 
       <div className="mt-4 space-y-3 md:grid md:grid-cols-2 md:items-start md:gap-4 md:space-y-0">
-        {posts === null && <p className="text-sm text-[#f3ebe3]/42 md:col-span-full">Cargando…</p>}
+        {posts === null && <p className="text-sm text-[#f3ebe3]/72 md:col-span-full">Cargando…</p>}
         {error && <p className="text-sm text-[#e0b08a] md:col-span-full">{error}</p>}
         {posts !== null && !error && visible.length === 0 && (
-          <p className="sway-card rounded-[1.1rem] px-5 py-8 text-center text-sm text-[#f3ebe3]/48 md:col-span-full">Todavía no hay guías en esta área.</p>
+          <p className="sway-card rounded-[1.1rem] px-5 py-8 text-center text-sm text-[#f3ebe3]/74 md:col-span-full">Todavía no hay guías en esta área.</p>
         )}
         {visible.map((post) => {
           const Icon = AREA_ICONS[post.area] || ShieldCheck;

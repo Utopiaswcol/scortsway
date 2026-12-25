@@ -235,8 +235,6 @@ export function PanicCalculatorOverlay({
   const btnOp = `${btnBase} bg-[#3b6ea5] text-white hover:bg-[#467db8]`;
   const btnEq = `${btnBase} bg-[#2f855a] text-white hover:bg-[#389968]`;
 
-  const returnCode = loadPanicCode();
-
   const view = (
     <div
       className="fixed inset-0 z-[9999] flex flex-col bg-[#111315] text-[#f4f5f7]"
@@ -289,7 +287,7 @@ export function PanicCalculatorOverlay({
         </div>
 
         <p className="mt-4 text-center text-[0.78rem] font-medium tracking-wide text-[#d8dce2]/85">
-          Escribe {returnCode} = y regresas a la app.
+          Escribe tu código de regreso y pulsa =.
         </p>
       </div>
     </div>

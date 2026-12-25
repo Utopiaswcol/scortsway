@@ -596,6 +596,8 @@ export interface SwayEmailVerificationInfo {
   sent: boolean;
   maxResends: number;
   resendsLeft: number;
+  /** Solo desarrollo, cuando el correo aún no está configurado. Ausente en producción. */
+  devCode?: string;
 }
 
 export interface SwaySession {
@@ -682,7 +684,7 @@ export const swayApi = {
       body: JSON.stringify({ code }),
     }),
   resendEmailCode: () =>
-    call<{ ok: boolean; sent?: boolean; resendsUsed: number; resendsLeft: number; maxResends?: number }>(
+    call<{ ok: boolean; sent?: boolean; resendsUsed: number; resendsLeft: number; maxResends?: number; devCode?: string }>(
       '/api/sway/email/resend',
       { method: 'POST', body: JSON.stringify({}) },
     ),

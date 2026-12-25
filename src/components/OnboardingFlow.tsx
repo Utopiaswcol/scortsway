@@ -17,6 +17,7 @@ import {
   Server
 } from 'lucide-react';
 
+/** LEGACY: laboratorio del proyecto anterior de afinidad. No montar en producción. */
 export const OnboardingFlow: React.FC = () => {
   const [userId, setUserId] = useState<string>('usr_unicorn_colombia_99');
   const [alias, setAlias] = useState<string>('Camila (Unicornio Medellín)');

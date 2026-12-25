@@ -36,7 +36,7 @@ const quizBackdrop =
 const softHintClass = 'mt-2 text-center text-[0.95rem] leading-snug tracking-[0.01em] text-[#e2c4b0]/82';
 
 const inputClass =
-  'sway-field min-h-[3.25rem] w-full rounded-[0.55rem] px-4 py-3.5 text-center font-sway text-[1.15rem] outline-none placeholder:text-[#f3ebe3]/40';
+  'sway-field min-h-[3.25rem] w-full rounded-[0.55rem] px-4 py-3.5 text-center font-sway text-[1.15rem] outline-none placeholder:text-[#f3ebe3]/72';
 
 function softVibrate() {
   try {

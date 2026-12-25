@@ -31,7 +31,7 @@ const quizBackdrop =
   'radial-gradient(ellipse 120% 90% at 8% -10%, rgba(193,122,74,0.34) 0%, rgba(48,32,24,0.18) 34%, transparent 60%), linear-gradient(180deg, #1a1614 0%, #1c1816 28%, #12100e 62%, #0c0c0c 100%)';
 
 const inputClass =
-  'sway-field min-h-[3.25rem] w-full rounded-[0.55rem] px-4 py-3.5 text-center font-sway text-[1.15rem] outline-none placeholder:text-[#f3ebe3]/40';
+  'sway-field min-h-[3.25rem] w-full rounded-[0.55rem] px-4 py-3.5 text-center font-sway text-[1.15rem] outline-none placeholder:text-[#f3ebe3]/70';
 
 const TEST_HINT = 'Estas respuestas te ayudan a aparecer mejor en las búsquedas y a recibir más contactos. Puedes editarlas después.';
 
@@ -998,7 +998,7 @@ export function validateCreatorStep(
     if (!state.ageBand || !CREATOR_AGES.includes(state.ageBand)) {
       errors.push('Ingresa una edad válida (mayor de 18 años)');
     }
-    if (state.who === 'pareja' && state.partnerAgeBand && !CREATOR_AGES.includes(state.partnerAgeBand)) {
+    if (state.who === 'pareja' && (!state.partnerAgeBand || !CREATOR_AGES.includes(state.partnerAgeBand))) {
       errors.push('Ingresa una edad válida para tu pareja (mayor de 18 años)');
     }
   } else if (stepIndex === 3) {
@@ -1446,7 +1446,7 @@ export function CreatorOnboarding({
         modelType: who === 'trans' ? 'trans' : who === 'hombre' ? 'hombre' : who === 'pareja' ? 'pareja' : 'chica',
         coupleComposition: who === 'pareja' ? coupleComposition : '',
         ageBand,
-        partnerAgeBand: who === 'pareja' ? (partnerAgeBand || ageBand) : '',
+        partnerAgeBand: who === 'pareja' ? partnerAgeBand : '',
         city: place!.m,
         department: place!.d,
         onboarding: true,
@@ -1632,13 +1632,13 @@ export function CreatorOnboarding({
           {who === 'pareja' && (
             <div className="mt-5">
               <p className="mb-2.5 text-center text-[0.88rem] font-medium uppercase tracking-[0.12em] text-[#C17A4A]/90">
-                Rango de edad de tu pareja (opcional)
+                Rango de edad de tu pareja
               </p>
               <div className="grid grid-cols-2 gap-2.5">
                 {CREATOR_AGES.map((item) => (
                   <Chip
                     key={`partner-${item}`}
-                    on={(partnerAgeBand || ageBand) === item}
+                    on={partnerAgeBand === item}
                     label={item}
                     onClick={() => { setPartnerAgeBand(item); setError(''); }}
                   />

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Request } from 'express';
-import type { DatabaseSync } from 'node:sqlite';
+import type { SwayDatabase } from './swayPgSync';
 
 interface RateBucket {
   hits: Map<string, number[]>;
@@ -86,7 +86,7 @@ export function clearFailures(bucketName: string, key: string) {
 }
 
 /** Atomic SQLite transaction wrapper (BEGIN IMMEDIATE prevents concurrent token double-spends). */
-export function withTx<T>(database: DatabaseSync, fn: () => T): T {
+export function withTx<T>(database: SwayDatabase, fn: () => T): T {
   database.exec('BEGIN IMMEDIATE');
   try {
     const result = fn();

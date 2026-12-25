@@ -150,7 +150,6 @@ export async function sendAccountCreatedVerificationEmail({
     'Datos de acceso:',
     `Nick: ${cleanNick}`,
     `Correo: ${cleanTo}`,
-    'Contraseña: La que definiste en la app',
     '',
     'Para verificar tu correo, usa este código:',
     cleanCode,
@@ -168,7 +167,6 @@ export async function sendAccountCreatedVerificationEmail({
         <div style="font-weight:600;color:#f0c9a6;margin-bottom:6px;">Datos de acceso:</div>
         <div><strong>Nick:</strong> ${escapeHtml(cleanNick)}</div>
         <div><strong>Correo:</strong> ${escapeHtml(cleanTo)}</div>
-        <div><strong>Contraseña:</strong> La que definiste en la app</div>
       </div>
       <p style="margin:0 0 10px;font-size:15px;color:#f3ebe3;">Para verificar tu correo, usa este código:</p>
       <div style="margin:0 0 16px;padding:14px;text-align:center;background:#0e0c0a;border:1px solid rgba(193,122,74,0.55);border-radius:8px;font-size:28px;font-weight:700;letter-spacing:8px;color:#f6dcc4;">

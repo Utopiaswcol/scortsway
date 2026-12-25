@@ -27,6 +27,7 @@ import { RASCA_LABEL } from '../sway/rasca';
 import { LanguagesPicker, ModelAttributesFields, ModelExtraServicesPicker, ModelListingFields, ModelServicesPicker, NoviaPorUnDiaFields, ScheduleFields, ServiceAudiencesPicker, ServicePlacesPicker, SoloConversarToggle, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
 import { RascaBadge, RascaCreatorEditor, RascaOfferBox, RascaOfferButton, RascaReviewQueue, rascaCreatorHint } from './RascaEspalda';
 import { CreatorOnboarding, GhostSeekScreen, GhostWelcomeScreen, RegisteredOnboarding } from './SwayOnboarding';
+import { EmailVerificationModal } from './EmailVerificationModal';
 import { PanicCalculatorOverlay, PanicIntroModal, hasSeenPanicIntro, loadPanicCode, savePanicCode } from './PanicCalculator';
 import { LanguageToggle } from './LanguageToggle';
 import { translateLegalDoc, useI18n } from '../sway/i18n';
@@ -179,6 +180,8 @@ export const SwayProduct: React.FC = () => {
   const [photoPromptDismissed, setPhotoPromptDismissed] = useState(false);
   const [emailVerifyOpen, setEmailVerifyOpen] = useState(false);
   const [emailVerifyResendsLeft, setEmailVerifyResendsLeft] = useState(3);
+  const [emailVerifyDevCode, setEmailVerifyDevCode] = useState('');
+  const [emailVerifySent, setEmailVerifySent] = useState(true);
 
   type NavSnapshot = {
     gate: Gate;
@@ -352,6 +355,7 @@ export const SwayProduct: React.FC = () => {
       setMe(data.profile);
       setCanSuper(data.canSuper);
       navReplaceNextRef.current = true;
+      setEmailVerifyOpen(data.profile.emailVerified === false);
       setGate(routeAfterAuth(data.profile, data.canSuper));
       const open = sessionStorage.getItem('sway_preview_open');
       if (
@@ -424,6 +428,7 @@ export const SwayProduct: React.FC = () => {
     setDraftAnswers([]);
     navReplaceNextRef.current = true;
     if (opts?.tab) setTab(opts.tab);
+    setEmailVerifyOpen(session.profile.emailVerified === false);
     setGate(routeAfterAuth(session.profile, session.canSuper));
   };
 
@@ -570,6 +575,8 @@ export const SwayProduct: React.FC = () => {
             setDraftAnswers([]);
             setDraftKind('');
             setEmailVerifyResendsLeft(session.emailVerification?.resendsLeft ?? 3);
+            setEmailVerifyDevCode(session.emailVerification?.devCode || '');
+            setEmailVerifySent(session.emailVerification?.sent !== false);
             setEmailVerifyOpen(Boolean(session.emailVerification?.required || session.profile.emailVerified === false));
             setTab('dual_profile');
             setGate(session.canSuper ? 'choose' : 'app');
@@ -590,6 +597,8 @@ export const SwayProduct: React.FC = () => {
             setDraftAnswers([]);
             setDraftKind('');
             setEmailVerifyResendsLeft(session.emailVerification?.resendsLeft ?? 3);
+            setEmailVerifyDevCode(session.emailVerification?.devCode || '');
+            setEmailVerifySent(session.emailVerification?.sent !== false);
             setEmailVerifyOpen(Boolean(session.emailVerification?.required || session.profile.emailVerified === false));
             setTab('explore');
             setGate(session.canSuper ? 'choose' : 'app');
@@ -631,6 +640,8 @@ export const SwayProduct: React.FC = () => {
             setDraftAnswers([]);
             setDraftKind('');
             setEmailVerifyResendsLeft(session.emailVerification?.resendsLeft ?? 3);
+            setEmailVerifyDevCode(session.emailVerification?.devCode || '');
+            setEmailVerifySent(session.emailVerification?.sent !== false);
             setEmailVerifyOpen(Boolean(session.emailVerification?.required || session.profile.emailVerified === false));
             setTab('explore');
             setGate(session.canSuper ? 'choose' : 'app');
@@ -758,6 +769,33 @@ export const SwayProduct: React.FC = () => {
     return null;
   })();
   if (preApp) return <SwayGateFrame>{preApp}</SwayGateFrame>;
+
+  // Sin correo verificado no se muestra el perfil ni el resto de la app.
+  if (me && me.userLevel !== 'fantasma' && me.emailVerified === false) {
+    return (
+      <EmailVerificationModal
+        email={me.email || ''}
+        initialResendsLeft={emailVerifyResendsLeft}
+        initialDevCode={emailVerifyDevCode}
+        initialSent={emailVerifySent}
+        onResendsChange={setEmailVerifyResendsLeft}
+        onVerified={(next) => {
+          setMe(next);
+          setProfileRev((value) => value + 1);
+          setEmailVerifyOpen(false);
+          setEmailVerifyDevCode('');
+        }}
+        onExit={() => {
+          saveToken('');
+          setMe(null);
+          setCanSuper(false);
+          setEmailVerifyOpen(false);
+          setEmailVerifyDevCode('');
+          setGate('cover');
+        }}
+      />
+    );
+  }
 
   // Menú por tipo de cuenta: las creadoras no tienen Explorar (tienen Educación); los usuarios sí.
   const navAudience: NavAudience = me?.profileKind === 'acompanante' ? 'creadora' : 'usuario';
@@ -925,7 +963,7 @@ export const SwayProduct: React.FC = () => {
                     <MessageCircle className="h-7 w-7 text-[#C17A4A] phl:h-5 phl:w-5" strokeWidth={1.3} />
                   </span>
                   <p className="mt-5 font-sway text-[2rem] leading-none text-[#f3ebe3] phl:mt-3 phl:text-[1.5rem]">Tus conversaciones</p>
-                  <p className="mt-3 max-w-[22rem] text-sm leading-relaxed text-[#f3ebe3]/48">
+                  <p className="mt-3 max-w-[22rem] text-sm leading-relaxed text-[#f3ebe3]/74">
                     Elige un chat de la lista para leerlo aquí. Todo queda entre ustedes.
                   </p>
                 </div>
@@ -1157,19 +1195,6 @@ export const SwayProduct: React.FC = () => {
               setTab('feed');
             }
           }}
-        />
-      )}
-      {emailVerifyOpen && needsEmailVerify && me && (
-        <EmailVerificationModal
-          email={me.email || ''}
-          initialResendsLeft={emailVerifyResendsLeft}
-          onResendsChange={setEmailVerifyResendsLeft}
-          onVerified={(next) => {
-            setMe(next);
-            setProfileRev((value) => value + 1);
-            setEmailVerifyOpen(false);
-          }}
-          onLater={() => setEmailVerifyOpen(false)}
         />
       )}
       {showPhotoPrompt && me && (
@@ -2128,7 +2153,7 @@ function OwnProfilePhoto({
               >
                 {busy ? 'Guardando…' : 'Cambiar foto'}
               </button>
-              <p className="mt-2.5 text-center text-[0.7rem] text-[#f3ebe3]/50">Elige una imagen de la galería · JPEG o PNG</p>
+              <p className="mt-2.5 text-center text-[0.7rem] text-[#f3ebe3]/76">Elige una imagen de la galería · JPEG o PNG</p>
               {note && (
                 <p className={`mt-2 text-center text-[0.78rem] ${note.includes('actualizada') ? 'text-[#a8d4b4]' : 'text-[#e0b08a]'}`}>
                   {note}
@@ -3077,7 +3102,7 @@ function AgeRangeSlider({ min, max, onChange }: { min: number; max: number; onCh
             <button
               type="button"
               onClick={() => onChange(EXPLORE_AGE_FLOOR, EXPLORE_AGE_CEIL)}
-              className="ml-2 text-[0.68rem] tracking-[0.04em] text-[#f3ebe3]/45 underline-offset-2 hover:underline"
+              className="ml-2 text-[0.68rem] tracking-[0.04em] text-[#f3ebe3]/74 underline-offset-2 hover:underline"
             >
               Todas
             </button>
@@ -3367,7 +3392,7 @@ function ModelStatusToggles({ person, onSaved }: { person: SwayPerson; onSaved: 
           <span className={`h-1.5 w-1.5 rounded-full ${on ? (key === 'online' ? 'bg-[#3ddc84]' : 'bg-[#f0c9a6]') : 'bg-[#f3ebe3]/25'}`} aria-hidden />
           {label}
         </p>
-        <p className="mt-0.5 text-[0.7rem] leading-snug text-[#f3ebe3]/42">{hint}</p>
+        <p className="mt-0.5 text-[0.7rem] leading-snug text-[#f3ebe3]/72">{hint}</p>
       </div>
       <button
         type="button"
@@ -3510,7 +3535,7 @@ function WhatsappSettings({ person, onSaved }: { person: SwayPerson; onSaved: (p
         <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/85">WHATSAPP</p>
         <span
           className={`rounded-[0.35rem] border px-2 py-0.5 text-[0.64rem] tracking-[0.04em] ${
-            verified ? 'border-[#3ddc84]/40 bg-[#3ddc84]/10 text-[#9fe3b8]' : person.whatsappPending ? 'border-[#f0c9a6]/40 text-[#f0c9a6]' : 'border-[#b0947a]/30 text-[#f3ebe3]/50'
+            verified ? 'border-[#3ddc84]/40 bg-[#3ddc84]/10 text-[#9fe3b8]' : person.whatsappPending ? 'border-[#f0c9a6]/40 text-[#f0c9a6]' : 'border-[#b0947a]/30 text-[#f3ebe3]/76'
           }`}
         >
           {verified ? 'Verificado' : person.whatsappPending ? 'Falta el código' : 'Sin número'}
@@ -3549,21 +3574,21 @@ function WhatsappSettings({ person, onSaved }: { person: SwayPerson; onSaved: (p
         </div>
       )}
       <div>
-        <p className="mb-1.5 text-[0.68rem] tracking-[0.1em] text-[#f3ebe3]/50">QUIÉN VE TU WHATSAPP</p>
+        <p className="mb-1.5 text-[0.68rem] tracking-[0.1em] text-[#f3ebe3]/76">QUIÉN VE TU WHATSAPP</p>
         <div className="grid grid-cols-1 gap-2">
           {(['publico', 'registrados', 'desactivado'] as const).map((id) => (
             <button key={id} type="button" disabled={busy} onClick={() => void setVisibility(id)} className={`sway-chip flex-col items-start py-2 text-left ${visibility === id ? 'sway-chip-on' : ''}`}>
               <span>{WHATSAPP_VISIBILITY_LABELS[id]}</span>
-              <span className="mt-0.5 text-[0.62rem] text-[#f3ebe3]/45">
+              <span className="mt-0.5 text-[0.62rem] text-[#f3ebe3]/74">
                 {id === 'publico' ? 'Lo abre cualquiera, incluso sin cuenta' : id === 'registrados' ? 'Solo usuarios con cuenta' : 'El botón no se muestra'}
               </span>
             </button>
           ))}
         </div>
-        {!verified && <p className="mt-1.5 text-[0.68rem] text-[#f3ebe3]/40">Mientras no esté verificado, el botón de WhatsApp sale gris en tu perfil.</p>}
+        {!verified && <p className="mt-1.5 text-[0.68rem] text-[#f3ebe3]/72">Mientras no esté verificado, el botón de WhatsApp sale gris en tu perfil.</p>}
       </div>
       {person.whatsapp && (
-        <button type="button" disabled={busy} onClick={() => void remove()} className="text-[0.72rem] text-[#f3ebe3]/45 underline-offset-2 hover:underline">
+        <button type="button" disabled={busy} onClick={() => void remove()} className="text-[0.72rem] text-[#f3ebe3]/74 underline-offset-2 hover:underline">
           Quitar número
         </button>
       )}
@@ -3618,7 +3643,7 @@ function InfoMessageEditor({ person, onSaved }: { person: SwayPerson; onSaved: (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
         <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/85">MENSAJE PREDEFINIDO · OBLIGATORIO</p>
-        <span className="text-[0.66rem] tabular-nums text-[#f3ebe3]/45">{text.length}/{INFO_MESSAGE_MAX}</span>
+        <span className="text-[0.66rem] tabular-nums text-[#f3ebe3]/74">{text.length}/{INFO_MESSAGE_MAX}</span>
       </div>
       <p className="text-[0.76rem] leading-relaxed text-[#f3ebe3]/72">
         Este mensaje lo recibe al instante quien te contacta por primera vez (incluso sin cuenta). Una buena respuesta aumenta las posibilidades de que te escriban o te contraten.
@@ -3651,7 +3676,7 @@ function InfoMessageEditor({ person, onSaved }: { person: SwayPerson; onSaved: (
           setNote('');
         }}
       />
-      <p className="text-[0.68rem] leading-snug text-[#f3ebe3]/48">
+      <p className="text-[0.68rem] leading-snug text-[#f3ebe3]/74">
         Es obligatorio y personalizable: edítalo a tu estilo cuando quieras (mín. {INFO_MESSAGE_MIN}, máx. {INFO_MESSAGE_MAX} caracteres).
       </p>
       <button type="button" disabled={busy} onClick={() => void save()} className="h-10 w-full rounded-[0.6rem] bg-[#C17A4A] text-sm font-medium text-[#16110d] disabled:opacity-40">
@@ -3767,7 +3792,7 @@ function IntroVideoEditor({ person, onSaved }: { person: SwayPerson; onSaved: (p
       <p className="text-[0.76rem] font-medium leading-snug text-[#f3ebe3]/82">
         Sube un vídeo corto de presentación. Es opcional, pero los usuarios estarán más interesados en ti.
       </p>
-      <p className="text-[0.68rem] leading-snug text-[#f3ebe3]/45">
+      <p className="text-[0.68rem] leading-snug text-[#f3ebe3]/74">
         Formatos aceptados: MP4, WebM o MOV (hasta {INTRO_VIDEO_MAX_MB} MB).
       </p>
       {person.introVideo && (
@@ -3944,10 +3969,10 @@ function ModelListingEditor({ person, onSaved, defaultOpen = false }: { person: 
               Idiomas: {languagesTagLabel(person.languages || [])}
             </p>
           )}
-          <p className="mt-0.5 truncate text-[0.7rem] text-[#f3ebe3]/45">
+          <p className="mt-0.5 truncate text-[0.7rem] text-[#f3ebe3]/74">
             {person.schedule && person.schedule.mode !== 'consultar' ? `Horario: ${scheduleLabel(person.schedule)}` : 'Horarios sin configurar'}
           </p>
-          {person.sector && <p className="mt-0.5 truncate text-[0.7rem] text-[#f3ebe3]/45">Sector: {person.sector}</p>}
+          {person.sector && <p className="mt-0.5 truncate text-[0.7rem] text-[#f3ebe3]/74">Sector: {person.sector}</p>}
           <p className="mt-0.5 truncate text-[0.7rem] text-[#f0c9a6]">
             {person.noviaPorUnDia ? `${NOVIA_POR_UN_DIA_LABEL} · ${noviaPriceLabel(person.noviaPrice)}` : `${NOVIA_POR_UN_DIA_LABEL} · sin activar`}
           </p>
@@ -4201,7 +4226,7 @@ function ServicePlacesEditor({ person, onSaved }: { person: SwayPerson; onSaved:
     <div className="space-y-4 pt-4">
       <div>
         <p className="mb-1 text-[0.72rem] tracking-[0.14em] text-[#d8c4a8]/75">¿DÓNDE OFRECES TU SERVICIO?</p>
-        <p className="mb-2.5 text-[0.74rem] leading-snug text-[#f3ebe3]/50">Se muestra en tu tarjeta de Explorar y en tu perfil, y los usuarios pueden filtrar por lugar.</p>
+        <p className="mb-2.5 text-[0.74rem] leading-snug text-[#f3ebe3]/76">Se muestra en tu tarjeta de Explorar y en tu perfil, y los usuarios pueden filtrar por lugar.</p>
         <ServicePlacesPicker value={places} onChange={setPlaces} />
       </div>
       <button
@@ -4244,7 +4269,7 @@ function AttributesEditor({ person, onSaved }: { person: SwayPerson; onSaved: (p
   };
   return (
     <div className="space-y-4 pt-4">
-      <p className="text-[0.74rem] leading-snug text-[#f3ebe3]/50">
+      <p className="text-[0.74rem] leading-snug text-[#f3ebe3]/76">
         Opcional. Se ven en tu perfil como «Apariencia» y ayudan a que te encuentren con los filtros de Explorar.
       </p>
       <ModelAttributesFields value={attributes} onChange={setAttributes} gender={gender} featured={shown} onFeaturedChange={setFeatured} />
@@ -4367,7 +4392,7 @@ function LegalDocModal({ docId, onClose }: { docId: LegalDocId; onClose: () => v
             </div>
           ))}
         </div>
-        <p className="mt-4 border-t border-[#b0947a]/16 pt-3 text-[0.7rem] text-[#f3ebe3]/45">
+        <p className="mt-4 border-t border-[#b0947a]/16 pt-3 text-[0.7rem] text-[#f3ebe3]/74">
           {doc.updatedNote}
         </p>
         <button
@@ -4985,7 +5010,7 @@ function TokenWalletModal({
               >
                 <span className="font-sway text-[1.15rem] leading-none text-[#f3ebe3]">{pack.tokens.toLocaleString('es-CO')} tokens</span>
                 {'unitPrice' in pack && pack.unitPrice && (
-                  <span className="mt-1 text-[0.65rem] text-[#f3ebe3]/52">{pack.unitPrice}/token</span>
+                  <span className="mt-1 text-[0.65rem] text-[#f3ebe3]/76">{pack.unitPrice}/token</span>
                 )}
                 <span className="mt-2 inline-flex rounded-[0.45rem] bg-[#C17A4A] px-2.5 py-1 text-[0.78rem] font-medium text-[#16110d]">
                   {busyPack === pack.id ? '…' : `$${pack.priceUsd} USD`}
@@ -5022,7 +5047,7 @@ function TokenWalletModal({
                 : `Escribe cualquier cantidad (${TOKEN_CUSTOM_MIN} a ${TOKEN_CUSTOM_MAX}) · 1 token = $${USER_USD_PER_TOKEN.toFixed(2)} USD`}
             </p>
             {wallet?.rechargeLimits && (
-              <p className="mt-1 text-[0.68rem] text-[#f3ebe3]/48">
+              <p className="mt-1 text-[0.68rem] text-[#f3ebe3]/74">
                 Límites de seguridad: {wallet.rechargeLimits.dailyRemaining.toLocaleString('es-CO')} / {DAILY_RECHARGE_LIMIT_TOKENS.toLocaleString('es-CO')} tokens hoy · {wallet.rechargeLimits.weeklyRemaining.toLocaleString('es-CO')} / {WEEKLY_RECHARGE_LIMIT_TOKENS.toLocaleString('es-CO')} esta semana.
               </p>
             )}
@@ -5043,11 +5068,11 @@ function TokenWalletModal({
           <div className="mt-3 rounded-[0.75rem] border border-[#b0947a]/18 bg-[#15110f]/80 px-3 py-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[0.72rem] font-medium text-[#f3ebe3]/75">Pago con tarjeta — Próximamente</span>
-              <span className="rounded-[0.35rem] border border-[#b0947a]/25 px-1.5 py-0.5 text-[0.62rem] uppercase tracking-[0.08em] text-[#f3ebe3]/45">
+              <span className="rounded-[0.35rem] border border-[#b0947a]/25 px-1.5 py-0.5 text-[0.62rem] uppercase tracking-[0.08em] text-[#f3ebe3]/74">
                 Fase 2
               </span>
             </div>
-            <p className="mt-1 text-[0.67rem] leading-snug text-[#f3ebe3]/50">
+            <p className="mt-1 text-[0.67rem] leading-snug text-[#f3ebe3]/76">
               Facturación discreta ({wallet?.paymentGateway?.billingDescriptor || 'SWAY DIGITAL SERVICES'}). Sin referencias explícitas en tu extracto.
             </p>
           </div>
@@ -5073,7 +5098,7 @@ function TokenWalletModal({
             <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-[0.3rem] bg-white/10">
               <div className="h-full rounded-[0.3rem] bg-[#C17A4A]" style={{ width: `${Math.min(100, Math.round((availableUsd / MIN_WITHDRAWAL_USD) * 100))}%` }} />
             </div>
-            <div className="mt-1.5 flex items-center justify-between text-[0.68rem] text-[#f3ebe3]/52">
+            <div className="mt-1.5 flex items-center justify-between text-[0.68rem] text-[#f3ebe3]/76">
               <span>Saldo actual: ${availableUsd.toFixed(2)} USD</span>
               <span>Mínimo ${MIN_WITHDRAWAL_USD} USD ({MIN_WITHDRAWAL_TOKENS}t)</span>
             </div>
@@ -5081,7 +5106,7 @@ function TokenWalletModal({
               type="button"
               disabled={!canRequestPayout || payoutBusy}
               onClick={() => void requestPayout()}
-              className="mt-3 flex h-10 w-full items-center justify-center rounded-[0.7rem] bg-[#C17A4A] text-[0.84rem] font-medium text-[#16110d] disabled:bg-[#241c18] disabled:text-[#f3ebe3]/45 disabled:border disabled:border-[#C17A4A]/25"
+              className="mt-3 flex h-10 w-full items-center justify-center rounded-[0.7rem] bg-[#C17A4A] text-[0.84rem] font-medium text-[#16110d] disabled:bg-[#241c18] disabled:text-[#f3ebe3]/74 disabled:border disabled:border-[#C17A4A]/25"
             >
               {payoutBusy ? 'Procesando…' : 'Solicitar pago'}
             </button>
@@ -5528,7 +5553,7 @@ function MyFansModal({
         {note && <p className="mt-3 text-sm text-[#e8a0a0]">{note}</p>}
 
         <div className="mt-4 space-y-2">
-          {fans === null && <p className="py-4 text-center text-sm text-[#f3ebe3]/50">Cargando…</p>}
+          {fans === null && <p className="py-4 text-center text-sm text-[#f3ebe3]/76">Cargando…</p>}
           {fans && fans.length === 0 && (
             <p className="rounded-[0.95rem] border border-[#b0947a]/18 bg-[#16120f]/65 px-4 py-5 text-center text-sm text-[#f3ebe3]/55">
               Aún no tienes fans activos.
@@ -5552,7 +5577,7 @@ function MyFansModal({
                     Vence {new Date(fan.expiresAt).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' })}
                   </p>
                 </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-[#f3ebe3]/40" />
+                <ChevronRight className="h-4 w-4 shrink-0 text-[#f3ebe3]/72" />
               </button>
             ))}
         </div>
@@ -5620,7 +5645,7 @@ function TokenHistoryModal({ onClose }: { onClose: () => void }) {
         {note && <p className="mt-3 text-xs text-[#e8a0a0]">{note}</p>}
 
         <div className="mt-4 space-y-2">
-          {history === null && !note && <p className="py-5 text-center text-sm text-[#f3ebe3]/50">Cargando…</p>}
+          {history === null && !note && <p className="py-5 text-center text-sm text-[#f3ebe3]/76">Cargando…</p>}
           {history !== null && rows.length === 0 && (
             <p className="rounded-[0.95rem] border border-[#b0947a]/18 bg-[#16120f]/65 px-4 py-5 text-center text-sm text-[#f3ebe3]/55">
               Aún no tienes movimientos de tokens.
@@ -5653,7 +5678,7 @@ function TokenHistoryModal({ onClose }: { onClose: () => void }) {
                     {tx.peerAlias ? ` · ${tx.peerAlias}` : ''}
                   </p>
                   {tx.note && <p className="mt-0.5 text-[0.7rem] leading-snug text-[#f3ebe3]/62">{tx.note}</p>}
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[0.66rem] text-[#f3ebe3]/45">
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[0.66rem] text-[#f3ebe3]/74">
                     <span>{dateStr}</span>
                     <span className="rounded bg-[#C17A4A]/16 px-1.5 py-0.5 text-[0.62rem] text-[#f0c9a6]">
                       {kindTag}
@@ -5831,7 +5856,7 @@ function PayoutSettingsModal({
             <p className="mt-1 text-xs font-medium text-[#f3ebe3]">
               {nextCutoffs.map((c) => c.label).join(' y ')}
             </p>
-            <p className="mt-0.5 text-[0.68rem] text-[#f3ebe3]/52">
+            <p className="mt-0.5 text-[0.68rem] text-[#f3ebe3]/76">
               Día 14 y último día de cada mes
             </p>
           </div>
@@ -5942,9 +5967,9 @@ function PayoutSettingsModal({
         <div className="mt-5 border-t border-[#b0947a]/18 pt-4">
           <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]/85">Ingresos recibidos</p>
           {history === null ? (
-            <p className="mt-2 text-xs text-[#f3ebe3]/52">Cargando movimientos…</p>
+            <p className="mt-2 text-xs text-[#f3ebe3]/76">Cargando movimientos…</p>
           ) : receivedEarnings.length === 0 ? (
-            <p className="mt-2 text-xs text-[#f3ebe3]/52">
+            <p className="mt-2 text-xs text-[#f3ebe3]/76">
               Aún no has recibido tokens por propinas, Club de Fans o contenido exclusivo.
             </p>
           ) : (
@@ -5967,7 +5992,7 @@ function PayoutSettingsModal({
                         {tx.label}
                         {tx.peerAlias ? ` · ${tx.peerAlias}` : ''}
                       </p>
-                      <p className="mt-0.5 text-[0.68rem] text-[#f3ebe3]/52">{dateStr}</p>
+                      <p className="mt-0.5 text-[0.68rem] text-[#f3ebe3]/76">{dateStr}</p>
                     </div>
                     <div className="shrink-0 text-right tabular-nums">
                       <p className="font-medium text-[#6ee7a8]">+{tx.tokens.toLocaleString('es-CO')}t</p>
@@ -5983,7 +6008,7 @@ function PayoutSettingsModal({
         <div className="mt-5 border-t border-[#b0947a]/18 pt-4">
           <p className="text-[0.68rem] uppercase tracking-[0.14em] text-[#C17A4A]/85">Historial de solicitudes y pagos</p>
           {withdrawals.length === 0 ? (
-            <p className="mt-2 text-xs text-[#f3ebe3]/52">Aún no has solicitado pagos.</p>
+            <p className="mt-2 text-xs text-[#f3ebe3]/76">Aún no has solicitado pagos.</p>
           ) : (
             <div className="mt-2 space-y-2">
               {withdrawals.map((w) => {
@@ -6237,7 +6262,7 @@ function FanSubscribeModal({
         <h2 id="fan-subscribe-title" className="mt-3 font-sway text-[1.5rem] leading-tight">
           {creator.isFan ? `Renovar Club de fans` : `Club de fans`}
         </h2>
-        <p className="mt-1 text-[0.78rem] text-[#f3ebe3]/50">{creator.alias}</p>
+        <p className="mt-1 text-[0.78rem] text-[#f3ebe3]/76">{creator.alias}</p>
         <p className="mt-2.5 text-[0.86rem] leading-relaxed text-[#f3ebe3]/74">
           Acceso a su contenido <span className="text-[#f3ebe3]">Solo Fans</span> durante 30 días por <span className="font-medium text-[#C17A4A]">{price} tokens</span>.
         </p>
@@ -6281,157 +6306,6 @@ function FanSubscribeModal({
     </div>
   );
   return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
-}
-
-function EmailVerificationModal({
-  email,
-  initialResendsLeft,
-  onResendsChange,
-  onVerified,
-  onLater,
-}: {
-  email: string;
-  initialResendsLeft: number;
-  onResendsChange: (left: number) => void;
-  onVerified: (profile: SwayPerson) => void;
-  onLater: () => void;
-}) {
-  const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [resending, setResending] = useState(false);
-  const [resendsLeft, setResendsLeft] = useState(Math.max(0, Math.min(3, initialResendsLeft)));
-  const [error, setError] = useState('');
-  const [info, setInfo] = useState('');
-
-  const handleVerify = async () => {
-    const clean = code.replace(/\D/g, '').slice(0, 6);
-    if (clean.length !== 6) {
-      setError('Ingresa un código válido de 6 dígitos.');
-      return;
-    }
-    setBusy(true);
-    setError('');
-    setInfo('');
-    try {
-      const result = await swayApi.verifyEmail(clean);
-      onVerified(result.profile);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Código incorrecto. Revisa tu correo e intenta de nuevo.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleResend = async () => {
-    if (resending || resendsLeft <= 0) return;
-    setResending(true);
-    setError('');
-    setInfo('');
-    try {
-      const result = await swayApi.resendEmailCode();
-      const left = Math.max(0, Number(result.resendsLeft ?? 0));
-      setResendsLeft(left);
-      onResendsChange(left);
-      setInfo('Te enviamos un nuevo código a tu correo.');
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'No se pudo reenviar el código.';
-      if (msg.includes('máximo de 3')) {
-        setResendsLeft(0);
-        onResendsChange(0);
-      }
-      setError(msg);
-    } finally {
-      setResending(false);
-    }
-  };
-
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="email-verify-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-4 backdrop-blur-sm"
-    >
-      <div className="w-full max-w-sm rounded-[1rem] border border-[#C17A4A]/40 bg-[#16120f] p-6 text-center shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#C17A4A]/45 bg-[#C17A4A]/14 text-[#C17A4A]">
-          <Mail className="h-5 w-5" strokeWidth={1.85} aria-hidden />
-        </div>
-        <h2 id="email-verify-title" className="mt-4 font-sway text-[1.45rem] font-medium leading-snug text-[#f3ebe3]">
-          Te enviamos un código a tu correo para verificarlo
-        </h2>
-        {email && (
-          <p className="mt-1.5 break-all text-sm font-medium text-[#f0c9a6]">{email}</p>
-        )}
-        <p className="mt-2 text-xs leading-relaxed text-[#f3ebe3]/68">
-          Ingresa el código de 6 dígitos que enviamos a tu correo. Expira en 30 minutos.
-        </p>
-
-        <div className="mt-5">
-          <input
-            type="text"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={6}
-            value={code}
-            onChange={(e) => {
-              const digits = e.target.value.replace(/\D/g, '').slice(0, 6);
-              setCode(digits);
-              setError('');
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && code.length === 6 && !busy) {
-                void handleVerify();
-              }
-            }}
-            placeholder="000000"
-            aria-label="Código de 6 dígitos"
-            className="w-full rounded-[0.65rem] border border-[#b0947a]/35 bg-[#0e0c0a] px-4 py-3.5 text-center font-mono text-[1.85rem] font-semibold tracking-[0.42em] text-[#f6dcc4] placeholder:text-[#f3ebe3]/20 focus:border-[#C17A4A] focus:outline-none"
-          />
-        </div>
-
-        {error && (
-          <p role="alert" className="mt-3 rounded-[0.55rem] border border-[#e08b78]/45 bg-[#2b1714]/90 px-3 py-2 text-xs text-[#f5c4b8]">
-            {error}
-          </p>
-        )}
-        {info && !error && (
-          <p role="status" className="mt-3 rounded-[0.55rem] border border-[#6cb88a]/40 bg-[#14261c]/85 px-3 py-2 text-xs text-[#b7e8c9]">
-            {info}
-          </p>
-        )}
-
-        <button
-          type="button"
-          disabled={busy || code.length !== 6}
-          onClick={() => void handleVerify()}
-          className="sway-btn sway-btn-primary mt-5 h-12 w-full text-base font-medium disabled:opacity-40"
-        >
-          {busy ? 'Verificando…' : 'Verificar'}
-        </button>
-
-        <button
-          type="button"
-          disabled={resending || resendsLeft <= 0}
-          onClick={() => void handleResend()}
-          className="mt-3 flex h-10 w-full items-center justify-center rounded-[0.55rem] border border-[#b0947a]/28 bg-[#1d1713] px-3 text-sm text-[#f0c9a6] transition-colors hover:border-[#C17A4A]/55 disabled:opacity-40"
-        >
-          {resending
-            ? 'Reenviando…'
-            : resendsLeft > 0
-              ? `Reenviar código (${resendsLeft}/3)`
-              : 'Sin reenvíos disponibles'}
-        </button>
-
-        <button
-          type="button"
-          onClick={onLater}
-          className="mt-3 text-xs text-[#f3ebe3]/52 underline-offset-4 hover:text-[#f3ebe3]/80 hover:underline"
-        >
-          Verificar después
-        </button>
-      </div>
-    </div>
-  );
 }
 
 function ProfilePhotoPromptModal({
@@ -6601,7 +6475,7 @@ function VerifyExplainModal({
           </button>
         </div>
 
-        <p className="mt-3.5 text-center text-[0.72rem] leading-snug text-[#f3ebe3]/50">
+        <p className="mt-3.5 text-center text-[0.72rem] leading-snug text-[#f3ebe3]/76">
           La selfie y la cédula nunca se muestran en tu perfil ni las ven otros usuarios.
         </p>
       </div>
@@ -6744,7 +6618,7 @@ function VerifyRequestSheet({
         {preview ? (
           <img src={preview} alt={`Vista previa ${label.toLowerCase()}`} className="max-h-56 w-full object-contain" />
         ) : (
-          <p className="px-6 text-center text-xs text-[#f3ebe3]/42">{empty}</p>
+          <p className="px-6 text-center text-xs text-[#f3ebe3]/72">{empty}</p>
         )}
       </div>
       <button type="button" onClick={onPick} className="sway-outline mt-2.5 flex h-10 w-full items-center justify-center rounded-[0.65rem] text-sm">
@@ -6925,25 +6799,25 @@ function AdminTokensPanel() {
             <>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 <div className="rounded-[0.7rem] border border-[#b0947a]/20 bg-[#1c1510]/85 px-2.5 py-2">
-                  <p className="text-[0.6rem] uppercase tracking-[0.08em] text-[#f3ebe3]/52">Saldo usuarios</p>
+                  <p className="text-[0.6rem] uppercase tracking-[0.08em] text-[#f3ebe3]/76">Saldo usuarios</p>
                   <p className="mt-0.5 font-sway text-[1.05rem] text-[#f3ebe3]">{report.summary.totalSpendableTokens.toLocaleString('es-CO')}t</p>
                 </div>
                 <div className="rounded-[0.7rem] border border-[#b0947a]/20 bg-[#1c1510]/85 px-2.5 py-2">
-                  <p className="text-[0.6rem] uppercase tracking-[0.08em] text-[#f3ebe3]/52">Regalo (no transf.)</p>
+                  <p className="text-[0.6rem] uppercase tracking-[0.08em] text-[#f3ebe3]/76">Regalo (no transf.)</p>
                   <p className="mt-0.5 font-sway text-[1.05rem] text-[#f0c9a6]">{report.summary.totalGiftTokens.toLocaleString('es-CO')}t</p>
                 </div>
                 <div className="rounded-[0.7rem] border border-[#b0947a]/20 bg-[#1c1510]/85 px-2.5 py-2">
-                  <p className="text-[0.6rem] uppercase tracking-[0.08em] text-[#f3ebe3]/52">Ganado acompañantes</p>
+                  <p className="text-[0.6rem] uppercase tracking-[0.08em] text-[#f3ebe3]/76">Ganado acompañantes</p>
                   <p className="mt-0.5 font-sway text-[1.05rem] text-[#f3ebe3]">
                     {report.summary.totalCompanionEarnedTokens.toLocaleString('es-CO')}t (${report.summary.totalCreatorOwedUsd.toFixed(2)})
                   </p>
                 </div>
                 <div className="rounded-[0.7rem] border border-[#b0947a]/20 bg-[#1c1510]/85 px-2.5 py-2">
-                  <p className="text-[0.6rem] uppercase tracking-[0.08em] text-[#f3ebe3]/52">En retención</p>
+                  <p className="text-[0.6rem] uppercase tracking-[0.08em] text-[#f3ebe3]/76">En retención</p>
                   <p className="mt-0.5 font-sway text-[1.05rem] text-[#e0b08a]">{report.summary.totalInHoldTokens.toLocaleString('es-CO')}t</p>
                 </div>
                 <div className="rounded-[0.7rem] border border-[#b0947a]/20 bg-[#1c1510]/85 px-2.5 py-2">
-                  <p className="text-[0.6rem] uppercase tracking-[0.08em] text-[#f3ebe3]/52">Recargado total</p>
+                  <p className="text-[0.6rem] uppercase tracking-[0.08em] text-[#f3ebe3]/76">Recargado total</p>
                   <p className="mt-0.5 font-sway text-[1.05rem] text-[#8ef0bc]">${report.summary.totalRechargedUsd.toFixed(2)} USD</p>
                 </div>
                 <div className="rounded-[0.7rem] border border-[#C17A4A]/35 bg-[#C17A4A]/12 px-2.5 py-2">
@@ -6952,7 +6826,7 @@ function AdminTokensPanel() {
                 </div>
                 {report.payments && (
                   <div className="col-span-2 rounded-[0.7rem] border border-[#8ef0bc]/25 bg-[#1c1510]/85 px-2.5 py-2 sm:col-span-3">
-                    <p className="text-[0.6rem] uppercase tracking-[0.08em] text-[#f3ebe3]/52">Pagos recibidos (confirmados)</p>
+                    <p className="text-[0.6rem] uppercase tracking-[0.08em] text-[#f3ebe3]/76">Pagos recibidos (confirmados)</p>
                     <p className="mt-0.5 text-xs font-medium text-[#8ef0bc]">
                       {report.payments.confirmedCount} confirmados · ${report.payments.totalUsd.toFixed(2)} USD · ${report.payments.totalCop.toLocaleString('es-CO')} COP
                       {report.payments.failedCount > 0 ? ` · ${report.payments.failedCount} rechazados` : ''}
@@ -6966,7 +6840,7 @@ function AdminTokensPanel() {
               <div className="space-y-2">
                 <p className="text-[0.66rem] uppercase tracking-[0.12em] text-[#f3ebe3]/60">Solicitudes de retiro</p>
                 {report.withdrawals.length === 0 ? (
-                  <p className="text-xs text-[#f3ebe3]/50">Sin solicitudes de retiro registradas.</p>
+                  <p className="text-xs text-[#f3ebe3]/76">Sin solicitudes de retiro registradas.</p>
                 ) : (
                   report.withdrawals.map((w) => {
                     const st = withdrawalStatusMeta(w.status);
@@ -7122,7 +6996,7 @@ function VerifyReviewQueue() {
         <span className="flex items-center gap-2">
           <span>
             <span className="block text-[0.86rem] font-medium text-[#f6dcc4]">Revisión · Verificación</span>
-            <span className="block text-[0.66rem] text-[#f3ebe3]/50">Selfie y cédula · {counts.pending} pendientes</span>
+            <span className="block text-[0.66rem] text-[#f3ebe3]/76">Selfie y cédula · {counts.pending} pendientes</span>
           </span>
         </span>
         <span className="flex items-center gap-2">
@@ -7158,9 +7032,9 @@ function VerifyReviewQueue() {
           )}
 
           {loading ? (
-            <p className="py-2 text-[0.76rem] text-[#f3ebe3]/50">Cargando solicitudes…</p>
+            <p className="py-2 text-[0.76rem] text-[#f3ebe3]/76">Cargando solicitudes…</p>
           ) : items.length === 0 ? (
-            <p className="py-2 text-[0.76rem] text-[#f3ebe3]/50">
+            <p className="py-2 text-[0.76rem] text-[#f3ebe3]/76">
               {filter === 'pending'
                 ? 'No hay solicitudes pendientes.'
                 : filter === 'approved'
@@ -7183,7 +7057,7 @@ function VerifyReviewQueue() {
                           item.city || '',
                         ].filter(Boolean).join(' · ') || 'Acompañante'}
                       </p>
-                      <p className="mt-0.5 text-[0.66rem] text-[#f3ebe3]/45">
+                      <p className="mt-0.5 text-[0.66rem] text-[#f3ebe3]/74">
                         Enviada: {formatVerifyDate(item.at)}
                         {item.reviewedAt ? ` · Revisada: ${formatVerifyDate(item.reviewedAt)}` : ''}
                       </p>
@@ -7364,7 +7238,7 @@ function KnowPersonSheet({
         <p className="rounded-[0.75rem] border border-[#C17A4A]/35 bg-[#1c1816]/55 px-3.5 py-3 text-sm leading-relaxed text-[#f3ebe3]/82">
           {COMMUNITY_CLAUSE}
         </p>
-        <p className="mt-3 text-[0.72rem] leading-relaxed text-[#f3ebe3]/50">
+        <p className="mt-3 text-[0.72rem] leading-relaxed text-[#f3ebe3]/76">
           Esto no es el ✅ oficial. Es una afirmación tuya (solo Caballeros) visible como «Verificada por la comunidad».
         </p>
         <label className="mt-4 flex items-start gap-2.5 text-sm text-[#f3ebe3]/78">
@@ -7658,7 +7532,7 @@ function NoviaOfferModal({
           <div>
             <p className="text-[0.64rem] tracking-[0.16em] text-[#C17A4A]">OFERTA</p>
             <p id="novia-offer-title" className="mt-1 font-sway text-[1.45rem] leading-tight text-[#f3ebe3]">{NOVIA_POR_UN_DIA_LABEL}</p>
-            <p className="mt-1 text-[0.76rem] text-[#f3ebe3]/52">{person.alias}</p>
+            <p className="mt-1 text-[0.76rem] text-[#f3ebe3]/76">{person.alias}</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-[0.5rem] border border-[#b0947a]/25 p-2 text-[#f3ebe3]/70">
             <X className="h-4 w-4" />
@@ -7735,7 +7609,7 @@ function FollowButton({
       >
         {following ? <UserCheck className="h-4 w-4" strokeWidth={1.8} /> : <UserPlus className="h-4 w-4" strokeWidth={1.8} />}
         {following ? 'Siguiendo' : `Seguir a ${person.alias}`}
-        <span className="text-[0.74rem] font-normal tabular-nums text-[#f3ebe3]/45">· {count} {count === 1 ? 'seguidor' : 'seguidores'}</span>
+        <span className="text-[0.74rem] font-normal tabular-nums text-[#f3ebe3]/74">· {count} {count === 1 ? 'seguidor' : 'seguidores'}</span>
       </button>
       {note && <p className="mt-1.5 text-center text-[0.72rem] text-[#e0b08a]">{note}</p>}
     </div>
@@ -7873,7 +7747,7 @@ function ModelStatsPanel({ person, defaultOpen = false }: { person: SwayPerson; 
   const cell = (label: string, value: React.ReactNode) => (
     <div className="rounded-[0.6rem] border border-[#b0947a]/15 bg-[#120f0d] px-2.5 py-2">
       <p className="font-sway text-[1.2rem] leading-none text-[#f3ebe3] tabular-nums">{value}</p>
-      <p className="mt-1 text-[0.6rem] tracking-[0.1em] text-[#f3ebe3]/45">{label}</p>
+      <p className="mt-1 text-[0.6rem] tracking-[0.1em] text-[#f3ebe3]/74">{label}</p>
     </div>
   );
   return (
@@ -7884,11 +7758,11 @@ function ModelStatsPanel({ person, defaultOpen = false }: { person: SwayPerson; 
             <BarChart3 className="h-3.5 w-3.5" strokeWidth={1.7} />
             ESTADÍSTICAS PRIVADAS
           </span>
-          <span className="mt-1 block text-[0.74rem] text-[#f3ebe3]/50">Solo tú las ves.</span>
+          <span className="mt-1 block text-[0.74rem] text-[#f3ebe3]/76">Solo tú las ves.</span>
         </span>
         <span className={`sway-chip shrink-0 ${open ? 'sway-chip-on' : ''}`}>{open ? 'Cerrar' : 'Ver'}</span>
       </button>
-      {open && !stats && <p className="mt-3 text-sm text-[#f3ebe3]/50">{note || 'Cargando…'}</p>}
+      {open && !stats && <p className="mt-3 text-sm text-[#f3ebe3]/76">{note || 'Cargando…'}</p>}
       {open && stats && totals && (
         <div className="mt-3.5 space-y-3">
           <div className="grid grid-cols-3 gap-2">
@@ -7908,7 +7782,7 @@ function ModelStatsPanel({ person, defaultOpen = false }: { person: SwayPerson; 
               {stats.income.earnedTokens} tokens <span className="text-[0.85rem] text-[#f3ebe3]/55">· ${stats.income.earnedUsd.toFixed(2)}</span>
             </p>
             {stats.income.byKind.length > 0 && (
-              <p className="mt-1 text-[0.68rem] text-[#f3ebe3]/50">
+              <p className="mt-1 text-[0.68rem] text-[#f3ebe3]/76">
                 {stats.income.byKind.map((row) => `${STATS_INCOME_LABELS[row.kind] || row.kind}: ${row.tokens}t`).join(' · ')}
               </p>
             )}
@@ -7920,7 +7794,7 @@ function ModelStatsPanel({ person, defaultOpen = false }: { person: SwayPerson; 
           </div>
           {tab === 'posts' && (
             <div className="space-y-2">
-              {stats.posts.length === 0 && <p className="text-sm text-[#f3ebe3]/45">Aún no publicaste.</p>}
+              {stats.posts.length === 0 && <p className="text-sm text-[#f3ebe3]/74">Aún no publicaste.</p>}
               {stats.posts.map((post) => (
                 <div key={post.id} className="rounded-[0.6rem] border border-[#b0947a]/15 bg-[#120f0d] px-3 py-2.5">
                   <button type="button" onClick={() => setExpanded((value) => (value === post.id ? null : post.id))} className="flex w-full items-center gap-2.5 text-left">
@@ -7929,7 +7803,7 @@ function ModelStatsPanel({ person, defaultOpen = false }: { person: SwayPerson; 
                     ) : null}
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[0.8rem] text-[#f3ebe3]/80">{post.body || 'Foto / vídeo'}</span>
-                      <span className="mt-0.5 block text-[0.66rem] text-[#f3ebe3]/45">
+                      <span className="mt-0.5 block text-[0.66rem] text-[#f3ebe3]/74">
                         {VISIBILITY_SHORT[post.visibility] || post.visibility} · {post.likes} likes · {post.comments} comentarios
                         {post.unlocks > 0 ? ` · ${post.unlocks} desbloqueos (${post.unlockTokens}t)` : ''}
                       </span>
@@ -7952,14 +7826,14 @@ function ModelStatsPanel({ person, defaultOpen = false }: { person: SwayPerson; 
           {tab !== 'posts' && (
             <div className="space-y-1.5">
               {(tab === 'seguidores' ? stats.followers : stats.fans).length === 0 && (
-                <p className="text-sm text-[#f3ebe3]/45">{tab === 'seguidores' ? 'Todavía nadie te sigue.' : 'Aún no tienes fans activos.'}</p>
+                <p className="text-sm text-[#f3ebe3]/74">{tab === 'seguidores' ? 'Todavía nadie te sigue.' : 'Aún no tienes fans activos.'}</p>
               )}
               {(tab === 'seguidores' ? stats.followers : stats.fans).map((row) => (
                 <div key={row.id} className="flex items-center gap-2.5 rounded-[0.55rem] bg-[#120f0d] px-2.5 py-2">
                   <Face person={row} size="h-8 w-8" />
                   <span className="truncate text-[0.82rem] text-[#f3ebe3]/85">{row.alias}</span>
                   {'expiresAt' in row && (
-                    <span className="ml-auto shrink-0 text-[0.66rem] text-[#f3ebe3]/40">
+                    <span className="ml-auto shrink-0 text-[0.66rem] text-[#f3ebe3]/72">
                       hasta {new Date(row.expiresAt).toLocaleDateString('es-CO', { day: '2-digit', month: 'short' })}
                     </span>
                   )}
@@ -8066,7 +7940,7 @@ function MyPurchases({
     <div className="rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-3.5 py-3">
       <p className="text-[0.64rem] uppercase tracking-[0.14em] text-[#C17A4A]">Fans de</p>
       {fanClubs === null ? (
-        <p className="mt-1.5 text-[0.76rem] text-[#f3ebe3]/45">Cargando…</p>
+        <p className="mt-1.5 text-[0.76rem] text-[#f3ebe3]/74">Cargando…</p>
       ) : fanClubs.length === 0 ? (
         <p className="mt-1.5 text-[0.8rem] text-[#f3ebe3]/62">Aún no eres fan de ninguna acompañante.</p>
       ) : (
@@ -8095,7 +7969,7 @@ function MyPurchases({
     return (
       <div className="space-y-2.5">
         {fanClubsSection}
-        <p className="py-4 text-center text-[0.78rem] text-[#f3ebe3]/45">Cargando…</p>
+        <p className="py-4 text-center text-[0.78rem] text-[#f3ebe3]/74">Cargando…</p>
       </div>
     );
   }
@@ -8105,7 +7979,7 @@ function MyPurchases({
         {fanClubsSection}
         <div className="rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-4 py-4 text-center">
           <p className="text-[0.82rem] text-[#f3ebe3]/70">Todavía no has comprado contenido.</p>
-          <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/45">Lo que desbloquees en los posts exclusivos queda guardado aquí para siempre.</p>
+          <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/74">Lo que desbloquees en los posts exclusivos queda guardado aquí para siempre.</p>
         </div>
       </div>
     );
@@ -8184,7 +8058,7 @@ function MyPurchases({
         </div>
       )}
       {tiles.length === 0 ? (
-        <p className="py-3 text-center text-[0.76rem] text-[#f3ebe3]/45">Nada con estos filtros.</p>
+        <p className="py-3 text-center text-[0.76rem] text-[#f3ebe3]/74">Nada con estos filtros.</p>
       ) : byModel ? (
         groups.map((list) => {
           const owner = list[0].purchase.creator;
@@ -8199,7 +8073,7 @@ function MyPurchases({
                 <Face person={owner} size="h-8 w-8" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-sway text-[1rem] leading-tight text-[#f3ebe3]">{owner.alias}</span>
-                  <span className="block text-[0.66rem] text-[#f3ebe3]/52">
+                  <span className="block text-[0.66rem] text-[#f3ebe3]/76">
                     {list.length} {list.length === 1 ? 'compra' : 'compras'}
                   </span>
                 </span>
@@ -8820,7 +8694,7 @@ function ClientProfile({
               <div className="rounded-[0.85rem] border border-[#b0947a]/18 bg-[#16120f]/90 px-4 py-3.5">
                 <p className="text-[0.66rem] uppercase tracking-[0.14em] text-[#C17A4A]">Fans de</p>
                 {fanClubs === null ? (
-                  <p className="mt-1.5 text-[0.78rem] text-[#f3ebe3]/45">Cargando…</p>
+                  <p className="mt-1.5 text-[0.78rem] text-[#f3ebe3]/74">Cargando…</p>
                 ) : fanClubs.length === 0 ? (
                   <p className="mt-1.5 text-[0.8rem] text-[#f3ebe3]/65">Aún no eres fan de ninguna acompañante.</p>
                 ) : (
@@ -8896,7 +8770,7 @@ function ClientProfile({
                     <Face person={item} size="h-11 w-11" ringClass={item.featured ? 'sway-ring ring-2 ring-[#C17A4A]' : 'sway-ring'} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-sway text-[1.02rem] text-[#f3ebe3]">{item.alias}</span>
-                      <span className="mt-0.5 block truncate text-[0.7rem] text-[#f3ebe3]/50">
+                      <span className="mt-0.5 block truncate text-[0.7rem] text-[#f3ebe3]/76">
                         {[item.modelType ? MODEL_TYPE_LABELS[item.modelType] : '', item.city].filter(Boolean).join(' · ')}
                       </span>
                     </span>
@@ -9147,7 +9021,7 @@ function ProfileView({
       </div>
     );
   }
-  if (!data) return <p className="p-6 text-sm text-[#f3ebe3]/50">Cargando.</p>;
+  if (!data) return <p className="p-6 text-sm text-[#f3ebe3]/76">Cargando.</p>;
   const person = data.profile;
   const kind = typeLabel(person);
   const age = ageRange(person);
@@ -9552,7 +9426,7 @@ function ProfileView({
                         · {earnedTokens.toLocaleString('es-CO')} tokens
                       </span>
                     </p>
-                    <p className="mt-1 text-[0.68rem] text-[#f3ebe3]/52">
+                    <p className="mt-1 text-[0.68rem] text-[#f3ebe3]/76">
                       Próximos cortes: {cutoff.nextCutoffs.map((c) => c.label).join(' y ')}
                       {cutoff.isCutoffToday ? ' · Hoy es corte' : ''}
                     </p>
@@ -9577,7 +9451,7 @@ function ProfileView({
                     type="button"
                     disabled={!cutoff.canRequestPayout}
                     onClick={() => setPayoutOpen(true)}
-                    className="flex-1 rounded-lg bg-[#C17A4A] px-2.5 py-2 text-[0.74rem] font-medium text-[#16110d] disabled:bg-[#241c18] disabled:text-[#f3ebe3]/45 disabled:border disabled:border-[#C17A4A]/25"
+                    className="flex-1 rounded-lg bg-[#C17A4A] px-2.5 py-2 text-[0.74rem] font-medium text-[#16110d] disabled:bg-[#241c18] disabled:text-[#f3ebe3]/74 disabled:border disabled:border-[#C17A4A]/25"
                   >
                     Solicitar pago
                   </button>
@@ -9710,7 +9584,7 @@ function ProfileView({
                     <label className="block text-xs font-medium text-[#e0b08a]">
                       Descripción de tu Club de fans
                     </label>
-                    <span className="text-[0.68rem] tabular-nums text-[#f3ebe3]/48">{fanBioDraft.length}/140</span>
+                    <span className="text-[0.68rem] tabular-nums text-[#f3ebe3]/74">{fanBioDraft.length}/140</span>
                   </div>
                   <textarea
                     rows={2}
@@ -10032,7 +9906,7 @@ function ProfileView({
                   : 'Solicita la verificación con una selfie y una foto de tu cédula. Los documentos son privados y nunca se publican.'}
           </p>
           {(person.verificationSubmittedAt || person.verificationReviewedAt) && (
-            <p className="mt-1.5 text-[0.68rem] text-[#f3ebe3]/48">
+            <p className="mt-1.5 text-[0.68rem] text-[#f3ebe3]/74">
               {person.verificationSubmittedAt ? `Enviada: ${formatVerifyDate(person.verificationSubmittedAt)}` : ''}
               {person.verificationSubmittedAt && person.verificationReviewedAt ? ' · ' : ''}
               {person.verificationReviewedAt ? `Revisada: ${formatVerifyDate(person.verificationReviewedAt)}` : ''}
@@ -10077,7 +9951,7 @@ function ProfileView({
                   .then((next) => setData({ ...data, profile: next.profile }))
                   .finally(() => setKnowBusy(false));
               }}
-              className="text-[0.72rem] tracking-[0.04em] text-[#f3ebe3]/45 underline-offset-2 hover:underline"
+              className="text-[0.72rem] tracking-[0.04em] text-[#f3ebe3]/74 underline-offset-2 hover:underline"
             >
               Quitar mi afirmación de comunidad
             </button>
@@ -10091,7 +9965,7 @@ function ProfileView({
               La conozco en persona
             </button>
           ) : (
-            <p className="text-center text-[0.7rem] text-[#f3ebe3]/40">Solo los Caballeros (membresía activa) pueden dar la verificación de comunidad.</p>
+            <p className="text-center text-[0.7rem] text-[#f3ebe3]/72">Solo los Caballeros (membresía activa) pueden dar la verificación de comunidad.</p>
           )}
         </div>
       )}
@@ -10186,7 +10060,7 @@ function ProfileView({
       {limited && (
         <div className="sway-card relative mt-5 rounded-[1.15rem] px-4 py-4 text-center">
           <p className="font-sway text-[1.45rem] text-[#f3ebe3]/90">Perfil limitado</p>
-          <p className="mt-2 text-sm leading-relaxed text-[#f3ebe3]/52">
+          <p className="mt-2 text-sm leading-relaxed text-[#f3ebe3]/76">
             {status === 'pending_out' || status === 'pending_in'
               ? 'La solicitud está pendiente. Gustos, bio y posts completos se abren al conectar.'
               : 'Conecta para ver gustos, bio, posts y galería completa.'}
@@ -10223,7 +10097,7 @@ function ProfileView({
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3ebe3]">Posts</h2>
-              <p className="mt-1 text-[0.72rem] leading-snug text-[#f3ebe3]/42">{mine ? 'Notas y medios de tu perfil' : `Publicaciones de ${person.alias}`}</p>
+              <p className="mt-1 text-[0.72rem] leading-snug text-[#f3ebe3]/72">{mine ? 'Notas y medios de tu perfil' : `Publicaciones de ${person.alias}`}</p>
             </div>
             {mine && onCompose && (
               <button
@@ -10270,7 +10144,7 @@ function ProfileView({
               <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3ebe3]">
                 {panel === 'fans' ? 'Solo fans' : panel === 'exclusivo' ? 'Exclusivo' : 'Galería'}
               </h2>
-              <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/42">
+              <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/72">
                 {panel === 'fans'
                   ? 'Solo contenido del Club de fans. Lo público no aparece aquí.'
                   : panel === 'exclusivo'
@@ -10410,7 +10284,7 @@ function ProfileView({
           ) : (
             <div className="sway-card rounded-[1.2rem] px-4 py-8 text-center">
               <p className="font-sway text-3xl text-[#f3ebe3]/85">Galería privada</p>
-              <p className="mt-2 text-sm text-[#f3ebe3]/48">Se abre cuando hay conexión mutua.</p>
+              <p className="mt-2 text-sm text-[#f3ebe3]/74">Se abre cuando hay conexión mutua.</p>
               {person.galleryCount > 0 && <p className="mt-2 text-sm text-[#C17A4A]">{person.galleryCount} fotos esperando.</p>}
             </div>
           )}
@@ -10422,7 +10296,7 @@ function ProfileView({
             <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3ebe3]">
               {mine ? 'Mis eventos' : 'Eventos'}
             </h2>
-            <p className="mt-1 text-[0.72rem] leading-snug text-[#f3ebe3]/42">
+            <p className="mt-1 text-[0.72rem] leading-snug text-[#f3ebe3]/72">
               {mine
                 ? 'Públicos van a Eventos general; privados solo aquí (tú y conexiones).'
                 : limited
@@ -10440,7 +10314,7 @@ function ProfileView({
               Crear evento
             </button>
           )}
-          {eventsLoading && <p className="text-sm text-[#f3ebe3]/42">Cargando eventos…</p>}
+          {eventsLoading && <p className="text-sm text-[#f3ebe3]/72">Cargando eventos…</p>}
           {!eventsLoading && myEvents.map((event) => (
             <EventCard
               key={event.id}
@@ -10501,14 +10375,14 @@ function ProfileView({
       {panel === 'gusta' && mine && (
         <div className="relative mt-5 space-y-3">
           {liked.map((post) => <p key={post.id} className="text-sm leading-relaxed text-[#f3ebe3]/68">{post.body || 'Foto o video'}</p>)}
-          {liked.length === 0 && <p className="text-sm text-[#f3ebe3]/42">Todavía no marcaste me gusta.</p>}
+          {liked.length === 0 && <p className="text-sm text-[#f3ebe3]/72">Todavía no marcaste me gusta.</p>}
         </div>
       )}
       {panel === 'guardados' && mine && (
         <div className="relative mt-5 space-y-4">
           <div>
             <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3ebe3]">Guardados</h2>
-            <p className="mt-1 text-[0.72rem] leading-snug text-[#f3ebe3]/42">Posts que guardaste para ver después</p>
+            <p className="mt-1 text-[0.72rem] leading-snug text-[#f3ebe3]/72">Posts que guardaste para ver después</p>
           </div>
           {savedPosts.map((post) => (
             <PostCard
@@ -10520,7 +10394,7 @@ function ProfileView({
             />
           ))}
           {savedPosts.length === 0 && (
-            <p className="text-sm text-[#f3ebe3]/42">Aún no guardaste ningún post. Usa Guardar en el feed.</p>
+            <p className="text-sm text-[#f3ebe3]/72">Aún no guardaste ningún post. Usa Guardar en el feed.</p>
           )}
         </div>
       )}
@@ -10533,7 +10407,7 @@ function ProfileView({
         <div ref={invitacionesRef} className="relative mt-5">
           <div className="mb-3">
             <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3ebe3]">Invitaciones</h2>
-            <p className="mt-1 text-[0.72rem] leading-snug text-[#f3ebe3]/42">Acepta, rechaza o mira el perfil limitado</p>
+            <p className="mt-1 text-[0.72rem] leading-snug text-[#f3ebe3]/72">Acepta, rechaza o mira el perfil limitado</p>
           </div>
           <InviteList
             empty="No hay invitaciones pendientes."
@@ -10642,10 +10516,10 @@ function ProfileView({
                               <span className="block">{label}</span>
                               <span className="block text-[0.7rem] text-[#f3ebe3]/58">{hint}</span>
                             </span>
-                            <ChevronRight className="h-4 w-4 shrink-0 text-[#f3ebe3]/45" />
+                            <ChevronRight className="h-4 w-4 shrink-0 text-[#f3ebe3]/74" />
                           </button>
                         ))}
-                        <p className="pt-2 text-[0.62rem] tracking-[0.16em] text-[#f3ebe3]/40">CUENTA</p>
+                        <p className="pt-2 text-[0.62rem] tracking-[0.16em] text-[#f3ebe3]/72">CUENTA</p>
                       </>
                     )}
                     <button
@@ -10657,7 +10531,7 @@ function ProfileView({
                       className="flex w-full items-center justify-between rounded-xl border border-[#b0947a]/20 bg-[#16120f]/75 px-4 py-3 text-left text-sm text-[#f3ebe3] hover:border-[#C17A4A]/50"
                     >
                       <span>Historial de tokens</span>
-                      <ChevronRight className="h-4 w-4 text-[#f3ebe3]/45" />
+                      <ChevronRight className="h-4 w-4 text-[#f3ebe3]/74" />
                     </button>
                     {isModel && (
                       <button
@@ -10669,7 +10543,7 @@ function ProfileView({
                         className="flex w-full items-center justify-between rounded-xl border border-[#b0947a]/20 bg-[#16120f]/75 px-4 py-3 text-left text-sm text-[#f3ebe3] hover:border-[#C17A4A]/50"
                       >
                         <span>Mis ingresos</span>
-                        <ChevronRight className="h-4 w-4 text-[#f3ebe3]/45" />
+                        <ChevronRight className="h-4 w-4 text-[#f3ebe3]/74" />
                       </button>
                     )}
                     <button
@@ -10681,7 +10555,7 @@ function ProfileView({
                       className="flex w-full items-center justify-between rounded-xl border border-[#b0947a]/20 bg-[#16120f]/75 px-4 py-3 text-left text-sm text-[#f3ebe3] hover:border-[#C17A4A]/50"
                     >
                       <span>Mi Club de Fans</span>
-                      <ChevronRight className="h-4 w-4 text-[#f3ebe3]/45" />
+                      <ChevronRight className="h-4 w-4 text-[#f3ebe3]/74" />
                     </button>
                     <button
                       type="button"
@@ -10692,7 +10566,7 @@ function ProfileView({
                       className="flex w-full items-center justify-between rounded-xl border border-[#b0947a]/20 bg-[#16120f]/75 px-4 py-3 text-left text-sm text-[#f3ebe3] hover:border-[#C17A4A]/50"
                     >
                       <span>Ajustes y Privacidad</span>
-                      <ChevronRight className="h-4 w-4 text-[#f3ebe3]/45" />
+                      <ChevronRight className="h-4 w-4 text-[#f3ebe3]/74" />
                     </button>
                     {onLogout && (
                       <button
@@ -10963,7 +10837,7 @@ function AffinityReason({ text }: { text: string }) {
   if (!trimmed) return null;
   return (
     <div className="mt-2.5">
-      <p className={`text-sm leading-relaxed text-[#f3ebe3]/48 ${!open && long ? 'line-clamp-2' : ''}`}>{trimmed}</p>
+      <p className={`text-sm leading-relaxed text-[#f3ebe3]/74 ${!open && long ? 'line-clamp-2' : ''}`}>{trimmed}</p>
       {long && (
         <button type="button" className="mt-1.5 text-[0.72rem] tracking-[0.08em] text-[#C17A4A]" onClick={() => setOpen((value) => !value)}>
           {open ? 'Ver menos' : 'Ver más'}
@@ -10977,7 +10851,7 @@ function EmptyPublish({ title, hint, cta, onCta, foot }: { title: string; hint: 
   return (
     <div className="sway-card rounded-[1.2rem] px-5 py-9 text-center">
       <p className="font-sway text-[1.65rem] leading-snug text-[#f3ebe3]/88">{title}</p>
-      <p className="mt-2 text-sm leading-relaxed text-[#f3ebe3]/48">{hint}</p>
+      <p className="mt-2 text-sm leading-relaxed text-[#f3ebe3]/74">{hint}</p>
       {cta && onCta && (
         <button type="button" className="sway-clay mx-auto mt-5 flex h-11 items-center justify-center rounded-2xl px-6 text-sm" onClick={onCta}>
           {cta}
@@ -11160,9 +11034,9 @@ function MediaFullscreenViewer({
         <div className="pointer-events-auto min-w-0 px-1">
           {label ? <p className="text-[0.68rem] tracking-[0.14em] text-[#C17A4A]/85">{label}</p> : null}
           {safeItems.length > 1 ? (
-            <p className="mt-1 text-[0.68rem] text-[#f3ebe3]/50">{index + 1} / {safeItems.length}</p>
+            <p className="mt-1 text-[0.68rem] text-[#f3ebe3]/76">{index + 1} / {safeItems.length}</p>
           ) : (
-            <p className="mt-1 text-[0.68rem] text-[#f3ebe3]/42">{current.kind === 'video' ? 'Video' : 'Foto'}</p>
+            <p className="mt-1 text-[0.68rem] text-[#f3ebe3]/72">{current.kind === 'video' ? 'Video' : 'Foto'}</p>
           )}
         </div>
         <button
@@ -11430,9 +11304,9 @@ function GalleryTileFullscreen({
         <div className="pointer-events-auto min-w-0 px-1">
           <p className="text-[0.68rem] tracking-[0.14em] text-[#C17A4A]/85">{label}</p>
           {items.length > 1 ? (
-            <p className="mt-1 text-[0.68rem] text-[#f3ebe3]/50">{index + 1} / {items.length}</p>
+            <p className="mt-1 text-[0.68rem] text-[#f3ebe3]/76">{index + 1} / {items.length}</p>
           ) : (
-            <p className="mt-1 text-[0.68rem] text-[#f3ebe3]/42">{current.kind === 'video' ? 'Video' : 'Foto'}</p>
+            <p className="mt-1 text-[0.68rem] text-[#f3ebe3]/72">{current.kind === 'video' ? 'Video' : 'Foto'}</p>
           )}
         </div>
         <button
@@ -11597,7 +11471,7 @@ function GalleryAddSheet({
           <div>
             <p className="text-[0.62rem] tracking-[0.2em] text-[#C17A4A]/85">GALERÍA</p>
             <h2 className="mt-1 font-sway text-[2.35rem] leading-none text-[#f3ebe3]">Añadir medios</h2>
-            <p className="mt-2 max-w-[17rem] text-[0.74rem] leading-snug text-[#f3ebe3]/50">
+            <p className="mt-2 max-w-[17rem] text-[0.74rem] leading-snug text-[#f3ebe3]/76">
               {visibility === 'fans' || visibility === 'exclusive'
                 ? 'Máx. 3 fotos o 1 vídeo ≤60 s en contenido de pago. Sin mezclar.'
                 : 'Máx. 2 fotos o 1 vídeo ≤15 s. Con dos fotos puedes marcar Álbum.'}
@@ -11626,8 +11500,8 @@ function GalleryAddSheet({
 
           <div>
             <div className="mb-2 flex items-center justify-between gap-3">
-              <p className="text-[0.68rem] tracking-[0.14em] text-[#f3ebe3]/45">LEYENDA · OPCIONAL</p>
-              <span className="tabular-nums text-[0.7rem] text-[#f3ebe3]/40">{body.length}/{POST_BODY_MAX}</span>
+              <p className="text-[0.68rem] tracking-[0.14em] text-[#f3ebe3]/74">LEYENDA · OPCIONAL</p>
+              <span className="tabular-nums text-[0.7rem] text-[#f3ebe3]/72">{body.length}/{POST_BODY_MAX}</span>
             </div>
             <textarea
               className="sway-field h-20 py-3"
@@ -11658,12 +11532,12 @@ function GalleryAddSheet({
                   : 'border-[#b0947a]/18 bg-black/25'
               }`}
             >
-              <span className={`flex h-10 w-10 items-center justify-center rounded-xl border ${asAlbum ? 'border-[#C17A4A]/45 text-[#C17A4A]' : 'border-[#b0947a]/22 text-[#f3ebe3]/45'}`}>
+              <span className={`flex h-10 w-10 items-center justify-center rounded-xl border ${asAlbum ? 'border-[#C17A4A]/45 text-[#C17A4A]' : 'border-[#b0947a]/22 text-[#f3ebe3]/74'}`}>
                 <Images className="h-4 w-4" strokeWidth={1.6} />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block font-sway text-[1.2rem] leading-none text-[#f3ebe3]">Álbum</span>
-                <span className="mt-1.5 block text-[0.72rem] leading-snug text-[#f3ebe3]/45">
+                <span className="mt-1.5 block text-[0.72rem] leading-snug text-[#f3ebe3]/74">
                   Las dos fotos quedan juntas en la cuadrícula y se abren como un set.
                 </span>
               </span>
@@ -11714,13 +11588,13 @@ function ConnectionList({
     return people.filter((person) => normalizeSearch(person.alias).includes(needle));
   }, [people, query]);
 
-  if (people.length === 0) return <p className={`${className} text-sm text-[#f3ebe3]/42`}>{empty}</p>;
+  if (people.length === 0) return <p className={`${className} text-sm text-[#f3ebe3]/72`}>{empty}</p>;
 
   return (
     <div className={className}>
       <div className="mb-3">
         <h2 className="font-sway text-[1.7rem] leading-none tracking-[0.01em] text-[#f3ebe3]">Conexiones</h2>
-        <p className="mt-1 text-[0.72rem] leading-snug text-[#f3ebe3]/42">
+        <p className="mt-1 text-[0.72rem] leading-snug text-[#f3ebe3]/72">
           Busca por nombre solo entre quienes ya conectaste.
         </p>
       </div>
@@ -11741,7 +11615,7 @@ function ConnectionList({
             type="button"
             aria-label="Limpiar búsqueda"
             onClick={() => setQuery('')}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[#f3ebe3]/45"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[#f3ebe3]/74"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -11760,7 +11634,7 @@ function ConnectionList({
           </button>
         ))}
         {filtered.length === 0 && (
-          <p className="px-1 py-4 text-center text-sm text-[#f3ebe3]/42">
+          <p className="px-1 py-4 text-center text-sm text-[#f3ebe3]/72">
             Ninguna conexión coincide con «{query.trim()}».
           </p>
         )}
@@ -11794,7 +11668,7 @@ function InviteList({
       setBusyId(null);
     }
   };
-  if (people.length === 0) return <p className="text-sm text-[#f3ebe3]/42">{empty}</p>;
+  if (people.length === 0) return <p className="text-sm text-[#f3ebe3]/72">{empty}</p>;
   return (
     <div className="space-y-2.5">
       {people.map((person) => (
@@ -12319,7 +12193,7 @@ function Feed({
               <>
                 <div className="rounded-[1.15rem] border border-[#C17A4A]/22 bg-[#1c1816]/40 px-4 py-3">
                   <p className="text-[0.62rem] tracking-[0.18em] text-[#C17A4A]/80">EJEMPLOS</p>
-                  <p className="mt-1.5 text-[0.78rem] leading-snug text-[#f3ebe3]/48">
+                  <p className="mt-1.5 text-[0.78rem] leading-snug text-[#f3ebe3]/74">
                     Así se ven publicados. Desaparecen cuando haya eventos reales.
                   </p>
                 </div>
@@ -12376,7 +12250,7 @@ function Feed({
               <p className="text-[0.62rem] tracking-[0.18em] text-[#C17A4A]/85">AHORA EN SCORTSWAY</p>
               <p className="mt-1 font-sway text-[1.45rem] leading-tight text-[#f3ebe3]">Destacadas y activas</p>
               <div className="mt-3 space-y-0.5">
-                {strip.length === 0 && <p className="py-3 text-[0.8rem] text-[#f3ebe3]/42">Nadie activo por ahora.</p>}
+                {strip.length === 0 && <p className="py-3 text-[0.8rem] text-[#f3ebe3]/72">Nadie activo por ahora.</p>}
                 {strip.slice(0, 8).map((person) => (
                   <button
                     key={person.id}
@@ -12968,7 +12842,7 @@ function PostCard({
           {own && replyTo && (
             <p className="flex items-center gap-2 text-[0.7rem] text-[#C17A4A]">
               Respondiendo a {replyTo.alias}
-              <button type="button" className="text-[#f3ebe3]/45" onClick={() => setReplyTo(null)}>Cancelar</button>
+              <button type="button" className="text-[#f3ebe3]/74" onClick={() => setReplyTo(null)}>Cancelar</button>
             </p>
           )}
           {!own && post.canComment === false && (
@@ -13033,7 +12907,7 @@ function CommentLine({
         {comment.body}
       </p>
       {own && !comment.fromAuthor && (
-        <button type="button" onClick={onReply} className={`mt-0.5 text-[0.68rem] ${selected ? 'text-[#C17A4A]' : 'text-[#f3ebe3]/40'}`}>
+        <button type="button" onClick={onReply} className={`mt-0.5 text-[0.68rem] ${selected ? 'text-[#C17A4A]' : 'text-[#f3ebe3]/72'}`}>
           Responder
         </button>
       )}
@@ -13043,7 +12917,7 @@ function CommentLine({
 
 function DeliveryTicks({ delivery, mine }: { delivery: SwayMessage['delivery']; mine: boolean }) {
   if (!mine) return null;
-  const tone = delivery === 'seen' ? 'text-[#c48978]' : 'text-[#f3ebe3]/50';
+  const tone = delivery === 'seen' ? 'text-[#c48978]' : 'text-[#f3ebe3]/76';
   if (delivery === 'sent') return <Check className={`ml-auto h-3 w-3 ${tone}`} strokeWidth={2.2} aria-label="Enviado" />;
   return <CheckCheck className={`ml-auto h-3.5 w-3.5 ${tone}`} strokeWidth={2.2} aria-label={delivery === 'seen' ? 'Visto' : 'Entregado'} />;
 }
@@ -13120,7 +12994,7 @@ function ChatMediaBlock({
         </div>
       )}
       {mine && rejected && <p className="text-[11px] text-[#e0b08a]/75">No aceptada</p>}
-      {!mine && rejected && <p className="text-[11px] text-[#f3ebe3]/50">No vista</p>}
+      {!mine && rejected && <p className="text-[11px] text-[#f3ebe3]/76">No vista</p>}
     </div>
   );
 }
@@ -13151,7 +13025,7 @@ function SafetySheet({
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c0c0c]/62 px-5 backdrop-blur-[3px]">
       <button type="button" aria-label="Cerrar" className="absolute inset-0 cursor-default" onClick={onClose} />
       <div className="relative z-[121] w-full max-w-[22rem] overflow-hidden rounded-[1.2rem] border border-[#b0947a]/28 bg-[#12100e] shadow-[0_18px_40px_rgba(2,8,20,0.55)]">
-        <p className="border-b border-[#b0947a]/12 px-4 py-3 text-center text-[0.72rem] tracking-[0.08em] text-[#f3ebe3]/45">
+        <p className="border-b border-[#b0947a]/12 px-4 py-3 text-center text-[0.72rem] tracking-[0.08em] text-[#f3ebe3]/74">
           {title}
         </p>
         {items.map((item, index) => (
@@ -13453,7 +13327,7 @@ function Chat({
               <span className={`mt-1 flex items-center gap-1.5 text-[11px] phl:mt-0.5 ${online ? 'text-[#6ee7a8]' : 'text-[#f3ebe3]/55'}`}>
                 {online && <span className="h-1.5 w-1.5 rounded-full bg-[#3ddc84]" aria-hidden />}
                 {status}
-                {online && threadMuted && <span className="text-[#f3ebe3]/50">· Silenciada</span>}
+                {online && threadMuted && <span className="text-[#f3ebe3]/76">· Silenciada</span>}
               </span>
             )}
           </span>
@@ -13650,7 +13524,7 @@ function Chat({
           </div>
           {note && <p className="mt-2 text-[12px] text-[#e0b08a]/85">{note}</p>}
           {muted && !note && <p className="mt-2 text-[12px] text-[#f3ebe3]/55">Envío en pausa un momento para cuidar la conversación.</p>}
-          {text.length > 220 && <p className="mt-1 text-right text-[11px] tabular-nums text-[#f3ebe3]/50">{text.length}/280</p>}
+          {text.length > 220 && <p className="mt-1 text-right text-[11px] tabular-nums text-[#f3ebe3]/76">{text.length}/280</p>}
         </form>
       )}
       {menuOpen && (
@@ -13781,7 +13655,7 @@ function BioLine({ bio, onSaved }: { bio: string; onSaved: (person: SwayPerson) 
       <textarea className="sway-field h-24 py-2" maxLength={180} value={value} onChange={(event) => setValue(event.target.value)} placeholder="Una bio corta" />
       <div className="mt-2 flex items-center gap-3">
         <button type="button" className="sway-clay rounded-xl px-4 py-2 text-sm" onClick={save}>Guardar</button>
-        <button type="button" className="text-sm text-[#f3ebe3]/50" onClick={() => setEditing(false)}>Cancelar</button>
+        <button type="button" className="text-sm text-[#f3ebe3]/76" onClick={() => setEditing(false)}>Cancelar</button>
         <span className="ml-auto text-[11px] text-[#f3ebe3]/35">{value.length}/180</span>
       </div>
       {note && <p className="mt-2 text-sm text-[#e0b08a]">{note}</p>}
@@ -13845,10 +13719,10 @@ function VisibilityPick({
               }`}
             >
               <p className={`inline-flex items-center gap-1.5 text-[0.9rem] font-medium ${on ? 'text-[#f6e6d8]' : 'text-[#f3ebe3]/85'}`}>
-                <span className={on ? 'text-[#C17A4A]' : 'text-[#f3ebe3]/40'}>{option.icon}</span>
+                <span className={on ? 'text-[#C17A4A]' : 'text-[#f3ebe3]/72'}>{option.icon}</span>
                 {option.title}
               </p>
-              <p className="mt-1 text-[0.68rem] leading-snug text-[#f3ebe3]/50">{option.hint}</p>
+              <p className="mt-1 text-[0.68rem] leading-snug text-[#f3ebe3]/76">{option.hint}</p>
             </button>
           );
         })}
@@ -13995,7 +13869,7 @@ function EventCard({
           <Face person={{ alias: event.host, photo: event.hostPhoto || '' }} size="h-9 w-9" />
           <span className="min-w-0">
             <span className="block truncate text-[0.9rem] text-[#f3ebe3]">{event.host}</span>
-            <span className="mt-0.5 block text-[0.68rem] tracking-[0.04em] text-[#f3ebe3]/40">{event.city}</span>
+            <span className="mt-0.5 block text-[0.68rem] tracking-[0.04em] text-[#f3ebe3]/72">{event.city}</span>
           </span>
         </button>
         <div className="flex shrink-0 items-center gap-2">
@@ -14060,7 +13934,7 @@ function EventCard({
         <div className="mt-4 rounded-[1rem] border border-[#C17A4A]/28 bg-[#C17A4A]/08 px-3.5 py-3">
           <p className="text-[0.58rem] tracking-[0.18em] text-[#C17A4A]/80">FECHA Y HORA</p>
           <p className="mt-1 font-sway text-[1.45rem] leading-none text-[#f3ebe3]">{event.day}</p>
-          <p className="mt-2 text-[0.72rem] text-[#f3ebe3]/45">Quién puede llegar · {event.audience}</p>
+          <p className="mt-2 text-[0.72rem] text-[#f3ebe3]/74">Quién puede llegar · {event.audience}</p>
         </div>
 
         {locked && !example && (
@@ -14089,7 +13963,7 @@ function EventCard({
               {event.closed ? ' · Cerrado' : event.full ? ' · Lleno' : ' · Abierto'}
             </p>
             {event.whatsapp ? (
-              <p className="text-[0.72rem] text-[#f3ebe3]/40">WhatsApp en la tarjeta: +{event.whatsapp}</p>
+              <p className="text-[0.72rem] text-[#f3ebe3]/72">WhatsApp en la tarjeta: +{event.whatsapp}</p>
             ) : null}
             {(event.interested || []).length > 0 && (
               <div className="rounded-[0.95rem] border border-[#b0947a]/22 bg-[#0c1830]/55 px-3 py-2.5">
@@ -14259,11 +14133,11 @@ function MediaSlots({
           <p className="text-[0.68rem] tracking-[0.18em] text-[#f3ebe3]/55">
             {optional ? 'MEDIO (OPCIONAL)' : 'MEDIO'}
           </p>
-          <p className="mt-1.5 text-[0.68rem] leading-snug text-[#f3ebe3]/48">
+          <p className="mt-1.5 text-[0.68rem] leading-snug text-[#f3ebe3]/74">
             Máx. {maxPhotos} fotos o 1 vídeo ≤{maxVideoSeconds} s. Sin mezclar.
           </p>
         </div>
-        <span className="shrink-0 text-[0.7rem] tabular-nums text-[#f3ebe3]/40">{mediaHint}</span>
+        <span className="shrink-0 text-[0.7rem] tabular-nums text-[#f3ebe3]/72">{mediaHint}</span>
       </div>
       <div className="mt-3 space-y-3">
         {media.length === 1 && media[0].kind === 'image' && (
@@ -14383,7 +14257,7 @@ function EventEditSheet({
         </div>
         <div className="space-y-3">
           <label className="block">
-            <span className="text-[0.68rem] tracking-[0.1em] text-[#f3ebe3]/45">Nombre</span>
+            <span className="text-[0.68rem] tracking-[0.1em] text-[#f3ebe3]/74">Nombre</span>
             <input
               value={title}
               onChange={(event) => setTitle(event.target.value)}
@@ -14391,7 +14265,7 @@ function EventEditSheet({
             />
           </label>
           <label className="block">
-            <span className="text-[0.68rem] tracking-[0.1em] text-[#f3ebe3]/45">Fecha y hora</span>
+            <span className="text-[0.68rem] tracking-[0.1em] text-[#f3ebe3]/74">Fecha y hora</span>
             <input
               value={day}
               onChange={(event) => setDay(event.target.value)}
@@ -14399,7 +14273,7 @@ function EventEditSheet({
             />
           </label>
           <label className="block">
-            <span className="text-[0.68rem] tracking-[0.1em] text-[#f3ebe3]/45">Descripción</span>
+            <span className="text-[0.68rem] tracking-[0.1em] text-[#f3ebe3]/74">Descripción</span>
             <textarea
               value={description}
               onChange={(event) => setDescription(event.target.value.slice(0, 280))}
@@ -14408,7 +14282,7 @@ function EventEditSheet({
             />
           </label>
           <div>
-            <p className="text-[0.68rem] tracking-[0.1em] text-[#f3ebe3]/45">Público</p>
+            <p className="text-[0.68rem] tracking-[0.1em] text-[#f3ebe3]/74">Público</p>
             <div className="mt-2 flex gap-2">
               {(['Parejas', 'Mujeres', 'Todos'] as const).map((item) => (
                 <button
@@ -14497,7 +14371,7 @@ function EventCompose({ mode, onClose, onCreated }: { mode: Mode; onClose: () =>
           <div>
             <p className="text-[0.62rem] tracking-[0.22em] text-[#C17A4A]/85">NUEVO EVENTO</p>
             <h2 className="mt-1 font-sway text-[2.55rem] leading-none text-[#f3ebe3]">Abrir casa</h2>
-            <p className="mt-2 max-w-[16rem] text-[0.72rem] leading-snug text-[#f3ebe3]/45">
+            <p className="mt-2 max-w-[16rem] text-[0.72rem] leading-snug text-[#f3ebe3]/74">
               Formulario propio de Eventos. Distinto a publicar un post.
             </p>
           </div>
@@ -14561,7 +14435,7 @@ function EventCompose({ mode, onClose, onCreated }: { mode: Mode; onClose: () =>
               inputMode="numeric"
               autoComplete="tel"
             />
-            <p className="mt-1.5 text-[0.72rem] leading-snug text-[#f3ebe3]/42">
+            <p className="mt-1.5 text-[0.72rem] leading-snug text-[#f3ebe3]/72">
               No es obligatorio. El contacto principal es «Me interesa» en la app.
             </p>
           </div>
@@ -14644,7 +14518,7 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
         <div className="flex items-center justify-between">
           <div>
             <h2 className="font-sway text-[1.9rem] leading-none text-[#f3ebe3] phl:text-[1.5rem]">Nuevo post</h2>
-            <p className="mt-1.5 text-[0.74rem] text-[#f3ebe3]/50 phl:mt-1">Tú decides quién lo ve y quién comenta.</p>
+            <p className="mt-1.5 text-[0.74rem] text-[#f3ebe3]/76 phl:mt-1">Tú decides quién lo ve y quién comenta.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-[0.6rem] border border-[#b0947a]/25 p-2 text-[#f3ebe3]/70"><X className="h-4 w-4" /></button>
         </div>
@@ -14657,7 +14531,7 @@ function Compose({ person: _person, mode: _mode, onClose, onPosted }: { person: 
               value={body}
               onChange={(event) => setBody(event.target.value.slice(0, POST_BODY_MAX))}
             />
-            <p className="mt-1 text-right tabular-nums text-[0.68rem] text-[#f3ebe3]/40">{body.length}/{POST_BODY_MAX}</p>
+            <p className="mt-1 text-right tabular-nums text-[0.68rem] text-[#f3ebe3]/72">{body.length}/{POST_BODY_MAX}</p>
           </div>
           <VisibilityPick
             value={visibility}
@@ -15090,7 +14964,7 @@ function SettingsScreen({
     >
       <span className="min-w-0">
         <span className="block font-sway text-[1.05rem] text-[#f3ebe3]">{label}</span>
-        {value ? <span className="mt-0.5 block truncate text-[0.74rem] text-[#f3ebe3]/45">{value}</span> : null}
+        {value ? <span className="mt-0.5 block truncate text-[0.74rem] text-[#f3ebe3]/74">{value}</span> : null}
       </span>
       <ChevronRight className="h-4 w-4 shrink-0 text-[#b0947a]/55" />
     </button>
@@ -15128,7 +15002,7 @@ function SettingsScreen({
             {panel === 'home' ? 'Configuración' : panel === 'want' ? 'Preferencias' : 'Cuenta'}
           </h2>
           {panel === 'home' && (
-            <p className="mt-1.5 text-sm text-[#f3ebe3]/48 phl:hidden">Gestiona tu cuenta y preferencias.</p>
+            <p className="mt-1.5 text-sm text-[#f3ebe3]/74 phl:hidden">Gestiona tu cuenta y preferencias.</p>
           )}
         </div>
         <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full border border-[#b0947a]/28 p-2">
@@ -15405,7 +15279,7 @@ function SettingsScreen({
               <span className="font-sway text-[1.05rem]">{notifyOn ? 'Activadas' : 'Desactivadas'}</span>
               <span className="text-[0.78rem] text-[#f3ebe3]/55">{notifyOn ? 'Toca para desactivar' : 'Toca para activar'}</span>
             </button>
-            <p className="text-[0.78rem] leading-relaxed text-[#f3ebe3]/48">
+            <p className="text-[0.78rem] leading-relaxed text-[#f3ebe3]/74">
               Controla si quieres recibir avisos de la sala en este dispositivo.
             </p>
             {note && <p className="text-[0.82rem] text-[#e0b08a]">{note}</p>}
@@ -15478,7 +15352,7 @@ function SettingsScreen({
                     <p className="mt-1 text-[#f3ebe3]/74">{section.body}</p>
                   </div>
                 ))}
-                <p className="border-t border-[#b0947a]/16 pt-2.5 text-[0.72rem] text-[#f3ebe3]/45">
+                <p className="border-t border-[#b0947a]/16 pt-2.5 text-[0.72rem] text-[#f3ebe3]/74">
                   {doc.updatedNote}
                 </p>
               </div>
@@ -15573,7 +15447,7 @@ function SecuritySettingsPanel({
 
       {mode === 'blocked' ? (
         <div className="space-y-2">
-          {blocked === null && <p className="py-4 text-center text-sm text-[#f3ebe3]/50">Cargando…</p>}
+          {blocked === null && <p className="py-4 text-center text-sm text-[#f3ebe3]/76">Cargando…</p>}
           {blocked && blocked.length === 0 && (
             <div className="sway-card rounded-[1rem] px-4 py-5 text-center text-sm text-[#f3ebe3]/60">
               No tienes usuarios bloqueados.
@@ -15602,7 +15476,7 @@ function SecuritySettingsPanel({
         </div>
       ) : (
         <div className="space-y-2">
-          {activity === null && <p className="py-4 text-center text-sm text-[#f3ebe3]/50">Cargando…</p>}
+          {activity === null && <p className="py-4 text-center text-sm text-[#f3ebe3]/76">Cargando…</p>}
           {activity && activity.length === 0 && (
             <div className="sway-card rounded-[1rem] px-4 py-5 text-center text-sm text-[#f3ebe3]/60">
               Aún no hay eventos recientes registrados.
@@ -15615,7 +15489,7 @@ function SecuritySettingsPanel({
                 className="sway-card flex items-center justify-between gap-3 rounded-[0.95rem] px-3.5 py-2.5"
               >
                 <p className="text-xs text-[#f3ebe3]/85">{item.label}</p>
-                <span className="shrink-0 text-[0.68rem] text-[#f3ebe3]/45">
+                <span className="shrink-0 text-[0.68rem] text-[#f3ebe3]/74">
                   {new Date(item.createdAt).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                 </span>
               </div>

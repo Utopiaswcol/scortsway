@@ -375,7 +375,7 @@ function EmptyState({ icon, title, hint }: { icon: React.ReactNode; title: strin
         {icon}
       </span>
       <p className="mt-4 font-sway text-[1.55rem] leading-snug text-[#f3ebe3] phl:mt-2 phl:text-[1.3rem]">{title}</p>
-      <p className="mt-2 max-w-[20rem] text-sm leading-relaxed text-[#f3ebe3]/50">{hint}</p>
+      <p className="mt-2 max-w-[20rem] text-sm leading-relaxed text-[#f3ebe3]/76">{hint}</p>
     </div>
   );
 }
@@ -490,7 +490,7 @@ function ThreadRow({
         type="button"
         onClick={onMenu}
         aria-label={`Opciones de ${thread.alias}`}
-        className="mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#f3ebe3]/40 transition hover:bg-white/5 hover:text-[#f3ebe3]/85 lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100 phl:h-8 phl:w-8"
+        className="mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#f3ebe3]/72 transition hover:bg-white/5 hover:text-[#f3ebe3]/85 lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100 phl:h-8 phl:w-8"
       >
         <MoreHorizontal className="h-4 w-4" />
       </button>
@@ -685,7 +685,7 @@ export function Inbox({
                 </span>
                 <span className="mt-1.5 w-full truncate text-[0.72rem] font-medium text-[#f3ebe3]">{person.alias}</span>
                 {person.city && (
-                  <span className="w-full truncate text-[0.62rem] text-[#f3ebe3]/48">{person.city}</span>
+                  <span className="w-full truncate text-[0.62rem] text-[#f3ebe3]/74">{person.city}</span>
                 )}
               </button>
             ))}
@@ -705,7 +705,7 @@ export function Inbox({
               aria-label="Buscar conversaciones"
             />
             {query && (
-              <button type="button" onClick={() => setQuery('')} aria-label="Limpiar búsqueda" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[#f3ebe3]/45">
+              <button type="button" onClick={() => setQuery('')} aria-label="Limpiar búsqueda" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[#f3ebe3]/74">
                 <X className="h-3.5 w-3.5" />
               </button>
             )}
@@ -887,7 +887,7 @@ function NoticeRow({
             type="button"
             onClick={onMenu}
             aria-label="Opciones de la notificación"
-            className="flex h-7 w-7 items-center justify-center rounded-full text-[#f3ebe3]/40 hover:bg-white/5 hover:text-[#f3ebe3]/85"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-[#f3ebe3]/72 hover:bg-white/5 hover:text-[#f3ebe3]/85"
           >
             <MoreHorizontal className="h-4 w-4" />
           </button>
@@ -1122,7 +1122,7 @@ export function Notices({
             aria-selected={tab === item.id}
             onClick={() => setTab(item.id)}
             className={`relative -mb-px inline-flex h-10 flex-1 items-center justify-center gap-1.5 border-b-2 px-1 font-sway text-[0.98rem] tracking-[0.02em] transition-colors phl:h-8 phl:text-[0.88rem] ${
-              tab === item.id ? 'border-[#C17A4A] text-[#f3ebe3]' : 'border-transparent text-[#f3ebe3]/50 hover:text-[#f3ebe3]/80'
+              tab === item.id ? 'border-[#C17A4A] text-[#f3ebe3]' : 'border-transparent text-[#f3ebe3]/76 hover:text-[#f3ebe3]/80'
             }`}
           >
             {item.label}
@@ -1178,7 +1178,7 @@ export function Notices({
                           <span className="truncate font-sway text-[1.05rem] leading-tight text-[#f3ebe3]">{thread.alias}</span>
                           {thread.online && <OnlineTag compact />}
                           {thread.muted && <BellOff className="h-3 w-3 shrink-0 text-[#f3ebe3]/38" strokeWidth={2} />}
-                          <span className="ml-auto shrink-0 text-[0.66rem] text-[#f3ebe3]/52">{timeAgo(thread.at)}</span>
+                          <span className="ml-auto shrink-0 text-[0.66rem] text-[#f3ebe3]/76">{timeAgo(thread.at)}</span>
                         </span>
                         <span className="mt-0.5 flex items-center gap-1.5">
                           <span className={`min-w-0 flex-1 truncate text-[0.8rem] ${count > 0 ? 'text-[#f3ebe3]/80' : 'text-[#f3ebe3]/58'}`}>
@@ -1268,7 +1268,7 @@ function MutedFooter({ count, onChanged }: { count: number; onChanged: () => voi
     swayApi.noticeMutes().then((data) => setPeople(data.muted || [])).catch(() => setPeople([]));
   }, [open, count]);
   return (
-    <div className="mx-2 mt-6 rounded-[0.9rem] border border-[#b0947a]/14 px-4 py-3 text-[0.78rem] text-[#f3ebe3]/50">
+    <div className="mx-2 mt-6 rounded-[0.9rem] border border-[#b0947a]/14 px-4 py-3 text-[0.78rem] text-[#f3ebe3]/76">
       <button type="button" onClick={() => setOpen((value) => !value)} className="flex w-full items-center gap-2 text-left">
         <BellOff className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
         <span className="flex-1">Silenciaste los avisos de {count} {count === 1 ? 'perfil' : 'perfiles'}.</span>

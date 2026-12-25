@@ -42,6 +42,8 @@ import {
   type MediaFolder,
 } from './mediaStorage';
 import { getMailStatus, sendAccountCreatedVerificationEmail, sendRecoveryEmail } from './swayMail';
+import { probePostgres } from './swayPostgres';
+import { openPostgresDatabase, type SwayDatabase } from './swayPgSync';
 import { activeWhatsappProvider, sendWhatsappVerificationCode } from './whatsappProvider';
 import {
   SECURITY_EVENT_LABELS,
@@ -298,7 +300,8 @@ function shouldSeedDemo(): boolean {
   return process.env.NODE_ENV !== 'production';
 }
 
-let database: DatabaseSync | null = null;
+let database: SwayDatabase | null = null;
+let activeEngine: 'sqlite' | 'postgres' = 'sqlite';
 let cachedSessionSecret: string | null = null;
 
 function secret(): string {
@@ -367,15 +370,50 @@ function ensureSuperAdminAccount() {
   }
 }
 
+function finishOpen() {
+  migrate();
+  if (activeEngine !== 'postgres' && shouldSeedDemo()) {
+    seed();
+  }
+  ensureSuperAdminAccount();
+  migrateCompanionKind();
+  backfillModelTypes();
+  clearLiveLinks();
+  if (activeEngine !== 'postgres' && shouldSeedDemo()) {
+    topUpDemoTags();
+    seedDemoWhatsapp();
+    seedDemoZones();
+    seedDemoAttributes();
+    seedDemoAudiences();
+    seedShowcaseDemo();
+    seedNoviaDemo();
+    seedRascaDemo();
+    seedDemoTestProfiles();
+  }
+  seedEducation();
+  seedOfficialAccount();
+  return database;
+}
+
 function db() {
   if (database) return database;
-  if (String(process.env.DATABASE_URL || '').trim()) {
-    console.info(
-      `[sway-db] DATABASE_URL detectada (preparada para futura migración a PostgreSQL). Motor activo actual: SQLite en ${dbPath}.`
-    );
+  const databaseUrl = String(process.env.DATABASE_URL || '').trim();
+  if (databaseUrl) {
+    try {
+      database = openPostgresDatabase(databaseUrl);
+      activeEngine = 'postgres';
+      console.info('[sway-db] Motor activo: Postgres. SQLite queda como respaldo y no se borra.');
+      return finishOpen();
+    } catch (error) {
+      database = null;
+      activeEngine = 'sqlite';
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`[sway-db] Postgres no abrió (${message}). Sigue SQLite en ${dbPath}.`);
+    }
   }
   fs.mkdirSync(dataDir, { recursive: true });
   database = new DatabaseSync(dbPath);
+  activeEngine = 'sqlite';
   database.exec('PRAGMA journal_mode = WAL');
   database.exec('PRAGMA synchronous = NORMAL');
   database.exec('PRAGMA busy_timeout = 5000');
@@ -550,28 +588,7 @@ function db() {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
-  migrate();
-  if (shouldSeedDemo()) {
-    seed();
-  }
-  ensureSuperAdminAccount();
-  migrateCompanionKind();
-  backfillModelTypes();
-  clearLiveLinks();
-  if (shouldSeedDemo()) {
-    topUpDemoTags();
-    seedDemoWhatsapp();
-    seedDemoZones();
-    seedDemoAttributes();
-    seedDemoAudiences();
-    seedShowcaseDemo();
-    seedNoviaDemo();
-    seedRascaDemo();
-    seedDemoTestProfiles();
-  }
-  seedEducation();
-  seedOfficialAccount();
-  return database;
+  return finishOpen();
 }
 
 /**
@@ -2124,8 +2141,125 @@ function tasteByAlias(alias: string) {
 
 type ConnectionKind = 'none' | 'pending_out' | 'pending_in' | 'connected';
 
+type ProfileListWarm = {
+  viewerId: number;
+  connections: Map<number, ConnectionKind>;
+  galleryCount: Map<number, number>;
+  gallery: Map<number, { id: number; url: string; caption: string }[]>;
+  voices: Map<number, string[]>;
+  latestReq: Map<number, { status: string; note: string; at: string; reviewedAt: string }>;
+  knows: Set<number>;
+  quizCount: Map<number, number>;
+  fanCount: Map<number, number>;
+  followerCount: Map<number, number>;
+  followed: Set<number>;
+  fanMembership: Map<number, string>;
+  fanPosts: Set<number>;
+  sells: Set<number>;
+};
+
+let profileListWarm: ProfileListWarm | null = null;
+
+function idList(ids: number[]) {
+  return ids.filter((id) => Number.isInteger(id) && id > 0).join(',');
+}
+
+function warmProfileList(viewerId: number, ids: number[]) {
+  const list = idList(ids);
+  const warm: ProfileListWarm = {
+    viewerId,
+    connections: new Map(),
+    galleryCount: new Map(),
+    gallery: new Map(),
+    voices: new Map(),
+    latestReq: new Map(),
+    knows: new Set(),
+    quizCount: new Map(),
+    fanCount: new Map(),
+    followerCount: new Map(),
+    followed: new Set(),
+    fanMembership: new Map(),
+    fanPosts: new Set(),
+    sells: new Set(),
+  };
+  for (const id of ids) {
+    warm.connections.set(id, 'none');
+    warm.galleryCount.set(id, 0);
+    warm.gallery.set(id, []);
+    warm.voices.set(id, []);
+    warm.quizCount.set(id, 0);
+    warm.fanCount.set(id, 0);
+    warm.followerCount.set(id, 0);
+  }
+  if (!list) {
+    profileListWarm = warm;
+    return;
+  }
+  const links = db().prepare(
+    `SELECT from_id, to_id, status FROM connections WHERE from_id = ? OR to_id = ?`
+  ).all(viewerId, viewerId) as { from_id: number; to_id: number; status: string }[];
+  const outgoing = new Map<number, string>();
+  const incoming = new Map<number, string>();
+  for (const link of links) {
+    if (link.from_id === viewerId) outgoing.set(link.to_id, link.status);
+    if (link.to_id === viewerId) incoming.set(link.from_id, link.status);
+  }
+  for (const id of ids) {
+    const out = outgoing.get(id);
+    const inn = incoming.get(id);
+    if (out === 'accepted' || inn === 'accepted') warm.connections.set(id, 'connected');
+    else if (out === 'pending') warm.connections.set(id, 'pending_out');
+    else if (inn === 'pending') warm.connections.set(id, 'pending_in');
+  }
+  for (const row of db().prepare(`SELECT owner_id, COUNT(*) AS n FROM gallery WHERE owner_id IN (${list}) GROUP BY owner_id`).all() as { owner_id: number; n: number }[]) {
+    warm.galleryCount.set(row.owner_id, Number(row.n) || 0);
+  }
+  for (const row of db().prepare(`SELECT id, owner_id, url, caption FROM gallery WHERE owner_id IN (${list})`).all() as { id: number; owner_id: number; url: string; caption: string }[]) {
+    const bucket = warm.gallery.get(row.owner_id) || [];
+    bucket.push({ id: row.id, url: row.url, caption: String(row.caption || '').trim() });
+    warm.gallery.set(row.owner_id, bucket);
+  }
+  for (const row of db().prepare(`SELECT v.subject_id, p.alias FROM verifications v JOIN profiles p ON p.id = v.author_id WHERE v.kind = 'user' AND v.subject_id IN (${list}) ORDER BY v.id`).all() as { subject_id: number; alias: string }[]) {
+    const bucket = warm.voices.get(row.subject_id) || [];
+    bucket.push(row.alias);
+    warm.voices.set(row.subject_id, bucket);
+  }
+  for (const row of db().prepare(`SELECT user_id, status, note, created_at AS at, reviewed_at AS reviewedAt FROM verification_requests WHERE user_id IN (${list}) ORDER BY id DESC`).all() as { user_id: number; status: string; note: string; at: string; reviewedAt: string }[]) {
+    if (!warm.latestReq.has(row.user_id)) warm.latestReq.set(row.user_id, { status: row.status, note: row.note, at: row.at, reviewedAt: row.reviewedAt });
+  }
+  for (const row of db().prepare(`SELECT subject_id FROM verifications WHERE kind = 'user' AND author_id = ? AND subject_id IN (${list})`).all(viewerId) as { subject_id: number }[]) {
+    warm.knows.add(row.subject_id);
+  }
+  for (const row of db().prepare(`SELECT user_id, COUNT(*) AS n FROM affinity_answers WHERE block = ? AND user_id IN (${list}) GROUP BY user_id`).all(QUIZ_BLOCK) as { user_id: number; n: number }[]) {
+    warm.quizCount.set(row.user_id, Number(row.n) || 0);
+  }
+  const nowIso = new Date().toISOString();
+  for (const row of db().prepare(`SELECT creator_id, COUNT(*) AS n FROM fan_memberships WHERE creator_id IN (${list}) AND expires_at > ? GROUP BY creator_id`).all(nowIso) as { creator_id: number; n: number }[]) {
+    warm.fanCount.set(row.creator_id, Number(row.n) || 0);
+  }
+  for (const row of db().prepare(`SELECT followed_id, COUNT(*) AS n FROM feed_follows WHERE followed_id IN (${list}) GROUP BY followed_id`).all() as { followed_id: number; n: number }[]) {
+    warm.followerCount.set(row.followed_id, Number(row.n) || 0);
+  }
+  for (const row of db().prepare(`SELECT followed_id FROM feed_follows WHERE follower_id = ? AND followed_id IN (${list})`).all(viewerId) as { followed_id: number }[]) {
+    warm.followed.add(row.followed_id);
+  }
+  for (const row of db().prepare(`SELECT creator_id, expires_at FROM fan_memberships WHERE fan_id = ? AND creator_id IN (${list})`).all(viewerId) as { creator_id: number; expires_at: string }[]) {
+    warm.fanMembership.set(row.creator_id, row.expires_at);
+  }
+  for (const row of db().prepare(`SELECT DISTINCT author_id FROM posts WHERE visibility = 'fans' AND author_id IN (${list})`).all() as { author_id: number }[]) {
+    warm.fanPosts.add(row.author_id);
+  }
+  for (const row of db().prepare(`SELECT DISTINCT author_id FROM posts WHERE visibility IN ('fans', 'exclusive') AND author_id IN (${list})`).all() as { author_id: number }[]) {
+    warm.sells.add(row.author_id);
+  }
+  profileListWarm = warm;
+}
+
 function connectionState(viewerId: number, otherId: number): ConnectionKind {
   if (!viewerId || !otherId || viewerId === otherId) return 'none';
+  if (profileListWarm && profileListWarm.viewerId === viewerId && profileListWarm.connections.has(otherId)) {
+    return profileListWarm.connections.get(otherId) || 'none';
+  }
   const out = db().prepare(`SELECT status FROM connections WHERE from_id = ? AND to_id = ?`).get(viewerId, otherId) as { status: string } | undefined;
   const inn = db().prepare(`SELECT status FROM connections WHERE from_id = ? AND to_id = ?`).get(otherId, viewerId) as { status: string } | undefined;
   if (out?.status === 'accepted' || inn?.status === 'accepted') return 'connected';
@@ -2804,6 +2938,15 @@ function walletOf(userId: number, now = new Date()) {
 
 function activeFanMembership(fanId: number, creatorId: number): { active: boolean; expiresAt: string | null } {
   if (fanId === creatorId) return { active: true, expiresAt: null };
+  if (profileListWarm && profileListWarm.viewerId === fanId && profileListWarm.fanMembership.has(creatorId)) {
+    const expires = profileListWarm.fanMembership.get(creatorId) || '';
+    const ts = Date.parse(expires);
+    if (!Number.isFinite(ts) || ts <= Date.now()) return { active: false, expiresAt: null };
+    return { active: true, expiresAt: expires };
+  }
+  if (profileListWarm && profileListWarm.viewerId === fanId && profileListWarm.connections.has(creatorId) && !profileListWarm.fanMembership.has(creatorId)) {
+    return { active: false, expiresAt: null };
+  }
   const row = db().prepare('SELECT expires_at FROM fan_memberships WHERE fan_id = ? AND creator_id = ?').get(fanId, creatorId) as {
     expires_at: string;
   } | undefined;
@@ -2814,6 +2957,7 @@ function activeFanMembership(fanId: number, creatorId: number): { active: boolea
 }
 
 function fanCountOf(creatorId: number): number {
+  if (profileListWarm?.fanCount.has(creatorId)) return profileListWarm.fanCount.get(creatorId) || 0;
   const row = db().prepare(
     'SELECT COUNT(*) AS n FROM fan_memberships WHERE creator_id = ? AND expires_at > ?'
   ).get(creatorId, new Date().toISOString()) as { n: number };
@@ -2821,11 +2965,13 @@ function fanCountOf(creatorId: number): number {
 }
 
 function hasFanPosts(creatorId: number): boolean {
+  if (profileListWarm?.galleryCount.has(creatorId)) return profileListWarm.fanPosts.has(creatorId);
   const row = db().prepare("SELECT 1 AS ok FROM posts WHERE author_id = ? AND visibility = 'fans' LIMIT 1").get(creatorId) as { ok: number } | undefined;
   return Boolean(row?.ok);
 }
 
 function sellsContent(creatorId: number): boolean {
+  if (profileListWarm?.galleryCount.has(creatorId)) return profileListWarm.sells.has(creatorId);
   const row = db().prepare("SELECT 1 AS ok FROM posts WHERE author_id = ? AND visibility IN ('fans', 'exclusive') LIMIT 1").get(creatorId) as { ok: number } | undefined;
   return Boolean(row?.ok);
 }
@@ -3080,14 +3226,19 @@ function publicProfile(row: ProfileRow, viewerId?: number, viewerRow?: ProfileRo
   const link = viewerId && !mine ? connectionState(viewerId, row.id) : 'none';
   const isModel = parseProfileKind(row.profile_kind) === 'acompanante';
   const open = connected || mine || isModel;
-  const galleryCount = (db().prepare('SELECT COUNT(*) AS n FROM gallery WHERE owner_id = ?').get(row.id) as { n: number }).n;
+  const warmed = profileListWarm?.galleryCount.has(row.id) ? profileListWarm : null;
+  const galleryCount = warmed ? (warmed.galleryCount.get(row.id) || 0) : (db().prepare('SELECT COUNT(*) AS n FROM gallery WHERE owner_id = ?').get(row.id) as { n: number }).n;
   const gallery = open
-    ? (db().prepare('SELECT id, url, caption FROM gallery WHERE owner_id = ?').all(row.id) as { id: number; url: string; caption: string }[]).map((item) => ({ id: item.id, url: item.url, caption: String(item.caption || '').trim() }))
+    ? (warmed ? (warmed.gallery.get(row.id) || []) : (db().prepare('SELECT id, url, caption FROM gallery WHERE owner_id = ?').all(row.id) as { id: number; url: string; caption: string }[]).map((item) => ({ id: item.id, url: item.url, caption: String(item.caption || '').trim() })))
     : [];
-  const voices = db().prepare(`SELECT p.alias FROM verifications v JOIN profiles p ON p.id = v.author_id WHERE v.subject_id = ? AND v.kind = 'user' ORDER BY v.id`).all(row.id) as { alias: string }[];
-  const latestReq = db().prepare(
-    `SELECT status, note, created_at AS at, reviewed_at AS reviewedAt FROM verification_requests WHERE user_id = ? ORDER BY id DESC LIMIT 1`
-  ).get(row.id) as { status: string; note: string; at: string; reviewedAt: string } | undefined;
+  const voices = warmed
+    ? (warmed.voices.get(row.id) || []).map((alias) => ({ alias }))
+    : db().prepare(`SELECT p.alias FROM verifications v JOIN profiles p ON p.id = v.author_id WHERE v.subject_id = ? AND v.kind = 'user' ORDER BY v.id`).all(row.id) as { alias: string }[];
+  const latestReq = warmed
+    ? warmed.latestReq.get(row.id)
+    : db().prepare(
+      `SELECT status, note, created_at AS at, reviewed_at AS reviewedAt FROM verification_requests WHERE user_id = ? ORDER BY id DESC LIMIT 1`
+    ).get(row.id) as { status: string; note: string; at: string; reviewedAt: string } | undefined;
   const verificationStatus = row.verified_app
     ? 'approved'
     : latestReq?.status === 'pending' || latestReq?.status === 'rejected'
@@ -3098,7 +3249,7 @@ function publicProfile(row: ProfileRow, viewerId?: number, viewerRow?: ProfileRo
   const verificationReviewedAt = mine ? String(latestReq?.reviewedAt || row.verification_reviewed_at || '').trim() : '';
   const iKnowThem = Boolean(
     viewerId && !mine
-    && db().prepare(`SELECT 1 AS ok FROM verifications WHERE subject_id = ? AND author_id = ? AND kind = 'user'`).get(row.id, viewerId)
+    && (warmed ? warmed.knows.has(row.id) : db().prepare(`SELECT 1 AS ok FROM verifications WHERE subject_id = ? AND author_id = ? AND kind = 'user'`).get(row.id, viewerId))
   );
   const note = [
     row.verified_app ? '✅ Oficial: Scortsway revisó tu selfie y tu cédula.' : '',
@@ -3156,7 +3307,7 @@ function publicProfile(row: ProfileRow, viewerId?: number, viewerRow?: ProfileRo
     boostHoursLeft: isModel && isBoostActive(row) ? boostHoursLeft(row.boost_until) : 0,
     profileType: (row.profile_type || '') as ProfileType,
     coupleComposition: (row.couple_composition || '') as '' | 'hombre_mujer' | 'dos_mujeres' | 'dos_hombres',
-    quizDone: row.taste_version >= 2 || (db().prepare('SELECT COUNT(*) AS n FROM affinity_answers WHERE user_id = ? AND block = ?').get(row.id, QUIZ_BLOCK) as { n: number }).n >= 8,
+    quizDone: row.taste_version >= 2 || (warmed ? (warmed.quizCount.get(row.id) || 0) : (db().prepare('SELECT COUNT(*) AS n FROM affinity_answers WHERE user_id = ? AND block = ?').get(row.id, QUIZ_BLOCK) as { n: number }).n) >= 8,
     prefsDone: parseProfileKind(row.profile_kind) === 'acompanante'
       ? Boolean(row.prefs_done) || Boolean(row.profile_type)
       : Boolean(row.prefs_done) && seekGenders.length > 0,
@@ -3218,10 +3369,10 @@ function publicProfile(row: ProfileRow, viewerId?: number, viewerRow?: ProfileRo
     fanClubEnabled: fanClubEnabledOf(row),
     fanClubBio: String(row.fan_club_bio || '').trim(),
     fanCount: mine || isModel ? fanCountOf(row.id) : null,
-    followerCount: isModel ? followerCountOf(row.id) : null,
+    followerCount: isModel ? (warmed ? (warmed.followerCount.get(row.id) || 0) : followerCountOf(row.id)) : null,
     followedByMe: Boolean(
       viewerId && !mine
-      && db().prepare('SELECT 1 AS ok FROM feed_follows WHERE follower_id = ? AND followed_id = ?').get(viewerId, row.id)
+      && (warmed ? warmed.followed.has(row.id) : db().prepare('SELECT 1 AS ok FROM feed_follows WHERE follower_id = ? AND followed_id = ?').get(viewerId, row.id))
     ),
     availability: isModel ? availabilityOf(row) : null,
     // WhatsApp: solo si está verificado y la visibilidad que eligió la modelo incluye el nivel del visitante.
@@ -3812,8 +3963,23 @@ function auth(req: Request, res: Response, next: NextFunction) {
   if (tokenTv !== expectedTv) {
     return res.status(401).json({ error: 'Tu sesión expiró por seguridad. Entra de nuevo.' });
   }
-  if (row.suspended) {
+    if (row.suspended) {
     return res.status(403).json({ error: 'Tu cuenta se encuentra suspendida temporalmente por seguridad.' });
+  }
+  // Las cuentas nuevas no entran al producto hasta verificar el correo.
+  if (!row.email_verified && !row.is_super) {
+    const path = String(req.path || '');
+    const allowed =
+      path === '/api/sway/me' ||
+      path === '/api/sway/email/verify' ||
+      path === '/api/sway/email/resend' ||
+      path === '/api/sway/security/logout-all';
+    if (!allowed) {
+      return res.status(403).json({
+        error: 'Verifica tu correo para entrar a tu perfil.',
+        code: 'email_unverified',
+      });
+    }
   }
   touchActive(row.id);
   (req as Request & { sway?: ProfileRow }).sway = row;
@@ -3834,16 +4000,28 @@ function superMode(req: Request, res: Response, next: NextFunction) {
 
 export function mountSway(app: Express) {
   db();
-  app.get('/api/sway/health', (_req, res) =>
+  app.get('/api/sway/health', async (_req, res) => {
+    const postgres = await probePostgres();
     res.json({
       ok: true,
       build: 'sway-241',
+      database: {
+        engine: activeEngine,
+        fallback: 'sqlite',
+        postgresConfigured: postgres.configured,
+        postgresReachable: postgres.reachable,
+        postgresUsers: postgres.users,
+        postgresError: postgres.error,
+        note: activeEngine === 'postgres'
+          ? 'Postgres es el motor activo. SQLite queda como respaldo.'
+          : 'SQLite sigue activo porque Postgres no está abierto.',
+      },
       payment: paymentGatewaySummary(),
       mail: getMailStatus(),
       whatsappProvider: activeWhatsappProvider(),
       mediaDriver: getMediaStorage().driver,
-    })
-  );
+    });
+  });
 
   app.get('/api/sway/nick', (req, res) => {
     const rl = checkRateLimit('lookup', hashClientIp(req), 45, 60_000);
@@ -3951,6 +4129,21 @@ function createEmailVerificationCode(userId: number, email: string, resendCount 
   return { code, expiresAt, resendCount };
 }
 
+/** Devuelve el código solo en desarrollo y solo si el correo no está configurado. Nunca en producción. */
+function verificationInfo(email: string, code: string, sent: boolean, resendsLeft: number) {
+  const mailReady = getMailStatus().configured;
+  const delivered = Boolean(sent && mailReady);
+  const devCode = process.env.NODE_ENV !== 'production' && !mailReady ? code : undefined;
+  return {
+    required: true,
+    email,
+    sent: delivered,
+    maxResends: EMAIL_VERIFY_MAX_RESENDS,
+    resendsLeft,
+    ...(devCode ? { devCode } : {}),
+  };
+}
+
 function isUniqueEmailError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err || '');
   return msg.includes('UNIQUE constraint failed') && msg.includes('users.email');
@@ -3963,8 +4156,16 @@ function signupBodyBool(value: unknown): boolean {
   app.post('/api/sway/signup', async (req, res) => {
     const ipHash = hashClientIp(req);
     const rl = checkRateLimit('signup', ipHash, 8, 60 * 60 * 1000);
+    const signupLock = isLockedOut('signup_fail', ipHash, 8, 15 * 60_000);
+    if (signupLock.locked) {
+      return res.status(429).json({ error: 'Demasiados intentos de registro. Espera unos minutos antes de intentar de nuevo.' });
+    }
     if (!rl.allowed) {
       return res.status(429).json({ error: 'Demasiados registros recientes desde esta red. Intenta más tarde.' });
+    }
+    // En producción no se crea una cuenta que luego no pueda verificar el correo.
+    if (process.env.NODE_ENV === 'production' && !getMailStatus().configured) {
+      return res.status(503).json({ error: 'El registro no está disponible hasta configurar el correo de verificación.' });
     }
     const body = req.body || {};
     const email = readEmail(body.email);
@@ -3974,10 +4175,16 @@ function signupBodyBool(value: unknown): boolean {
     }
     const password = String(body.password || '');
     const passwordShape = validatePassword(password);
-    if (!passwordShape.ok) return res.status(400).json({ error: passwordShape.message, field: 'password' });
+    if (!passwordShape.ok) {
+      recordFailure('signup_fail', ipHash, 15 * 60_000);
+      return res.status(400).json({ error: passwordShape.message, field: 'password' });
+    }
     const nick = String(body.nick || body.alias || '').trim();
     const nickShape = validateNick(nick);
-    if (!nickShape.ok) return res.status(400).json({ error: nickShape.message || 'Confirma tu nick.', field: 'nick' });
+    if (!nickShape.ok) {
+      recordFailure('signup_fail', ipHash, 15 * 60_000);
+      return res.status(400).json({ error: nickShape.message || 'Confirma tu nick.', field: 'nick' });
+    }
     if (nickTaken(nick)) return res.status(400).json({ error: 'El nick ya está en uso', field: 'nick' });
     const profileKind: ProfileKind = parseProfileKind(body.profileKind);
     if (profileKind === 'cliente') {
@@ -4034,6 +4241,7 @@ function signupBodyBool(value: unknown): boolean {
           return createdId;
         });
         const row = rowById(id)!;
+        clearFailures('signup_fail', ipHash);
         logSecurityEvent(id, 'signup', req);
         const { code } = createEmailVerificationCode(id, email.email!, 0);
         let sent = false;
@@ -4047,15 +4255,10 @@ function signupBodyBool(value: unknown): boolean {
           token: sign(id, row.token_version),
           profile: publicProfile(row, id),
           canSuper: false,
-          emailVerification: {
-            required: true,
-            email: email.email!,
-            sent,
-            maxResends: EMAIL_VERIFY_MAX_RESENDS,
-            resendsLeft: EMAIL_VERIFY_MAX_RESENDS,
-          },
+          emailVerification: verificationInfo(email.email!, code, sent, EMAIL_VERIFY_MAX_RESENDS),
         });
       } catch (err) {
+        recordFailure('signup_fail', ipHash, 15 * 60_000);
         console.error('[sway-signup] cliente failed:', err);
         if (isUniqueEmailError(err)) {
           return res.status(400).json({ error: 'Este correo ya está en uso', field: 'email' });
@@ -4116,7 +4319,7 @@ function signupBodyBool(value: unknown): boolean {
     let ageMax = band.max;
     let ageBandLabel = ageBand;
     if (type === 'pareja') {
-      const effectivePartnerBand = partnerAgeBand || (onboarding ? ageBand : '');
+      const effectivePartnerBand = partnerAgeBand || (onboarding ? '' : '');
       const partnerBand = bandMap[effectivePartnerBand];
       if (!partnerBand) return res.status(400).json({ error: 'Elige el rango de edad de tu pareja.', field: 'partnerAgeBand' });
       ageMin = Math.min(band.min, partnerBand.min);
@@ -4278,6 +4481,7 @@ function signupBodyBool(value: unknown): boolean {
         return createdId;
       });
       const row = rowById(id)!;
+      clearFailures('signup_fail', ipHash);
       logSecurityEvent(id, 'signup', req);
       const { code } = createEmailVerificationCode(id, email.email!, 0);
       let sent = false;
@@ -4291,15 +4495,10 @@ function signupBodyBool(value: unknown): boolean {
         token: sign(id, row.token_version),
         profile: publicProfile(row, id),
         canSuper: false,
-        emailVerification: {
-          required: true,
-          email: email.email!,
-          sent,
-          maxResends: EMAIL_VERIFY_MAX_RESENDS,
-          resendsLeft: EMAIL_VERIFY_MAX_RESENDS,
-        },
+        emailVerification: verificationInfo(email.email!, code, sent, EMAIL_VERIFY_MAX_RESENDS),
       });
     } catch (err) {
+      recordFailure('signup_fail', ipHash, 15 * 60_000);
       console.error('[sway-signup] acompanante failed:', err);
       if (isUniqueEmailError(err)) {
         return res.status(400).json({ error: 'Este correo ya está en uso', field: 'email' });
@@ -4310,6 +4509,10 @@ function signupBodyBool(value: unknown): boolean {
 
   app.post('/api/sway/email/verify', auth, (req, res) => {
     const me = viewer(req);
+    const rl = checkRateLimit('email_verify', `${hashClientIp(req)}:${me.id}`, 10, 15 * 60_000);
+    if (!rl.allowed) {
+      return res.status(429).json({ error: 'Demasiados intentos. Espera unos minutos antes de probar otro código.' });
+    }
     if (isGhost(me)) {
       return res.status(403).json({ error: 'Crea una cuenta para verificar tu correo.' });
     }
@@ -4345,6 +4548,10 @@ function signupBodyBool(value: unknown): boolean {
 
   app.post('/api/sway/email/resend', auth, async (req, res) => {
     const me = viewer(req);
+    const rl = checkRateLimit('email_resend', `${hashClientIp(req)}:${me.id}`, 5, 15 * 60_000);
+    if (!rl.allowed) {
+      return res.status(429).json({ error: 'Espera unos minutos antes de pedir otro código.' });
+    }
     if (isGhost(me)) {
       return res.status(403).json({ error: 'Crea una cuenta para verificar tu correo.' });
     }
@@ -4370,12 +4577,14 @@ function signupBodyBool(value: unknown): boolean {
       console.error('[sway-email-resend] send failed:', mailErr);
     }
     const resendsLeft = Math.max(0, EMAIL_VERIFY_MAX_RESENDS - nextResendCount);
+    const info = verificationInfo(me.email, code, sent, resendsLeft);
     return res.json({
       ok: true,
-      sent,
+      sent: info.sent,
       resendsUsed: nextResendCount,
       resendsLeft,
       maxResends: EMAIL_VERIFY_MAX_RESENDS,
+      ...(info.devCode ? { devCode: info.devCode } : {}),
     });
   });
 
@@ -4587,6 +4796,10 @@ function signupBodyBool(value: unknown): boolean {
     const email = String(req.body?.email || '').trim().toLowerCase();
     const password = String(req.body?.password || '');
     const ipHash = hashClientIp(req);
+    const loginRl = checkRateLimit('login', ipHash, 20, 15 * 60_000);
+    if (!loginRl.allowed) {
+      return res.status(429).json({ error: 'Demasiados intentos de inicio de sesión. Espera unos minutos.' });
+    }
     const lockKey = `${ipHash}:${email}`;
     const lock = isLockedOut('login_fail', lockKey, 8, 15 * 60_000);
     if (lock.locked) {
@@ -4777,13 +4990,19 @@ function signupBodyBool(value: unknown): boolean {
       return true;
     });
     const prefScores = new Map<number, number>();
+    warmProfileList(me.id, filteredRows.map((row) => row.id));
     if (explore) {
       for (const row of filteredRows) {
         prefScores.set(row.id, companyPrefScore(me, row) + agePrefScore(me, row));
       }
     }
-    const people = filteredRows
-      .map((row) => publicProfile(row, me.id, me))
+    let people;
+    try {
+      people = filteredRows.map((row) => publicProfile(row, me.id, me));
+    } finally {
+      profileListWarm = null;
+    }
+    people = people
       .sort((a, b) => {
         if (explore) {
           // Impulsadas (24h) → Destacadas (visibilidad pagada) → En línea y Disponible → En línea o Disponible → resto.
@@ -6989,7 +7208,8 @@ function signupBodyBool(value: unknown): boolean {
       });
     }
 
-    // 3. Pago confirmado (dev / staging): acreditar tokens de forma atómica e idempotente.
+    // 3. Solo desarrollo/staging simulado. En producción con NOWPayments esta rama no se alcanza:
+    // la pasarela deja el pago en pending y los tokens se acreditan únicamente con el webhook firmado.
     const done = fulfillConfirmedPayment(paymentId, validation.provider, validation.providerRef);
     if (!done.ok) {
       return res.status(500).json({ error: done.error || 'No se pudo completar la acreditación.' });

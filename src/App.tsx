@@ -11,7 +11,6 @@ import { RadarChart5D } from './components/RadarChart5D';
 import { ConsensusMathView } from './components/ConsensusMathView';
 import { PythonTerminalView } from './components/PythonTerminalView';
 import { PythonCodeViewer } from './components/PythonCodeViewer';
-import { OnboardingFlow } from './components/OnboardingFlow';
 import { MediaVaultManager } from './components/MediaVaultManager';
 import { SwayExplore } from './components/SwayExplore';
 import { SwayProfile } from './components/SwayProfile';
@@ -484,8 +483,10 @@ function LegacyApp() {
               {/* Primary View 4: Bóveda Privada Cifrada */}
               {activeTab === 'media' && <MediaVaultManager />}
 
-              {/* Primary View 5: Calibración & Onboarding Dilemas 5D */}
-              {activeTab === 'onboarding' && <OnboardingFlow />}
+              {/* Laboratorio de afinidad retirado del producto. */}
+              {activeTab === 'onboarding' && (
+                <p className="p-6 text-sm text-[#f3ebe3]/80">Este laboratorio ya no forma parte de Scortsway.</p>
+              )}
 
               {/* Primary View 6: Mi Perfil Dual */}
               {activeTab === 'dual_profile' && (

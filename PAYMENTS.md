@@ -2,6 +2,22 @@
 
 Este documento describe la economía de tokens, la arquitectura de **Fase 1 (funcional)** y **Fase 2 (preparada)**, las tablas de base de datos, los endpoints/webhooks y los pasos exactos para activar las cuentas reales en producción (Render).
 
+## Variables obligatorias para pagos reales
+
+Sin estas variables el servidor **no** acredita tokens ni membresía por un pago real:
+
+| Variable | Para qué |
+| --- | --- |
+| `NODE_ENV=production` | Bloquea el modo simulado |
+| `SWAY_PAYMENT_PROVIDER=nowpayments` | Activa la Fase 1 |
+| `SWAY_ALLOW_SIMULATED_PAYMENTS=0` | Impide acreditar sin webhook |
+| `NOWPAYMENTS_API_KEY` | Crea la intención de pago |
+| `NOWPAYMENTS_IPN_SECRET` | Valida la firma HMAC-SHA512 del webhook |
+| `PUBLIC_BASE_URL` | URL pública que NOWPayments usa para el IPN |
+| `NOWPAYMENTS_PAY_CURRENCY=usdttrc20` | Red USDT por defecto |
+
+Webhook: `POST /api/sway/payments/webhook/nowpayments`. Si la firma falta o es inválida, la respuesta es 401 y no se toca el saldo. Estados intermedios (`waiting`, `confirming`, `sending`, `partially_paid`) dejan el pago en `pending`. Solo `confirmed` llama a `fulfillConfirmedPayment`, dentro de una transacción idempotente.
+
 ---
 
 ## 1. Economía obligatoria de Scortsway

@@ -125,7 +125,7 @@ export const SwayDesktopNav: React.FC<SwayDesktopNavProps> = ({
           </span>
           <span className="hidden min-w-0 lg:block">
             <span className="block truncate font-sway text-[1.1rem] leading-tight text-[#f3ebe3]">{alias || 'Mi perfil'}</span>
-            <span className="block text-[0.66rem] tracking-[0.06em] text-[#f3ebe3]/42">{audience === 'creadora' ? 'Creadora' : 'Usuario'} · +18</span>
+            <span className="block text-[0.66rem] tracking-[0.06em] text-[#f3ebe3]/72">{audience === 'creadora' ? 'Creadora' : 'Usuario'} · +18</span>
           </span>
         </button>
       </div>

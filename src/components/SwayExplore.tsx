@@ -124,7 +124,7 @@ export const SwayExplore: React.FC<SwayExploreProps> = ({ onMessage, showBars = 
 
         <div className="mt-7 space-y-7">
           {people.length === 0 && (
-            <p className="sway-card rounded-[1.1rem] px-5 py-10 text-center font-sway text-lg text-[#f3ebe3]/48">
+            <p className="sway-card rounded-[1.1rem] px-5 py-10 text-center font-sway text-lg text-[#f3ebe3]/74">
               {onlyCity ? 'Nadie en Bogotá con estos filtros.' : 'Nadie con estos filtros.'}
             </p>
           )}

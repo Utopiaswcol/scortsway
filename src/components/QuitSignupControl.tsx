@@ -24,7 +24,7 @@ export function SignupExitConfirmModal({
           <AlertTriangle className="h-5 w-5" strokeWidth={1.9} aria-hidden />
         </div>
         <p id="quit-signup-title" className="font-sway text-[1.45rem] leading-snug text-[#f3ebe3]">
-          Estás saliendo del registro de nuestra app. ¿Estás seguro?
+          Estás saliendo del registro. ¿Seguro que quieres salir?
         </p>
         <p className="mt-2.5 text-[0.86rem] leading-relaxed text-[#f3ebe3]/68">
           Si sales ahora, <span className="text-[#f3ebe3]/90">perderás el progreso</span> que llevas en el registro.
