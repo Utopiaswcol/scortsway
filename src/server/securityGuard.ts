@@ -36,6 +36,14 @@ export function hashClientIp(req: Request, salt = 'sway-sec-v1'): string {
   return createHash('sha256').update(`${salt}:${raw}`).digest('hex').slice(0, 16);
 }
 
+/** Fuera de producción el tope sube para poder probar sin bloqueos. En producción se respeta el límite pedido. */
+const TEST_RATE_LIMIT = 200;
+
+function effectiveLimit(maxRequests: number): number {
+  if (process.env.NODE_ENV === 'production') return maxRequests;
+  return Math.max(maxRequests, TEST_RATE_LIMIT);
+}
+
 /** Sliding-window rate limiter. Returns whether the request is allowed. */
 export function checkRateLimit(
   bucketName: string,
@@ -43,11 +51,12 @@ export function checkRateLimit(
   maxRequests: number,
   windowMs: number
 ): { allowed: boolean; retryAfterSec: number; remaining: number } {
+  const limit = effectiveLimit(maxRequests);
   const now = Date.now();
   const bucket = bucketOf(bucketName);
   const cutoff = now - windowMs;
   const list = (bucket.hits.get(key) || []).filter((ts) => ts > cutoff);
-  if (list.length >= maxRequests) {
+  if (list.length >= limit) {
     const oldest = list[0] || now;
     const retryAfterSec = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
     bucket.hits.set(key, list);
@@ -55,7 +64,7 @@ export function checkRateLimit(
   }
   list.push(now);
   bucket.hits.set(key, list);
-  return { allowed: true, retryAfterSec: 0, remaining: Math.max(0, maxRequests - list.length) };
+  return { allowed: true, retryAfterSec: 0, remaining: Math.max(0, limit - list.length) };
 }
 
 /** Peek failure count without recording a new hit (used for login lockout). */
@@ -65,7 +74,7 @@ export function isLockedOut(bucketName: string, key: string, maxFailures: number
   const cutoff = now - windowMs;
   const list = (bucket.hits.get(key) || []).filter((ts) => ts > cutoff);
   bucket.hits.set(key, list);
-  if (list.length >= maxFailures) {
+  if (list.length >= effectiveLimit(maxFailures)) {
     const oldest = list[0] || now;
     return { locked: true, retryAfterSec: Math.max(1, Math.ceil((oldest + windowMs - now) / 1000)) };
   }

@@ -619,7 +619,9 @@ export function GhostSeekScreen({
     try {
       onDone(await swayApi.guest({ wantTypes: selected }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No pudimos abrir la visita.');
+      const aborted = err instanceof DOMException && err.name === 'AbortError';
+      setError(aborted ? 'La visita tardó demasiado. Intenta de nuevo.' : err instanceof Error ? err.message : 'No pudimos abrir la visita.');
+    } finally {
       setBusy(false);
     }
   };

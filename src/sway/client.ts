@@ -83,6 +83,8 @@ export interface SwayPerson {
   /** Owner-only: saved number confirmed with the code / still waiting for it. */
   whatsappVerified?: boolean;
   whatsappPending?: boolean;
+  /** Owner-only: number saved and waiting for Super Admin review. */
+  whatsappAwaitingReview?: boolean;
   /** Filled only for Caballeros (membresía activa, si la modelo lo pidió) and the owner. */
   whatsapp?: string;
   hasWhatsapp?: boolean;
@@ -640,6 +642,25 @@ export function saveToken(token: string) {
   else sessionStorage.removeItem(KEY);
 }
 
+/** Varias pantallas piden lo mismo a la vez; una sola consulta evita que el servidor se quede esperando. */
+function shareInflight<T>(slot: { current: Promise<T> | null }, start: () => Promise<T>): Promise<T> {
+  if (slot.current) return slot.current;
+  const pending = start().finally(() => {
+    if (slot.current === pending) slot.current = null;
+  });
+  slot.current = pending;
+  return pending;
+}
+
+const noticesInflight: { current: Promise<{
+  notices: SwayNotice[];
+  unread: number;
+  counts?: { all: number; interactions: number; messages: number };
+  mutedCount?: number;
+}> | null } = { current: null };
+
+const inboxInflight: { current: Promise<{ threads: SwayInboxThread[]; boosted?: SwayBoostedCompanion[]; ghost?: boolean }> | null } = { current: null };
+
 async function call<T>(path: string, options: RequestInit = {}, mode?: 'user' | 'super'): Promise<T> {
   const headers = new Headers(options.headers);
   const token = loadToken();
@@ -738,9 +759,19 @@ export const swayApi = {
   setStatus: (body: { online?: boolean; available?: boolean }) =>
     call<{ profile: SwayPerson }>('/api/sway/status', { method: 'POST', body: JSON.stringify(body) }),
   whatsappStart: (number: string) =>
-    call<{ ok: boolean; number: string; expiresAt: string; devCode?: string; profile: SwayPerson }>('/api/sway/whatsapp/start', { method: 'POST', body: JSON.stringify({ number }) }),
+    call<{ ok: boolean; mode?: 'otp_sent' | 'manual_review' | 'dev_code'; message?: string; number: string; expiresAt: string; devCode?: string; profile: SwayPerson }>('/api/sway/whatsapp/start', { method: 'POST', body: JSON.stringify({ number }) }),
   whatsappConfirm: (code: string) =>
     call<{ ok: boolean; profile: SwayPerson }>('/api/sway/whatsapp/confirm', { method: 'POST', body: JSON.stringify({ code }) }),
+  whatsappQueue: () =>
+    call<{
+      pending: { id: number; alias: string; city: string; photo: string; whatsapp: string; visibility: string }[];
+      provider: string;
+    }>('/api/sway/whatsapp/queue', {}, 'super'),
+  reviewWhatsapp: (id: number, decision: 'approve' | 'reject') =>
+    call<{ ok: boolean; decision: string; profile: SwayPerson }>(`/api/sway/whatsapp/review/${id}`, {
+      method: 'POST',
+      body: JSON.stringify({ decision }),
+    }, 'super'),
   whatsappSettings: (body: { visibility?: 'publico' | 'registrados' | 'desactivado'; remove?: boolean }) =>
     call<{ profile: SwayPerson }>('/api/sway/whatsapp/settings', { method: 'POST', body: JSON.stringify(body) }),
   /** video: data URL; '' removes it. */
@@ -753,8 +784,15 @@ export const swayApi = {
   myFanClubs: () => call<{ fanClubs: SwayFanClubEntry[] }>('/api/sway/my-fan-clubs'),
   infoRequest: (id: number) =>
     call<{ ok: boolean; already: boolean; reply: string }>(`/api/sway/info-request/${id}`, { method: 'POST', body: '{}' }),
-  guest: (body?: { wantTypes?: string[] }) =>
-    call<{ token: string; profile: SwayPerson; canSuper: boolean }>('/api/sway/guest', { method: 'POST', body: JSON.stringify(body || {}) }),
+  guest: (body?: { wantTypes?: string[] }) => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 20000);
+    return call<{ token: string; profile: SwayPerson; canSuper: boolean }>('/api/sway/guest', {
+      method: 'POST',
+      body: JSON.stringify(body || {}),
+      signal: controller.signal,
+    }).finally(() => window.clearTimeout(timer));
+  },
   chooseAccess: (as: 'creador' | 'usuario' | 'super', level?: 'fantasma' | 'registrado' | 'caballero') =>
     call<{ profile: SwayPerson; mode: 'user' | 'super'; access: string }>('/api/sway/access', { method: 'POST', body: JSON.stringify({ as, level }) }),
   setPlan: (mode: '' | 'hoy' | 'semana') =>
@@ -908,7 +946,12 @@ export const swayApi = {
       `/api/sway/events/${id}/ask`,
       { method: 'POST' }
     ),
-  inbox: () => call<{ threads: SwayInboxThread[]; boosted?: SwayBoostedCompanion[]; ghost?: boolean }>('/api/sway/inbox'),
+  inbox: () => shareInflight(inboxInflight, () => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 20000);
+    return call<{ threads: SwayInboxThread[]; boosted?: SwayBoostedCompanion[]; ghost?: boolean }>('/api/sway/inbox', { signal: controller.signal })
+      .finally(() => window.clearTimeout(timer));
+  }),
   boostProfile: () =>
     call<{ ok: boolean; boostUntil: string; cost: number; wallet: SwayWallet; profile: SwayPerson }>('/api/sway/boost', {
       method: 'POST',
@@ -1166,13 +1209,16 @@ export const swayApi = {
     call<{ ok: boolean; message: SwayMessage }>(`/api/sway/messages/${peerId}/media/${messageId}/accept`, { method: 'POST', body: '{}' }),
   rejectMedia: (peerId: number, messageId: number) =>
     call<{ ok: boolean; message: SwayMessage }>(`/api/sway/messages/${peerId}/media/${messageId}/reject`, { method: 'POST', body: '{}' }),
-  notices: () =>
-    call<{
+  notices: () => shareInflight(noticesInflight, () => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 20000);
+    return call<{
       notices: SwayNotice[];
       unread: number;
       counts?: { all: number; interactions: number; messages: number };
       mutedCount?: number;
-    }>('/api/sway/notices'),
+    }>('/api/sway/notices', { signal: controller.signal }).finally(() => window.clearTimeout(timer));
+  }),
   readNotices: (ids: string[]) =>
     call<{ ok: boolean }>('/api/sway/notices/read', {
       method: 'POST',

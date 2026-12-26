@@ -7,6 +7,7 @@ import { SwayGateFrame } from './SwayGateFrame';
 import { EducationSection } from './EducationSection';
 import { Inbox, Notices, SafetyActionSheet, clockTime, dayKey, dayLabel, type SheetItem } from './SwayInbox';
 import { SwayCover, SwayMural } from './SwayCover';
+import { SwayIntro } from './SwayIntro';
 import { SwayIdentity } from './SwayIdentity';
 import { SwayPrefs, type SeekGender } from './SwayPrefs';
 import { loadToken, saveToken, swayApi, type SwayAdminTokensReport, type SwayComment, type SwayStats, type SwayEvent, type SwayFanClubEntry, type SwayFollowedPerson, type SwayInboxThread, type SwayMessage, type SwayMessageMedia, type SwayModelType, type SwayPendingCryptoPayment, type SwayPerson, type SwayPost, type SwayPostMedia, type SwayProfileType, type SwayPurchase, type SwayTokenLedgerEntry, type SwayUsdtCurrency, type SwayWallet, type SwayWithdrawal, type SwayMemberBadge } from '../sway/client';
@@ -142,6 +143,13 @@ export const SwayProduct: React.FC = () => {
   const wide = useMedia('(min-width: 1024px)');
   const phoneLandscape = useMedia(PHONE_LANDSCAPE_QUERY);
   const [gate, setGate] = useState<Gate>('cover');
+  const [introDone, setIntroDone] = useState(() => {
+    try {
+      return sessionStorage.getItem('sway_intro_seen') === '1' || Boolean(loadToken());
+    } catch {
+      return Boolean(loadToken());
+    }
+  });
   const [guestAsk, setGuestAsk] = useState(false);
   const [guestAskPaid, setGuestAskPaid] = useState(false);
   const [guestFlow, setGuestFlow] = useState(false);
@@ -768,6 +776,16 @@ export const SwayProduct: React.FC = () => {
     }
     return null;
   })();
+  if (!introDone && !loadToken() && gate === 'cover') {
+    return (
+      <SwayIntro
+        onContinue={() => {
+          try { sessionStorage.setItem('sway_intro_seen', '1'); } catch { /* ignore */ }
+          setIntroDone(true);
+        }}
+      />
+    );
+  }
   if (preApp) return <SwayGateFrame>{preApp}</SwayGateFrame>;
 
   // Sin correo verificado no se muestra el perfil ni el resto de la app.
@@ -2870,6 +2888,7 @@ function Explore({
           {mode === 'super' && <AdminTokensPanel />}
           {mode === 'super' && <RascaReviewQueue />}
           {mode === 'super' && <VerifyReviewQueue />}
+          {mode === 'super' && <WhatsappReviewQueue />}
           <div className={filtersOpen ? '' : 'phl:hidden'}>
           <div className={`mt-2 flex items-baseline justify-between gap-2 ${tightFilter?.key === 'tipo' ? 'sway-filter-hint px-1.5 py-1' : ''}`}>
             <p className="text-[0.6rem] tracking-[0.16em] text-[#C17A4A]/80">TIPO DE ACOMPAÑANTE</p>
@@ -3488,8 +3507,14 @@ function WhatsappSettings({ person, onSaved }: { person: SwayPerson; onSaved: (p
   const [devCode, setDevCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
+  const [awaitingReview, setAwaitingReview] = useState(Boolean(person.whatsappAwaitingReview));
   const verified = Boolean(person.whatsappVerified);
   const visibility = person.whatsappVisibility === 'publico' || person.whatsappVisibility === 'desactivado' ? person.whatsappVisibility : 'registrados';
+  useEffect(() => {
+    setAwaitingReview(Boolean(person.whatsappAwaitingReview));
+    if (person.whatsappPending) setStep('code');
+    else if (!person.whatsappPending) setStep((current) => (person.whatsappAwaitingReview || person.whatsappVerified ? 'idle' : current));
+  }, [person.whatsappAwaitingReview, person.whatsappPending, person.whatsappVerified]);
   const run = async (task: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
@@ -3506,8 +3531,16 @@ function WhatsappSettings({ person, onSaved }: { person: SwayPerson; onSaved: (p
     const result = await swayApi.whatsappStart(number);
     onSaved(result.profile);
     setNumber(result.number);
-    setDevCode(result.devCode || '');
     setCode('');
+    if (result.mode === 'manual_review' || result.profile.whatsappAwaitingReview) {
+      setDevCode('');
+      setAwaitingReview(true);
+      setStep('idle');
+      setNote(result.message || 'Número guardado. Quedó pendiente de verificación manual.');
+      return;
+    }
+    setAwaitingReview(false);
+    setDevCode(result.devCode || '');
     setStep('code');
     setNote(`Te enviamos un código de 6 dígitos para +${result.number}.`);
   });
@@ -3516,6 +3549,7 @@ function WhatsappSettings({ person, onSaved }: { person: SwayPerson; onSaved: (p
     onSaved(result.profile);
     setStep('idle');
     setDevCode('');
+    setAwaitingReview(false);
     setNote('WhatsApp verificado.');
   });
   const remove = () => run(async () => {
@@ -3523,6 +3557,7 @@ function WhatsappSettings({ person, onSaved }: { person: SwayPerson; onSaved: (p
     onSaved(result.profile);
     setNumber('');
     setStep('idle');
+    setAwaitingReview(false);
     setNote('Número quitado.');
   });
   const setVisibility = (next: 'publico' | 'registrados' | 'desactivado') => run(async () => {
@@ -3535,10 +3570,10 @@ function WhatsappSettings({ person, onSaved }: { person: SwayPerson; onSaved: (p
         <p className="text-[0.68rem] tracking-[0.12em] text-[#C17A4A]/85">WHATSAPP</p>
         <span
           className={`rounded-[0.35rem] border px-2 py-0.5 text-[0.64rem] tracking-[0.04em] ${
-            verified ? 'border-[#3ddc84]/40 bg-[#3ddc84]/10 text-[#9fe3b8]' : person.whatsappPending ? 'border-[#f0c9a6]/40 text-[#f0c9a6]' : 'border-[#b0947a]/30 text-[#f3ebe3]/76'
+            verified ? 'border-[#3ddc84]/40 bg-[#3ddc84]/10 text-[#9fe3b8]' : awaitingReview ? 'border-[#f0c9a6]/40 text-[#f0c9a6]' : person.whatsappPending ? 'border-[#f0c9a6]/40 text-[#f0c9a6]' : 'border-[#b0947a]/30 text-[#f3ebe3]/76'
           }`}
         >
-          {verified ? 'Verificado' : person.whatsappPending ? 'Falta el código' : 'Sin número'}
+          {verified ? 'Verificado' : awaitingReview ? 'En revisión' : person.whatsappPending ? 'Falta el código' : person.whatsapp ? 'Sin verificar' : 'Sin número'}
         </span>
       </div>
       <div className="flex gap-2">
@@ -3551,9 +3586,14 @@ function WhatsappSettings({ person, onSaved }: { person: SwayPerson; onSaved: (p
           onChange={(event) => setNumber(event.target.value.replace(/[^\d+ ]/g, '').slice(0, 18))}
         />
         <button type="button" disabled={busy || !number.trim()} onClick={() => void start()} className="sway-chip shrink-0 px-3 disabled:opacity-40">
-          {verified && number === person.whatsapp ? 'Cambiar' : step === 'code' ? 'Reenviar' : 'Verificar'}
+          {verified && number === person.whatsapp ? 'Cambiar' : awaitingReview ? 'Actualizar' : step === 'code' ? 'Reenviar' : 'Verificar'}
         </button>
       </div>
+      {awaitingReview && step !== 'code' && (
+        <p className="rounded-[0.7rem] border border-[#C17A4A]/30 bg-[#C17A4A]/6 px-3 py-2.5 text-[0.72rem] text-[#f3ebe3]/78">
+          El número quedó guardado. Super Admin lo revisa antes de activar el botón. No hace falta escribir un código.
+        </p>
+      )}
       {step === 'code' && (
         <div className="rounded-[0.7rem] border border-[#C17A4A]/30 bg-[#C17A4A]/6 px-3 py-2.5">
           <p className="text-[0.72rem] text-[#f3ebe3]/70">Escribe el código de 6 dígitos que llegó a tu WhatsApp.</p>
@@ -7197,6 +7237,112 @@ function VerifyReviewQueue() {
   );
 }
 
+function WhatsappReviewQueue() {
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState<{ id: number; alias: string; city: string; photo: string; whatsapp: string }[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const [busyId, setBusyId] = useState(0);
+
+  const load = () => {
+    setLoading(true);
+    setFeedback('');
+    swayApi.whatsappQueue()
+      .then((data) => setItems(data.pending || []))
+      .catch((err) => setFeedback(err instanceof Error ? err.message : 'No se pudo cargar la cola de WhatsApp.'))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    swayApi.whatsappQueue()
+      .then((data) => setItems(data.pending || []))
+      .catch(() => { /* ignore */ });
+  }, []);
+
+  useEffect(() => {
+    if (open) load();
+  }, [open]);
+
+  const decide = async (id: number, decision: 'approve' | 'reject') => {
+    if (busyId) return;
+    setBusyId(id);
+    setFeedback('');
+    try {
+      await swayApi.reviewWhatsapp(id, decision);
+      setFeedback(decision === 'approve' ? 'WhatsApp verificado.' : 'Número rechazado y quitado del perfil.');
+      load();
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : 'No se pudo guardar la decisión.');
+    } finally {
+      setBusyId(0);
+    }
+  };
+
+  return (
+    <div className="mt-3">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        className={`flex h-11 w-full items-center justify-between rounded-[0.8rem] border px-3.5 text-left transition-colors ${
+          open ? 'border-[#C17A4A] bg-[#C17A4A]/20' : 'border-[#C17A4A]/35 bg-[#C17A4A]/[0.06]'
+        }`}
+      >
+        <span>
+          <span className="block text-[0.86rem] font-medium text-[#f6dcc4]">Revisión · WhatsApp</span>
+          <span className="block text-[0.66rem] text-[#f3ebe3]/76">Números pendientes · {items.length}</span>
+        </span>
+        <span className="flex items-center gap-2">
+          {items.length > 0 && (
+            <span className="rounded-[0.35rem] bg-[#C17A4A] px-2 py-0.5 text-[0.68rem] font-semibold text-[#16110d]">
+              {items.length}
+            </span>
+          )}
+          <span aria-hidden>{open ? '▴' : '▾'}</span>
+        </span>
+      </button>
+      {open && (
+        <div className="mt-2.5 space-y-3 rounded-[0.85rem] border border-[#b0947a]/22 bg-[#120f0d]/95 p-3">
+          {feedback && (
+            <p role="status" className="rounded-[0.55rem] border border-[#C17A4A]/35 bg-[#C17A4A]/10 px-2.5 py-1.5 text-[0.74rem] text-[#f0c9a6]">
+              {feedback}
+            </p>
+          )}
+          {loading ? (
+            <p className="py-2 text-[0.76rem] text-[#f3ebe3]/76">Cargando números…</p>
+          ) : items.length === 0 ? (
+            <p className="py-2 text-[0.76rem] text-[#f3ebe3]/76">No hay números pendientes.</p>
+          ) : (
+            items.map((item) => (
+              <div key={item.id} className="rounded-[0.7rem] border border-[#b0947a]/18 bg-[#0e0c0a]/80 px-3 py-2.5">
+                <p className="text-[0.86rem] text-[#f3ebe3]">{item.alias}</p>
+                <p className="mt-0.5 text-[0.7rem] text-[#f3ebe3]/68">{item.city || 'Sin ciudad'} · +{item.whatsapp}</p>
+                <div className="mt-2 flex gap-2">
+                  <button
+                    type="button"
+                    disabled={busyId === item.id}
+                    onClick={() => void decide(item.id, 'approve')}
+                    className="h-8 flex-1 rounded-lg bg-[#C17A4A] text-xs font-medium text-[#16110d] disabled:opacity-50"
+                  >
+                    {busyId === item.id ? '…' : 'Aprobar'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyId === item.id}
+                    onClick={() => void decide(item.id, 'reject')}
+                    className="h-8 flex-1 rounded-lg border border-[#e8a0a0]/40 bg-[#e8a0a0]/12 text-xs font-medium text-[#f0b4b4] disabled:opacity-50"
+                  >
+                    Rechazar
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function KnowPersonSheet({
   person,
   onClose,
@@ -9394,8 +9540,8 @@ function ProfileView({
           onClick={() => setCreatorSheet('whatsapp')}
           className="relative z-10 mt-4 flex w-full items-center justify-between gap-3 rounded-[0.8rem] border border-dashed border-[#C17A4A]/40 px-3.5 py-2.5 text-left"
         >
-          <span className="text-[0.8rem] text-[#f3ebe3]/70">Verifica tu WhatsApp para activar el botón en tu perfil.</span>
-          <span className="shrink-0 text-[0.74rem] text-[#C17A4A]">Configurar</span>
+          <span className="text-[0.8rem] text-[#f3ebe3]/70">{person.whatsappAwaitingReview ? 'Tu WhatsApp está en revisión. El botón se activa cuando Super Admin lo apruebe.' : 'Verifica tu WhatsApp para activar el botón en tu perfil.'}</span>
+          <span className="shrink-0 text-[0.74rem] text-[#C17A4A]">{person.whatsappAwaitingReview ? 'Ver estado' : 'Configurar'}</span>
         </button>
       )}
 
@@ -10500,7 +10646,7 @@ function ProfileView({
                           ['rasca', 'Ráscame la espalda', rascaCreatorHint(person)],
                           ['lugar', 'Lugar de servicio', (person.places || []).length > 0 ? (person.places || []).map((place) => SERVICE_PLACE_LABELS[place]).join(' · ') : 'Sin elegir'],
                           ['attrs', 'Mis atributos', `${Object.keys(person.attributes || {}).length} elegido(s) · ${(person.featuredAttrs || []).length} en tu tarjeta`],
-                          ['whatsapp', 'WhatsApp y Pedir información', person.whatsappVerified ? 'WhatsApp verificado' : 'WhatsApp sin verificar'],
+                          ['whatsapp', 'WhatsApp y Pedir información', person.whatsappVerified ? 'WhatsApp verificado' : person.whatsappAwaitingReview ? 'WhatsApp en revisión' : 'WhatsApp sin verificar'],
                           ['video', 'Vídeo de presentación', person.introVideo ? 'Subido' : 'Sin vídeo'],
                         ] as const).map(([id, label, hint]) => (
                           <button
@@ -12141,6 +12287,7 @@ function Feed({
           </div>
           {mode === 'super' && <AdminTokensPanel />}
           {mode === 'super' && <VerifyReviewQueue />}
+          {mode === 'super' && <WhatsappReviewQueue />}
           {tab !== 'eventos' && onCompose && (
             <button
               type="button"

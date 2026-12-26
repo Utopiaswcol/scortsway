@@ -966,6 +966,7 @@ export function Notices({
   const [items, setItems] = useState<SwayNotice[]>([]);
   const [threads, setThreads] = useState<SwayInboxThread[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [menu, setMenu] = useState<SwayNotice | null>(null);
   const [mutedCount, setMutedCount] = useState(0);
@@ -973,14 +974,17 @@ export function Notices({
   const pushUnread = (list: SwayNotice[]) => onUnread?.(list.filter((item) => !item.read).length);
 
   const reload = async () => {
+    setLoadError('');
     try {
       const [data, inbox] = await Promise.all([swayApi.notices(), swayApi.inbox().catch(() => ({ threads: [] as SwayInboxThread[] }))]);
       setItems(data.notices || []);
       setThreads(inbox.threads || []);
       setMutedCount(Number(data.mutedCount) || 0);
       onUnread?.(Math.max(0, Number(data.unread) || 0));
-    } catch {
+    } catch (err) {
       setItems([]);
+      const aborted = err instanceof Error && (err.name === 'AbortError' || /abort/i.test(err.message));
+      setLoadError(aborted ? 'Los avisos tardaron demasiado. Intenta de nuevo.' : err instanceof Error ? err.message : 'No pudimos cargar los avisos.');
     } finally {
       setLoading(false);
     }
@@ -1098,7 +1102,7 @@ export function Notices({
         </button>
         <div className="col-span-2 row-start-2 mt-2 flex min-h-[2rem] items-center justify-between gap-3 phl:col-span-1 phl:col-start-2 phl:row-start-1 phl:mt-0">
           <p className="text-[0.8rem] text-[#f3ebe3]/58 phl:hidden">
-            {allUnread > 0 ? `${allUnread} sin leer` : 'Estás al día'}
+            {loadError ? 'No se pudieron cargar' : allUnread > 0 ? `${allUnread} sin leer` : 'Estás al día'}
           </p>
           {allUnread > 0 && tab !== 'messages' && (
             <button
@@ -1194,7 +1198,24 @@ export function Notices({
           )
         )}
 
-        {!loading && tab !== 'messages' && listed.length === 0 && (
+        {!loading && loadError && tab !== 'messages' && (
+          <div className="px-2 pt-3">
+            <EmptyState
+              icon={<Bell className="h-6 w-6" strokeWidth={1.4} />}
+              title="No pudimos cargar los avisos"
+              hint={loadError}
+            />
+            <button
+              type="button"
+              onClick={() => { setLoading(true); void reload(); }}
+              className="mx-auto mt-3 flex h-10 items-center rounded-[0.6rem] border border-[#C17A4A]/40 px-4 text-[0.78rem] text-[#f0c9a6]"
+            >
+              Intentar de nuevo
+            </button>
+          </div>
+        )}
+
+        {!loading && !loadError && tab !== 'messages' && listed.length === 0 && (
           <div className="px-2 pt-3">
             <EmptyState
               icon={<Bell className="h-6 w-6" strokeWidth={1.4} />}

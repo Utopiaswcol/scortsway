@@ -144,9 +144,12 @@ async function handle(request) {
       connectionString: request.url,
       ssl: String(request.url).includes('supabase.') ? { rejectUnauthorized: false } : undefined,
       connectionTimeoutMillis: 8000,
+      query_timeout: 12000,
     });
     await client.connect();
     await client.query('select 1');
+    await client.query("set statement_timeout = 12000");
+    await client.query("set idle_in_transaction_session_timeout = 12000");
     return {};
   }
   if (!client) throw new Error('Postgres no está conectado.');
@@ -158,7 +161,13 @@ async function handle(request) {
   throw new Error('Operación Postgres desconocida.');
 }
 
-parentPort.on('message', async (message) => {
+let queue = Promise.resolve();
+
+parentPort.on('message', (message) => {
+  queue = queue.then(() => respond(message)).catch(() => {});
+});
+
+async function respond(message) {
   const flag = new Int32Array(message.sab);
   try {
     const request = JSON.parse(fs.readFileSync(message.reqPath, 'utf8'));
@@ -170,4 +179,4 @@ parentPort.on('message', async (message) => {
   }
   Atomics.store(flag, 0, 1);
   Atomics.notify(flag, 0);
-});
+}

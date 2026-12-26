@@ -3213,8 +3213,20 @@ function readEmail(value: unknown) {
   return parseEmail(value);
 }
 
+/** Mientras dura una lista, el mismo perfil se reutiliza para no repetir la consulta. */
+let rowCache: Map<number, ProfileRow | undefined> | null = null;
+
 function rowById(id: number) {
-  return db().prepare(`SELECT u.email, u.email_verified, u.email_verified_at, u.is_super, u.token_version, u.suspended, u.suspended_reason, u.created_at, p.* FROM profiles p JOIN users u ON u.id = p.id WHERE p.id = ?`).get(id) as ProfileRow | undefined;
+  if (rowCache?.has(id)) return rowCache.get(id);
+  const row = db().prepare(`SELECT u.email, u.email_verified, u.email_verified_at, u.is_super, u.token_version, u.suspended, u.suspended_reason, u.created_at, p.* FROM profiles p JOIN users u ON u.id = p.id WHERE p.id = ?`).get(id) as ProfileRow | undefined;
+  rowCache?.set(id, row);
+  return row;
+}
+
+function warmAllRows() {
+  if (!rowCache) rowCache = new Map();
+  const rows = db().prepare(`SELECT u.email, u.email_verified, u.email_verified_at, u.is_super, u.token_version, u.suspended, u.suspended_reason, u.created_at, p.* FROM profiles p JOIN users u ON u.id = p.id`).all() as ProfileRow[];
+  for (const row of rows) rowCache.set(row.id, row);
 }
 
 function publicProfile(row: ProfileRow, viewerId?: number, viewerRow?: ProfileRow) {
@@ -3420,8 +3432,10 @@ function whatsappFieldsOf(row: ProfileRow, mine: boolean, isModel: boolean, view
     hasWhatsapp: verified,
     whatsappVisibility: isModel ? visibility : null,
     whatsappVerified: mine ? verified : undefined,
-    /** Owner-only: a number is saved but still waiting for its code. */
-    whatsappPending: mine ? Boolean(number) && !row.whatsapp_verified : undefined,
+    /** Owner-only: a number is saved and a code is still waiting. */
+    whatsappPending: mine ? Boolean(number) && !row.whatsapp_verified && Boolean(String(row.whatsapp_code || '').trim()) : undefined,
+    /** Owner-only: number saved for manual review, with no code to type. */
+    whatsappAwaitingReview: mine ? Boolean(number) && !row.whatsapp_verified && !String(row.whatsapp_code || '').trim() : undefined,
   };
 }
 
@@ -3954,6 +3968,7 @@ function isRecentlyActive(row: ProfileRow): boolean {
 }
 
 function auth(req: Request, res: Response, next: NextFunction) {
+  rowCache = null;
   const tok = readToken(req.header('authorization'));
   if (!tok) return res.status(401).json({ error: 'Entra de nuevo.' });
   const row = rowById(tok.id);
@@ -4004,7 +4019,7 @@ export function mountSway(app: Express) {
     const postgres = await probePostgres();
     res.json({
       ok: true,
-      build: 'sway-241',
+      build: 'sway-242',
       database: {
         engine: activeEngine,
         fallback: 'sqlite',
@@ -4099,7 +4114,9 @@ export function mountSway(app: Express) {
       }
       const row = rowById(id)!;
       res.json({ token: sign(id, row.token_version), profile: publicProfile(row, id), canSuper: false });
-    } catch {
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error('[sway-db] visita fantasma:', message.replace(/postgresql:\/\/\S+/gi, '[oculto]'));
       res.status(500).json({ error: 'No pudimos abrir la visita. Intenta de nuevo.' });
     }
   });
@@ -6141,7 +6158,10 @@ function signupBodyBool(value: unknown): boolean {
         .map((event) => packEventCard(event, me.id));
       return res.json({ events: listed, canHost });
     }
-    const rows = db().prepare('SELECT * FROM posts ORDER BY created_at DESC').all() as PostRow[];
+    rowCache = new Map();
+    warmAllRows();
+    const rows = db().prepare(`SELECT id, author_id, body, created_at, media_url, media_kind, '' AS media, visibility, pinned, album, price_tokens
+      FROM posts ORDER BY created_at DESC`).all() as PostRow[];
     const followingTab = tab === 'siguiendo' || tab === 'seguidos' || tab === 'conexiones';
     const followedIds = new Set(
       (db().prepare('SELECT followed_id AS id FROM feed_follows WHERE follower_id = ?').all(me.id) as { id: number }[]).map((row) => row.id)
@@ -6200,7 +6220,22 @@ function signupBodyBool(value: unknown): boolean {
         return String(b.created_at).localeCompare(String(a.created_at));
       });
     }
-    res.json({ posts: visible.slice(0, 200).map((post) => postCard(post, me.id)), canHost });
+    const page = visible.slice(0, 200);
+    const pageIds = idList(page.map((post) => post.id));
+    if (pageIds) {
+      const mediaById = new Map(
+        (db().prepare(`SELECT id, media FROM posts WHERE id IN (${pageIds})`).all() as { id: number; media: string }[])
+          .map((row) => [row.id, row.media] as const)
+      );
+      for (const post of page) post.media = mediaById.get(post.id) || '[]';
+    }
+    warmPostCards(me.id, page);
+    try {
+      res.json({ posts: page.map((post) => postCard(post, me.id)), canHost });
+    } finally {
+      postCardWarm = null;
+      rowCache = null;
+    }
   });
 
   app.post('/api/sway/events', auth, (req, res) => {
@@ -8723,6 +8758,8 @@ function signupBodyBool(value: unknown): boolean {
    * verificaciones, pedidos de información, sistema) + un aviso por persona con mensajes sin leer.
    */
   app.get('/api/sway/notices', auth, (req, res) => {
+    rowCache = new Map();
+    warmAllRows();
     const me = viewer(req);
     const meKind = parseProfileKind(me.profile_kind);
     const myTaste = tasteOf(me);
@@ -8935,7 +8972,7 @@ function signupBodyBool(value: unknown): boolean {
     // Pedidos de información.
     const infoAsks = db().prepare(`SELECT MAX(m.id) AS mid, m.sender_id AS id, MAX(m.created_at) AS at, p.alias, p.photo
       FROM messages m JOIN profiles p ON p.id = m.sender_id
-      WHERE m.recipient_id = ? AND m.body = ? GROUP BY m.sender_id ORDER BY mid DESC LIMIT 20`).all(me.id, INFO_REQUEST_BODY) as (Actor & { mid: number; at: string })[];
+      WHERE m.recipient_id = ? AND m.body = ? GROUP BY m.sender_id, p.alias, p.photo ORDER BY mid DESC LIMIT 20`).all(me.id, INFO_REQUEST_BODY) as (Actor & { mid: number; at: string })[];
     for (const row of infoAsks) {
       if (!allowed(row.id)) continue;
       const asker = rowById(row.id);
@@ -9103,16 +9140,20 @@ function signupBodyBool(value: unknown): boolean {
     );
     const notices = unique.slice(0, 60).map((item) => ({ ...item, read: readIds.has(item.id) }));
     const unreadOf = (list: typeof notices) => list.filter((item) => !item.read).length;
-    res.json({
-      notices,
-      unread: unreadOf(notices),
-      counts: {
-        all: unreadOf(notices),
-        interactions: unreadOf(notices.filter((item) => item.category !== 'message')),
-        messages: unreadOf(notices.filter((item) => item.category === 'message')),
-      },
-      mutedCount: noticeMuted.size,
-    });
+    try {
+      res.json({
+        notices,
+        unread: unreadOf(notices),
+        counts: {
+          all: unreadOf(notices),
+          interactions: unreadOf(notices.filter((item) => item.category !== 'message')),
+          messages: unreadOf(notices.filter((item) => item.category === 'message')),
+        },
+        mutedCount: noticeMuted.size,
+      });
+    } finally {
+      rowCache = null;
+    }
   });
 
   app.post('/api/sway/notices/read', auth, (req, res) => {
@@ -9262,9 +9303,15 @@ function signupBodyBool(value: unknown): boolean {
     const blockedSet = blockedIdsBothWays(me.id);
     const wanted = wantedTypesOf(me);
     // Carrusel: Impulsadas, Destacadas (visibilidad pagada) y modelos activas, solo de los tipos de «Qué quiero ver». Sin afinidad.
-    const listed = rows
-      .filter((row) => !blockedSet.has(row.id) && !isOfficial(row) && parseProfileKind(row.profile_kind) === 'acompanante' && matchesWantedType(row, wanted))
-      .map((row) => publicProfile(row, me.id, me));
+    const listedRows = rows
+      .filter((row) => !blockedSet.has(row.id) && !isOfficial(row) && parseProfileKind(row.profile_kind) === 'acompanante' && matchesWantedType(row, wanted));
+    warmProfileList(me.id, listedRows.map((row) => row.id));
+    let listed: ReturnType<typeof publicProfile>[];
+    try {
+      listed = listedRows.map((row) => publicProfile(row, me.id, me));
+    } finally {
+      profileListWarm = null;
+    }
     const boosted = listed.filter((person) => person.boostActive).sort((a, b) => b.id - a.id);
     const featured = listed.filter((person) => !person.boostActive && person.featured).sort((a, b) => b.id - a.id).slice(0, 8);
     const active = listed
@@ -9563,18 +9610,85 @@ function savedBy(userId: number, viewerId: number) {
   return rows.filter((post) => canSeePost(post, viewerId)).map((post) => postCard(post, viewerId));
 }
 
+type PostCommentRow = { id: number; body: string; authorId: number; replyTo: number; alias: string; replyAlias: string };
+
+type PostCardWarm = {
+  likes: Map<number, number>;
+  dislikes: Map<number, number>;
+  mine: Map<number, string>;
+  saved: Set<number>;
+  comments: Map<number, PostCommentRow[]>;
+  voices: Map<number, number>;
+  following: Set<number>;
+};
+
+let postCardWarm: PostCardWarm | null = null;
+
+function warmPostCards(viewerId: number, posts: PostRow[]) {
+  const warm: PostCardWarm = {
+    likes: new Map(),
+    dislikes: new Map(),
+    mine: new Map(),
+    saved: new Set(),
+    comments: new Map(),
+    voices: new Map(),
+    following: new Set(),
+  };
+  const postIds = idList(posts.map((post) => post.id));
+  const authorIds = idList([...new Set(posts.map((post) => post.author_id))]);
+  for (const post of posts) {
+    warm.likes.set(post.id, 0);
+    warm.dislikes.set(post.id, 0);
+    warm.comments.set(post.id, []);
+    warm.voices.set(post.author_id, 0);
+  }
+  if (postIds) {
+    for (const row of db().prepare(`SELECT post_id AS id, kind, COUNT(*) AS n FROM reactions WHERE post_id IN (${postIds}) GROUP BY post_id, kind`).all() as { id: number; kind: string; n: number }[]) {
+      if (row.kind === 'like') warm.likes.set(row.id, Number(row.n) || 0);
+      if (row.kind === 'dislike') warm.dislikes.set(row.id, Number(row.n) || 0);
+    }
+    for (const row of db().prepare(`SELECT post_id AS id, kind FROM reactions WHERE user_id = ? AND post_id IN (${postIds})`).all(viewerId) as { id: number; kind: string }[]) {
+      warm.mine.set(row.id, row.kind);
+    }
+    for (const row of db().prepare(`SELECT post_id AS id FROM saved_posts WHERE user_id = ? AND post_id IN (${postIds})`).all(viewerId) as { id: number }[]) {
+      warm.saved.add(row.id);
+    }
+    for (const row of db().prepare(
+      `SELECT c.post_id AS postId, c.id, c.body, c.author_id AS authorId, COALESCE(c.reply_to, 0) AS replyTo, p.alias, COALESCE(r.alias, '') AS replyAlias
+       FROM comments c JOIN profiles p ON p.id = c.author_id LEFT JOIN profiles r ON r.id = c.reply_to
+       WHERE c.post_id IN (${postIds}) ORDER BY c.id`
+    ).all() as (PostCommentRow & { postId: number })[]) {
+      const bucket = warm.comments.get(row.postId) || [];
+      bucket.push({ id: row.id, body: row.body, authorId: row.authorId, replyTo: row.replyTo, alias: row.alias, replyAlias: row.replyAlias });
+      warm.comments.set(row.postId, bucket);
+    }
+  }
+  if (authorIds) {
+    for (const row of db().prepare(`SELECT subject_id AS id, COUNT(*) AS n FROM verifications WHERE kind = 'user' AND subject_id IN (${authorIds}) GROUP BY subject_id`).all() as { id: number; n: number }[]) {
+      warm.voices.set(row.id, Number(row.n) || 0);
+    }
+    for (const row of db().prepare(`SELECT followed_id AS id FROM feed_follows WHERE follower_id = ? AND followed_id IN (${authorIds})`).all(viewerId) as { id: number }[]) {
+      warm.following.add(row.id);
+    }
+  }
+  postCardWarm = warm;
+}
+
 function postCard(post: PostRow, viewerId: number) {
   const author = rowById(post.author_id)!;
   const isAuthor = post.author_id === viewerId;
-  const likes = db().prepare("SELECT COUNT(*) AS n FROM reactions WHERE post_id = ? AND kind = 'like'").get(post.id) as { n: number };
-  const dislikes = db().prepare("SELECT COUNT(*) AS n FROM reactions WHERE post_id = ? AND kind = 'dislike'").get(post.id) as { n: number };
-  const mine = db().prepare('SELECT kind FROM reactions WHERE post_id = ? AND user_id = ?').get(post.id, viewerId) as { kind: string } | undefined;
-  const savedRow = db().prepare('SELECT 1 AS ok FROM saved_posts WHERE post_id = ? AND user_id = ?').get(post.id, viewerId) as { ok: number } | undefined;
-  const allComments = db().prepare(
-    `SELECT c.id, c.body, c.author_id AS authorId, COALESCE(c.reply_to, 0) AS replyTo, p.alias, COALESCE(r.alias, '') AS replyAlias
-     FROM comments c JOIN profiles p ON p.id = c.author_id LEFT JOIN profiles r ON r.id = c.reply_to
-     WHERE c.post_id = ? ORDER BY c.id`
-  ).all(post.id) as { id: number; body: string; authorId: number; replyTo: number; alias: string; replyAlias: string }[];
+  const warm = postCardWarm;
+  const likes = warm ? { n: warm.likes.get(post.id) || 0 } : db().prepare("SELECT COUNT(*) AS n FROM reactions WHERE post_id = ? AND kind = 'like'").get(post.id) as { n: number };
+  const dislikes = warm ? { n: warm.dislikes.get(post.id) || 0 } : db().prepare("SELECT COUNT(*) AS n FROM reactions WHERE post_id = ? AND kind = 'dislike'").get(post.id) as { n: number };
+  const mine = warm ? (warm.mine.has(post.id) ? { kind: warm.mine.get(post.id)! } : undefined) : db().prepare('SELECT kind FROM reactions WHERE post_id = ? AND user_id = ?').get(post.id, viewerId) as { kind: string } | undefined;
+  const savedRow = warm ? (warm.saved.has(post.id) ? { ok: 1 } : undefined) : db().prepare('SELECT 1 AS ok FROM saved_posts WHERE post_id = ? AND user_id = ?').get(post.id, viewerId) as { ok: number } | undefined;
+  const allComments = warm
+    ? (warm.comments.get(post.id) || [])
+    : db().prepare(
+      `SELECT c.id, c.body, c.author_id AS authorId, COALESCE(c.reply_to, 0) AS replyTo, p.alias, COALESCE(r.alias, '') AS replyAlias
+       FROM comments c JOIN profiles p ON p.id = c.author_id LEFT JOIN profiles r ON r.id = c.reply_to
+       WHERE c.post_id = ? ORDER BY c.id`
+    ).all(post.id) as PostCommentRow[];
   // Semi-private: the author sees every thread; everyone else only their own lines and the author's replies to them.
   const threadOf = (comment: { authorId: number; replyTo: number }) =>
     comment.authorId === post.author_id ? comment.replyTo : comment.authorId;
@@ -9613,13 +9727,13 @@ function postCard(post: PostRow, viewerId: number) {
       badge: badgeOf(comment.authorId),
       featured: isMemberTier(badgeOf(comment.authorId)),
     }));
-  const voices = db().prepare(
+  const voices = warm ? { n: warm.voices.get(author.id) || 0 } : db().prepare(
     `SELECT COUNT(*) AS n FROM verifications WHERE subject_id = ? AND kind = 'user'`
   ).get(author.id) as { n: number };
   const following = !isAuthor
-    ? Boolean(
+    ? (warm ? warm.following.has(author.id) : Boolean(
         (db().prepare('SELECT 1 AS ok FROM feed_follows WHERE follower_id = ? AND followed_id = ?').get(viewerId, author.id) as { ok: number } | undefined)?.ok
-      )
+      ))
     : false;
   const visibility: 'public' | 'private' | 'fans' | 'exclusive' =
     post.visibility === 'private'
