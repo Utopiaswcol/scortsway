@@ -103,7 +103,7 @@ export default defineConfig(() => {
           theme_color: '#0c0c0c',
           background_color: '#0c0c0c',
           display: 'standalone',
-          start_url: '/?v=sway-252',
+          start_url: '/?v=sway-253',
           scope: '/',
           icons: [
             {
