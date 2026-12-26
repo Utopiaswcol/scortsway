@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 const INTRO_SRC = '/intro/scortsway-intro.mp4';
-const CONTINUE_AT = 6.35;
+const CONTINUE_AT = 6.7;
 
 export function SwayIntro({ onContinue }: { onContinue: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -24,7 +24,10 @@ export function SwayIntro({ onContinue }: { onContinue: () => void }) {
     }
     const play = () => {
       video.muted = true;
-      void video.play().catch(() => setShowContinue(true));
+      void video.play().catch(() => {
+        setFailed(true);
+        setShowContinue(true);
+      });
     };
     play();
   }, []);
@@ -82,24 +85,15 @@ export function SwayIntro({ onContinue }: { onContinue: () => void }) {
         )}
 
         {showContinue && !failed && (
-          <div className="absolute inset-x-0 bottom-0 top-[46%] z-10 flex flex-col items-center bg-[linear-gradient(180deg,rgba(0,0,0,0)_0%,#000_12%,#000_100%)] px-6 pt-[14%] text-center">
-            <p className="w-full max-w-[20.5rem] text-[clamp(0.92rem,3.6vw,1.08rem)] leading-[1.45] text-[#f7f1ea]">
-              Acompañantes reales.
-              <br />
-              Contenido exclusivo. Fotos y videos
-              <br />
-              que solo ven nuestros usuarios.
-              <br />
-              Todo 100% anónimo y discreto.
-            </p>
-            <button
-              type="button"
-              onClick={onContinue}
-              className="mt-5 min-w-[7.8rem] rounded-[0.2rem] border border-[#d4b08a] bg-transparent px-5 py-1.5 font-sway text-[1.12rem] tracking-[0.04em] text-[#e8d3bc]"
-            >
-              Continuar
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onContinue}
+            aria-label="Continuar"
+            className="absolute left-1/2 z-10 h-[5.8%] min-h-11 w-[42%] -translate-x-1/2 -translate-y-1/2 rounded-[0.2rem] border border-transparent bg-transparent text-transparent"
+            style={{ top: '75.8%' }}
+          >
+            Continuar
+          </button>
         )}
 
         {showContinue && failed && (

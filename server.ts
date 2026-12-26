@@ -40,7 +40,7 @@ async function startServer() {
   );
 
   app.get("/api/health", (_req, res) => {
-    res.json({ ok: true, service: "scortsway", build: "sway-242" });
+    res.json({ ok: true, service: "scortsway", build: "sway-243" });
   });
 
   mountSway(app);

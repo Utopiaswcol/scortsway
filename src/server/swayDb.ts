@@ -4019,7 +4019,7 @@ export function mountSway(app: Express) {
     const postgres = await probePostgres();
     res.json({
       ok: true,
-      build: 'sway-242',
+      build: 'sway-243',
       database: {
         engine: activeEngine,
         fallback: 'sqlite',
