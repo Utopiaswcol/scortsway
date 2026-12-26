@@ -725,16 +725,18 @@ export type MembershipPlan = 'monthly' | 'semester';
 /** Plan de 6 meses (oferta original). */
 export const MEMBERSHIP_PRICE_COP = 54900;
 export const MEMBERSHIP_DAYS = 182;
-export const MEMBERSHIP_GIFT_TOKENS = 150;
+export const MEMBERSHIP_GIFT_TOKENS = 0;
+/** Regalo único de la primera compra del plan más económico. */
+export const FIRST_MEMBERSHIP_GIFT_TOKENS = 5;
 
 /**
- * Plan mensual: 30 días (no mes calendario), $7.800 COP, 25 tokens de regalo (no transferibles).
- * El 6 meses sigue incluyendo 150 tokens de regalo.
- * Mensual da nick de color, comentarios destacados, 25 tokens de regalo y 15% en desbloqueos mientras esté activa.
+ * Plan mensual: 30 días (no mes calendario), $7.800 COP.
+ * La primera compra de este plan, el más económico, regala 5 tokens una sola vez.
+ * Mensual da nick de color, comentarios destacados y 15% en desbloqueos mientras esté activa.
  */
 export const MEMBERSHIP_MONTHLY_PRICE_COP = 7800;
 export const MEMBERSHIP_MONTHLY_DAYS = 30;
-export const MEMBERSHIP_MONTHLY_GIFT_TOKENS = 25;
+export const MEMBERSHIP_MONTHLY_GIFT_TOKENS = 0;
 
 /** El descuento sale de la comisión de la app: la modelo recibe el precio completo. */
 export const MEMBERSHIP_UNLOCK_DISCOUNT = 0.15;

@@ -47,9 +47,13 @@ export function creatorBannerKind(modelType?: string | null, profileType?: strin
 export function WelcomeBanner({
   kind,
   onClose,
+  onRegister,
+  onExplore,
 }: {
   kind: WelcomeBannerKind;
   onClose: () => void;
+  onRegister?: () => void;
+  onExplore?: () => void;
 }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -69,12 +73,45 @@ export function WelcomeBanner({
           aria-label="Cerrar"
           className={`absolute z-10 rounded-full ${HITS[kind].close}`}
         />
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Continuar"
-          className={`absolute z-10 rounded-[0.85rem] ${HITS[kind].go}`}
-        />
+        {kind === 'fantasma' ? (
+          <div className="absolute inset-x-3 bottom-3 z-10 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onRegister?.();
+              }}
+              className="h-10 flex-1 rounded-[0.7rem] bg-[#C17A4A] text-[0.82rem] font-medium text-[#16110d]"
+            >
+              Registrarme
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onExplore?.();
+              }}
+              className="h-10 flex-1 rounded-[0.7rem] border border-[#C17A4A]/50 bg-[#16110d]/90 text-[0.82rem] font-medium text-[#f0c9a6]"
+            >
+              Explorar
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Cerrar"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#f3ebe3]/35 bg-[#16110d]/90 text-[1rem] text-[#f3ebe3]"
+            >
+              X
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Continuar"
+            className={`absolute z-10 rounded-[0.85rem] ${HITS[kind].go}`}
+          />
+        )}
       </div>
     </div>
   );

@@ -456,6 +456,8 @@ export interface SwayMembership {
   priceCop: number;
   days: number;
   giftTokens?: number;
+  firstMembershipGiftNotice?: boolean;
+  firstMembershipGift?: boolean;
   plans?: SwayMembershipPlan[];
   badge: SwayMemberBadge | null;
   tokenBalance: number;
@@ -978,6 +980,7 @@ export const swayApi = {
   wallet: () => call<SwayWallet>('/api/sway/wallet'),
   ackWelcomeNotice: () => call<{ ok: boolean }>('/api/sway/tokens/welcome-seen', { method: 'POST', body: JSON.stringify({}) }),
   membership: () => call<SwayMembership>('/api/sway/membership'),
+  ackFirstMembershipGift: () => call<{ ok: boolean }>('/api/sway/membership/gift-seen', { method: 'POST', body: JSON.stringify({}) }),
   education: () => call<{ posts: SwayEducationPost[] }>('/api/sway/education'),
   addEducation: (body: { area: SwayEducationPost['area']; title: string; summary: string; url: string; body: string }) =>
     call<{ post: SwayEducationPost }>('/api/sway/education', { method: 'POST', body: JSON.stringify(body) }, 'super'),

@@ -1045,6 +1045,7 @@ export const SwayProduct: React.FC = () => {
             city={cityName(me?.city || 'Bogotá')}
             onOpen={openPerson}
             onNotify={() => setNotices(true)}
+            onRegister={() => askGuestAccount()}
             noticeUnread={noticeUnread}
           />
         )}
@@ -2398,6 +2399,7 @@ function Explore({
   city,
   onOpen,
   onNotify,
+  onRegister,
   noticeUnread = 0,
 }: {
   mode: Mode;
@@ -2405,6 +2407,7 @@ function Explore({
   city: string;
   onOpen: (id: number) => void;
   onNotify?: () => void;
+  onRegister?: () => void;
   noticeUnread?: number;
 }) {
   const mine = cityName(city) || 'Bogotá';
@@ -2757,7 +2760,14 @@ function Explore({
 
   return (
     <div className="relative min-h-full pb-28 md:pb-14 phl:pb-8">
-      {ghostBanner && <WelcomeBanner kind="fantasma" onClose={() => setGhostBanner(false)} />}
+      {ghostBanner && (
+        <WelcomeBanner
+          kind="fantasma"
+          onClose={() => setGhostBanner(false)}
+          onRegister={onRegister}
+          onExplore={() => setGhostBanner(false)}
+        />
+      )}
       <div className="relative px-5 pt-5 md:px-8 md:pt-8 phl:px-6 phl:pt-3 lg:mx-auto lg:grid lg:max-w-[88rem] lg:grid-cols-[18.5rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[20rem_minmax(0,1fr)] xl:gap-10 xl:px-10">
         <aside className="scrollbar-none lg:sticky lg:top-0 lg:-mt-8 lg:max-h-dvh lg:self-start lg:overflow-y-auto lg:scroll-smooth lg:pb-8 lg:pt-8">
           <SexosferaHeaderBrand className="lg:hidden phl:hidden" />
@@ -8533,6 +8543,29 @@ function GhostRegisterCard() {
   );
 }
 
+function FirstMembershipGiftNotice({ open, onClose }: { open: boolean; onClose: () => void }) {
+  if (!open || typeof document === 'undefined') return null;
+  return createPortal(
+    <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/70 px-4" role="dialog" aria-modal="true" aria-labelledby="first-gift-title">
+      <div className="sway-dialog w-full max-w-sm rounded-[1.15rem] px-5 py-5 text-[#f3ebe3]">
+        <h2 id="first-gift-title" className="font-sway text-[1.45rem] leading-tight">¡Ganaste 5 tokens!</h2>
+        <div className="mt-3 space-y-1.5 text-[0.84rem] leading-relaxed text-[#f3ebe3]/82">
+          <p>Por tu primera compra recibes 5 tokens de regalo.</p>
+          <p>Úsalos para enviar una propina, comprar contenido o unirte a un club de fans.</p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-4 flex h-10 w-full items-center justify-center rounded-[0.7rem] bg-[#C17A4A] text-[0.84rem] font-medium text-[#16110d]"
+        >
+          Entendido
+        </button>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 /** Estado de la membresía Caballero: inactiva («Elige tu membresía») o activa con renovación acumulativa y compra de tokens. */
 function MembershipCard({
   person,
@@ -8563,6 +8596,21 @@ function MembershipCard({
   })();
 
   const [pendingCrypto, setPendingCrypto] = useState<SwayPendingCryptoPayment | null>(null);
+  const [giftNotice, setGiftNotice] = useState(false);
+
+  useEffect(() => {
+    if (person.profileKind === 'acompanante') return;
+    swayApi.membership()
+      .then((state) => {
+        if (state.firstMembershipGiftNotice) setGiftNotice(true);
+      })
+      .catch(() => {});
+  }, [person.id, person.profileKind, person.membershipActive, person.tokenBalance]);
+
+  const closeGiftNotice = () => {
+    setGiftNotice(false);
+    void swayApi.ackFirstMembershipGift().catch(() => {});
+  };
 
   const buy = async (plan: MembershipPlan) => {
     if (busyPlan) return;
@@ -8591,7 +8639,8 @@ function MembershipCard({
       const me = await swayApi.me();
       onSelf(me.profile);
       setRenewOpen(false);
-      setNote(result.message || `Membresía activa hasta el ${membershipDate(result.until || me.profile.membershipUntil || '')}.`);
+      if (result.firstMembershipGift || result.firstMembershipGiftNotice) setGiftNotice(true);
+      else setNote(result.message || `Membresía activa hasta el ${membershipDate(result.until || me.profile.membershipUntil || '')}.`);
     } catch (err) {
       setNote(err instanceof Error ? err.message : 'No se pudo activar.');
     } finally {
@@ -8665,7 +8714,6 @@ function MembershipCard({
                       </span>
                       <span className="mt-1 block text-[0.68rem] text-[#f3ebe3]/58">
                         {plan.days} días
-                        {plan.giftTokens > 0 ? ` · ${plan.giftTokens} tokens de regalo` : ' · Ideal para probar'}
                       </span>
                     </span>
                     <span className={`h-4 w-4 rounded-full border-2 ${renewPlan === plan.plan ? 'border-[#C17A4A] bg-[#C17A4A]' : 'border-[#b0947a]/45'}`} aria-hidden />
@@ -8689,7 +8737,10 @@ function MembershipCard({
               onConfirmed={() => {
                 void swayApi.me().then((me) => onSelf(me.profile));
                 setRenewOpen(false);
-                setNote('¡Membresía confirmada y renovada!');
+                void swayApi.membership().then((state) => {
+                  if (state.firstMembershipGiftNotice) setGiftNotice(true);
+                  else setNote('¡Membresía confirmada y renovada!');
+                }).catch(() => setNote('¡Membresía confirmada y renovada!'));
               }}
               onClose={() => setPendingCrypto(null)}
             />
@@ -8697,6 +8748,7 @@ function MembershipCard({
 
           {note && <p className="mt-2.5 text-center text-[0.74rem] text-[#e0b08a]">{note}</p>}
         </div>
+        <FirstMembershipGiftNotice open={giftNotice} onClose={closeGiftNotice} />
         <BillingNoticeModal
           open={pendingPlan !== null}
           busy={Boolean(busyPlan)}
@@ -8751,7 +8803,7 @@ function MembershipCard({
                 </span>
                 <span className="mt-1 block text-[0.7rem] text-[#f3ebe3]/58">
                   {plan.days} días
-                  {plan.giftTokens > 0 ? ` · ${plan.giftTokens} tokens de regalo` : ' · Ideal para probar'}
+                  {plan.plan === 'monthly' ? ' · 5 tokens de regalo en tu primera compra' : ''}
                 </span>
               </span>
               <span className="rounded-[0.5rem] bg-[#C17A4A] px-2.5 py-1.5 text-[0.78rem] font-medium text-[#16110d]">
@@ -8769,13 +8821,17 @@ function MembershipCard({
             payment={pendingCrypto}
             onConfirmed={() => {
               void swayApi.me().then((me) => onSelf(me.profile));
-              setNote('¡Membresía Caballero confirmada y activada!');
+              void swayApi.membership().then((state) => {
+                if (state.firstMembershipGiftNotice) setGiftNotice(true);
+                else setNote('¡Membresía Caballero confirmada y activada!');
+              }).catch(() => setNote('¡Membresía Caballero confirmada y activada!'));
             }}
             onClose={() => setPendingCrypto(null)}
           />
         )}
         {note && <p className="mt-2 text-center text-[0.74rem] text-[#e0b08a]">{note}</p>}
       </div>
+      <FirstMembershipGiftNotice open={giftNotice} onClose={closeGiftNotice} />
       <BillingNoticeModal
         open={pendingPlan !== null}
         busy={Boolean(busyPlan)}

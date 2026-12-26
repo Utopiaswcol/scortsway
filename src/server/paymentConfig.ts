@@ -102,7 +102,7 @@ export function getMembershipConfig(plan: MembershipPlan) {
       days: envInt('SWAY_MEMBERSHIP_1M_DAYS', MEMBERSHIP_MONTHLY_DAYS, 1, 365),
       priceCop: envInt('SWAY_MEMBERSHIP_1M_PRICE_COP', MEMBERSHIP_MONTHLY_PRICE_COP, 1000, 10000000),
       priceUsd: envFloat('SWAY_MEMBERSHIP_1M_PRICE_USD', 2.5, 0.5, 1000),
-      giftTokens: envInt('SWAY_MEMBERSHIP_1M_GIFT_TOKENS', MEMBERSHIP_MONTHLY_GIFT_TOKENS, 0, 50000),
+      giftTokens: 0,
     };
   }
   return {
@@ -111,7 +111,7 @@ export function getMembershipConfig(plan: MembershipPlan) {
     days: envInt('SWAY_MEMBERSHIP_6M_DAYS', MEMBERSHIP_DAYS, 1, 730),
     priceCop: envInt('SWAY_MEMBERSHIP_6M_PRICE_COP', MEMBERSHIP_PRICE_COP, 1000, 10000000),
     priceUsd: envFloat('SWAY_MEMBERSHIP_6M_PRICE_USD', 15, 0.5, 1000),
-    giftTokens: envInt('SWAY_MEMBERSHIP_6M_GIFT_TOKENS', MEMBERSHIP_GIFT_TOKENS, 0, 50000),
+    giftTokens: 0,
   };
 }
 

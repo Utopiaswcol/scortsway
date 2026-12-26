@@ -10,7 +10,7 @@ import { cityName, sameCity } from '../sway/cityName';
 import { cityCentroid, cityHasSectors, demoSectorFor, parseSector, sectorCentroid } from '../sway/sectors';
 import { validateNick } from '../sway/nickRules';
 import { validatePassword } from '../sway/passwordRules';
-import { BOOST_DURATION_HOURS, CREATOR_USD_PER_TOKEN, DAILY_RECHARGE_LIMIT_TOKENS, DAILY_RECHARGE_LIMIT_USD, DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MIN_WITHDRAWAL_TOKENS, MIN_WITHDRAWAL_USD, MODEL_TYPES, PAYOUT_ETA_LABEL, PAYOUT_HOLD_DAYS, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, TOKEN_CUSTOM_MAX, TOKEN_CUSTOM_MIN, TOKEN_LEDGER_LABELS, TOKEN_PACKS, TOKEN_PRICE_USD, USER_USD_PER_TOKEN, WEEKLY_RECHARGE_LIMIT_TOKENS, WEEKLY_RECHARGE_LIMIT_USD, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, NOVIA_DESC_MAX, NOVIA_DESC_MIN, attributesOf, boostCostForCity, boostHoursLeft, defaultServicesFor, demoAttributesFor, demoAudiencesFor, demoPlacesFor, getCurrentCutoffWindow, hasLegacyServiceTags, isCutoffDay, isSecondaryService, isSoloConversar, mainServicesReady, memberBadgeFor, memberPrice, membershipPlanMeta, normalizeFeaturedAttrs, noviaOfferReady, parseAttributeFilter, parseAttributes, parseMembershipPlan, parseModelLanguages, parseNoviaDescription, parseNoviaEnabled, parseNoviaPrice, parseServiceAudiences, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, tokenPriceUsd, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type MembershipPlan, type ModelAttributes, type ModelLanguage, type ModelService, type ModelType, type ProfileKind, type ServiceAudience, type ServicePlace, type TokenLedgerKind, type UserLevel } from '../sway/services';
+import { BOOST_DURATION_HOURS, CREATOR_USD_PER_TOKEN, DAILY_RECHARGE_LIMIT_TOKENS, DAILY_RECHARGE_LIMIT_USD, DEFAULT_INFO_MESSAGE, INFO_MESSAGE_MAX, INFO_MESSAGE_MIN, INFO_REQUEST_BODY, INFO_REQUEST_FALLBACK, MAX_SERVICE_TAGS, MEMBERSHIP_DAYS, FIRST_MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_GIFT_TOKENS, MEMBERSHIP_PRICE_COP, MIN_WITHDRAWAL_TOKENS, MIN_WITHDRAWAL_USD, MODEL_TYPES, PAYOUT_ETA_LABEL, PAYOUT_HOLD_DAYS, PRIMARY_SERVICES, SECONDARY_SERVICES, SOLO_CONVERSAR, TOKEN_CUSTOM_MAX, TOKEN_CUSTOM_MIN, TOKEN_LEDGER_LABELS, TOKEN_PACKS, TOKEN_PRICE_USD, USER_USD_PER_TOKEN, WEEKLY_RECHARGE_LIMIT_TOKENS, WEEKLY_RECHARGE_LIMIT_USD, ATTRIBUTE_KEYS, MAX_FEATURED_ATTRS, NOVIA_DESC_MAX, NOVIA_DESC_MIN, attributesOf, boostCostForCity, boostHoursLeft, defaultServicesFor, demoAttributesFor, demoAudiencesFor, demoPlacesFor, getCurrentCutoffWindow, hasLegacyServiceTags, isCutoffDay, isSecondaryService, isSoloConversar, mainServicesReady, memberBadgeFor, memberPrice, membershipPlanMeta, normalizeFeaturedAttrs, noviaOfferReady, parseAttributeFilter, parseAttributes, parseMembershipPlan, parseModelLanguages, parseNoviaDescription, parseNoviaEnabled, parseNoviaPrice, parseServiceAudiences, parseServicePlaces, placesFromLegacyTags, normalizeExtraServices, parseEducationArea, normalizeModelServices, normalizeWhatsapp as normalizeModelWhatsapp, parseModelType, parseProfileKind, parseRate, parseSchedule, parseServices, parseUserLevel, parseWantTypes, parseWhatsappVisibility, scheduleOf, tokenPriceUsd, whatsappVisibleTo, isMemberTier, type AttributeKey, type EducationArea, type MemberBadge, type MembershipPlan, type ModelAttributes, type ModelLanguage, type ModelService, type ModelType, type ProfileKind, type ServiceAudience, type ServicePlace, type TokenLedgerKind, type UserLevel } from '../sway/services';
 import { RASCA_DESC_MIN, RASCA_PHOTOS_MAX, RASCA_PHOTOS_MIN, RASCA_VIDEO_MAX_MB, gradeRascaKnowledge, parseRascaDescription, parseRascaPrice, parseRascaStatus, rascaApproved, rascaDescriptionReady } from '../sway/rasca';
 import { enrichTestAccount, furnishDemoProfiles } from './demoSeed';
 import {
@@ -147,6 +147,8 @@ interface ProfileRow {
   gift_tokens?: number;
   welcome_tokens_granted?: number;
   welcome_notice_seen?: number;
+  first_membership_gift_granted?: number;
+  first_membership_gift_notice_seen?: number;
   whatsapp?: string;
   auto_reply?: string;
   want_types?: string;
@@ -1535,6 +1537,8 @@ function migrate() {
   add('gift_tokens', 'gift_tokens INTEGER NOT NULL DEFAULT 0');
   add('welcome_tokens_granted', 'welcome_tokens_granted INTEGER NOT NULL DEFAULT 0');
   add('welcome_notice_seen', 'welcome_notice_seen INTEGER NOT NULL DEFAULT 0');
+  add('first_membership_gift_granted', 'first_membership_gift_granted INTEGER NOT NULL DEFAULT 0');
+  add('first_membership_gift_notice_seen', 'first_membership_gift_notice_seen INTEGER NOT NULL DEFAULT 0');
   // Estados que la modelo controla: «En línea» (manual, se combina con actividad real) y «Disponible».
   const statusIsNew = !names.has('available');
   add('online_toggle', 'online_toggle INTEGER NOT NULL DEFAULT 1');
@@ -4076,7 +4080,7 @@ export function mountSway(app: Express) {
     const postgres = await probePostgres();
     res.json({
       ok: true,
-      build: 'sway-247',
+      build: 'sway-248',
       database: {
         engine: activeEngine,
         fallback: 'sqlite',
@@ -6918,7 +6922,25 @@ function signupBodyBool(value: unknown): boolean {
       if (payment.kind === 'membership') {
         const plan = parseMembershipPlan(payment.plan) || 'semester';
         const meta = getMembershipConfig(plan);
-        const result = grantMembership(payment.user_id, meta.days, payment.amount_cop || meta.priceCop, 'compra', plan, meta.giftTokens);
+        const buyer = db().prepare('SELECT profile_kind, first_membership_gift_granted FROM profiles WHERE id = ?').get(payment.user_id) as
+          | { profile_kind?: string; first_membership_gift_granted?: number }
+          | undefined;
+        const priorBuys = db().prepare(
+          "SELECT COUNT(*) AS n FROM membership_purchases WHERE user_id = ? AND source = 'compra'"
+        ).get(payment.user_id) as { n: number };
+        const firstGift =
+          plan === 'monthly' &&
+          parseProfileKind(buyer?.profile_kind) === 'cliente' &&
+          Number(buyer?.first_membership_gift_granted || 0) !== 1 &&
+          Number(priorBuys?.n || 0) === 0
+            ? FIRST_MEMBERSHIP_GIFT_TOKENS
+            : 0;
+        const result = grantMembership(payment.user_id, meta.days, payment.amount_cop || meta.priceCop, 'compra', plan, firstGift);
+        if (firstGift > 0) {
+          db().prepare('UPDATE profiles SET first_membership_gift_granted = 1, first_membership_gift_notice_seen = 0 WHERE id = ?').run(payment.user_id);
+        } else if (Number(priorBuys?.n || 0) === 0) {
+          db().prepare('UPDATE profiles SET first_membership_gift_granted = 1 WHERE id = ?').run(payment.user_id);
+        }
         db().prepare(
           `UPDATE payments
            SET status = 'confirmed', provider = ?, provider_ref = ?, confirmed_at = datetime('now'), fulfilled_at = datetime('now'), ledger_id = ?
@@ -6926,14 +6948,14 @@ function signupBodyBool(value: unknown): boolean {
         ).run(provider, providerRef, result.ledgerId, paymentId);
         createUserNotification(
           payment.user_id,
-          'membership_confirmed',
-          `Membresía Caballero (${meta.label}) activada`,
-          meta.giftTokens > 0
-            ? `Tu membresía fue confirmada y recibiste +${meta.giftTokens} tokens de regalo.`
+          firstGift > 0 ? 'first_membership_gift' : 'membership_confirmed',
+          firstGift > 0 ? '¡Ganaste 5 tokens!' : `Membresía Caballero (${meta.label}) activada`,
+          firstGift > 0
+            ? 'Por tu primera compra recibes 5 tokens de regalo. Úsalos para enviar una propina, comprar contenido o unirte a un club de fans.'
             : 'Tu membresía Caballero fue confirmada y ya está activa.',
-          { paymentId, plan, giftTokens: meta.giftTokens, provider }
+          { paymentId, plan, giftTokens: firstGift, provider }
         );
-        return { ok: true as const, idempotent: false, payment, until: result.until };
+        return { ok: true as const, idempotent: false, payment, until: result.until, firstMembershipGift: firstGift > 0 };
       }
 
       return { ok: false as const, error: 'Tipo de pago desconocido.' };
@@ -7519,7 +7541,13 @@ function signupBodyBool(value: unknown): boolean {
       plan: membershipPlanOf(row),
       priceCop: MEMBERSHIP_PRICE_COP,
       days: MEMBERSHIP_DAYS,
-      giftTokens: MEMBERSHIP_GIFT_TOKENS,
+      giftTokens: 0,
+      firstMembershipGiftNotice:
+        Number(row?.first_membership_gift_granted || 0) === 1 &&
+        Number(row?.first_membership_gift_notice_seen || 0) !== 1 &&
+        Boolean(
+          db().prepare("SELECT 1 AS ok FROM token_ledger WHERE to_user_id = ? AND kind = 'gift_membership' AND tokens = ? LIMIT 1").get(userId, FIRST_MEMBERSHIP_GIFT_TOKENS)
+        ),
       plans: membershipPlans(),
       badge: memberBadgeOf(row),
       tokenBalance: tokenBalanceOf(userId),
@@ -7531,7 +7559,15 @@ function signupBodyBool(value: unknown): boolean {
     res.json(membershipState(viewer(req).id));
   });
 
-  /** Compra con validación inmediata: mensual (30 días, 25 tokens de regalo) o 6 meses (150 tokens de regalo). */
+  app.post('/api/sway/membership/gift-seen', auth, (req, res) => {
+    const me = viewer(req);
+    if (Number(me.first_membership_gift_granted || 0) === 1) {
+      db().prepare('UPDATE profiles SET first_membership_gift_notice_seen = 1 WHERE id = ?').run(me.id);
+    }
+    res.json({ ok: true });
+  });
+
+  /** Compra de membresía. La primera compra del plan mensual regala 5 tokens, una sola vez. */
   app.post('/api/sway/membership/buy', auth, async (req, res) => {
     const me = viewer(req);
     if (isGhost(me)) return ghostBlock(res, true);
@@ -7634,14 +7670,16 @@ function signupBodyBool(value: unknown): boolean {
     const untilLabel = done.until
       ? new Date(done.until).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })
       : '';
-    const giftNote = meta.giftTokens > 0 ? ` Recibiste ${meta.giftTokens} tokens de regalo.` : '';
     res.json({
       ok: true,
       paymentId,
       paymentRef: validation.providerRef,
       billingDescriptor: validation.billingDescriptor || billingDescriptor,
       ...membershipState(me.id),
-      message: `Membresía de ${meta.label} activa hasta el ${untilLabel}.${giftNote}`,
+      firstMembershipGift: Boolean(done.firstMembershipGift),
+      message: done.firstMembershipGift
+        ? '¡Ganaste 5 tokens!'
+        : `Membresía de ${meta.label} activa hasta el ${untilLabel}.`,
     });
   });
 
