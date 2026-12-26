@@ -286,8 +286,8 @@ export function PanicCalculatorOverlay({
           <button type="button" onClick={pressEquals} className={btnEq} aria-label="Igual">=</button>
         </div>
 
-        <p className="mt-4 text-center text-[0.78rem] font-medium tracking-wide text-[#d8dce2]/85">
-          Escribe tu código de regreso y pulsa =.
+        <p className="mt-4 text-center text-[1.05rem] font-semibold tracking-wide text-[#e0b08a]">
+          Escribe 123 = para regresar a la app
         </p>
       </div>
     </div>

@@ -26,12 +26,17 @@ import {
 import {
   activePaymentProvider,
   initiatePaymentIntent,
+  usdToCop,
+  usdCopRate,
   parseNowPaymentsWebhook,
   parsePaymentWebhookEvent,
   paymentGatewaySummary,
   verifyCardWebhook,
   verifyNowPaymentsSignature,
+  verifyPayuConfirmation,
   verifyWebhookSignature,
+  verifyWompiEvent,
+  gatewayPaidAmountCop,
 } from './paymentProvider';
 import { getActivePayoutProvider } from './payoutProvider';
 import {
@@ -117,6 +122,7 @@ interface ProfileRow {
   services?: string;
   solo_conversar?: number;
   novia_por_un_dia?: number;
+  hugs_company?: number;
   novia_price?: number;
   novia_description?: string;
   rasca_status?: string;
@@ -139,6 +145,8 @@ interface ProfileRow {
   featured?: number;
   boost_until?: string;
   gift_tokens?: number;
+  welcome_tokens_granted?: number;
+  welcome_notice_seen?: number;
   whatsapp?: string;
   auto_reply?: string;
   want_types?: string;
@@ -1362,6 +1370,7 @@ function migrate() {
   add('last_active_at', "last_active_at TEXT NOT NULL DEFAULT ''");
   add('fan_club_price', 'fan_club_price INTEGER NOT NULL DEFAULT 150');
   add('fan_club_enabled', 'fan_club_enabled INTEGER NOT NULL DEFAULT 1');
+  add('hugs_company', 'hugs_company INTEGER NOT NULL DEFAULT 0');
   add('fan_club_bio', "fan_club_bio TEXT NOT NULL DEFAULT ''");
   add('payout_method', "payout_method TEXT NOT NULL DEFAULT ''");
   add('payout_account', "payout_account TEXT NOT NULL DEFAULT ''");
@@ -1524,6 +1533,8 @@ function migrate() {
   add('want_types', "want_types TEXT NOT NULL DEFAULT '[]'");
   add('boost_until', "boost_until TEXT NOT NULL DEFAULT ''");
   add('gift_tokens', 'gift_tokens INTEGER NOT NULL DEFAULT 0');
+  add('welcome_tokens_granted', 'welcome_tokens_granted INTEGER NOT NULL DEFAULT 0');
+  add('welcome_notice_seen', 'welcome_notice_seen INTEGER NOT NULL DEFAULT 0');
   // Estados que la modelo controla: «En línea» (manual, se combina con actividad real) y «Disponible».
   const statusIsNew = !names.has('available');
   add('online_toggle', 'online_toggle INTEGER NOT NULL DEFAULT 1');
@@ -1909,6 +1920,9 @@ function migrate() {
   if (!ledgerCols.has('usd_platform')) db().exec('ALTER TABLE token_ledger ADD COLUMN usd_platform REAL NOT NULL DEFAULT 0');
   const paymentCols = new Set((db().prepare('PRAGMA table_info(payments)').all() as { name: string }[]).map((c) => c.name));
   if (!paymentCols.has('pay_address')) db().exec("ALTER TABLE payments ADD COLUMN pay_address TEXT NOT NULL DEFAULT ''");
+  if (!paymentCols.has('breb_note')) db().exec("ALTER TABLE payments ADD COLUMN breb_note TEXT NOT NULL DEFAULT ''");
+  if (!paymentCols.has('breb_reported_at')) db().exec("ALTER TABLE payments ADD COLUMN breb_reported_at TEXT NOT NULL DEFAULT ''");
+  db().exec('CREATE INDEX IF NOT EXISTS idx_profiles_unico_v2 ON profiles (profile_kind, rasca_status, solo_conversar, novia_por_un_dia, hugs_company)');
   if (!paymentCols.has('pay_amount')) db().exec('ALTER TABLE payments ADD COLUMN pay_amount REAL NOT NULL DEFAULT 0');
   if (!paymentCols.has('pay_currency')) db().exec("ALTER TABLE payments ADD COLUMN pay_currency TEXT NOT NULL DEFAULT ''");
   if (!paymentCols.has('expires_at')) db().exec("ALTER TABLE payments ADD COLUMN expires_at TEXT NOT NULL DEFAULT ''");
@@ -2897,6 +2911,49 @@ const LEGACY_PACK_ALIASES: Record<string, string> = {
 
 function ensureWallet(userId: number) {
   db().prepare('INSERT OR IGNORE INTO token_wallets (user_id, balance, earned_tokens) VALUES (?, 0, 0)').run(userId);
+}
+
+const COMPANION_WELCOME_TOKENS = 20;
+
+/** 20 tokens de bienvenida, una sola vez, al crear la cuenta de acompañante. Son de regalo: se usan en la app y no se retiran. */
+function grantCompanionWelcomeTokens(userId: number) {
+  const row = db().prepare('SELECT profile_kind, welcome_tokens_granted FROM profiles WHERE id = ?').get(userId) as
+    | { profile_kind?: string; welcome_tokens_granted?: number }
+    | undefined;
+  if (!row || parseProfileKind(row.profile_kind) !== 'acompanante') return false;
+  if (Number(row.welcome_tokens_granted || 0) === 1) return false;
+  ensureWallet(userId);
+  db().prepare("UPDATE token_wallets SET balance = balance + ?, updated_at = datetime('now') WHERE user_id = ?").run(COMPANION_WELCOME_TOKENS, userId);
+  db().prepare('UPDATE profiles SET gift_tokens = COALESCE(gift_tokens, 0) + ?, welcome_tokens_granted = 1, welcome_notice_seen = 0 WHERE id = ?').run(
+    COMPANION_WELCOME_TOKENS,
+    userId
+  );
+  db().prepare(
+    "INSERT INTO token_transactions (user_id, kind, tokens, usd_amount, note) VALUES (?, 'buy', ?, 0, ?)"
+  ).run(userId, COMPANION_WELCOME_TOKENS, `Tokens de bienvenida: ${COMPANION_WELCOME_TOKENS} (no retirables)`);
+  logLedger({
+    fromUserId: null,
+    toUserId: userId,
+    kind: 'gift_welcome',
+    tokens: COMPANION_WELCOME_TOKENS,
+    usdUser: 0,
+    usdCreator: 0,
+    note: `Tokens de bienvenida (${COMPANION_WELCOME_TOKENS} · solo uso en la app)`,
+  });
+  try {
+    db().prepare(
+      `INSERT INTO notifications (user_id, kind, title, body, meta_json, read)
+       VALUES (?, 'welcome_tokens', ?, ?, ?, 0)`
+    ).run(
+      userId,
+      'Recibiste 20 tokens de bienvenida',
+      `Puedes verlos en tokens y en dólares. Equivalente aproximado: $10 USD (≈ $${usdToCop(10).toLocaleString('es-CO')} COP). Para retirar dinero debes verificar tu cuenta. El mínimo de retiro es de $45 USD.`,
+      JSON.stringify({ tokens: COMPANION_WELCOME_TOKENS })
+    );
+  } catch (err) {
+    console.warn('[sway-welcome] No se pudo guardar el aviso:', err);
+  }
+  return true;
 }
 
 function walletOf(userId: number, now = new Date()) {
@@ -4019,7 +4076,7 @@ export function mountSway(app: Express) {
     const postgres = await probePostgres();
     res.json({
       ok: true,
-      build: 'sway-243',
+      build: 'sway-247',
       database: {
         engine: activeEngine,
         fallback: 'sqlite',
@@ -4495,6 +4552,7 @@ function signupBodyBool(value: unknown): boolean {
             save.run(createdId, QUIZ_BLOCK, index, question.id, rawAnswers[index], question.options[rawAnswers[index]]);
           });
         }
+        grantCompanionWelcomeTokens(createdId);
         return createdId;
       });
       const row = rowById(id)!;
@@ -4929,6 +4987,7 @@ function signupBodyBool(value: unknown): boolean {
     const kindFilter: ProfileKind | 'all' = kindQuery === 'all' && !explore ? 'all' : kindQuery === 'cliente' && !explore ? 'cliente' : 'acompanante';
     const wantedServices = parseServices(String(req.query.services || '')).filter((item) => item !== SOLO_CONVERSAR);
     const wantedSolo = req.query.soloConversar === '1' || parseServices(String(req.query.services || '')).includes(SOLO_CONVERSAR);
+    const unico = String(req.query.unico || '').trim().toLowerCase();
     // tipo: uno o varios separados por coma; vacío o «todas» = todos los tipos.
     const tipoQuery = String(req.query.tipo || '').trim().toLowerCase();
     const tipoList = tipoQuery.split(',').map((item) => item.trim()).filter((item) => (MODEL_TYPES as readonly string[]).includes(item));
@@ -4946,8 +5005,18 @@ function signupBodyBool(value: unknown): boolean {
     const usePrefs = !explore && req.query.prefs !== '0';
     const seeAll = Boolean(me.is_super) && req.header('x-sway-mode') === 'super';
     const blockedSet = blockedIdsBothWays(me.id);
+    const unicoSql =
+      unico === 'rasca'
+        ? " AND p.profile_kind = 'acompanante' AND p.rasca_status = 'approved'"
+        : unico === 'novia'
+          ? " AND p.profile_kind = 'acompanante' AND p.novia_por_un_dia = 1"
+          : unico === 'abrazos'
+            ? " AND p.profile_kind = 'acompanante' AND COALESCE(p.hugs_company, 0) = 1"
+            : unico === 'solo'
+              ? " AND p.profile_kind = 'acompanante' AND (p.solo_conversar = 1 OR p.services LIKE '%Solo conversar%')"
+              : '';
     const rows = db().prepare(`SELECT u.email, u.is_super, u.suspended, u.created_at, p.* FROM profiles p JOIN users u ON u.id = p.id
-      WHERE p.id != ? AND u.suspended = 0 AND (? = '' OR p.role = ?) AND (? = 0 OR p.verified_app = 1) AND (? = 1 OR p.active = 1)`
+      WHERE p.id != ? AND u.suspended = 0 AND (? = '' OR p.role = ?) AND (? = 0 OR p.verified_app = 1) AND (? = 1 OR p.active = 1)${unicoSql}`
     ).all(me.id, role, role, verified ? 1 : 0, seeAll ? 1 : 0) as ProfileRow[];
     const [from, to] = Number.isFinite(ageMinQ) && Number.isFinite(ageMaxQ) && ageMinQ > 0 && ageMaxQ > 0
       ? [Math.max(18, Math.min(ageMinQ, ageMaxQ)), Math.max(ageMinQ, ageMaxQ)]
@@ -4977,6 +5046,10 @@ function signupBodyBool(value: unknown): boolean {
         if (!styles.includes(style)) return false;
       }
       if (wantedSolo && !isSoloConversar(row.solo_conversar, row.services)) return false;
+      if (unico === 'rasca' && String(row.rasca_status || '') !== 'approved') return false;
+      if (unico === 'solo' && !isSoloConversar(row.solo_conversar, row.services)) return false;
+      if (unico === 'novia' && !row.novia_por_un_dia) return false;
+      if (unico === 'abrazos' && !Number((row as ProfileRow & { hugs_company?: number }).hugs_company || 0)) return false;
       if (wantedServices.length > 0) {
         if (isSoloConversar(row.solo_conversar, row.services)) return false;
         const offered = [...parseServices(row.services), ...parseServices(row.services_extra)];
@@ -5440,7 +5513,7 @@ function signupBodyBool(value: unknown): boolean {
     const postRows = db().prepare('SELECT * FROM posts WHERE author_id = ? ORDER BY created_at DESC LIMIT 60').all(me.id) as PostRow[];
     const likeCount = db().prepare("SELECT COUNT(*) AS n FROM reactions WHERE post_id = ? AND kind = 'like'");
     const likers = db().prepare(
-      "SELECT p.alias FROM reactions r JOIN profiles p ON p.id = r.user_id WHERE r.post_id = ? AND r.kind = 'like' ORDER BY r.rowid DESC LIMIT 20"
+      "SELECT p.alias FROM reactions r JOIN profiles p ON p.id = r.user_id WHERE r.post_id = ? AND r.kind = 'like' ORDER BY r.user_id DESC LIMIT 20"
     );
     const commentRows = db().prepare(
       `SELECT c.id, c.body, p.alias, c.author_id AS authorId, COALESCE(c.reply_to, 0) AS replyTo FROM comments c
@@ -6681,6 +6754,13 @@ function signupBodyBool(value: unknown): boolean {
       fanClubDays: FAN_CLUB_DAYS,
       creatorUsdPerToken: CREATOR_USD_PER_TOKEN,
       userUsdPerToken: USER_USD_PER_TOKEN,
+      usdCopRate: usdCopRate(),
+      verifiedApp: Boolean(me.verified_app),
+      welcomeNotice:
+        !ghost &&
+        parseProfileKind(me.profile_kind) === 'acompanante' &&
+        Number(me.welcome_tokens_granted || 0) === 1 &&
+        Number(me.welcome_notice_seen || 0) !== 1,
       payoutMethod: String(me.payout_method || ''),
       payoutAccount: String(me.payout_account || ''),
       packs: TOKEN_PACKS,
@@ -6696,6 +6776,14 @@ function signupBodyBool(value: unknown): boolean {
         ...getPublicPaymentConfig(),
       },
     });
+  });
+
+  app.post('/api/sway/tokens/welcome-seen', auth, (req, res) => {
+    const me = viewer(req);
+    if (parseProfileKind(me.profile_kind) === 'acompanante' && Number(me.welcome_tokens_granted || 0) === 1) {
+      db().prepare('UPDATE profiles SET welcome_notice_seen = 1 WHERE id = ?').run(me.id);
+    }
+    res.json({ ok: true });
   });
 
   app.post('/api/sway/payout/settings', auth, (req, res) => {
@@ -7047,6 +7135,44 @@ function signupBodyBool(value: unknown): boolean {
    * Webhook genérico de pasarela de pagos real (NOWPayments / Wompi / PayU / Stripe):
    * delega a NOWPayments si trae x-nowpayments-sig o payment_status; si no, verifica HMAC-SHA256.
    */
+  app.post('/api/sway/payments/:id/report-breb', auth, (req, res) => {
+    const me = viewer(req);
+    const paymentId = Number(req.params.id);
+    const payment = db().prepare('SELECT * FROM payments WHERE id = ? AND user_id = ?').get(paymentId, me.id) as
+      | { id: number; provider: string; status: string }
+      | undefined;
+    if (!payment || payment.provider !== 'breb') return res.status(404).json({ error: 'Pago Bre-B no encontrado.' });
+    if (payment.status !== 'pending') return res.status(400).json({ error: 'Este pago ya no está pendiente.' });
+    const note = String(req.body?.note || '').trim().slice(0, 240);
+    db().prepare(`UPDATE payments SET breb_note = ?, breb_reported_at = datetime('now') WHERE id = ?`).run(note, paymentId);
+    return res.json({ ok: true, paymentId, reported: true });
+  });
+
+  app.get('/api/sway/admin/breb', auth, superMode, (_req, res) => {
+    const rows = db().prepare(
+      `SELECT p.id, p.user_id AS userId, COALESCE(pr.alias, '') AS alias, p.tokens_amount AS tokens,
+              p.amount_usd AS amountUsd, p.amount_cop AS amountCop, p.provider_ref AS reference,
+              COALESCE(p.breb_note, '') AS note, COALESCE(p.breb_reported_at, '') AS reportedAt, p.status
+       FROM payments p
+       LEFT JOIN profiles pr ON pr.id = p.user_id
+       WHERE p.provider = 'breb' AND p.status = 'pending'
+       ORDER BY p.id DESC
+       LIMIT 80`
+    ).all();
+    res.json({ payments: rows });
+  });
+
+  app.post('/api/sway/admin/breb/:id/approve', auth, superMode, (req, res) => {
+    const paymentId = Number(req.params.id);
+    const payment = db().prepare(`SELECT id, provider, status FROM payments WHERE id = ?`).get(paymentId) as
+      | { id: number; provider: string; status: string }
+      | undefined;
+    if (!payment || payment.provider !== 'breb') return res.status(404).json({ error: 'Pago Bre-B no encontrado.' });
+    const done = fulfillConfirmedPayment(paymentId, 'breb', `breb_${paymentId}`);
+    if (!done.ok) return res.status(400).json({ error: done.error || 'No se pudo acreditar el pago.' });
+    res.json({ ok: true, paymentId, idempotent: done.idempotent });
+  });
+
   app.post('/api/sway/payments/webhook', (req, res) => {
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
     if (req.header('x-nowpayments-sig') || body.payment_status !== undefined) {
@@ -7061,10 +7187,17 @@ function signupBodyBool(value: unknown): boolean {
         req.header('stripe-signature') ||
         ''
     ).trim();
+    const wompiEvent = Boolean(body.event && body.signature && body.data);
+    const payuEvent = body.state_pol !== undefined || body.reference_sale !== undefined;
+    const signatureOk = wompiEvent
+      ? verifyWompiEvent(body, signature)
+      : payuEvent
+        ? verifyPayuConfirmation(body)
+        : verifyWebhookSignature({ rawBody, signature });
 
-    if (!verifyWebhookSignature({ rawBody, signature })) {
+    if (!signatureOk) {
       logPaymentEvent({
-        provider: String(activePaymentProvider()),
+        provider: wompiEvent ? 'wompi' : payuEvent ? 'payu' : String(activePaymentProvider()),
         eventType: 'webhook_generic',
         status: 'invalid_signature',
         signatureValid: false,
@@ -7075,13 +7208,31 @@ function signupBodyBool(value: unknown): boolean {
     }
 
     const event = parsePaymentWebhookEvent(body);
+    const refMatch = String(event.providerRef || '').match(/^SWAY-(\d+)$/i);
     const payment = (
       event.paymentId
         ? db().prepare('SELECT * FROM payments WHERE id = ?').get(event.paymentId)
         : event.providerRef
           ? db().prepare('SELECT * FROM payments WHERE provider_ref = ? ORDER BY id DESC LIMIT 1').get(event.providerRef)
           : undefined
-    ) as PaymentDbRow | undefined;
+    ) as PaymentDbRow | undefined
+      || (refMatch ? db().prepare('SELECT * FROM payments WHERE id = ?').get(Number(refMatch[1])) as PaymentDbRow | undefined : undefined);
+
+    if (payment && event.status === 'confirmed') {
+      const paidCop = gatewayPaidAmountCop(body);
+      if (paidCop !== null && Number(payment.amount_cop || 0) > 0 && paidCop !== Math.round(Number(payment.amount_cop))) {
+        logPaymentEvent({
+          paymentId: payment.id,
+          provider: event.provider,
+          eventType: 'webhook_generic',
+          status: 'amount_mismatch',
+          signatureValid: true,
+          payload: body,
+          errorMessage: 'El monto confirmado no coincide con la recarga.',
+        });
+        return res.status(400).json({ ok: false, error: 'El monto confirmado no coincide con la recarga.' });
+      }
+    }
 
     if (!payment) {
       logPaymentEvent({
@@ -7162,13 +7313,42 @@ function signupBodyBool(value: unknown): boolean {
     const payCurrency = req.body?.payCurrency ? normalizeUsdtCurrency(req.body.payCurrency) : undefined;
     const countryCode = String(req.body?.countryCode || req.header('cf-ipcountry') || '').trim().toUpperCase().slice(0, 4);
     const billingDescriptor = getBillingDescriptor();
+    const method = String(req.body?.method || '').trim().toLowerCase();
+    const amountCop = usdToCop(pack.priceUsd);
+
+    if (method === 'breb') {
+      const brebKey = String(process.env.SWAY_BREB_KEY || '').trim();
+      const pendingInfo = db().prepare(
+        `INSERT INTO payments (user_id, kind, plan, tokens_amount, amount_usd, amount_cop, provider, status, pay_currency, billing_descriptor, country_code)
+         VALUES (?, 'tokens', ?, ?, ?, ?, 'breb', 'pending', 'COP', ?, ?)`
+      ).run(me.id, pack.id, pack.tokens, pack.priceUsd, amountCop, billingDescriptor, countryCode);
+      const paymentId = Number(pendingInfo.lastInsertRowid);
+      const reference = `SWAY-${paymentId}`;
+      db().prepare(`UPDATE payments SET provider_ref = ?, pay_amount = ?, pay_currency = 'COP' WHERE id = ?`).run(reference, amountCop, paymentId);
+      return res.status(202).json({
+        ok: true,
+        pending: true,
+        status: 'pending',
+        paymentId,
+        provider: 'breb',
+        paymentRef: reference,
+        amountCop,
+        brebKey,
+        pack,
+        message: brebKey
+          ? 'Paga a la llave Bre-B y reporta el pago. Los tokens se cargan cuando confirmemos que llegó.'
+          : 'El pago Bre-B quedó registrado. La llave se mostrará cuando esté configurada. Los tokens se cargan al aprobarlo.',
+      });
+    }
 
     // 1. Registrar intención de pago pendiente antes de iniciar con la pasarela.
-    const provider = activePaymentProvider();
+    const provider = method === 'gateway'
+      ? (process.env.SWAY_PAYMENT_PROVIDER === 'payu' ? 'payu' : 'wompi')
+      : activePaymentProvider();
     const pendingInfo = db().prepare(
       `INSERT INTO payments (user_id, kind, plan, tokens_amount, amount_usd, amount_cop, provider, status, pay_currency, billing_descriptor, country_code)
-       VALUES (?, 'tokens', ?, ?, ?, 0, ?, 'pending', ?, ?, ?)`
-    ).run(me.id, pack.id, pack.tokens, pack.priceUsd, provider, payCurrency || '', billingDescriptor, countryCode);
+       VALUES (?, 'tokens', ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`
+    ).run(me.id, pack.id, pack.tokens, pack.priceUsd, amountCop, provider, payCurrency || '', billingDescriptor, countryCode);
     const paymentId = Number(pendingInfo.lastInsertRowid);
 
     // 2. Iniciar/validar pago antes de acreditar tokens.
@@ -7179,8 +7359,9 @@ function signupBodyBool(value: unknown): boolean {
       plan: pack.id,
       tokensAmount: pack.tokens,
       amountUsd: pack.priceUsd,
-      amountCop: 0,
+      amountCop,
       payCurrency,
+      forceProvider: method === 'gateway' ? (provider === 'payu' ? 'payu' : 'wompi') : undefined,
       paymentToken: typeof req.body?.paymentToken === 'string' ? req.body.paymentToken : undefined,
       simulateFail: req.body?.simulateFail === true,
     });
@@ -7237,9 +7418,13 @@ function signupBodyBool(value: unknown): boolean {
         networkLabel: validation.networkLabel || '',
         expiresAt: validation.expiresAt || '',
         qrUri: validation.qrUri || '',
+        checkoutUrl: validation.checkoutUrl || '',
+        amountCop,
         billingDescriptor: validation.billingDescriptor || billingDescriptor,
         pack,
-        message: 'Pago iniciado. Envía el monto exacto y tus tokens se acreditarán automáticamente al confirmarse en red.',
+        message: validation.checkoutUrl
+          ? 'Abre la pasarela para pagar con tarjeta, PSE, Nequi o Daviplata. Los tokens se cargan cuando el pago quede confirmado.'
+          : 'Pago iniciado. Envía el monto exacto y tus tokens se acreditarán automáticamente al confirmarse en red.',
       });
     }
 
@@ -7672,6 +7857,9 @@ function signupBodyBool(value: unknown): boolean {
     if (parseProfileKind(me.profile_kind) !== 'acompanante') {
       return res.status(403).json({ error: 'Solo las acompañantes pueden solicitar retiros.' });
     }
+    if (!me.verified_app) {
+      return res.status(403).json({ error: 'Debes verificar tu cuenta para poder retirar dinero' });
+    }
     const method = String(req.body?.method || me.payout_method || '').trim();
     const account = String(req.body?.account || me.payout_account || '').trim().slice(0, 120);
     if (method && account.length >= 4) {
@@ -7782,9 +7970,9 @@ function signupBodyBool(value: unknown): boolean {
     const me = viewer(req);
     if (isGhost(me)) return res.json({ history: [] });
     const rows = db().prepare(
-      `SELECT id, from_user_id AS fromUserId, to_user_id AS toUserId, kind, tokens,
-              user_tokens AS userTokens, usd_user AS usdUser, usd_creator AS usdCreator,
-              usd_platform AS usdPlatform, note, available_at AS availableAt, created_at AS createdAt
+      `SELECT id, from_user_id AS "fromUserId", to_user_id AS "toUserId", kind, tokens,
+              user_tokens AS "userTokens", usd_user AS "usdUser", usd_creator AS "usdCreator",
+              usd_platform AS "usdPlatform", note, available_at AS "availableAt", created_at AS "createdAt"
        FROM token_ledger
        WHERE from_user_id = ? OR to_user_id = ?
        ORDER BY id DESC LIMIT 80`
@@ -7813,8 +8001,11 @@ function signupBodyBool(value: unknown): boolean {
       return name;
     };
     const history = rows.map((row) => {
-      const isIncoming = row.toUserId === me.id && row.fromUserId !== me.id;
-      const peerId = isIncoming ? row.fromUserId : row.toUserId;
+      const viewerId = Number(me.id);
+      const fromId = row.fromUserId == null ? null : Number(row.fromUserId);
+      const toId = row.toUserId == null ? null : Number(row.toUserId);
+      const isIncoming = toId === viewerId && fromId !== viewerId;
+      const peerId = isIncoming ? fromId : toId;
       const availMs = Date.parse(String(row.availableAt || ''));
       const inHold = isIncoming && Number.isFinite(availMs) && availMs > nowMs;
       const label = TOKEN_LEDGER_LABELS[row.kind as TokenLedgerKind] || row.kind;
@@ -8914,7 +9105,7 @@ function signupBodyBool(value: unknown): boolean {
       const likes = db().prepare(`SELECT r.post_id AS postId, r.user_id AS id, p.alias, p.photo, r.created_at AS at
         FROM reactions r JOIN posts po ON po.id = r.post_id JOIN profiles p ON p.id = r.user_id
         WHERE po.author_id = ? AND r.user_id != ? AND r.kind = 'like'
-        ORDER BY r.created_at DESC, r.rowid DESC LIMIT 200`).all(me.id, me.id) as (Actor & { postId: number; at: string })[];
+        ORDER BY r.created_at DESC, r.user_id DESC LIMIT 200`).all(me.id, me.id) as (Actor & { postId: number; at: string })[];
       const likePosts = new Map<number, (Actor & { postId: number; at: string })[]>();
       for (const row of likes) {
         if (!allowed(row.id)) continue;

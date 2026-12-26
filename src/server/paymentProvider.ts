@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import {
   getBillingDescriptor,
   getCardPaymentsConfig,
@@ -37,6 +37,8 @@ export interface PaymentIntentInput {
   paymentToken?: string;
   /** Explicit failure trigger for QA / automated negative-path verification. */
   simulateFail?: boolean;
+  /** Fuerza Wompi o PayU aunque el proveedor activo sea otro. */
+  forceProvider?: PaymentProviderKind;
 }
 
 export interface PaymentValidationResult {
@@ -50,6 +52,7 @@ export interface PaymentValidationResult {
   networkLabel?: string;
   expiresAt?: string;
   qrUri?: string;
+  checkoutUrl?: string;
   billingDescriptor?: string;
   reason?: string;
   httpStatus?: number;
@@ -138,6 +141,14 @@ export function hasRealGatewayCredentials(provider = activePaymentProvider()): b
   if (provider === 'segpay') {
     const s = getCardPaymentsConfig().segpay;
     return getCardPaymentsConfig().enabled && Boolean(s.packageId && s.merchantId);
+  }
+  if (provider === 'wompi') {
+    const publicKey = String(process.env.WOMPI_PUBLIC_KEY || process.env.SWAY_PAYMENT_PUBLIC_KEY || '').trim();
+    const integrity = String(process.env.WOMPI_INTEGRITY_SECRET || process.env.SWAY_PAYMENT_WEBHOOK_SECRET || '').trim();
+    return Boolean(publicKey && integrity);
+  }
+  if (provider === 'payu') {
+    return Boolean(String(process.env.PAYU_MERCHANT_ID || '').trim() && String(process.env.PAYU_ACCOUNT_ID || '').trim() && String(process.env.PAYU_API_KEY || process.env.SWAY_PAYMENT_SECRET_KEY || '').trim());
   }
   const publicKey = String(process.env.SWAY_PAYMENT_PUBLIC_KEY || '').trim();
   const secretKey = String(process.env.SWAY_PAYMENT_SECRET_KEY || '').trim();
@@ -384,7 +395,7 @@ export async function createNowPaymentsPayment(input: PaymentIntentInput): Promi
  * Regla estricta: NUNCA acredita tokens ni membresía sin confirmación real del webhook en producción.
  */
 export async function initiatePaymentIntent(input: PaymentIntentInput): Promise<PaymentValidationResult> {
-  const provider = activePaymentProvider();
+  const provider = input.forceProvider || activePaymentProvider();
   const billingDescriptor = getBillingDescriptor();
   const hasValidAmount =
     (Number.isFinite(input.amountUsd) && input.amountUsd > 0) ||
@@ -429,6 +440,10 @@ export async function initiatePaymentIntent(input: PaymentIntentInput): Promise<
 
   if (provider === 'nowpayments') {
     return createNowPaymentsPayment(input);
+  }
+
+  if (provider === 'wompi' || provider === 'payu') {
+    return createLocalGatewayCheckout(input, provider);
   }
 
   if (REAL_PROVIDERS.has(provider)) {
@@ -655,6 +670,174 @@ export async function createCardCheckoutSession(input: CardCheckoutSessionInput)
     checkoutUrl: `https://secure2.segpay.com/billing/poset.cgi?${qs.toString()}`,
     billingDescriptor: cfg.billingDescriptor,
   };
+}
+
+export function usdCopRate(): number {
+  const rate = Number(process.env.SWAY_USD_COP_RATE || 4000);
+  return Number.isFinite(rate) && rate > 0 ? rate : 4000;
+}
+
+export function usdToCop(amountUsd: number): number {
+  return Math.max(1, Math.round(Number(amountUsd || 0) * usdCopRate()));
+}
+
+/** Checkout Wompi (tarjetas, PSE, Nequi, Daviplata) o PayU si esas son las llaves activas. */
+export function createLocalGatewayCheckout(
+  input: PaymentIntentInput,
+  provider: 'wompi' | 'payu'
+): PaymentValidationResult {
+  const billingDescriptor = getBillingDescriptor();
+  const amountCop = input.amountCop > 0 ? Math.round(input.amountCop) : usdToCop(input.amountUsd);
+  const reference = `SWAY-${input.paymentId}`;
+  const amountInCents = amountCop * 100;
+
+  if (provider === 'wompi') {
+    const publicKey = String(process.env.WOMPI_PUBLIC_KEY || process.env.SWAY_PAYMENT_PUBLIC_KEY || '').trim();
+    const integrity = String(process.env.WOMPI_INTEGRITY_SECRET || process.env.SWAY_PAYMENT_WEBHOOK_SECRET || '').trim();
+    if (!publicKey || !integrity) {
+      return {
+        ok: false,
+        status: 'failed',
+        provider,
+        providerRef: '',
+        billingDescriptor,
+        reason: 'Wompi no tiene llave pública e integridad configuradas. No se acreditaron tokens.',
+        httpStatus: 503,
+      };
+    }
+    const wompiSig = createHash('sha256').update(`${reference}${amountInCents}COP${integrity}`, 'utf8').digest('hex');
+    const base = String(process.env.PUBLIC_BASE_URL || '').replace(/\/$/, '');
+    const qs = new URLSearchParams({
+      'public-key': publicKey,
+      currency: 'COP',
+      'amount-in-cents': String(amountInCents),
+      reference,
+      'signature:integrity': wompiSig,
+    });
+    if (base) qs.set('redirect-url', `${base}/?pago=ok`);
+    return {
+      ok: true,
+      status: 'pending',
+      provider,
+      providerRef: reference,
+      checkoutUrl: `https://checkout.wompi.co/p/?${qs.toString()}`,
+      billingDescriptor,
+      httpStatus: 202,
+    };
+  }
+
+  const merchantId = String(process.env.PAYU_MERCHANT_ID || '').trim();
+  const accountId = String(process.env.PAYU_ACCOUNT_ID || '').trim();
+  const apiKey = String(process.env.PAYU_API_KEY || process.env.SWAY_PAYMENT_SECRET_KEY || '').trim();
+  if (!merchantId || !accountId || !apiKey) {
+    return {
+      ok: false,
+      status: 'failed',
+      provider,
+      providerRef: '',
+      billingDescriptor,
+      reason: 'PayU no tiene comercio, cuenta y API key configurados. No se acreditaron tokens.',
+      httpStatus: 503,
+    };
+  }
+  const signature = createHashPayu(`${apiKey}~${merchantId}~${reference}~${amountCop}~COP`);
+  const qs = new URLSearchParams({
+    merchantId,
+    accountId,
+    description: input.orderDescription || `Scortsway ${input.kind}`,
+    referenceCode: reference,
+    amount: String(amountCop),
+    tax: '0',
+    taxReturnBase: '0',
+    currency: 'COP',
+    signature,
+    test: process.env.PAYU_TEST === '1' ? '1' : '0',
+    buyerEmail: '',
+    responseUrl: `${String(process.env.PUBLIC_BASE_URL || '').replace(/\/$/, '')}/?pago=ok`,
+    confirmationUrl: `${String(process.env.PUBLIC_BASE_URL || '').replace(/\/$/, '')}/api/sway/payments/webhook`,
+  });
+  return {
+    ok: true,
+    status: 'pending',
+    provider,
+    providerRef: reference,
+    checkoutUrl: `https://checkout.payulatam.com/ppp-web-gateway-payu/?${qs.toString()}`,
+    billingDescriptor,
+    httpStatus: 202,
+  };
+}
+
+function createHashPayu(value: string): string {
+  return createHash('md5').update(value, 'utf8').digest('hex');
+}
+
+function safeEqualText(left: string, right: string): boolean {
+  const a = Buffer.from(left, 'utf8');
+  const b = Buffer.from(right, 'utf8');
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
+function readPath(source: unknown, path: string): string {
+  const parts = path.split('.').filter(Boolean);
+  let cursor: unknown = source;
+  for (const part of parts) {
+    if (!cursor || typeof cursor !== 'object') return '';
+    cursor = (cursor as Record<string, unknown>)[part];
+  }
+  if (cursor === undefined || cursor === null) return '';
+  return String(cursor);
+}
+
+/** Checksum oficial de eventos Wompi: properties + timestamp + secreto de eventos. */
+export function verifyWompiEvent(body: Record<string, unknown>, headerChecksum = ''): boolean {
+  const secret = String(process.env.WOMPI_EVENTS_SECRET || process.env.SWAY_PAYMENT_WEBHOOK_SECRET || '').trim();
+  const signature = body.signature && typeof body.signature === 'object' ? (body.signature as Record<string, unknown>) : null;
+  const properties = Array.isArray(signature?.properties) ? signature.properties.map((item) => String(item)) : [];
+  const timestamp = body.timestamp;
+  const received = String(headerChecksum || signature?.checksum || '').trim().toUpperCase();
+  if (!secret || !signature || properties.length === 0 || timestamp === undefined || timestamp === null || !received) return false;
+  const data = body.data && typeof body.data === 'object' ? body.data : {};
+  const chain = `${properties.map((prop) => readPath(data, prop)).join('')}${String(timestamp)}${secret}`;
+  const expected = createHash('sha256').update(chain, 'utf8').digest('hex').toUpperCase();
+  return safeEqualText(received, expected);
+}
+
+function payuSignatureValue(value: unknown): string {
+  const raw = String(value ?? '').trim();
+  const parts = raw.split('.');
+  if (parts.length === 1) return `${parts[0] || '0'}.0`;
+  if (parts[1].length > 1 && parts[1][1] !== '0') return `${parts[0]}.${parts[1].slice(0, 2)}`;
+  return `${parts[0]}.${parts[1][0] || '0'}`;
+}
+
+/** Firma de la URL de confirmación PayU. */
+export function verifyPayuConfirmation(body: Record<string, unknown>): boolean {
+  const apiKey = String(process.env.PAYU_API_KEY || process.env.SWAY_PAYMENT_SECRET_KEY || '').trim();
+  const merchantId = String(body.merchant_id || '').trim();
+  const reference = String(body.reference_sale || '').trim();
+  const currency = String(body.currency || '').trim();
+  const state = String(body.state_pol || '').trim();
+  const received = String(body.sign || '').trim().toLowerCase();
+  if (!apiKey || !merchantId || !reference || !currency || !state || !received) return false;
+  const expectedMerchant = String(process.env.PAYU_MERCHANT_ID || '').trim();
+  if (expectedMerchant && merchantId !== expectedMerchant) return false;
+  const expected = createHashPayu(`${apiKey}~${merchantId}~${reference}~${payuSignatureValue(body.value)}~${currency}~${state}`);
+  return safeEqualText(received, expected);
+}
+
+export function gatewayPaidAmountCop(body: Record<string, unknown>): number | null {
+  const data = body.data && typeof body.data === 'object' ? (body.data as Record<string, unknown>) : null;
+  const tx = data?.transaction && typeof data.transaction === 'object' ? (data.transaction as Record<string, unknown>) : null;
+  if (tx?.amount_in_cents !== undefined) {
+    const cents = Number(tx.amount_in_cents);
+    return Number.isFinite(cents) ? Math.round(cents / 100) : null;
+  }
+  if (body.value !== undefined) {
+    const value = Number(body.value);
+    return Number.isFinite(value) ? Math.round(value) : null;
+  }
+  return null;
 }
 
 export function verifyCardWebhook(

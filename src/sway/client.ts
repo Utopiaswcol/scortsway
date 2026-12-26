@@ -334,6 +334,9 @@ export interface SwayWallet {
   payoutAccount?: string;
   creatorUsdPerToken?: number;
   userUsdPerToken?: number;
+  usdCopRate?: number;
+  verifiedApp?: boolean;
+  welcomeNotice?: boolean;
   packs?: SwayTokenPack[];
   rechargeLimits?: {
     dailyTokens: number;
@@ -875,7 +878,7 @@ export const swayApi = {
     seekAgeMax: number;
   }) =>
     call<{ profile: SwayPerson }>('/api/sway/prefs', { method: 'POST', body: JSON.stringify(body) }),
-  people: (query: { city?: string; role?: string; sector?: string; verified?: boolean; style?: string; band?: string; usePrefs?: boolean; kind?: SwayProfileKind | 'all'; services?: string[]; soloConversar?: boolean; lugar?: string[]; audiencias?: ServiceAudience[]; idiomas?: ModelLanguage[]; attrs?: Partial<Record<AttributeKey, string[]>>; ageMin?: number; ageMax?: number; explore?: boolean; tipo?: SwayModelType | ''; tipos?: SwayModelType[] }, mode?: 'user' | 'super', signal?: AbortSignal) => {
+  people: (query: { city?: string; role?: string; sector?: string; verified?: boolean; style?: string; band?: string; usePrefs?: boolean; kind?: SwayProfileKind | 'all'; services?: string[]; soloConversar?: boolean; lugar?: string[]; audiencias?: ServiceAudience[]; idiomas?: ModelLanguage[]; attrs?: Partial<Record<AttributeKey, string[]>>; ageMin?: number; ageMax?: number; explore?: boolean; tipo?: SwayModelType | ''; tipos?: SwayModelType[]; unico?: 'rasca' | 'solo' | 'novia' | 'abrazos' }, mode?: 'user' | 'super', signal?: AbortSignal) => {
     const params = new URLSearchParams();
     if (query.city) params.set('city', query.city);
     if (query.role) params.set('role', query.role);
@@ -891,6 +894,7 @@ export const swayApi = {
     if (query.ageMin) params.set('ageMin', String(query.ageMin));
     if (query.ageMax) params.set('ageMax', String(query.ageMax));
     if (query.explore) params.set('explore', '1');
+    if (query.unico) params.set('unico', query.unico);
     if (query.tipos?.length) params.set('tipo', query.tipos.join(','));
     else if (query.tipo) params.set('tipo', query.tipo);
     if (query.lugar?.length) params.set('lugar', query.lugar.join(','));
@@ -972,6 +976,7 @@ export const swayApi = {
   myFans: () =>
     call<{ count: number; fans: { id: number; alias: string; photo: string; expiresAt: string }[] }>('/api/sway/my-fans'),
   wallet: () => call<SwayWallet>('/api/sway/wallet'),
+  ackWelcomeNotice: () => call<{ ok: boolean }>('/api/sway/tokens/welcome-seen', { method: 'POST', body: JSON.stringify({}) }),
   membership: () => call<SwayMembership>('/api/sway/membership'),
   education: () => call<{ posts: SwayEducationPost[] }>('/api/sway/education'),
   addEducation: (body: { area: SwayEducationPost['area']; title: string; summary: string; url: string; body: string }) =>
@@ -999,7 +1004,7 @@ export const swayApi = {
       method: 'POST',
       body: JSON.stringify(payCurrency ? { plan, payCurrency } : { plan }),
     }),
-  buyTokens: (input: string | { packId?: string; tokens?: number; payCurrency?: SwayUsdtCurrency }) =>
+  buyTokens: (input: string | { packId?: string; tokens?: number; payCurrency?: SwayUsdtCurrency; method?: 'usdt' | 'gateway' | 'breb' }) =>
     call<{
       ok: boolean;
       pending?: boolean;
@@ -1013,6 +1018,9 @@ export const swayApi = {
       networkLabel?: string;
       expiresAt?: string;
       qrUri?: string;
+      checkoutUrl?: string;
+      amountCop?: number;
+      brebKey?: string;
       billingDescriptor?: string;
       message?: string;
       pack: SwayTokenPack;
@@ -1025,6 +1033,15 @@ export const swayApi = {
       method: 'POST',
       body: JSON.stringify(typeof input === 'string' ? { packId: input } : input),
     }),
+  reportBreB: (paymentId: number, note: string) =>
+    call<{ ok: boolean; paymentId: number; reported: boolean }>(`/api/sway/payments/${paymentId}/report-breb`, {
+      method: 'POST',
+      body: JSON.stringify({ note }),
+    }),
+  adminBreBQueue: () =>
+    call<{ payments: { id: number; userId: number; alias: string; tokens: number; amountUsd: number; amountCop: number; reference: string; note: string; reportedAt: string; status: string }[] }>('/api/sway/admin/breb', {}, 'super'),
+  adminApproveBreB: (paymentId: number) =>
+    call<{ ok: boolean; paymentId: number }>(`/api/sway/admin/breb/${paymentId}/approve`, { method: 'POST', body: JSON.stringify({}) }, 'super'),
   paymentStatus: (paymentId: number) =>
     call<SwayPaymentStatusResponse>(`/api/sway/payments/${paymentId}/status`),
   subscribeFan: (creatorId: number) =>

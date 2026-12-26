@@ -172,6 +172,7 @@ export const TOKEN_LEDGER_TRANSLATIONS_EN: Record<TokenLedgerKind, string> = {
   withdrawal_request: 'Payout request',
   withdrawal_paid: 'Payout completed',
   withdrawal_rejected: 'Payout declined (balance refunded)',
+  gift_welcome: 'Welcome tokens',
 };
 
 export const RASCA_STATUS_TRANSLATIONS_EN: Record<RascaStatus, string> = {

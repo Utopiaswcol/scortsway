@@ -666,7 +666,8 @@ export type TokenLedgerKind =
   | 'boost'
   | 'withdrawal_request'
   | 'withdrawal_paid'
-  | 'withdrawal_rejected';
+  | 'withdrawal_rejected'
+  | 'gift_welcome';
 
 export const TOKEN_LEDGER_LABELS: Record<TokenLedgerKind, string> = {
   recharge: 'Recarga de tokens',
@@ -678,7 +679,10 @@ export const TOKEN_LEDGER_LABELS: Record<TokenLedgerKind, string> = {
   withdrawal_request: 'Solicitud de pago',
   withdrawal_paid: 'Pago realizado',
   withdrawal_rejected: 'Pago rechazado (saldo devuelto)',
+  gift_welcome: 'Tokens de bienvenida',
 };
+
+export const COMPANION_WELCOME_TOKENS = 20;
 
 export function tokenPriceUsd(tokens: number): number {
   const n = Math.max(0, Math.round(Number(tokens) || 0));

@@ -38,9 +38,18 @@ async function startServer() {
       },
     })
   );
+  app.use(
+    express.urlencoded({
+      extended: false,
+      limit: "1mb",
+      verify: (req, _res, buf) => {
+        (req as express.Request & { rawBody?: string }).rawBody = buf.toString("utf8");
+      },
+    })
+  );
 
   app.get("/api/health", (_req, res) => {
-    res.json({ ok: true, service: "scortsway", build: "sway-243" });
+    res.json({ ok: true, service: "scortsway", build: "sway-247" });
   });
 
   mountSway(app);

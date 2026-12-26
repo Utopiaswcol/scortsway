@@ -27,6 +27,9 @@ import { BOOST_DURATION_HOURS, CREATOR_USD_PER_TOKEN, DAILY_RECHARGE_LIMIT_TOKEN
 import { RASCA_LABEL } from '../sway/rasca';
 import { LanguagesPicker, ModelAttributesFields, ModelExtraServicesPicker, ModelListingFields, ModelServicesPicker, NoviaPorUnDiaFields, ScheduleFields, ServiceAudiencesPicker, ServicePlacesPicker, SoloConversarToggle, listingFromPerson, listingPayload, type ModelListingValue } from './ModelListingFields';
 import { RascaBadge, RascaCreatorEditor, RascaOfferBox, RascaOfferButton, RascaReviewQueue, rascaCreatorHint } from './RascaEspalda';
+import { UniqueServicesFab, UniqueServicesFlow } from './UniqueServices';
+import { WelcomeBanner, creatorBannerKind } from './WelcomeBanner';
+import { BreBAdminPanel } from './BreBAdminPanel';
 import { CreatorOnboarding, GhostSeekScreen, GhostWelcomeScreen, RegisteredOnboarding } from './SwayOnboarding';
 import { EmailVerificationModal } from './EmailVerificationModal';
 import { PanicCalculatorOverlay, PanicIntroModal, hasSeenPanicIntro, loadPanicCode, savePanicCode } from './PanicCalculator';
@@ -172,6 +175,7 @@ export const SwayProduct: React.FC = () => {
   const [settings, setSettings] = useState(false);
   const [settingsStart, setSettingsStart] = useState<SettingsPanel>('home');
   const [panicOpen, setPanicOpen] = useState(false);
+  const [uniqueOpen, setUniqueOpen] = useState(false);
   const [panicIntroOpen, setPanicIntroOpen] = useState(false);
   const [noticeUnread, setNoticeUnread] = useState(0);
   const [sheet, setSheet] = useState(false);
@@ -1095,6 +1099,18 @@ export const SwayProduct: React.FC = () => {
           className="md:hidden phl:hidden"
         />
       )}
+      {!panicOpen && !hardLocked && !uniqueOpen && (
+        <UniqueServicesFab onClick={() => setUniqueOpen(true)} />
+      )}
+      <UniqueServicesFlow
+        open={uniqueOpen}
+        mode={mode}
+        onClose={() => setUniqueOpen(false)}
+        onOpenPerson={(id) => {
+          setUniqueOpen(false);
+          openPerson(id);
+        }}
+      />
       {!panicOpen && !hardLocked && (
         <button
           type="button"
@@ -2450,6 +2466,8 @@ function Explore({
   const [near, setNear] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [nearNote, setNearNote] = useState('');
+  const [ghostBanner, setGhostBanner] = useState(false);
+  const exploreScrollDone = useRef(false);
   const [margin, setMargin] = useState<NearMarginId>('city');
   // Estado, margen y orden por cercanía se resuelven en el cliente: el GPS no sale de esta sesión.
   const people = useMemo(() => {
@@ -2704,8 +2722,42 @@ function Explore({
     setSuggesting(false);
     setSector('');
   };
+  useEffect(() => {
+    const ghost = !viewer || viewer.userLevel === 'fantasma';
+    if (!ghost) return;
+    const key = 'sway_ghost_banner_views';
+    const seen = Number(localStorage.getItem(key) || '0');
+    if (seen >= 2) return;
+    if (sessionStorage.getItem('sway_ghost_banner_visit') === '1') return;
+    sessionStorage.setItem('sway_ghost_banner_visit', '1');
+    localStorage.setItem(key, String(seen + 1));
+    setGhostBanner(true);
+  }, [viewer]);
+
+  useEffect(() => {
+    if (ghostBanner || loading || people.length < 10 || exploreScrollDone.current) return;
+    if (localStorage.getItem('sway_explore_scroll_hint_v1') === '1') {
+      exploreScrollDone.current = true;
+      return;
+    }
+    const card = document.querySelector('[data-explore-card="9"]');
+    if (!(card instanceof HTMLElement)) return;
+    exploreScrollDone.current = true;
+    localStorage.setItem('sway_explore_scroll_hint_v1', '1');
+    const scroller = card.closest('main');
+    const timer = window.setTimeout(() => {
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      window.setTimeout(() => {
+        if (scroller instanceof HTMLElement) scroller.scrollTo({ top: 0, behavior: 'smooth' });
+        else window.scrollTo({ top: 0, behavior: 'smooth' });
+      }, 1600);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [ghostBanner, loading, people.length]);
+
   return (
     <div className="relative min-h-full pb-28 md:pb-14 phl:pb-8">
+      {ghostBanner && <WelcomeBanner kind="fantasma" onClose={() => setGhostBanner(false)} />}
       <div className="relative px-5 pt-5 md:px-8 md:pt-8 phl:px-6 phl:pt-3 lg:mx-auto lg:grid lg:max-w-[88rem] lg:grid-cols-[18.5rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[20rem_minmax(0,1fr)] xl:gap-10 xl:px-10">
         <aside className="scrollbar-none lg:sticky lg:top-0 lg:-mt-8 lg:max-h-dvh lg:self-start lg:overflow-y-auto lg:scroll-smooth lg:pb-8 lg:pt-8">
           <SexosferaHeaderBrand className="lg:hidden phl:hidden" />
@@ -2886,6 +2938,7 @@ function Explore({
             />
           )}
           {mode === 'super' && <AdminTokensPanel />}
+          {mode === 'super' && <BreBAdminPanel />}
           {mode === 'super' && <RascaReviewQueue />}
           {mode === 'super' && <VerifyReviewQueue />}
           {mode === 'super' && <WhatsappReviewQueue />}
@@ -3084,8 +3137,10 @@ function Explore({
                 )}
               </div>
             )}
-            {people.map((person) => (
-              <Card key={person.id} person={person} viewer={viewer} onOpen={() => onOpen(person.id)} />
+            {people.map((person, index) => (
+              <div key={person.id} data-explore-card={index}>
+                <Card person={person} viewer={viewer} onOpen={() => onOpen(person.id)} />
+              </div>
             ))}
           </div>
         </section>
@@ -4861,6 +4916,60 @@ function CryptoPaymentBox({
   );
 }
 
+const DEFAULT_USD_COP_RATE = 4000;
+
+function tokenApproxUsd(tokens: number, usdPerToken = USER_USD_PER_TOKEN) {
+  return Number((Math.max(0, tokens) * usdPerToken).toFixed(2));
+}
+
+function formatCopFromUsd(usd: number, copRate = DEFAULT_USD_COP_RATE) {
+  const rate = copRate > 0 ? copRate : DEFAULT_USD_COP_RATE;
+  return Math.round(Math.max(0, usd) * rate).toLocaleString('es-CO');
+}
+
+function WelcomeTokensNotice({
+  open,
+  tokens = 20,
+  copRate = DEFAULT_USD_COP_RATE,
+  onClose,
+}: {
+  open: boolean;
+  tokens?: number;
+  copRate?: number;
+  onClose: () => void;
+}) {
+  if (!open || typeof document === 'undefined') return null;
+  const usd = 10;
+  const cop = formatCopFromUsd(usd, copRate);
+  return createPortal(
+    <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/70 px-4" role="dialog" aria-modal="true" aria-labelledby="welcome-tokens-title">
+      <div className="sway-dialog w-full max-w-sm rounded-[1.15rem] px-5 py-5 text-[#f3ebe3]">
+        <p className="text-[0.66rem] uppercase tracking-[0.14em] text-[#C17A4A]">Bienvenida</p>
+        <h2 id="welcome-tokens-title" className="mt-1 font-sway text-[1.45rem] leading-tight">
+          Recibiste {tokens} tokens de bienvenida
+        </h2>
+        <div className="mt-3 space-y-1.5 text-[0.82rem] leading-relaxed text-[#f3ebe3]/82">
+          <p>Puedes verlos aquí en tokens y en dólares.</p>
+          <p>
+            Equivalente aproximado: $10 USD (≈ ${cop} COP).
+          </p>
+          <p>Los tokens de bienvenida se usan en la app y no se retiran.</p>
+          <p>Para retirar dinero debes verificar tu cuenta.</p>
+          <p>El mínimo de retiro es de ${MIN_WITHDRAWAL_USD} USD.</p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-4 flex h-10 w-full items-center justify-center rounded-[0.7rem] bg-[#C17A4A] text-[0.84rem] font-medium text-[#16110d]"
+        >
+          Entendido
+        </button>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 function TokenWalletModal({
   onClose,
   onUpdated,
@@ -4874,15 +4983,19 @@ function TokenWalletModal({
   const [busyPack, setBusyPack] = useState<string>('');
   const [pendingBuy, setPendingBuy] = useState<string | { tokens: number } | null>(null);
   const [payCurrency, setPayCurrency] = useState<SwayUsdtCurrency>('usdttrc20');
+  const [payMethod, setPayMethod] = useState<'usdt' | 'gateway' | 'breb'>('gateway');
+  const [pendingBreb, setPendingBreb] = useState<{ paymentId: number; reference: string; amountCop: number; brebKey: string; tokens: number } | null>(null);
   const [pendingCrypto, setPendingCrypto] = useState<SwayPendingCryptoPayment | null>(null);
   const [payoutBusy, setPayoutBusy] = useState(false);
   const [customQty, setCustomQty] = useState('');
   const [note, setNote] = useState('');
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
 
   useEffect(() => {
     swayApi.wallet()
       .then((w) => {
         setWallet(w);
+        if (showEarnings && w.welcomeNotice) setWelcomeOpen(true);
         if (w.paymentGateway?.usdt?.defaultCurrency) {
           setPayCurrency(w.paymentGateway.usdt.defaultCurrency);
         }
@@ -4897,8 +5010,23 @@ function TokenWalletModal({
     setNote('');
     setPendingCrypto(null);
     try {
-      const payload = typeof input === 'string' ? { packId: input, payCurrency } : { tokens: input.tokens, payCurrency };
+      const payload = typeof input === 'string' ? { packId: input, payCurrency, method: payMethod } : { tokens: input.tokens, payCurrency, method: payMethod };
       const res = await swayApi.buyTokens(payload);
+      if (res.pending && res.provider === 'breb' && res.paymentId) {
+        setPendingBreb({
+          paymentId: res.paymentId,
+          reference: res.paymentRef || `SWAY-${res.paymentId}`,
+          amountCop: res.amountCop || 0,
+          brebKey: res.brebKey || '',
+          tokens: res.pack.tokens,
+        });
+        setNote(res.message || 'Paga por Bre-B y reporta el pago.');
+        return;
+      }
+      if (res.pending && res.checkoutUrl) {
+        window.location.href = res.checkoutUrl;
+        return;
+      }
       if (res.pending && res.paymentId && res.payAddress) {
         setPendingCrypto({
           paymentId: res.paymentId,
@@ -4935,7 +5063,12 @@ function TokenWalletModal({
   };
 
   const requestPayout = async () => {
-    if (payoutBusy || !wallet?.canRequestPayout) return;
+    if (payoutBusy) return;
+    if (wallet?.verifiedApp === false) {
+      setNote('Debes verificar tu cuenta para poder retirar dinero');
+      return;
+    }
+    if (!wallet?.canRequestPayout) return;
     setPayoutBusy(true);
     setNote('');
     try {
@@ -5002,6 +5135,12 @@ function TokenWalletModal({
           <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/65">
             Referencia: ~${USER_USD_PER_TOKEN.toFixed(2)} USD por token
           </p>
+          {wallet && (
+            <p className="mt-1 text-[0.74rem] text-[#f3ebe3]/78">
+              Equivalente aproximado: ${tokenApproxUsd(wallet.balance, wallet.userUsdPerToken || USER_USD_PER_TOKEN).toFixed(2)} USD
+              {' · '}≈ ${formatCopFromUsd(tokenApproxUsd(wallet.balance, wallet.userUsdPerToken || USER_USD_PER_TOKEN), wallet.usdCopRate || DEFAULT_USD_COP_RATE)} COP
+            </p>
+          )}
           {(wallet?.giftTokens ?? 0) > 0 && (
             <p className="mt-1.5 rounded-[0.55rem] border border-[#C17A4A]/30 bg-[#C17A4A]/10 px-2.5 py-1.5 text-[0.72rem] text-[#f0c9a6]">
               Incluye {wallet?.giftTokens} tokens de regalo (no transferibles · solo uso en la app).
@@ -5021,8 +5160,42 @@ function TokenWalletModal({
         <div className="mt-4">
           <p className="text-[0.7rem] uppercase tracking-[0.14em] text-[#C17A4A]/80">Recargar tokens</p>
           <p className="mt-1 text-[0.74rem] leading-snug text-[#f3ebe3]/62">
-            Recarga tokens con USDT internacional (NOWPayments) · $0.10 USD por token.
+            $0.10 USD por token. Tarjeta, PSE, Nequi y Daviplata se acreditan al confirmar la pasarela. Bre-B se acredita cuando aprobamos el pago.
           </p>
+          <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+            {([
+              ['gateway', 'Pasarela'],
+              ['breb', 'Bre-B'],
+              ['usdt', 'USDT'],
+            ] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setPayMethod(id)}
+                className={`sway-chip sway-chip-sm ${payMethod === id ? 'sway-chip-on' : ''}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {pendingBreb && (
+            <div className="mt-3 rounded-[0.75rem] border border-[#C17A4A]/30 bg-[#1c1816] px-3 py-3">
+              <p className="text-[0.82rem] text-[#f3ebe3]">Paga ${pendingBreb.amountCop.toLocaleString('es-CO')} COP por Bre-B.</p>
+              <p className="mt-1 text-[0.78rem] text-[#e0b08a]">Llave: {pendingBreb.brebKey || 'Pendiente de configurar'}</p>
+              <p className="mt-1 text-[0.76rem] text-[#f3ebe3]/65">Referencia: {pendingBreb.reference}</p>
+              <button
+                type="button"
+                className="mt-2 rounded-[0.55rem] bg-[#C17A4A] px-3 py-1.5 text-[0.78rem] font-medium text-[#16110d]"
+                onClick={() => {
+                  void swayApi.reportBreB(pendingBreb.paymentId, `Pago reportado ${pendingBreb.reference}`).then(() => {
+                    setNote('Pago reportado. Los tokens se cargan cuando lo aprobemos.');
+                  }).catch((err) => setNote(err instanceof Error ? err.message : 'No se pudo reportar.'));
+                }}
+              >
+                Ya pagué
+              </button>
+            </div>
+          )}
           <div className="mt-2.5 flex items-center gap-1.5">
             {USDT_NETWORK_OPTIONS.map((net) => (
               <button
@@ -5144,7 +5317,7 @@ function TokenWalletModal({
             </div>
             <button
               type="button"
-              disabled={!canRequestPayout || payoutBusy}
+              disabled={payoutBusy || (wallet?.verifiedApp !== false && !canRequestPayout)}
               onClick={() => void requestPayout()}
               className="mt-3 flex h-10 w-full items-center justify-center rounded-[0.7rem] bg-[#C17A4A] text-[0.84rem] font-medium text-[#16110d] disabled:bg-[#241c18] disabled:text-[#f3ebe3]/74 disabled:border disabled:border-[#C17A4A]/25"
             >
@@ -5156,13 +5329,24 @@ function TokenWalletModal({
           </div>
         )}
 
-        {note && <p className="mt-3 text-center text-[0.8rem] text-[#a8d4b4]">{note}</p>}
+        {note && (
+          <p className={`mt-3 text-center text-[0.8rem] ${note.includes('verificar tu cuenta') ? 'text-[#e8a0a0]' : 'text-[#a8d4b4]'}`}>{note}</p>
+        )}
       </div>
     </div>
   );
   return (
     <>
       {typeof document !== 'undefined' ? createPortal(modal, document.body) : modal}
+      <WelcomeTokensNotice
+        open={welcomeOpen}
+        copRate={wallet?.usdCopRate || DEFAULT_USD_COP_RATE}
+        onClose={() => {
+          setWelcomeOpen(false);
+          setWallet((prev) => (prev ? { ...prev, welcomeNotice: false } : prev));
+          void swayApi.ackWelcomeNotice().catch(() => {});
+        }}
+      />
       <BillingNoticeModal
         open={pendingBuy !== null}
         busy={Boolean(busyPack)}
@@ -5815,7 +5999,12 @@ function PayoutSettingsModal({
   };
 
   const requestPayout = async () => {
-    if (payoutBusy || !canRequestPayout) return;
+    if (payoutBusy) return;
+    if (wallet?.verifiedApp === false) {
+      setErrorNote('Debes verificar tu cuenta para poder retirar dinero');
+      return;
+    }
+    if (!canRequestPayout) return;
     if (!method || account.trim().length < 4) {
       setErrorNote('Configura primero tu método y cuenta de pago.');
       return;
@@ -5882,6 +6071,11 @@ function PayoutSettingsModal({
           </div>
           <p className="mt-1 text-[0.7rem] text-[#f3ebe3]/55">
             Equivalencia: ${CREATOR_USD_PER_TOKEN.toFixed(2)} USD por token · Los tokens de regalo no son retirables.
+          </p>
+          <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/78">
+            Tokens disponibles: {(wallet?.balance ?? 0).toLocaleString('es-CO')}
+            {' · '}${tokenApproxUsd(wallet?.balance ?? 0, wallet?.userUsdPerToken || USER_USD_PER_TOKEN).toFixed(2)} USD
+            {' · '}≈ ${formatCopFromUsd(tokenApproxUsd(wallet?.balance ?? 0, wallet?.userUsdPerToken || USER_USD_PER_TOKEN), wallet?.usdCopRate || DEFAULT_USD_COP_RATE)} COP
           </p>
 
           <div className="mt-3 rounded-[0.75rem] border border-[#C17A4A]/28 bg-[#100d0b]/85 px-3 py-2.5">
@@ -5990,7 +6184,7 @@ function PayoutSettingsModal({
             </button>
             <button
               type="button"
-              disabled={payoutBusy || !canRequestPayout}
+              disabled={payoutBusy || (wallet?.verifiedApp !== false && !canRequestPayout)}
               onClick={() => void requestPayout()}
               className="h-10 flex-1 rounded-xl bg-[#C17A4A] text-xs font-medium text-[#16110d] disabled:opacity-40"
             >
@@ -9052,6 +9246,10 @@ function ProfileView({
   const [safetyBusy, setSafetyBusy] = useState(false);
   const [profileMuted, setProfileMuted] = useState(false);
   const [walletOpen, setWalletOpen] = useState(false);
+  const [welcomeTokensOpen, setWelcomeTokensOpen] = useState(false);
+  const [welcomeCopRate, setWelcomeCopRate] = useState(DEFAULT_USD_COP_RATE);
+  const [payoutBlockNote, setPayoutBlockNote] = useState('');
+  const [creatorBanner, setCreatorBanner] = useState(false);
   const [boostOpen, setBoostOpen] = useState(false);
   const [fanModalOpen, setFanModalOpen] = useState(false);
   const [myFansOpen, setMyFansOpen] = useState(false);
@@ -9156,6 +9354,26 @@ function ProfileView({
     if (panel !== 'eventos') return;
     loadEvents();
   }, [panel, id]);
+  useEffect(() => {
+    if (!mine || !data?.profile || data.profile.profileKind !== 'acompanante') return;
+    const key = `sway_creator_welcome_${data.profile.id}`;
+    if (localStorage.getItem(key) === '1') return;
+    setCreatorBanner(true);
+  }, [mine, data?.profile]);
+  useEffect(() => {
+    if (!mine || data?.profile?.profileKind !== 'acompanante') return;
+    let cancelled = false;
+    swayApi.wallet()
+      .then((w) => {
+        if (cancelled) return;
+        if (w.usdCopRate) setWelcomeCopRate(w.usdCopRate);
+        if (w.welcomeNotice) setWelcomeTokensOpen(true);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [mine, data?.profile?.id, data?.profile?.profileKind]);
   if (blocked) {
     return (
       <div className="mx-auto w-full max-w-[54rem] px-6 pb-sway-nav pt-10 md:px-10 phl:pt-4">
@@ -9351,6 +9569,15 @@ function ProfileView({
   }
   return (
     <div className="relative mx-auto w-full max-w-[54rem] px-5 pb-sway-nav pt-5 md:px-10 md:pt-8 phl:px-6 phl:pt-2">
+      {creatorBanner && mine && person.profileKind === 'acompanante' && (
+        <WelcomeBanner
+          kind={creatorBannerKind(person.modelType, person.profileType)}
+          onClose={() => {
+            localStorage.setItem(`sway_creator_welcome_${person.id}`, '1');
+            setCreatorBanner(false);
+          }}
+        />
+      )}
       <div className={`pointer-events-none absolute inset-0 sway-type-${tone}`} />
       <div className="sway-glow pointer-events-none absolute inset-x-0 top-0 h-48" />
       <div className="relative z-20 mb-3 flex min-h-[2.5rem] items-center justify-between gap-2">
@@ -9572,6 +9799,16 @@ function ProfileView({
                         · {earnedTokens.toLocaleString('es-CO')} tokens
                       </span>
                     </p>
+                    <p className="mt-1 text-[0.72rem] text-[#f3ebe3]/78">
+                      Tokens disponibles: {(person.tokenBalance ?? 0).toLocaleString('es-CO')}
+                    </p>
+                    <p className="text-[0.72rem] text-[#f3ebe3]/78">
+                      Equivalente aproximado: ${tokenApproxUsd(person.tokenBalance ?? 0).toFixed(2)} USD
+                      {' · '}≈ ${formatCopFromUsd(tokenApproxUsd(person.tokenBalance ?? 0), welcomeCopRate)} COP
+                    </p>
+                    <p className="text-[0.66rem] text-[#f3ebe3]/55">
+                      Tasa: 1 USD ≈ {welcomeCopRate.toLocaleString('es-CO')} COP · ${USER_USD_PER_TOKEN.toFixed(2)} USD por token
+                    </p>
                     <p className="mt-1 text-[0.68rem] text-[#f3ebe3]/76">
                       Próximos cortes: {cutoff.nextCutoffs.map((c) => c.label).join(' y ')}
                       {cutoff.isCutoffToday ? ' · Hoy es corte' : ''}
@@ -9595,8 +9832,15 @@ function ProfileView({
                 <div className="mt-2.5 flex gap-2">
                   <button
                     type="button"
-                    disabled={!cutoff.canRequestPayout}
-                    onClick={() => setPayoutOpen(true)}
+                    disabled={person.verifiedApp ? !cutoff.canRequestPayout : false}
+                    onClick={() => {
+                      if (!person.verifiedApp) {
+                        setPayoutBlockNote('Debes verificar tu cuenta para poder retirar dinero');
+                        return;
+                      }
+                      setPayoutBlockNote('');
+                      setPayoutOpen(true);
+                    }}
                     className="flex-1 rounded-lg bg-[#C17A4A] px-2.5 py-2 text-[0.74rem] font-medium text-[#16110d] disabled:bg-[#241c18] disabled:text-[#f3ebe3]/74 disabled:border disabled:border-[#C17A4A]/25"
                   >
                     Solicitar pago
@@ -9609,6 +9853,9 @@ function ProfileView({
                     Detalle e historial
                   </button>
                 </div>
+                {payoutBlockNote && (
+                  <p className="mt-1.5 text-[0.72rem] leading-snug text-[#e8a0a0]">{payoutBlockNote}</p>
+                )}
                 {!cutoff.canRequestPayout && reason && (
                   <p className="mt-1.5 text-[0.68rem] leading-snug text-[#f3ebe3]/58">{reason}</p>
                 )}
@@ -10826,6 +11073,14 @@ function ProfileView({
           }}
         />
       )}
+      <WelcomeTokensNotice
+        open={welcomeTokensOpen}
+        copRate={welcomeCopRate}
+        onClose={() => {
+          setWelcomeTokensOpen(false);
+          void swayApi.ackWelcomeNotice().catch(() => {});
+        }}
+      />
       {walletOpen && (
         <TokenWalletModal
           showEarnings={Boolean(viewer ? viewer.profileKind === 'acompanante' : (mine && isModel))}
