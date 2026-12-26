@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-const INTRO_SRC = '/intro/scortsway-intro.mp4?v=sway-250';
+const INTRO_SRC = '/intro/scortsway-intro.mp4?v=sway-252';
 const CONTINUE_AT = 6.7;
 
 export function SwayIntro({ onContinue }: { onContinue: () => void }) {
