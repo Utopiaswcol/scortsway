@@ -17,24 +17,12 @@ const BANNER_ALT: Record<WelcomeBannerKind, string> = {
   fantasma: 'Encuentra acompañantes a tu gusto',
 };
 
-/** Hit areas over the X and Continuar already drawn on the approved art. */
-const HITS: Record<WelcomeBannerKind, { close: string; go: string }> = {
-  fantasma: {
-    close: 'right-[3%] top-[2.2%] h-[8%] w-[12%]',
-    go: 'bottom-[7.5%] left-[11%] h-[8.5%] w-[78%]',
-  },
-  mujer: {
-    close: 'left-[2%] top-[1.6%] h-[7%] w-[12%]',
-    go: 'bottom-[15%] left-[5%] h-[8%] w-[52%]',
-  },
-  hombre: {
-    close: 'right-[3%] top-[1.8%] h-[7%] w-[12%]',
-    go: 'bottom-[11%] left-[14%] h-[8.5%] w-[72%]',
-  },
-  pareja: {
-    close: 'right-[2.5%] top-[1.8%] h-[7%] w-[12%]',
-    go: 'bottom-[13%] left-[9%] h-[9%] w-[82%]',
-  },
+/** Zona invisible sobre la X ya dibujada en el arte aprobado. */
+const CLOSE_HIT: Record<WelcomeBannerKind, string> = {
+  fantasma: 'right-[3%] top-[2.2%] h-[8%] w-[12%]',
+  mujer: 'left-[2%] top-[1.6%] h-[7%] w-[12%]',
+  hombre: 'right-[3%] top-[1.8%] h-[7%] w-[12%]',
+  pareja: 'right-[2.5%] top-[1.8%] h-[7%] w-[12%]',
 };
 
 export function creatorBannerKind(modelType?: string | null, profileType?: string | null): WelcomeBannerKind {
@@ -66,51 +54,64 @@ export function WelcomeBanner({
   const view = (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-3" role="dialog" aria-modal="true" aria-label={BANNER_ALT[kind]}>
       <div className="relative max-h-[96dvh] w-full max-w-[26rem] overflow-hidden rounded-[1rem] shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
-        <img src={BANNER_SRC[kind]} alt={BANNER_ALT[kind]} className="block max-h-[96dvh] w-full object-contain object-top" />
+        <img src={BANNER_SRC[kind]} alt="" className="block max-h-[96dvh] w-full object-contain object-top" />
         <button
           type="button"
           onClick={onClose}
           aria-label="Cerrar"
-          className={`absolute z-10 rounded-full ${HITS[kind].close}`}
+          className={`absolute z-10 rounded-full ${CLOSE_HIT[kind]}`}
         />
         {kind === 'fantasma' ? (
-          <div className="absolute inset-x-3 bottom-3 z-10 flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onRegister?.();
-              }}
-              className="h-10 flex-1 rounded-[0.7rem] bg-[#C17A4A] text-[0.82rem] font-medium text-[#16110d]"
-            >
-              Registrarme
-            </button>
+          <div className="absolute left-[18.5%] top-[83.2%] z-10 flex h-[8.2%] w-[63%] gap-1.5 rounded-[0.9rem] bg-[#242424] p-[1.5%]">
             <button
               type="button"
               onClick={() => {
                 onClose();
                 onExplore?.();
               }}
-              className="h-10 flex-1 rounded-[0.7rem] border border-[#C17A4A]/50 bg-[#16110d]/90 text-[0.82rem] font-medium text-[#f0c9a6]"
+              className="sway-btn h-full flex-1 rounded-[0.75rem] border border-[#f4f3f4] font-sway text-[clamp(0.88rem,3.4vw,1.08rem)] font-medium tracking-[0.02em] text-[#141414] shadow-[0_6px_14px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.78)] hover:brightness-105 active:translate-y-px"
+              style={{ background: 'linear-gradient(180deg, #EAE8E9 0%, #DAD8D9 100%)' }}
             >
-              Explorar
+              Continuar
             </button>
             <button
               type="button"
-              onClick={onClose}
-              aria-label="Cerrar"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#f3ebe3]/35 bg-[#16110d]/90 text-[1rem] text-[#f3ebe3]"
+              onClick={() => {
+                onClose();
+                onRegister?.();
+              }}
+              className="sway-btn sway-btn-primary h-full flex-1 rounded-[0.75rem] font-sway text-[clamp(0.88rem,3.4vw,1.08rem)] font-medium tracking-[0.02em]"
             >
-              X
+              Registrarme
             </button>
           </div>
+        ) : kind === 'mujer' ? (
+          <button
+            type="button"
+            onClick={onClose}
+            className="sway-btn absolute left-[5.4%] top-[71.5%] z-10 flex h-[8.1%] w-[38.4%] items-center justify-center gap-2 rounded-full border border-[#cbb089] font-sway text-[clamp(1rem,4vw,1.28rem)] font-medium text-[#3a2a18] shadow-[0_6px_14px_rgba(90,60,30,0.12)] hover:brightness-[1.03] active:translate-y-px"
+            style={{ background: 'linear-gradient(180deg, #fbeedc 0%, #f3e3cc 100%)' }}
+          >
+            Continuar <span aria-hidden>→</span>
+          </button>
+        ) : kind === 'hombre' ? (
+          <button
+            type="button"
+            onClick={onClose}
+            className="sway-btn absolute left-[19.5%] top-[84.3%] z-10 flex h-[7.4%] w-[61%] items-center justify-center gap-2 rounded-[0.85rem] border border-[#3a3a3a] font-sway text-[clamp(1rem,4vw,1.25rem)] font-medium text-white shadow-[0_8px_16px_rgba(0,0,0,0.28)] hover:brightness-110 active:translate-y-px"
+            style={{ background: 'linear-gradient(180deg, #333335 0%, #1e1f21 100%)' }}
+          >
+            Continuar <span aria-hidden>→</span>
+          </button>
         ) : (
           <button
             type="button"
             onClick={onClose}
-            aria-label="Continuar"
-            className={`absolute z-10 rounded-[0.85rem] ${HITS[kind].go}`}
-          />
+            className="sway-btn absolute left-[19.2%] top-[83.6%] z-10 flex h-[7.4%] w-[60.4%] items-center justify-center gap-2 rounded-[0.85rem] border border-[#6a5844] font-sway text-[clamp(1rem,4vw,1.25rem)] font-medium text-[#f3ebe3] shadow-[0_8px_16px_rgba(40,24,12,0.28)] hover:brightness-110 active:translate-y-px"
+            style={{ background: 'linear-gradient(180deg, #3a2c20 0%, #2a2118 100%)' }}
+          >
+            Continuar <span aria-hidden>→</span>
+          </button>
         )}
       </div>
     </div>
